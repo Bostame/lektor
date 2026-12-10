@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Builds a clean, minimalistic macOS menu-bar app bundle: dist/Lektor.app
+# Runs with LSUIElement=true (no Dock clutter, no terminal window required).
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+MACOS_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+REPO_ROOT="$(cd "${MACOS_DIR}/../.." && pwd)"
+DIST_DIR="${REPO_ROOT}/dist"
+APP_BUNDLE="${DIST_DIR}/Lektor.app"
+BUILD_FLAGS=("$@")
+
+echo "==> Building LektorMac (release)..."
+cd "${MACOS_DIR}"
+swift build -c release "${BUILD_FLAGS[@]}"
+
+BIN_PATH="${MACOS_DIR}/.build/release/LektorMac"
+if [[ ! -f "${BIN_PATH}" ]]; then
+  BIN_PATH="$(find "${MACOS_DIR}/.build" -path "*Release*/LektorMac" -type f | head -n 1)"
+fi
+if [[ -z "${BIN_PATH}" || ! -f "${BIN_PATH}" ]]; then
+  echo "ERROR: Could not locate compiled LektorMac binary." >&2
+  exit 1
+fi
+
+echo "==> Packaging ${APP_BUNDLE}..."
+rm -rf "${APP_BUNDLE}"
+mkdir -p "${APP_BUNDLE}/Contents/MacOS" "${APP_BUNDLE}/Contents/Resources"
+cp "${BIN_PATH}" "${APP_BUNDLE}/Contents/MacOS/LektorMac"
+chmod +x "${APP_BUNDLE}/Contents/MacOS/LektorMac"
+
+cat > "${APP_BUNDLE}/Contents/Info.plist" << 'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key>
+    <string>Lektor</string>
+    <key>CFBundleDisplayName</key>
+    <string>Lektor</string>
+    <key>CFBundleIdentifier</key>
+    <string>dev.lektor.mac</string>
+    <key>CFBundleVersion</key>
+    <string>0.1.0</string>
+    <key>CFBundleShortVersionString</key>
+    <string>0.1.0</string>
+    <key>CFBundleExecutable</key>
+    <string>LektorMac</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>13.0</string>
+    <key>LSUIElement</key>
+    <true/>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+</dict>
+</plist>
+EOF
+
+echo "==> Done! Launch with:"
+echo "    open \"${APP_BUNDLE}\""
+echo "    (Or drag ${APP_BUNDLE} into /Applications)"

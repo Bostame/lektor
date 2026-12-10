@@ -16,6 +16,7 @@ __pycache__/
 clients/macos/.build/
 clients/macos/.swiftpm/
 *.xcodeproj/xcuserdata/
+dist/
 
 # Docker / Logs
 *.log

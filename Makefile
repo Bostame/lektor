@@ -1,4 +1,4 @@
-.PHONY: help gateway-install gateway-dev gateway-test gateway-lint docker-up docker-down macos-build macos-test macos-run
+.PHONY: help gateway-install gateway-dev gateway-test gateway-lint docker-up docker-down macos-build macos-test macos-bundle macos-run
 
 help:
 	@echo "Lektor — Self-Hosted AI Writing Assistant"
@@ -14,6 +14,7 @@ help:
 	@echo "macOS Client:"
 	@echo "  make macos-test        Run LektorCore Swift unit tests"
 	@echo "  make macos-build       Build native SwiftUI menu-bar app"
+	@echo "  make macos-bundle      Package standalone dist/Lektor.app (no Dock icon)"
 	@echo "  make macos-run         Run native SwiftUI menu-bar app"
 
 gateway-install:
@@ -39,6 +40,9 @@ macos-test:
 
 macos-build:
 	cd clients/macos && swift build -c release
+
+macos-bundle:
+	bash clients/macos/scripts/bundle-app.sh
 
 macos-run:
 	cd clients/macos && swift run LektorMac
