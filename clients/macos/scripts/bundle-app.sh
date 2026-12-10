@@ -32,6 +32,9 @@ chmod +x "${APP_BUNDLE}/Contents/MacOS/LektorMac"
 if [[ -f "${REPO_ROOT}/assets/AppIcon.icns" ]]; then
   cp "${REPO_ROOT}/assets/AppIcon.icns" "${APP_BUNDLE}/Contents/Resources/AppIcon.icns"
 fi
+if [[ -f "${REPO_ROOT}/assets/MenuBarIcon.png" ]]; then
+  cp "${REPO_ROOT}/assets/MenuBarIcon.png" "${APP_BUNDLE}/Contents/Resources/MenuBarIcon.png"
+fi
 
 cat > "${APP_BUNDLE}/Contents/Info.plist" << 'EOF'
 <?xml version="1.0" encoding="UTF-8"?>

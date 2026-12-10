@@ -7,13 +7,29 @@ struct LektorMacApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     var body: some Scene {
-        MenuBarExtra("Lektor", systemImage: "pencil.and.outline") {
+        MenuBarExtra {
             PopoverContentView(state: state)
                 .onAppear {
                     delegate.bind(state: state)
                 }
+        } label: {
+            if let img = Self.loadMenuBarIcon() {
+                Image(nsImage: img)
+            } else {
+                Image(systemName: "pencil.and.outline")
+            }
         }
         .menuBarExtraStyle(.window)
+    }
+
+    private static func loadMenuBarIcon() -> NSImage? {
+        guard let url = Bundle.main.url(forResource: "MenuBarIcon", withExtension: "png"),
+              let img = NSImage(contentsOf: url) else {
+            return nil
+        }
+        img.size = NSSize(width: 18, height: 18)
+        img.isTemplate = true
+        return img
     }
 }
 
