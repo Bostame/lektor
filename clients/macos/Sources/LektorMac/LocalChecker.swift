@@ -114,4 +114,20 @@ enum LocalChecker {
         }
         return nsText.replacingCharacters(in: hint.range, with: hint.suggestion)
     }
+
+    /// Applies all spelling fixes from right-to-left so earlier edits never shift later ranges.
+    static func applyAllSpellingFixes(to text: String, hints: [LocalHint]) -> String {
+        let spellingHints = hints
+            .filter { $0.kind == "spelling" }
+            .sorted { $0.range.location > $1.range.location }
+
+        var mutable = text as NSString
+        for hint in spellingHints {
+            if hint.range.location != NSNotFound,
+               hint.range.location + hint.range.length <= mutable.length {
+                mutable = mutable.replacingCharacters(in: hint.range, with: hint.suggestion) as NSString
+            }
+        }
+        return mutable as String
+    }
 }

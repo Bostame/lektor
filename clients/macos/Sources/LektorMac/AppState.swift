@@ -36,7 +36,7 @@ final class AppState: ObservableObject {
         self.gatewayURL = UserDefaults.standard.string(forKey: "lektor.gatewayURL") ?? "http://127.0.0.1:8090"
         self.apiKey = UserDefaults.standard.string(forKey: "lektor.apiKey") ?? ""
         if UserDefaults.standard.object(forKey: "lektor.liveAIEnabled") == nil {
-            self.liveAIEnabled = true
+            self.liveAIEnabled = false
         } else {
             self.liveAIEnabled = UserDefaults.standard.bool(forKey: "lektor.liveAIEnabled")
         }
@@ -98,6 +98,11 @@ final class AppState: ObservableObject {
     func applyLocalHint(_ hint: LocalHint) {
         guard hint.kind == "spelling" else { return }
         inputText = LocalChecker.apply(hint: hint, to: inputText)
+        handleInputChanged()
+    }
+
+    func fixAllLocal() {
+        inputText = LocalChecker.applyAllSpellingFixes(to: inputText, hints: localHints)
         handleInputChanged()
     }
 

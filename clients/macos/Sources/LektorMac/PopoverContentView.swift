@@ -157,8 +157,10 @@ struct PopoverContentView: View {
                         .scaleEffect(0.75)
                 }
 
-                Button("Rewrite") {
+                Button {
                     Task { await state.runRewrite() }
+                } label: {
+                    Label("AI Rewrite", systemImage: "sparkles")
                 }
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.return, modifiers: .command)
@@ -168,14 +170,23 @@ struct PopoverContentView: View {
     }
 
     private var localHintsBar: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        let spellingCount = state.localHints.filter { $0.kind == "spelling" }.count
+        return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Image(systemName: "bolt.fill")
                     .font(.caption2)
                     .foregroundColor(.orange)
-                Text("Instant Hints (Local)")
+                Text("Instant Hints (Local • 0 ms)")
                     .font(.caption.bold())
                     .foregroundColor(.secondary)
+                Spacer()
+                if spellingCount > 0 {
+                    Button("Fix All (\(spellingCount))") {
+                        state.fixAllLocal()
+                    }
+                    .font(.caption.bold())
+                    .controlSize(.small)
+                }
             }
 
             ScrollView(.horizontal, showsIndicators: false) {
