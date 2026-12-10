@@ -21,6 +21,7 @@ final class AppState: ObservableObject {
     @Published var errorMessage: String?
     @Published var showSettings: Bool = false
     @Published var copiedFeedback: Bool = false
+    @Published var showCleanResult: Bool = false
 
     private let client = GatewayClient()
 

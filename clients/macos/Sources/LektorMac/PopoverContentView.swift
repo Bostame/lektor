@@ -4,7 +4,7 @@ struct PopoverContentView: View {
     @ObservedObject var state: AppState
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 14) {
             headerBar
 
             if state.showSettings {
@@ -14,8 +14,9 @@ struct PopoverContentView: View {
                 editorSection
                 if let error = state.errorMessage {
                     Text(error)
-                        .font(.caption)
+                        .font(.callout)
                         .foregroundColor(.red)
+                        .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
                 }
                 if let result = state.lastResult {
@@ -23,8 +24,9 @@ struct PopoverContentView: View {
                 }
             }
         }
-        .padding(14)
-        .frame(width: 440)
+        .padding(16)
+        .frame(width: 540)
+        .fixedSize(horizontal: false, vertical: true)
         .task {
             await state.refreshProviders()
         }
@@ -33,12 +35,13 @@ struct PopoverContentView: View {
     private var headerBar: some View {
         HStack {
             Label("Lektor", systemImage: "pencil.and.outline")
-                .font(.headline)
+                .font(.title3.bold())
             Spacer()
             Button {
                 state.showSettings.toggle()
             } label: {
                 Image(systemName: state.showSettings ? "checkmark.circle" : "gearshape")
+                    .font(.system(size: 14))
             }
             .buttonStyle(.borderless)
             .help("Settings")
@@ -47,6 +50,7 @@ struct PopoverContentView: View {
                 NSApplication.shared.terminate(nil)
             } label: {
                 Image(systemName: "power")
+                    .font(.system(size: 14))
             }
             .buttonStyle(.borderless)
             .help("Quit Lektor")
@@ -55,7 +59,7 @@ struct PopoverContentView: View {
 
     private var controlsSection: some View {
         VStack(spacing: 8) {
-            HStack {
+            HStack(spacing: 8) {
                 Picker("Mode", selection: $state.selectedMode) {
                     ForEach(RewriteMode.allCases) { mode in
                         Text(mode.label).tag(mode)
@@ -69,16 +73,17 @@ struct PopoverContentView: View {
                     }
                 }
                 .labelsHidden()
-                .frame(width: 125)
+                .frame(width: 140)
             }
 
-            HStack {
+            HStack(spacing: 8) {
                 Picker("Formality", selection: $state.selectedFormality) {
                     ForEach(FormalityLevel.allCases) { f in
                         Text(f.label).tag(f)
                     }
                 }
                 .labelsHidden()
+                .frame(width: 140)
 
                 Picker("Provider", selection: $state.selectedProvider) {
                     Text("Default Provider").tag("")
@@ -94,11 +99,14 @@ struct PopoverContentView: View {
     private var editorSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             TextEditor(text: $state.inputText)
-                .font(.body)
-                .frame(height: 90)
+                .font(.system(size: 14))
+                .frame(minHeight: 96, maxHeight: 140)
+                .padding(4)
+                .background(Color(nsColor: .textBackgroundColor).opacity(0.45))
+                .cornerRadius(8)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 6)
-                        .stroke(Color.secondary.opacity(0.25), lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 8)
+                        .stroke(Color.secondary.opacity(0.28), lineWidth: 1)
                 )
 
             HStack {
@@ -107,45 +115,81 @@ struct PopoverContentView: View {
                 }
                 .disabled(state.isLoading)
 
+                if !state.inputText.isEmpty {
+                    Button("Clear") {
+                        state.inputText = ""
+                        state.lastResult = nil
+                        state.errorMessage = nil
+                    }
+                    .buttonStyle(.borderless)
+                    .foregroundColor(.secondary)
+                }
+
                 Spacer()
 
                 if state.isLoading {
                     ProgressView()
-                        .scaleEffect(0.7)
+                        .scaleEffect(0.75)
                 }
 
                 Button("Rewrite") {
                     Task { await state.runRewrite() }
                 }
                 .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.return, modifiers: .command)
                 .disabled(state.isLoading || state.inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
     }
 
     private func diffResultSection(_ result: RewriteResponsePayload) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             Divider()
             HStack {
                 Text(result.changed ? "Suggested Changes" : "Looks great — no changes needed")
-                    .font(.subheadline.bold())
+                    .font(.headline)
+
                 Spacer()
+
+                Picker("View", selection: $state.showCleanResult) {
+                    Text("Diff").tag(false)
+                    Text("Clean").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 120)
+
                 Text("\(result.provider) • \(result.latencyMs) ms")
-                    .font(.caption2)
+                    .font(.caption)
                     .foregroundColor(.secondary)
             }
 
-            ScrollView {
-                buildDiffText(result.diffs)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .textSelection(.enabled)
-                    .padding(8)
+            ScrollView(.vertical, showsIndicators: true) {
+                Group {
+                    if state.showCleanResult {
+                        Text(result.rewrittenText)
+                            .font(.system(size: 14))
+                            .lineSpacing(5)
+                    } else {
+                        buildDiffText(result.diffs)
+                            .font(.system(size: 14))
+                            .lineSpacing(5)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+                .padding(12)
             }
-            .frame(maxHeight: 130)
-            .background(Color.secondary.opacity(0.08))
-            .cornerRadius(6)
+            .frame(minHeight: 130, maxHeight: 260)
+            .background(Color(nsColor: .textBackgroundColor).opacity(0.6))
+            .cornerRadius(8)
+            .overlay(
+                RoundedRectangle(cornerRadius: 8)
+                    .stroke(Color.secondary.opacity(0.25), lineWidth: 1)
+            )
 
-            HStack {
+            HStack(spacing: 10) {
                 Button(state.copiedFeedback ? "Copied!" : "Copy Result") {
                     state.copyRewrittenToClipboard()
                     state.copiedFeedback = true
@@ -159,26 +203,35 @@ struct PopoverContentView: View {
                     state.inputText = result.rewrittenText
                 }
                 Spacer()
+                Text("⌘↩ to rewrite")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
             }
         }
     }
 
     private func buildDiffText(_ diffs: [DiffOp]) -> Text {
-        diffs.reduce(Text("")) { partial, op in
+        var result = Text("")
+        for (index, op) in diffs.enumerated() {
             switch op.op {
             case "delete":
-                return partial + Text(op.text).strikethrough().foregroundColor(.red)
+                result = result + Text(op.text).strikethrough().foregroundColor(.red.opacity(0.9))
+                // Add a subtle visual space if an insertion immediately follows a deletion.
+                if index + 1 < diffs.count && diffs[index + 1].op == "insert" {
+                    result = result + Text(" ")
+                }
             case "insert":
-                return partial + Text(op.text).bold().foregroundColor(.green)
+                result = result + Text(op.text).bold().foregroundColor(.green)
             default:
-                return partial + Text(op.text)
+                result = result + Text(op.text)
             }
         }
+        return result
     }
 
     private var settingsSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Gateway Connection").font(.subheadline.bold())
+            Text("Gateway Connection").font(.headline)
             TextField("Gateway URL (e.g. http://127.0.0.1:8090 or WireGuard IP)", text: $state.gatewayURL)
                 .textFieldStyle(.roundedBorder)
             SecureField("Bearer API Key (LEKTOR_API_KEY)", text: $state.apiKey)
