@@ -122,16 +122,16 @@ struct PopoverContentView: View {
 
     private var editorSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            TextEditor(text: $state.inputText)
-                .font(.system(size: 14))
-                .frame(minHeight: 96, maxHeight: 140)
-                .padding(4)
-                .background(Color(nsColor: .textBackgroundColor).opacity(0.45))
-                .cornerRadius(8)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8)
-                        .stroke(Color.secondary.opacity(0.28), lineWidth: 1)
-                )
+            LektorTextView(text: $state.inputText) {
+                Task { await state.runRewrite() }
+            }
+            .frame(minHeight: 100, maxHeight: 150)
+            .background(Color(nsColor: .textBackgroundColor).opacity(0.45))
+            .cornerRadius(8)
+            .overlay(
+                RoundedRectangle(cornerRadius: 8)
+                    .stroke(Color.secondary.opacity(0.28), lineWidth: 1)
+            )
 
             HStack {
                 Button("Rewrite Clipboard") {

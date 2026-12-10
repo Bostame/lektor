@@ -83,10 +83,10 @@ final class AppState: ObservableObject {
             return
         }
 
-        // Speed 2: 900ms pause debounce before calling Gateway AI
+        // Speed 2: Fast 450ms pause debounce before calling Gateway AI
         debounceTask = Task { [weak self] in
             do {
-                try await Task.sleep(nanoseconds: 900_000_000)
+                try await Task.sleep(nanoseconds: 450_000_000)
             } catch {
                 return // Cancelled because user kept typing
             }
