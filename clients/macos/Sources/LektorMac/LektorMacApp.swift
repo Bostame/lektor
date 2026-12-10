@@ -3,15 +3,18 @@ import SwiftUI
 
 @main
 struct LektorMacApp: App {
-    @StateObject private var state = AppState()
+    @StateObject private var state: AppState
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+
+    init() {
+        let appState = AppState()
+        _state = StateObject(wrappedValue: appState)
+        AppDelegate.sharedState = appState
+    }
 
     var body: some Scene {
         MenuBarExtra {
             PopoverContentView(state: state)
-                .onAppear {
-                    delegate.bind(state: state)
-                }
         } label: {
             if let img = Self.loadMenuBarIcon() {
                 Image(nsImage: img)
@@ -35,13 +38,11 @@ struct LektorMacApp: App {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    static var sharedState: AppState?
     private var hotkeyManager: GlobalHotkeyManager?
     private var floatingWindow: NSPanel?
-    private weak var state: AppState?
 
-    func bind(state: AppState) {
-        guard self.state == nil else { return }
-        self.state = state
+    func applicationDidFinishLaunching(_ notification: Notification) {
         let manager = GlobalHotkeyManager { [weak self] in
             Task { @MainActor in
                 await self?.handleGlobalHotkey()
@@ -52,7 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func handleGlobalHotkey() async {
-        guard let state else { return }
+        guard let state = AppDelegate.sharedState else { return }
         let (captured, sourceApp) = await GlobalHotkeyManager.captureSelectionFromFrontmostApp()
         state.sourceApp = sourceApp
         if let captured, !captured.isEmpty,
