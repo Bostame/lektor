@@ -13,11 +13,15 @@
   let activeTarget = null;
   let focusedEditable = null;
 
-  function removePopover() {
+  function clearPopoverDOM() {
     if (popoverHost) {
       popoverHost.remove();
       popoverHost = null;
     }
+  }
+
+  function removePopover() {
+    clearPopoverDOM();
     activeTarget = null;
   }
 
@@ -204,7 +208,7 @@
   }
 
   function renderPopover(rect, state) {
-    removePopover();
+    clearPopoverDOM();
     popoverHost = document.createElement("div");
     popoverHost.id = "lektor-popover-host";
     const shadow = popoverHost.attachShadow({ mode: "open" });

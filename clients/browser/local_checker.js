@@ -46,8 +46,8 @@
       });
     }
 
-    // 2. Multiple inline spaces
-    const multiSpaceRe = /(?<=\S)[ ]{2,}(?=\S)/g;
+    // 2. Multiple inline spaces (includes HTML contenteditable non-breaking spaces \u00A0)
+    const multiSpaceRe = /(?<=\S)[ \u00A0]{2,}(?=[^\s,.;:!?])/g;
     while ((m = multiSpaceRe.exec(text)) !== null) {
       hints.push({
         start: m.index,
@@ -59,8 +59,8 @@
       });
     }
 
-    // 3. Space before punctuation
-    const spaceBeforePunctRe = /[ ]+(?=[,.;:!?])/g;
+    // 3. Space before punctuation (ASCII or non-breaking space)
+    const spaceBeforePunctRe = /[ \u00A0]+(?=[,.;:!?])/g;
     while ((m = spaceBeforePunctRe.exec(text)) !== null) {
       hints.push({
         start: m.index,
