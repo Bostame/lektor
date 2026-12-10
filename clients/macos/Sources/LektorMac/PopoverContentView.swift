@@ -134,8 +134,8 @@ struct PopoverContentView: View {
                 onApplyToSource: {
                     guard state.sourceApp != nil else { return }
                     let targetText = state.lastResult?.rewrittenText ?? state.inputText
-                    state.applyToSourceApp(text: targetText)
                     onDismissPanel?()
+                    _ = state.applyToSourceApp(text: targetText)
                 },
                 onSubmit: { Task { await state.runRewrite() } }
             )
@@ -150,8 +150,8 @@ struct PopoverContentView: View {
             HStack {
                 if let app = state.sourceApp, let name = app.localizedName {
                     Button("Apply to \(name)") {
-                        state.applyToSourceApp(text: state.inputText)
                         onDismissPanel?()
+                        _ = state.applyToSourceApp(text: state.inputText)
                     }
                     .buttonStyle(.borderedProminent)
                     .disabled(state.inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -354,8 +354,8 @@ struct PopoverContentView: View {
             HStack(spacing: 10) {
                 if let app = state.sourceApp, let name = app.localizedName {
                     Button("Apply to \(name)") {
-                        state.applyToSourceApp(text: result.rewrittenText)
                         onDismissPanel?()
+                        _ = state.applyToSourceApp(text: result.rewrittenText)
                     }
                     .buttonStyle(.borderedProminent)
                 }

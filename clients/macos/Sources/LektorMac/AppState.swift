@@ -175,7 +175,11 @@ final class AppState: ObservableObject {
         NSPasteboard.general.setString(text, forType: .string)
     }
 
-    func applyToSourceApp(text: String) {
-        GlobalHotkeyManager.pasteInto(app: sourceApp, text: text)
+    func applyToSourceApp(text: String) -> Bool {
+        let ok = GlobalHotkeyManager.pasteInto(app: sourceApp, text: text)
+        if !ok {
+            errorMessage = "Copied to clipboard! To auto-paste, allow Lektor in System Settings → Privacy & Security → Accessibility."
+        }
+        return ok
     }
 }

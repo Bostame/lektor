@@ -92,24 +92,31 @@ final class GlobalHotkeyManager {
     }
 
     /// Pastes text directly back into the calling app and restores the original clipboard.
-    static func pasteInto(app: NSRunningApplication?, text: String) {
+    /// Returns true if Accessibility auto-paste was dispatched, false if only copied to clipboard.
+    @discardableResult
+    static func pasteInto(app: NSRunningApplication?, text: String) -> Bool {
         let pb = NSPasteboard.general
         let savedString = pb.string(forType: .string)
 
         pb.clearContents()
         pb.setString(text, forType: .string)
 
+        guard hasAccessibilityPermission(prompt: true) else {
+            // Keep rewritten text on clipboard so user can immediately ⌘V
+            app?.activate(options: [.activateIgnoringOtherApps])
+            return false
+        }
+
         app?.activate(options: [.activateIgnoringOtherApps])
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) {
-            if hasAccessibilityPermission(prompt: false) {
-                sendKeyCombo(keyCode: 9, flags: .maskCommand) // ⌘V
-                if let savedString {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                        pb.clearContents()
-                        pb.setString(savedString, forType: .string)
-                    }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
+            sendKeyCombo(keyCode: 9, flags: .maskCommand) // ⌘V
+            if let savedString {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.30) {
+                    pb.clearContents()
+                    pb.setString(savedString, forType: .string)
                 }
             }
         }
+        return true
     }
 }
