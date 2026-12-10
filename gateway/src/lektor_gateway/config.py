@@ -60,6 +60,10 @@ class Settings(BaseSettings):
     # Guardrails
     max_input_chars: int = Field(default=8000, ge=100, le=50000)
     rate_limit_rpm: int = Field(default=60, ge=1, le=10000)
+    cors_allow_origins: list[str] = Field(
+        default_factory=lambda: ["http://127.0.0.1", "http://localhost"],
+        description="Allowed CORS origins for browser clients (extensions use host_permissions).",
+    )
 
 
 @lru_cache(maxsize=1)

@@ -84,7 +84,8 @@ Follow the 3-action Apple Shortcut guide in [`clients/ios-shortcuts/README.md`](
 | `docs/adr/` | Architecture Decision Records (`ADR-001` .. `ADR-005`) |
 | `docs/architecture.md` | Full system architecture, API contract, and roadmap |
 | `gateway/` | FastAPI AI Gateway + decoupled MCP server + isolated `.venv` + Docker |
-| `clients/macos/` | Native SwiftUI macOS Menu Bar App (`LektorMac`) |
+| `clients/macos/` | Native SwiftUI macOS Menu Bar App (`LektorMac` / `dist/Lektor.app`) |
+| `clients/browser/` | Cross-platform Manifest V3 Browser Extension (Chrome, Edge, Brave, Arc, Firefox — works on macOS, Windows & Linux) |
 | `clients/ios-shortcuts/` | Hassle-free iOS / iPadOS Apple Shortcuts guide & connectivity test script |
 
 ---

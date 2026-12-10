@@ -3,6 +3,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from lektor_gateway import __version__
 from lektor_gateway.api.routes_health import router as health_router
@@ -48,6 +49,13 @@ def create_app(
         lifespan=lifespan,
     )
 
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=cfg.cors_allow_origins,
+        allow_origin_regex=r"^(chrome-extension|moz-extension)://.*$",
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+    )
     app.add_middleware(RequestContextMiddleware, rate_limit_rpm=cfg.rate_limit_rpm)
     app.add_exception_handler(LektorError, lektor_error_handler)  # type: ignore[arg-type]
 

@@ -1,0 +1,42 @@
+{
+  "manifest_version": 3,
+  "name": "Lektor — Private AI Writing Assistant",
+  "version": "0.1.0",
+  "description": "Minimalistic, self-hosted Grammarly alternative for English & German powered by your Lektor Gateway.",
+  "permissions": [
+    "storage",
+    "contextMenus",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "http://localhost/*",
+    "http://10.*/*",
+    "http://192.168.*/*",
+    "https://*/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Lektor Settings",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "commands": {
+    "lektor-rewrite": {
+      "suggested_key": {
+        "default": "Alt+Shift+L",
+        "mac": "Alt+Shift+L"
+      },
+      "description": "Rewrite selected text with Lektor"
+    }
+  }
+}
