@@ -1,20 +1,17 @@
 import AppKit
 import Foundation
-
-struct LocalHint: Identifiable, Equatable {
-    let id: String
-    let range: NSRange
-    let original: String
-    let suggestion: String
-    let kind: String // "spelling" or "grammar"
-}
+import LektorCore
 
 enum LocalChecker {
-    /// Runs macOS's native NSSpellChecker (<5ms, 100% offline, zero API calls).
+    /// Combines macOS native NSSpellChecker (spelling + basic grammar) with
+    /// LektorCore's deterministic StyleAndFormatChecker (indentation, spacing,
+    /// punctuation, capitalization, repeated words, and English articles) in <5ms.
     @MainActor
     static func check(text: String, language: LanguageCode) -> [LocalHint] {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.count >= 2 else { return [] }
+
+        var combined = StyleAndFormatChecker.check(text: text, languageCode: language.rawValue)
 
         let checker = NSSpellChecker.shared
         let nsText = text as NSString
@@ -44,11 +41,7 @@ enum LocalChecker {
             wordCount: nil
         )
 
-        var hints: [LocalHint] = []
-        var seen = Set<String>()
-
         for match in results {
-            guard hints.count < 6 else { break }
             guard match.range.location != NSNotFound,
                   match.range.location + match.range.length <= nsText.length else {
                 continue
@@ -67,67 +60,45 @@ enum LocalChecker {
                     inSpellDocumentWithTag: 0
                 )
                 if let top = guesses?.first, top != original {
-                    let key = "\(match.range.location):\(original):\(top)"
-                    if seen.insert(key).inserted {
-                        hints.append(
-                            LocalHint(
-                                id: key,
-                                range: match.range,
-                                original: original,
-                                suggestion: top,
-                                kind: "spelling"
-                            )
+                    combined.append(
+                        LocalHint(
+                            id: "spell:\(match.range.location):\(original):\(top)",
+                            range: match.range,
+                            original: original,
+                            suggestion: top,
+                            kind: .spelling,
+                            reason: "Spelling"
                         )
-                    }
+                    )
                 }
             } else if match.resultType == NSTextCheckingResult.CheckingType.grammar,
                       let details = match.grammarDetails {
                 for detail in details {
                     if let desc = detail[NSGrammarUserDescription] as? String, !desc.isEmpty {
-                        let key = "\(match.range.location):grammar:\(desc)"
-                        if seen.insert(key).inserted {
-                            hints.append(
-                                LocalHint(
-                                    id: key,
-                                    range: match.range,
-                                    original: original,
-                                    suggestion: desc,
-                                    kind: "grammar"
-                                )
+                        combined.append(
+                            LocalHint(
+                                id: "macgrammar:\(match.range.location):\(desc)",
+                                range: match.range,
+                                original: original,
+                                suggestion: desc,
+                                kind: .grammar,
+                                reason: desc,
+                                isAutoFixable: false
                             )
-                        }
+                        )
                     }
                 }
             }
         }
 
-        return hints
+        return Array(StyleAndFormatChecker.deduplicateNonOverlapping(combined).prefix(8))
     }
 
-    /// Safely replaces the hint's NSRange in the given string (for spelling quick-fixes).
     static func apply(hint: LocalHint, to text: String) -> String {
-        guard hint.kind == "spelling" else { return text }
-        let nsText = text as NSString
-        guard hint.range.location != NSNotFound,
-              hint.range.location + hint.range.length <= nsText.length else {
-            return text
-        }
-        return nsText.replacingCharacters(in: hint.range, with: hint.suggestion)
+        StyleAndFormatChecker.apply(hint: hint, to: text)
     }
 
-    /// Applies all spelling fixes from right-to-left so earlier edits never shift later ranges.
-    static func applyAllSpellingFixes(to text: String, hints: [LocalHint]) -> String {
-        let spellingHints = hints
-            .filter { $0.kind == "spelling" }
-            .sorted { $0.range.location > $1.range.location }
-
-        var mutable = text as NSString
-        for hint in spellingHints {
-            if hint.range.location != NSNotFound,
-               hint.range.location + hint.range.length <= mutable.length {
-                mutable = mutable.replacingCharacters(in: hint.range, with: hint.suggestion) as NSString
-            }
-        }
-        return mutable as String
+    static func applyAllAutoFixes(to text: String, hints: [LocalHint]) -> String {
+        StyleAndFormatChecker.applyAllAutoFixes(to: text, hints: hints)
     }
 }

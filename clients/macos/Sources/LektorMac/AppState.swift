@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import LektorCore
 
 @MainActor
 final class AppState: ObservableObject {
@@ -96,13 +97,13 @@ final class AppState: ObservableObject {
     }
 
     func applyLocalHint(_ hint: LocalHint) {
-        guard hint.kind == "spelling" else { return }
+        guard hint.isAutoFixable else { return }
         inputText = LocalChecker.apply(hint: hint, to: inputText)
         handleInputChanged()
     }
 
     func fixAllLocal() {
-        inputText = LocalChecker.applyAllSpellingFixes(to: inputText, hints: localHints)
+        inputText = LocalChecker.applyAllAutoFixes(to: inputText, hints: localHints)
         handleInputChanged()
     }
 

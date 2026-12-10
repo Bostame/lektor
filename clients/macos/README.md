@@ -1,20 +1,22 @@
 # Lektor macOS Menu Bar App (`LektorMac`)
 
-A lightweight, native SwiftUI macOS menu-bar client for **Lektor** (zero external Swift dependencies, compiles in seconds).
+A lightweight, native SwiftUI + AppKit macOS menu-bar client for **Lektor** (zero external Swift dependencies).
 
 ## Features
-- Lives quietly in your macOS menu bar (`pencil.and.outline` icon).
-- **Mode picker:** Fix Grammar, Improve Clarity, Make Concise, Professional, Casual.
-- **Language & Formality:** Auto / English / Deutsch + Auto / Formal (`Sie`) / Informal (`du`).
-- **Live Provider Switcher:** Choose between `homelab`, `gemini`, `openai`, `claude`, or `mistral` directly from the gateway's `/v1/providers` list.
-- **Inline Word-Level Diff:** Deletions shown in red strikethrough, insertions in green bold, with one-click **Copy Result** or **Rewrite Clipboard**.
+- **Local-First Instant Checking (`0 ms`, zero API calls):**
+  - Native `NSTextView` red spelling underlines, green grammar underlines, and right-click suggestions.
+  - Pure Swift `LektorCore` rule engine (`StyleAndFormatChecker`) catching stray indentation, trailing whitespace, double spaces, punctuation spacing, repeated words, sentence capitalization, and English `a`/`an` agreement.
+  - Color-coded clickable **Instant Hints** pills (spelling / grammar / format) + one-click **`Fix All (N)`**.
+- **On-Demand AI Rephrasing (`✨ AI Rewrite` / `⌘↩`):**
+  - Modes: Fix Grammar, Improve Clarity, Make Concise, Professional, Casual.
+  - Bilingual: Auto / English / Deutsch + German Formal (`Sie`) / Informal (`du`).
+  - Live Provider Switcher (`homelab`, `gemini`, `openai`, `claude`, `mistral`).
+  - Optional **Live AI** toggle (`450 ms` pause debounce) + Diff / Clean view toggle.
 
-## Build & Run
+## Test, Build & Run
 ```bash
 # From repo root:
+make macos-test
 make macos-build
 make macos-run
 ```
-
-## Pairing with Local Inline Hints
-For instant (<10ms) red-underline hints as you type in Mail, Slack, Notes, and browsers on macOS, install [Harper](https://writewithharper.com/) alongside `LektorMac`.

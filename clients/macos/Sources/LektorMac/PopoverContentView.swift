@@ -1,3 +1,4 @@
+import LektorCore
 import SwiftUI
 
 struct PopoverContentView: View {
@@ -170,7 +171,7 @@ struct PopoverContentView: View {
     }
 
     private var localHintsBar: some View {
-        let spellingCount = state.localHints.filter { $0.kind == "spelling" }.count
+        let fixableCount = state.localHints.filter { $0.isAutoFixable }.count
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Image(systemName: "bolt.fill")
@@ -180,8 +181,8 @@ struct PopoverContentView: View {
                     .font(.caption.bold())
                     .foregroundColor(.secondary)
                 Spacer()
-                if spellingCount > 0 {
-                    Button("Fix All (\(spellingCount))") {
+                if fixableCount > 0 {
+                    Button("Fix All (\(fixableCount))") {
                         state.fixAllLocal()
                     }
                     .font(.caption.bold())
@@ -192,28 +193,34 @@ struct PopoverContentView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     ForEach(state.localHints) { hint in
-                        if hint.kind == "spelling" {
+                        if hint.isAutoFixable {
                             Button {
                                 state.applyLocalHint(hint)
                             } label: {
                                 HStack(spacing: 4) {
                                     Text(hint.original)
                                         .strikethrough()
-                                        .foregroundColor(.red.opacity(0.9))
-                                    Text("→")
-                                        .foregroundColor(.secondary)
-                                    Text(hint.suggestion)
-                                        .bold()
-                                        .foregroundColor(.green)
+                                        .foregroundColor(hintColor(hint.kind))
+                                    if !hint.suggestion.isEmpty {
+                                        Text("→")
+                                            .foregroundColor(.secondary)
+                                        Text(hint.suggestion)
+                                            .bold()
+                                            .foregroundColor(.green)
+                                    } else {
+                                        Text("✕")
+                                            .font(.caption2)
+                                            .foregroundColor(.secondary)
+                                    }
                                 }
                                 .font(.caption)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 4)
-                                .background(Color.secondary.opacity(0.14))
+                                .background(hintColor(hint.kind).opacity(0.12))
                                 .cornerRadius(6)
                             }
                             .buttonStyle(.plain)
-                            .help("Click to replace '\(hint.original)' with '\(hint.suggestion)'")
+                            .help(hint.reason)
                         } else {
                             HStack(spacing: 4) {
                                 Text(hint.original)
@@ -231,6 +238,14 @@ struct PopoverContentView: View {
                     }
                 }
             }
+        }
+    }
+
+    private func hintColor(_ kind: LocalHintKind) -> Color {
+        switch kind {
+        case .spelling: return .red.opacity(0.9)
+        case .grammar: return .orange
+        case .format: return .blue
         }
     }
 
