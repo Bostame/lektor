@@ -12,6 +12,9 @@ struct PopoverContentView: View {
             } else {
                 controlsSection
                 editorSection
+                if !state.localHints.isEmpty {
+                    localHintsBar
+                }
                 if let error = state.errorMessage {
                     Text(error)
                         .font(.callout)
@@ -30,13 +33,34 @@ struct PopoverContentView: View {
         .task {
             await state.refreshProviders()
         }
+        .onChange(of: state.inputText) { _ in
+            state.handleInputChanged()
+        }
+        .onChange(of: state.selectedMode) { _ in
+            state.handleInputChanged(forceAI: true)
+        }
+        .onChange(of: state.selectedLanguage) { _ in
+            state.handleInputChanged(forceAI: true)
+        }
+        .onChange(of: state.selectedFormality) { _ in
+            state.handleInputChanged(forceAI: true)
+        }
     }
 
     private var headerBar: some View {
-        HStack {
+        HStack(spacing: 10) {
             Label("Lektor", systemImage: "pencil.and.outline")
                 .font(.title3.bold())
             Spacer()
+
+            Toggle(isOn: $state.liveAIEnabled) {
+                Text("Live AI")
+                    .font(.caption.bold())
+            }
+            .toggleStyle(.switch)
+            .controlSize(.mini)
+            .help("Automatically fetch AI suggestions ~0.9s after you pause typing")
+
             Button {
                 state.showSettings.toggle()
             } label: {
@@ -118,6 +142,7 @@ struct PopoverContentView: View {
                 if !state.inputText.isEmpty {
                     Button("Clear") {
                         state.inputText = ""
+                        state.localHints = []
                         state.lastResult = nil
                         state.errorMessage = nil
                     }
@@ -138,6 +163,62 @@ struct PopoverContentView: View {
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(state.isLoading || state.inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+    }
+
+    private var localHintsBar: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Image(systemName: "bolt.fill")
+                    .font(.caption2)
+                    .foregroundColor(.orange)
+                Text("Instant Hints (Local)")
+                    .font(.caption.bold())
+                    .foregroundColor(.secondary)
+            }
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(state.localHints) { hint in
+                        if hint.kind == "spelling" {
+                            Button {
+                                state.applyLocalHint(hint)
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Text(hint.original)
+                                        .strikethrough()
+                                        .foregroundColor(.red.opacity(0.9))
+                                    Text("→")
+                                        .foregroundColor(.secondary)
+                                    Text(hint.suggestion)
+                                        .bold()
+                                        .foregroundColor(.green)
+                                }
+                                .font(.caption)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(Color.secondary.opacity(0.14))
+                                .cornerRadius(6)
+                            }
+                            .buttonStyle(.plain)
+                            .help("Click to replace '\(hint.original)' with '\(hint.suggestion)'")
+                        } else {
+                            HStack(spacing: 4) {
+                                Text(hint.original)
+                                    .bold()
+                                    .foregroundColor(.orange)
+                                Text("· \(hint.suggestion)")
+                                    .foregroundColor(.secondary)
+                            }
+                            .font(.caption)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Color.orange.opacity(0.12))
+                            .cornerRadius(6)
+                        }
+                    }
+                }
             }
         }
     }
@@ -216,7 +297,6 @@ struct PopoverContentView: View {
             switch op.op {
             case "delete":
                 result = result + Text(op.text).strikethrough().foregroundColor(.red.opacity(0.9))
-                // Add a subtle visual space if an insertion immediately follows a deletion.
                 if index + 1 < diffs.count && diffs[index + 1].op == "insert" {
                     result = result + Text(" ")
                 }

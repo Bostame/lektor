@@ -9,6 +9,10 @@ final class AppState: ObservableObject {
     @Published var apiKey: String {
         didSet { UserDefaults.standard.set(apiKey, forKey: "lektor.apiKey") }
     }
+    @Published var liveAIEnabled: Bool {
+        didSet { UserDefaults.standard.set(liveAIEnabled, forKey: "lektor.liveAIEnabled") }
+    }
+
     @Published var selectedMode: RewriteMode = .fixGrammar
     @Published var selectedLanguage: LanguageCode = .auto
     @Published var selectedFormality: FormalityLevel = .auto
@@ -16,6 +20,7 @@ final class AppState: ObservableObject {
 
     @Published var providers: [ProviderInfo] = []
     @Published var inputText: String = ""
+    @Published var localHints: [LocalHint] = []
     @Published var lastResult: RewriteResponsePayload?
     @Published var isLoading: Bool = false
     @Published var errorMessage: String?
@@ -24,10 +29,17 @@ final class AppState: ObservableObject {
     @Published var showCleanResult: Bool = false
 
     private let client = GatewayClient()
+    private var debounceTask: Task<Void, Never>?
+    private var lastRewrittenInput: String = ""
 
     init() {
         self.gatewayURL = UserDefaults.standard.string(forKey: "lektor.gatewayURL") ?? "http://127.0.0.1:8090"
         self.apiKey = UserDefaults.standard.string(forKey: "lektor.apiKey") ?? ""
+        if UserDefaults.standard.object(forKey: "lektor.liveAIEnabled") == nil {
+            self.liveAIEnabled = true
+        } else {
+            self.liveAIEnabled = UserDefaults.standard.bool(forKey: "lektor.liveAIEnabled")
+        }
     }
 
     func refreshProviders() async {
@@ -43,6 +55,52 @@ final class AppState: ObservableObject {
         }
     }
 
+    /// Two-speed live pipeline:
+    /// 1) Instant (<5ms) offline NSSpellChecker hints
+    /// 2) Optional 900ms debounced AI rewrite with automatic cancellation of stale requests
+    func handleInputChanged(forceAI: Bool = false) {
+        // Speed 1: Instant local spelling/grammar hints (<5ms, zero API calls)
+        localHints = LocalChecker.check(text: inputText, language: selectedLanguage)
+
+        // Cancel any previous pending AI debounce task
+        debounceTask?.cancel()
+
+        let trimmed = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            lastResult = nil
+            errorMessage = nil
+            lastRewrittenInput = ""
+            return
+        }
+
+        guard liveAIEnabled else { return }
+
+        // Avoid firing AI on a single partial word
+        let wordCount = trimmed.split(whereSeparator: { $0.isWhitespace }).count
+        guard wordCount >= 3 || trimmed.count >= 15 else { return }
+
+        if !forceAI && trimmed == lastRewrittenInput {
+            return
+        }
+
+        // Speed 2: 900ms pause debounce before calling Gateway AI
+        debounceTask = Task { [weak self] in
+            do {
+                try await Task.sleep(nanoseconds: 900_000_000)
+            } catch {
+                return // Cancelled because user kept typing
+            }
+            guard !Task.isCancelled, let self else { return }
+            await self.runRewrite()
+        }
+    }
+
+    func applyLocalHint(_ hint: LocalHint) {
+        guard hint.kind == "spelling" else { return }
+        inputText = LocalChecker.apply(hint: hint, to: inputText)
+        handleInputChanged()
+    }
+
     func loadFromClipboardAndRewrite() async {
         guard let clip = NSPasteboard.general.string(forType: .string), !clip.isEmpty else {
             errorMessage = "Clipboard is empty. Copy text first (⌘C) and try again."
@@ -52,11 +110,17 @@ final class AppState: ObservableObject {
             errorMessage = "Your clipboard still holds your Lektor API key. Copy some text you want to rewrite first (⌘C)!"
             return
         }
+        debounceTask?.cancel()
         inputText = clip
+        localHints = LocalChecker.check(text: inputText, language: selectedLanguage)
         await runRewrite()
     }
 
     func runRewrite() async {
+        let snapshot = inputText
+        let trimmed = snapshot.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+
         isLoading = true
         errorMessage = nil
         defer { isLoading = false }
@@ -65,14 +129,23 @@ final class AppState: ObservableObject {
             let res = try await client.rewrite(
                 baseURL: gatewayURL,
                 apiKey: apiKey,
-                text: inputText,
+                text: snapshot,
                 mode: selectedMode,
                 language: selectedLanguage,
                 formality: selectedFormality,
                 provider: selectedProvider.isEmpty ? nil : selectedProvider
             )
-            lastResult = res
+            // Only apply if user hasn't already changed the text significantly
+            if inputText == snapshot {
+                lastResult = res
+                lastRewrittenInput = trimmed
+            }
+        } catch is CancellationError {
+            return
         } catch {
+            if (error as NSError).code == NSURLErrorCancelled {
+                return
+            }
             errorMessage = error.localizedDescription
         }
     }
