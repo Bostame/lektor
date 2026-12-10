@@ -29,6 +29,7 @@ final class AppState: ObservableObject {
     @Published var showSettings: Bool = false
     @Published var copiedFeedback: Bool = false
     @Published var showCleanResult: Bool = false
+    @Published var sourceApp: NSRunningApplication?
 
     private let client = GatewayClient()
     private var debounceTask: Task<Void, Never>?
@@ -172,5 +173,9 @@ final class AppState: ObservableObject {
         guard let text = lastResult?.rewrittenText else { return }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
+    }
+
+    func applyToSourceApp(text: String) {
+        GlobalHotkeyManager.pasteInto(app: sourceApp, text: text)
     }
 }

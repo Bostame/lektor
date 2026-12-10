@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Lektor — Private, Self-Hosted AI Writing Assistant</title>
+  <meta name="description" content="A minimalistic, open-source Grammarly alternative with 0 ms local checking and multi-provider AI rewriting for macOS, browsers, iOS, and MCP." />
+  <link rel="icon" type="image/svg+xml" href="../assets/lektor-icon.svg" />
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #34d399;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at 20% 0%, #172554 0%, var(--bg) 52%);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    .wrap { max-width: 960px; margin: 0 auto; padding: 32px 20px 80px; }
+    nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 64px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 20px; text-decoration: none; color: var(--text); }
+    .brand img { width: 34px; height: 34px; border-radius: 8px; }
+    .nav-links { display: flex; gap: 20px; }
+    .nav-links a { color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 500; }
+    .nav-links a:hover { color: var(--text); }
+    .hero { text-align: center; max-width: 720px; margin: 0 auto 64px; }
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(56, 189, 248, 0.1);
+      color: var(--accent);
+      font-size: 12.5px;
+      font-weight: 600;
+      margin-bottom: 18px;
+    }
+    h1 { font-size: clamp(36px, 6vw, 54px); line-height: 1.1; margin: 0 0 18px; letter-spacing: -0.02em; }
+    .hero p { font-size: 18px; color: var(--muted); margin: 0 0 28px; }
+    .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+    .btn {
+      padding: 12px 22px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 14.5px;
+      text-decoration: none;
+      transition: transform 0.12s ease;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-primary { background: linear-gradient(135deg, var(--accent), var(--green)); color: #0b1120; }
+    .btn-secondary { background: rgba(255,255,255,0.08); color: var(--text); border: 1px solid var(--border); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 18px;
+      margin-bottom: 56px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px;
+    }
+    .card h3 { margin: 0 0 8px; font-size: 16px; }
+    .card p { margin: 0; color: var(--muted); font-size: 14px; }
+    pre {
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      overflow-x: auto;
+      font-size: 13.5px;
+      color: #e2e8f0;
+    }
+    footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 64px; }
+    footer a { color: var(--accent); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="#">
+        <img src="../assets/lektor-icon.svg" alt="Lektor Logo" />
+        <span>Lektor</span>
+      </a>
+      <div class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#quickstart">Quick Start</a>
+        <a href="https://github.com/Bostame/lektor">GitHub</a>
+      </div>
+    </nav>
+
+    <section class="hero">
+      <span class="badge">MIT Open Source · Local-First · English &amp; Deutsch</span>
+      <h1>Private writing polish, without the bloat.</h1>
+      <p>
+        Instant <strong>0 ms</strong> local grammar &amp; formatting checks paired with on-demand
+        AI rewriting — powered by your Homelab AI, Gemini, OpenAI, Claude, or Mistral.
+      </p>
+      <div class="cta">
+        <a class="btn btn-primary" href="https://github.com/Bostame/lektor">View on GitHub</a>
+        <a class="btn btn-secondary" href="#quickstart">Get Started in 60s</a>
+      </div>
+    </section>
+
+    <section id="features" class="grid">
+      <div class="card">
+        <h3>⚡ 0 ms Local-First Engine</h3>
+        <p>Spelling, indentation, punctuation spacing, repeated words, and English articles fixed offline with zero API calls.</p>
+      </div>
+      <div class="card">
+        <h3>✨ Streaming Multi-Provider AI</h3>
+        <p>Switch live between Homelab (Ollama/vLLM), Gemini, OpenAI, Claude, and Mistral with SSE streaming &amp; word-level diffs.</p>
+      </div>
+      <div class="card">
+        <h3>🇩🇪🇬🇧 Native English &amp; German</h3>
+        <p>Same-language lock (never translates), Neue deutsche Rechtschreibung, and explicit German <code>Sie</code> vs. <code>du</code> formality.</p>
+      </div>
+      <div class="card">
+        <h3>🖥️ macOS, Browser, iOS &amp; MCP</h3>
+        <p>Native 887 KB <code>Lektor.app</code> (<code>⌥⌘L</code> global hotkey), Manifest V3 browser extension, iOS Shortcuts, and MCP server.</p>
+      </div>
+      <div class="card">
+        <h3>🔒 Privacy by Design</h3>
+        <p>Zero PII in structured logs, constant-time Bearer auth, hardened non-root Docker container, and WireGuard-first networking.</p>
+      </div>
+      <div class="card">
+        <h3>🧩 Open-Source &amp; Extensible</h3>
+        <p>Clean ADRs, Context Record (<code>AGENTS.md</code>), pure domain libraries, and automated Python + Swift + Docker CI.</p>
+      </div>
+    </section>
+
+    <section id="quickstart">
+      <h2>Quick Start</h2>
+      <pre><code>git clone https://github.com/Bostame/lektor.git
+cd lektor
+cp .env.example .env   # Add your Homelab URL or Gemini/OpenAI/Claude/Mistral key
+docker compose up -d --build</code></pre>
+    </section>
+
+    <footer>
+      MIT Licensed · Built with care · <a href="https://github.com/Bostame/lektor">github.com/Bostame/lektor</a>
+    </footer>
+  </div>
+</body>
+</html>

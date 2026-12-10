@@ -1,13 +1,77 @@
+import AppKit
 import SwiftUI
 
 @main
 struct LektorMacApp: App {
     @StateObject private var state = AppState()
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     var body: some Scene {
         MenuBarExtra("Lektor", systemImage: "pencil.and.outline") {
             PopoverContentView(state: state)
+                .onAppear {
+                    delegate.bind(state: state)
+                }
         }
         .menuBarExtraStyle(.window)
+    }
+}
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var hotkeyManager: GlobalHotkeyManager?
+    private var floatingWindow: NSPanel?
+    private weak var state: AppState?
+
+    func bind(state: AppState) {
+        guard self.state == nil else { return }
+        self.state = state
+        let manager = GlobalHotkeyManager { [weak self] in
+            Task { @MainActor in
+                await self?.handleGlobalHotkey()
+            }
+        }
+        manager.register()
+        self.hotkeyManager = manager
+    }
+
+    private func handleGlobalHotkey() async {
+        guard let state else { return }
+        let (captured, sourceApp) = await GlobalHotkeyManager.captureSelectionFromFrontmostApp()
+        state.sourceApp = sourceApp
+        if let captured, !captured.isEmpty,
+           captured.trimmingCharacters(in: .whitespacesAndNewlines) != state.apiKey {
+            state.inputText = captured
+            state.handleInputChanged()
+        }
+        showFloatingPanel(state: state)
+    }
+
+    private func showFloatingPanel(state: AppState) {
+        if let existing = floatingWindow {
+            existing.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+
+        let panel = NSPanel(
+            contentRect: NSRect(x: 0, y: 0, width: 540, height: 420),
+            styleMask: [.titled, .closable, .fullSizeContentView, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        panel.title = "Lektor (⌥⌘L)"
+        panel.titlebarAppearsTransparent = true
+        panel.isFloatingPanel = true
+        panel.level = .floating
+        panel.center()
+        panel.contentView = NSHostingView(
+            rootView: PopoverContentView(state: state, onDismissPanel: { [weak panel] in
+                panel?.close()
+            })
+        )
+        panel.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        self.floatingWindow = panel
     }
 }

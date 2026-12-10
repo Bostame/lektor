@@ -3,6 +3,7 @@ import SwiftUI
 
 struct PopoverContentView: View {
     @ObservedObject var state: AppState
+    var onDismissPanel: (() -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -335,6 +336,14 @@ struct PopoverContentView: View {
             )
 
             HStack(spacing: 10) {
+                if let app = state.sourceApp, let name = app.localizedName {
+                    Button("Apply to \(name)") {
+                        state.applyToSourceApp(text: result.rewrittenText)
+                        onDismissPanel?()
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+
                 Button(state.copiedFeedback ? "Copied!" : "Copy Result") {
                     state.copyRewrittenToClipboard()
                     state.copiedFeedback = true
@@ -342,13 +351,13 @@ struct PopoverContentView: View {
                         state.copiedFeedback = false
                     }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.bordered)
 
                 Button("Use as Input") {
                     state.inputText = result.rewrittenText
                 }
                 Spacer()
-                Text("⌘↩ to rewrite")
+                Text("⌥⌘L global · ⌘↩ AI")
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
