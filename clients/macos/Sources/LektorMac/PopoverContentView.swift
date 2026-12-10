@@ -23,7 +23,9 @@ struct PopoverContentView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
                 }
-                if let result = state.lastResult {
+                if state.isLoading && !state.streamingText.isEmpty {
+                    streamingPreviewSection(state.streamingText)
+                } else if let result = state.lastResult {
                     diffResultSection(result)
                 }
             }
@@ -246,6 +248,35 @@ struct PopoverContentView: View {
         case .spelling: return .red.opacity(0.9)
         case .grammar: return .orange
         case .format: return .blue
+        }
+    }
+
+    private func streamingPreviewSection(_ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Divider()
+            HStack {
+                Text("Streaming Suggestion…")
+                    .font(.headline)
+                Spacer()
+                ProgressView()
+                    .scaleEffect(0.65)
+            }
+
+            ScrollView(.vertical, showsIndicators: true) {
+                Text(text)
+                    .font(.system(size: 14))
+                    .lineSpacing(5)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(12)
+            }
+            .frame(minHeight: 130, maxHeight: 260)
+            .background(Color(nsColor: .textBackgroundColor).opacity(0.6))
+            .cornerRadius(8)
+            .overlay(
+                RoundedRectangle(cornerRadius: 8)
+                    .stroke(Color.secondary.opacity(0.25), lineWidth: 1)
+            )
         }
     }
 

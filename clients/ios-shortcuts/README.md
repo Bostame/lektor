@@ -1,23 +1,23 @@
-# Lektor for iPhone 13 (Apple Shortcuts + WireGuard)
+# Lektor for iOS / iPadOS (Apple Shortcuts + WireGuard)
 
-Because **iPhone 13** does not include Apple Intelligence Writing Tools — and iOS custom keyboards require 7-day re-signing without an Apple Developer account — **Apple Shortcuts** is the cleanest, zero-maintenance way to use Lektor in *any* iPhone app (WhatsApp, Mail, Slack, Notes, Safari).
+Because **iOS / iPadOS** does not include Apple Intelligence Writing Tools — and iOS custom keyboards require 7-day re-signing without an Apple Developer account — **Apple Shortcuts** is the cleanest, zero-maintenance way to use Lektor in *any* iPhone app (WhatsApp, Mail, Slack, Notes, Safari).
 
 Because Lektor exposes a dedicated **`POST /v1/rewrite/plain`** endpoint that returns pure `text/plain`, your Shortcut requires **zero JSON parsing** — just **3 actions**.
 
 ---
 
 ## Step 1: WireGuard On-Demand (For Homelab Use)
-1. Open the **WireGuard** app on your iPhone 13 → tap your homelab tunnel → **Edit**.
+1. Open the **WireGuard** app on your iOS / iPadOS → tap your homelab tunnel → **Edit**.
 2. Under **On-Demand Activation**, toggle **Cellular** and **Wi-Fi** (exclude your home Wi-Fi SSID if desired).
 3. Now your iPhone automatically reaches your homelab gateway (e.g., `http://10.8.0.1:8090`) anywhere in the world.
 
-*(Tip: While testing locally on your MacBook before deploying to your homelab, point the Shortcut to your Mac's LAN IP, e.g., `http://192.168.1.42:8090`.)*
+*(Tip: While testing locally on your laptop before deploying to your homelab, point the Shortcut to your host's LAN IP, e.g., `http://192.168.1.42:8090`.)*
 
 ---
 
 ## Step 2: Create the "Lektor Rewrite" Shortcut (3 Actions)
 
-Open the **Shortcuts** app on your iPhone 13 → tap **`+`** → name it **Lektor Fix** (and enable **Show in Share Sheet** under the `ⓘ` info button, accepting **Text**):
+Open the **Shortcuts** app on your iOS / iPadOS → tap **`+`** → name it **Lektor Fix** (and enable **Show in Share Sheet** under the `ⓘ` info button, accepting **Text**):
 
 1. **Action 1 — Get Input:**
    - If using via **Share Sheet**: `Shortcut Input` is already available.
@@ -39,7 +39,7 @@ Open the **Shortcuts** app on your iPhone 13 → tap **`+`** → name it **Lekto
 
 ## Step 3: Trigger Effortlessly Anywhere
 * **Share Sheet:** Select text in any app → tap **Share…** → **Lektor Fix** → paste (`⌘V` / Paste).
-* **Back Tap (Fastest):** Settings → Accessibility → Touch → **Back Tap** → **Double Tap** → choose **Lektor Fix** (copy text, double-tap the back of your iPhone 13, paste!).
+* **Back Tap (Fastest):** Settings → Accessibility → Touch → **Back Tap** → **Double Tap** → choose **Lektor Fix** (copy text, double-tap the back of your iOS / iPadOS, paste!).
 
 ---
 

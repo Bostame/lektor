@@ -22,6 +22,7 @@ final class AppState: ObservableObject {
     @Published var providers: [ProviderInfo] = []
     @Published var inputText: String = ""
     @Published var localHints: [LocalHint] = []
+    @Published var streamingText: String = ""
     @Published var lastResult: RewriteResponsePayload?
     @Published var isLoading: Bool = false
     @Published var errorMessage: String?
@@ -129,10 +130,14 @@ final class AppState: ObservableObject {
 
         isLoading = true
         errorMessage = nil
-        defer { isLoading = false }
+        streamingText = ""
+        defer {
+            isLoading = false
+            streamingText = ""
+        }
 
         do {
-            let res = try await client.rewrite(
+            let res = try await client.rewriteStream(
                 baseURL: gatewayURL,
                 apiKey: apiKey,
                 text: snapshot,
@@ -140,8 +145,10 @@ final class AppState: ObservableObject {
                 language: selectedLanguage,
                 formality: selectedFormality,
                 provider: selectedProvider.isEmpty ? nil : selectedProvider
-            )
-            // Only apply if user hasn't already changed the text significantly
+            ) { [weak self] delta in
+                guard let self, self.inputText == snapshot else { return }
+                self.streamingText += delta
+            }
             if inputText == snapshot {
                 lastResult = res
                 lastRewrittenInput = trimmed

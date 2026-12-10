@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -32,9 +33,12 @@ def create_app(
         app.state.registry = reg
         app.state.rewriter = rewriter
         app.state.mcp = LektorMCPServer(rewriter=rewriter, registry=reg)
+        # Non-blocking connection warm-up so the first rewrite avoids cold TLS handshake.
+        warmup_task = asyncio.create_task(reg.get().health_check())
         try:
             yield
         finally:
+            warmup_task.cancel()
             await reg.close_all()
 
     app = FastAPI(

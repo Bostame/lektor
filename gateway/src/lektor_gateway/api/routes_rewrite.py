@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Body, Depends, Query
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import PlainTextResponse, StreamingResponse
 
 from lektor_gateway.api.deps import get_provider_registry, get_rewrite_service, verify_api_key
 from lektor_gateway.domain.models import (
@@ -41,6 +41,19 @@ async def rewrite_json(
 ) -> RewriteResponse:
     """Rewrite text and return structured JSON with word-level diffs."""
     return await service.rewrite(payload)
+
+
+@router.post("/rewrite/stream")
+async def rewrite_stream(
+    payload: RewriteRequest,
+    service: Annotated[RewriteService, Depends(get_rewrite_service)],
+) -> StreamingResponse:
+    """Stream rewritten tokens via Server-Sent Events for low time-to-first-token UX."""
+    return StreamingResponse(
+        service.rewrite_stream(payload),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @router.post("/rewrite/plain", response_class=PlainTextResponse)

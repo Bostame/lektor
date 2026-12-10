@@ -12,7 +12,7 @@ Lektor focuses exclusively on what matters for everyday writing: **instant inlin
 flowchart LR
     subgraph Clients["Your Devices & Agents"]
         Mac["macOS\n• Harper (local <10ms hints)\n• LektorMac Menu Bar App (Diff UI)"]
-        iPhone["iPhone 13\n• Apple Shortcuts\n(Share Sheet / Back Tap)"]
+        iPhone["iOS / iPadOS\n• Apple Shortcuts\n(Share Sheet / Back Tap)"]
         Agents["AI Agents / IDEs\n(MCP stdio / HTTP)"]
     end
 
@@ -71,7 +71,7 @@ make macos-run
 ```
 Click the **Lektor** icon in your menu bar → Gear icon → enter `http://127.0.0.1:8090` and your `LEKTOR_API_KEY` → **Test & Refresh Providers**.
 
-### 4. Connect Your iPhone 13
+### 4. Connect Your iOS / iPadOS
 Follow the 3-action Apple Shortcut guide in [`clients/ios-shortcuts/README.md`](clients/ios-shortcuts/README.md).
 
 ---
@@ -85,7 +85,7 @@ Follow the 3-action Apple Shortcut guide in [`clients/ios-shortcuts/README.md`](
 | `docs/architecture.md` | Full system architecture, API contract, and roadmap |
 | `gateway/` | FastAPI AI Gateway + decoupled MCP server + isolated `.venv` + Docker |
 | `clients/macos/` | Native SwiftUI macOS Menu Bar App (`LektorMac`) |
-| `clients/ios-shortcuts/` | Hassle-free iPhone 13 Apple Shortcuts guide & connectivity test script |
+| `clients/ios-shortcuts/` | Hassle-free iOS / iPadOS Apple Shortcuts guide & connectivity test script |
 
 ---
 

@@ -1,6 +1,8 @@
 import asyncio
+import json
 import logging
 from abc import ABC, abstractmethod
+from collections.abc import AsyncIterator
 
 import httpx
 
@@ -42,6 +44,12 @@ class LLMProvider(ABC):
     @abstractmethod
     async def complete(self, system_prompt: str, user_text: str, temperature: float) -> str: ...
 
+    async def stream_complete(
+        self, system_prompt: str, user_text: str, temperature: float
+    ) -> AsyncIterator[str]:
+        """Stream text chunks as they arrive; defaults to yielding the full completion."""
+        yield await self.complete(system_prompt, user_text, temperature)
+
     @abstractmethod
     async def health_check(self) -> bool: ...
 
@@ -73,6 +81,7 @@ class OpenAICompatibleProvider(LLMProvider):
         self._client = client or httpx.AsyncClient(
             base_url=self._base_url,
             timeout=httpx.Timeout(timeout_seconds),
+            limits=httpx.Limits(max_keepalive_connections=10, keepalive_expiry=60.0),
             headers={
                 "Authorization": f"Bearer {api_key}",
                 "Content-Type": "application/json",
@@ -143,6 +152,49 @@ class OpenAICompatibleProvider(LLMProvider):
             },
         )
         raise UpstreamLLMError(f"Failed to get a completion from provider '{self._provider_id}'.")
+
+    async def stream_complete(
+        self, system_prompt: str, user_text: str, temperature: float
+    ) -> AsyncIterator[str]:
+        """Stream token deltas via OpenAI-compatible Server-Sent Events."""
+        payload = {
+            "model": self._model,
+            "temperature": temperature,
+            "stream": True,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_text},
+            ],
+        }
+        try:
+            async with self._client.stream("POST", "/chat/completions", json=payload) as resp:
+                resp.raise_for_status()
+                async for line in resp.aiter_lines():
+                    if not line.startswith("data:"):
+                        continue
+                    raw = line[5:].strip()
+                    if not raw or raw == "[DONE]":
+                        break
+                    try:
+                        chunk = json.loads(raw)
+                        delta = chunk["choices"][0]["delta"].get("content")
+                        if isinstance(delta, str) and delta:
+                            yield delta
+                    except (KeyError, IndexError, ValueError):
+                        continue
+        except (httpx.TimeoutException, httpx.TransportError, httpx.HTTPStatusError) as exc:
+            logger.error(
+                "llm_stream_failed",
+                extra={
+                    "extra_fields": {
+                        "provider": self._provider_id,
+                        "error_type": type(exc).__name__,
+                    }
+                },
+            )
+            raise UpstreamLLMError(
+                f"Failed to stream completion from provider '{self._provider_id}'."
+            ) from exc
 
     async def health_check(self) -> bool:
         try:

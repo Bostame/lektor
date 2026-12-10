@@ -22,7 +22,7 @@ Lektor is a privacy-first, open-source, self-hosted writing assistant (instant l
 - `gateway/src/lektor_gateway/core/` — Structured JSON logging, RFC 7807 errors, rate limiting
 - `clients/macos/Sources/LektorCore/` — Pure deterministic local grammar, indentation & formatting engine (unit-tested)
 - `clients/macos/Sources/LektorMac/` — Native SwiftUI + AppKit (`NSTextView`) macOS menu-bar app
-- `clients/ios-shortcuts/` — Hassle-free iPhone 13 Apple Shortcuts guide & connectivity script
+- `clients/ios-shortcuts/` — Hassle-free iOS / iPadOS Apple Shortcuts guide & connectivity script
 - `docs/adr/` — Architecture Decision Records (`ADR-001` .. `ADR-005`)
 
 ## 4. Verification Gates (Required Before Merging)

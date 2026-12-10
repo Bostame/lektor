@@ -1,5 +1,7 @@
+import json
 import logging
 import time
+from collections.abc import AsyncIterator
 
 from lektor_gateway.config import Settings
 from lektor_gateway.core.errors import InputTooLongError
@@ -70,3 +72,61 @@ class RewriteService:
             diffs=diffs,
             latency_ms=latency_ms,
         )
+
+    async def rewrite_stream(self, req: RewriteRequest) -> AsyncIterator[str]:
+        """Yield SSE frames: 'event: delta' chunks followed by 'event: done' with full JSON."""
+        if len(req.text) > self._settings.max_input_chars:
+            raise InputTooLongError(self._settings.max_input_chars)
+
+        provider = self._registry.get(req.provider)
+        system_prompt, temperature = build_system_prompt(
+            mode=req.mode,
+            preserve_formatting=req.preserve_formatting,
+            language=req.language,
+            formality=req.formality,
+        )
+        start = time.perf_counter()
+        chunks: list[str] = []
+
+        async for delta in provider.stream_complete(
+            system_prompt=system_prompt,
+            user_text=req.text,
+            temperature=temperature,
+        ):
+            chunks.append(delta)
+            yield f"event: delta\ndata: {json.dumps({'delta': delta}, ensure_ascii=False)}\n\n"
+
+        rewritten = "".join(chunks).strip()
+        latency_ms = int((time.perf_counter() - start) * 1000)
+        diffs = compute_word_diff(req.text, rewritten)
+        changed = rewritten != req.text
+
+        logger.info(
+            "rewrite_stream_completed",
+            extra={
+                "extra_fields": {
+                    "mode": req.mode.value,
+                    "language": req.language.value,
+                    "provider": provider.provider_id,
+                    "model": provider.model_name,
+                    "input_chars": len(req.text),
+                    "output_chars": len(rewritten),
+                    "changed": changed,
+                    "latency_ms": latency_ms,
+                }
+            },
+        )
+
+        final_payload = RewriteResponse(
+            request_id=request_id_ctx.get(),
+            mode=req.mode,
+            language=req.language,
+            provider=provider.provider_id,
+            model=provider.model_name,
+            original_text=req.text,
+            rewritten_text=rewritten,
+            changed=changed,
+            diffs=diffs,
+            latency_ms=latency_ms,
+        )
+        yield f"event: done\ndata: {final_payload.model_dump_json()}\n\n"

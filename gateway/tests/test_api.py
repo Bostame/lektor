@@ -106,3 +106,16 @@ def test_input_too_long_returns_413(client: TestClient) -> None:
     )
     assert r.status_code == 413
     assert r.json()["type"] == "urn:lektor:error:input-too-long"
+
+
+def test_rewrite_stream_sse_returns_delta_and_done(client: TestClient) -> None:
+    r = client.post(
+        "/v1/rewrite/stream",
+        headers=AUTH_HEADERS,
+        json={"text": "I buyed milk.", "mode": "fix_grammar"},
+    )
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("text/event-stream")
+    assert "event: delta" in r.text
+    assert "event: done" in r.text
+    assert "I went to the store yesterday and bought milk." in r.text
