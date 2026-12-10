@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   gateway:
     name: Gateway (Python + Ruff + Pytest)
@@ -14,8 +18,8 @@ jobs:
       run:
         working-directory: gateway
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install dependencies
@@ -31,7 +35,7 @@ jobs:
     name: Gateway Docker Image Build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build container image
         run: docker build -t lektor-gateway:ci ./gateway
 
@@ -42,7 +46,7 @@ jobs:
       run:
         working-directory: clients/macos
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Run LektorCore unit tests
         run: swift run LektorCoreTests
       - name: Build LektorMac release binary
