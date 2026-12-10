@@ -1,29 +1,125 @@
 /**
- * Lektor Content Script — Shadow-DOM Isolated Inline Diff Popover
+ * Lektor Content Script — Local-First 0ms Corner Pill + Shadow-DOM Diff Popover
  *
- * Works across <textarea>, <input>, and contenteditable editors (Gmail, GitHub,
- * Slack Web, Notion, LinkedIn, etc.) without leaking styles into or from the page.
+ * - Runs 0ms local grammar/formatting checks on focused text fields (zero AI calls).
+ * - Shows a minimalistic corner badge ("Lektor · N") when local fixes exist.
+ * - Supports reliable in-place text replacement for native inputs, React/Vue
+ *   controlled textareas, and contenteditable editors (Gmail, GitHub, Slack, Notion).
  */
 
 (() => {
-  let hostEl = null;
+  let popoverHost = null;
+  let badgeHost = null;
   let activeTarget = null;
+  let focusedEditable = null;
 
   function removePopover() {
-    if (hostEl) {
-      hostEl.remove();
-      hostEl = null;
+    if (popoverHost) {
+      popoverHost.remove();
+      popoverHost = null;
     }
     activeTarget = null;
   }
 
+  function removeBadge() {
+    if (badgeHost) {
+      badgeHost.remove();
+      badgeHost = null;
+    }
+  }
+
+  function isEditableElement(el) {
+    if (!el || el.nodeType !== Node.ELEMENT_NODE) return false;
+    if (el.tagName === "TEXTAREA" && !el.readOnly && !el.disabled) return true;
+    if (
+      el.tagName === "INPUT" &&
+      ["text", "search", "email", "url"].includes(el.type) &&
+      !el.readOnly &&
+      !el.disabled
+    ) {
+      return true;
+    }
+    if (el.isContentEditable) return true;
+    return false;
+  }
+
+  function getElementText(el) {
+    if (!el) return "";
+    if (el.tagName === "TEXTAREA" || el.tagName === "INPUT") return el.value || "";
+    return el.innerText || el.textContent || "";
+  }
+
+  function setNativeInputValue(el, value) {
+    const proto =
+      el.tagName === "TEXTAREA"
+        ? HTMLTextAreaElement.prototype
+        : HTMLInputElement.prototype;
+    const descriptor = Object.getOwnPropertyDescriptor(proto, "value");
+    if (descriptor && descriptor.set) {
+      descriptor.set.call(el, value);
+    } else {
+      el.value = value;
+    }
+    el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText" }));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  function applyReplacement(target, newText) {
+    if (!target) return false;
+
+    if (target.kind === "input") {
+      const el = target.element;
+      el.focus();
+      const current = el.value || "";
+      const start = target.replaceAll ? 0 : target.start;
+      const end = target.replaceAll ? current.length : target.end;
+      const updated = current.slice(0, start) + newText + current.slice(end);
+      setNativeInputValue(el, updated);
+      const caret = start + newText.length;
+      try {
+        el.setSelectionRange(caret, caret);
+      } catch {
+        // Some input types (e.g. email) don't support setSelectionRange
+      }
+      return true;
+    }
+
+    if (target.kind === "contenteditable") {
+      const editable = target.editable;
+      if (editable) editable.focus();
+      const sel = window.getSelection();
+      if (sel) {
+        sel.removeAllRanges();
+        if (target.replaceAll && editable) {
+          const r = document.createRange();
+          r.selectNodeContents(editable);
+          sel.addRange(r);
+        } else if (target.range) {
+          sel.addRange(target.range);
+        }
+      }
+      if (document.execCommand("insertText", false, newText)) {
+        return true;
+      }
+      // Fallback for editors that block execCommand
+      if (target.replaceAll && editable) {
+        editable.textContent = newText;
+        editable.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText" }));
+        return true;
+      }
+      if (target.range) {
+        target.range.deleteContents();
+        target.range.insertNode(document.createTextNode(newText));
+        editable?.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText" }));
+        return true;
+      }
+    }
+    return false;
+  }
+
   function captureSelection() {
     const el = document.activeElement;
-    if (
-      el &&
-      (el.tagName === "TEXTAREA" ||
-        (el.tagName === "INPUT" && ["text", "search", "email", "url"].includes(el.type)))
-    ) {
+    if (el && (el.tagName === "TEXTAREA" || el.tagName === "INPUT") && isEditableElement(el)) {
       const start = el.selectionStart ?? 0;
       const end = el.selectionEnd ?? 0;
       if (end > start) {
@@ -32,7 +128,19 @@
           element: el,
           start,
           end,
+          replaceAll: false,
           text: el.value.slice(start, end),
+          rect: el.getBoundingClientRect(),
+        };
+      }
+      if (el.value.trim()) {
+        return {
+          kind: "input",
+          element: el,
+          start: 0,
+          end: el.value.length,
+          replaceAll: true,
+          text: el.value,
           rect: el.getBoundingClientRect(),
         };
       }
@@ -52,47 +160,56 @@
           kind: editable ? "contenteditable" : "readonly",
           range,
           editable,
+          replaceAll: false,
           text,
           rect: range.getBoundingClientRect(),
+        };
+      }
+    }
+
+    if (focusedEditable && isEditableElement(focusedEditable)) {
+      const text = getElementText(focusedEditable);
+      if (text.trim()) {
+        return {
+          kind:
+            focusedEditable.tagName === "TEXTAREA" || focusedEditable.tagName === "INPUT"
+              ? "input"
+              : "contenteditable",
+          element: focusedEditable,
+          editable: focusedEditable,
+          start: 0,
+          end: text.length,
+          replaceAll: true,
+          text,
+          rect: focusedEditable.getBoundingClientRect(),
         };
       }
     }
     return null;
   }
 
-  function applyReplacement(target, newText) {
-    if (!target) return false;
-    if (target.kind === "input") {
-      const el = target.element;
-      el.focus();
-      el.setSelectionRange(target.start, target.end);
-      // Use execCommand when available to preserve native Undo stack, else fallback
-      if (!document.execCommand("insertText", false, newText)) {
-        el.setRangeText(newText, target.start, target.end, "end");
-        el.dispatchEvent(new Event("input", { bubbles: true }));
-      }
-      return true;
-    }
-    if (target.kind === "contenteditable" && target.range) {
-      const sel = window.getSelection();
-      sel.removeAllRanges();
-      sel.addRange(target.range);
-      if (!document.execCommand("insertText", false, newText)) {
-        target.range.deleteContents();
-        target.range.insertNode(document.createTextNode(newText));
-      }
-      return true;
-    }
-    return false;
+  function escapeHtml(str) {
+    return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  function formatDiffHtml(diffs) {
+    return diffs
+      .map((op) => {
+        const safe = escapeHtml(op.text);
+        if (op.op === "delete") return `<span class="del">${safe}</span>`;
+        if (op.op === "insert") return `<span class="ins">${safe}</span>`;
+        return safe;
+      })
+      .join("");
   }
 
   function renderPopover(rect, state) {
     removePopover();
-    hostEl = document.createElement("div");
-    hostEl.id = "lektor-popover-host";
-    const shadow = hostEl.attachShadow({ mode: "open" });
+    popoverHost = document.createElement("div");
+    popoverHost.id = "lektor-popover-host";
+    const shadow = popoverHost.attachShadow({ mode: "open" });
 
-    const top = Math.min(window.innerHeight - 240, Math.max(12, rect.bottom + 8));
+    const top = Math.min(window.innerHeight - 250, Math.max(12, rect.bottom + 8));
     const left = Math.min(window.innerWidth - 440, Math.max(12, rect.left));
 
     shadow.innerHTML = `
@@ -174,10 +291,16 @@
       </div>
     `;
 
+    // Prevent buttons from stealing focus/selection from the webpage editor!
+    shadow.querySelectorAll("button").forEach((btn) => {
+      btn.addEventListener("mousedown", (e) => e.preventDefault());
+    });
+
     shadow.getElementById("lektor-close")?.addEventListener("click", removePopover);
     shadow.getElementById("lektor-accept")?.addEventListener("click", () => {
       applyReplacement(activeTarget, state.rewrittenText);
       removePopover();
+      if (focusedEditable) updateCornerBadge(focusedEditable);
     });
     shadow.getElementById("lektor-copy")?.addEventListener("click", async () => {
       await navigator.clipboard.writeText(state.rewrittenText);
@@ -186,35 +309,108 @@
       setTimeout(removePopover, 700);
     });
 
-    document.documentElement.appendChild(hostEl);
+    document.documentElement.appendChild(popoverHost);
   }
 
-  function escapeHtml(str) {
-    return str
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;");
-  }
-
-  function formatDiffHtml(diffs) {
-    return diffs
-      .map((op) => {
-        const safe = escapeHtml(op.text);
-        if (op.op === "delete") return `<span class="del">${safe}</span>`;
-        if (op.op === "insert") return `<span class="ins">${safe}</span>`;
-        return safe;
-      })
-      .join("");
-  }
-
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && hostEl) {
-      removePopover();
+  // Minimalistic Grammarly-style corner pill for 0ms local hints
+  function updateCornerBadge(el) {
+    if (!el || !isEditableElement(el) || !window.__lektorLocal) {
+      removeBadge();
+      return;
     }
-  });
+    const text = getElementText(el);
+    const hints = window.__lektorLocal.checkLocalText(text, "auto");
+    if (hints.length === 0) {
+      removeBadge();
+      return;
+    }
 
-  chrome.runtime.onMessage.addListener((msg) => {
-    if (msg.type !== "LEKTOR_TRIGGER_SELECTION") return;
+    const rect = el.getBoundingClientRect();
+    if (rect.width < 80 || rect.height < 28) {
+      removeBadge();
+      return;
+    }
+
+    if (!badgeHost) {
+      badgeHost = document.createElement("div");
+      badgeHost.id = "lektor-badge-host";
+      badgeHost.attachShadow({ mode: "open" });
+      document.documentElement.appendChild(badgeHost);
+    }
+
+    const top = Math.min(window.innerHeight - 34, rect.bottom - 30);
+    const left = Math.min(window.innerWidth - 135, rect.right - 125);
+
+    badgeHost.shadowRoot.innerHTML = `
+      <style>
+        .pill {
+          position: fixed;
+          top: ${top}px;
+          left: ${left}px;
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          background: #1c1c1e;
+          color: #f5f5f7;
+          border: 1px solid rgba(255,255,255,0.18);
+          border-radius: 999px;
+          padding: 3px 9px;
+          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+          font-size: 11.5px;
+          font-weight: 600;
+          box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+          z-index: 2147483646;
+        }
+        .fix {
+          background: transparent;
+          border: none;
+          color: #30d158;
+          font-weight: 600;
+          font-size: 11.5px;
+          cursor: pointer;
+          padding: 0;
+        }
+        .ai {
+          background: transparent;
+          border: none;
+          color: #0a84ff;
+          font-size: 12px;
+          cursor: pointer;
+          padding: 0 2px;
+        }
+      </style>
+      <div class="pill" title="Lektor: ${hints.length} instant local fix(es) — 0 ms">
+        <button class="fix" id="lektor-fix-local">Fix (${hints.length})</button>
+        <button class="ai" id="lektor-ai-btn" title="AI Rewrite (Alt+Shift+L)">✨</button>
+      </div>
+    `;
+
+    badgeHost.shadowRoot.querySelectorAll("button").forEach((b) => {
+      b.addEventListener("mousedown", (e) => e.preventDefault());
+    });
+
+    badgeHost.shadowRoot.getElementById("lektor-fix-local")?.addEventListener("click", () => {
+      const currentText = getElementText(el);
+      const latestHints = window.__lektorLocal.checkLocalText(currentText, "auto");
+      const fixed = window.__lektorLocal.applyAllLocalFixes(currentText, latestHints);
+      const target = {
+        kind: el.tagName === "TEXTAREA" || el.tagName === "INPUT" ? "input" : "contenteditable",
+        element: el,
+        editable: el,
+        start: 0,
+        end: currentText.length,
+        replaceAll: true,
+      };
+      applyReplacement(target, fixed);
+      updateCornerBadge(el);
+    });
+
+    badgeHost.shadowRoot.getElementById("lektor-ai-btn")?.addEventListener("click", () => {
+      triggerAIRewrite(null);
+    });
+  }
+
+  function triggerAIRewrite(mode) {
     const target = captureSelection();
     if (!target) return;
 
@@ -222,7 +418,7 @@
     renderPopover(target.rect, { loading: true, meta: "Connecting…" });
 
     chrome.runtime.sendMessage(
-      { type: "LEKTOR_REWRITE", text: target.text, mode: msg.mode },
+      { type: "LEKTOR_REWRITE", text: target.text, mode },
       (resp) => {
         if (!resp || !resp.ok) {
           renderPopover(target.rect, {
@@ -241,5 +437,39 @@
         });
       }
     );
+  }
+
+  document.addEventListener(
+    "focusin",
+    (e) => {
+      if (isEditableElement(e.target)) {
+        focusedEditable = e.target;
+        updateCornerBadge(focusedEditable);
+      }
+    },
+    true
+  );
+
+  document.addEventListener(
+    "input",
+    (e) => {
+      if (isEditableElement(e.target)) {
+        focusedEditable = e.target;
+        updateCornerBadge(focusedEditable);
+      }
+    },
+    true
+  );
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && popoverHost) {
+      removePopover();
+    }
+  });
+
+  chrome.runtime.onMessage.addListener((msg) => {
+    if (msg.type === "LEKTOR_TRIGGER_SELECTION") {
+      triggerAIRewrite(msg.mode);
+    }
   });
 })();

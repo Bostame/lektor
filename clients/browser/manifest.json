@@ -27,7 +27,7 @@
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
-      "js": ["content.js"],
+      "js": ["local_checker.js", "content.js"],
       "run_at": "document_idle"
     }
   ],
