@@ -74,19 +74,34 @@ enum LocalChecker {
             } else if match.resultType == NSTextCheckingResult.CheckingType.grammar,
                       let details = match.grammarDetails {
                 for detail in details {
-                    if let desc = detail[NSGrammarUserDescription] as? String, !desc.isEmpty {
-                        combined.append(
-                            LocalHint(
-                                id: "macgrammar:\(match.range.location):\(desc)",
-                                range: match.range,
-                                original: original,
-                                suggestion: desc,
-                                kind: .grammar,
-                                reason: desc,
-                                isAutoFixable: false
-                            )
-                        )
+                    guard let desc = detail[NSGrammarUserDescription] as? String, !desc.isEmpty else {
+                        continue
                     }
+                    // Extract the exact offending phrase using NSGrammarRange (relative to match.range)
+                    // instead of displaying the entire sentence!
+                    var phraseRange = match.range
+                    if let subRangeVal = detail[NSGrammarRange] as? NSValue {
+                        let sub = subRangeVal.rangeValue
+                        let absLoc = match.range.location + sub.location
+                        if sub.location != NSNotFound, absLoc + sub.length <= nsText.length {
+                            phraseRange = NSRange(location: absLoc, length: sub.length)
+                        }
+                    }
+                    var phrase = nsText.substring(with: phraseRange).trimmingCharacters(in: .whitespacesAndNewlines)
+                    if phrase.count > 28 {
+                        phrase = String(phrase.prefix(25)) + "…"
+                    }
+                    combined.append(
+                        LocalHint(
+                            id: "macgrammar:\(phraseRange.location):\(phrase):\(desc)",
+                            range: phraseRange,
+                            original: phrase,
+                            suggestion: desc,
+                            kind: .grammar,
+                            reason: desc,
+                            isAutoFixable: false
+                        )
+                    )
                 }
             }
         }
