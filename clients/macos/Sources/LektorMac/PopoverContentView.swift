@@ -131,6 +131,12 @@ struct PopoverContentView: View {
                 hasAutoFixableHint: hasFixable,
                 onAcceptFirstHint: { state.applyFirstAutoFixableHint() },
                 onFixAllLocal: { state.fixAllLocal() },
+                onApplyToSource: {
+                    guard state.sourceApp != nil else { return }
+                    let targetText = state.lastResult?.rewrittenText ?? state.inputText
+                    state.applyToSourceApp(text: targetText)
+                    onDismissPanel?()
+                },
                 onSubmit: { Task { await state.runRewrite() } }
             )
             .frame(height: 112)
@@ -142,10 +148,20 @@ struct PopoverContentView: View {
             )
 
             HStack {
-                Button("Rewrite Clipboard") {
-                    Task { await state.loadFromClipboardAndRewrite() }
+                if let app = state.sourceApp, let name = app.localizedName {
+                    Button("Apply to \(name)") {
+                        state.applyToSourceApp(text: state.inputText)
+                        onDismissPanel?()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(state.inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .help("Replace original selection in \(name) (⇧⌘↩)")
+                } else {
+                    Button("Rewrite Clipboard") {
+                        Task { await state.loadFromClipboardAndRewrite() }
+                    }
+                    .disabled(state.isLoading)
                 }
-                .disabled(state.isLoading)
 
                 if !state.inputText.isEmpty {
                     Button("Clear") {

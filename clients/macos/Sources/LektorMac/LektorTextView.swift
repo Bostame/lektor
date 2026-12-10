@@ -11,6 +11,7 @@ struct LektorTextView: NSViewRepresentable {
     var hasAutoFixableHint: Bool
     var onAcceptFirstHint: () -> Void
     var onFixAllLocal: () -> Void
+    var onApplyToSource: () -> Void
     var onSubmit: () -> Void
 
     func makeCoordinator() -> Coordinator {
@@ -28,6 +29,7 @@ struct LektorTextView: NSViewRepresentable {
         textView.hasAutoFixableHint = hasAutoFixableHint
         textView.onAcceptFirstHint = onAcceptFirstHint
         textView.onFixAllLocal = onFixAllLocal
+        textView.onApplyToSource = onApplyToSource
         textView.onSubmit = onSubmit
         textView.isEditable = true
         textView.isSelectable = true
@@ -60,6 +62,7 @@ struct LektorTextView: NSViewRepresentable {
         textView.hasAutoFixableHint = hasAutoFixableHint
         textView.onAcceptFirstHint = onAcceptFirstHint
         textView.onFixAllLocal = onFixAllLocal
+        textView.onApplyToSource = onApplyToSource
         textView.onSubmit = onSubmit
         if textView.string != text {
             let selectedRanges = textView.selectedRanges
@@ -92,10 +95,17 @@ final class SubmitAwareTextView: NSTextView {
     var hasAutoFixableHint: Bool = false
     var onAcceptFirstHint: (() -> Void)?
     var onFixAllLocal: (() -> Void)?
+    var onApplyToSource: (() -> Void)?
     var onSubmit: (() -> Void)?
 
     override func keyDown(with event: NSEvent) {
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+
+        // ⇧⌘↩ -> Apply back to original app
+        if flags == [.command, .shift], event.keyCode == 36 {
+            onApplyToSource?()
+            return
+        }
 
         // ⌘↩ -> AI Rewrite
         if flags == .command, event.keyCode == 36 {
