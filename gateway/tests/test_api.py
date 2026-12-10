@@ -6,6 +6,10 @@ AUTH_HEADERS = {"Authorization": "Bearer test-secret-key"}
 
 
 def test_health_and_readiness(client: TestClient) -> None:
+    root = client.get("/")
+    assert root.status_code == 200
+    assert root.json()["service"] == "Lektor Gateway"
+
     r = client.get("/healthz")
     assert r.status_code == 200
     assert r.json()["status"] == "ok"

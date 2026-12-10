@@ -10,6 +10,26 @@ from lektor_gateway.services.llm_client import ProviderRegistry
 router = APIRouter(tags=["health"])
 
 
+@router.get("/")
+async def root() -> dict[str, object]:
+    """Friendly root landing endpoint so visiting http://127.0.0.1:8090/ never returns 404."""
+    return {
+        "service": "Lektor Gateway",
+        "version": __version__,
+        "status": "ok",
+        "endpoints": {
+            "docs": "/docs",
+            "health": "/healthz",
+            "readiness": "/readyz",
+            "providers": "/v1/providers",
+            "modes": "/v1/modes",
+            "rewrite": "/v1/rewrite",
+            "rewrite_plain": "/v1/rewrite/plain",
+            "mcp": "/mcp",
+        },
+    }
+
+
 @router.get("/healthz", response_model=HealthResponse)
 async def liveness() -> HealthResponse:
     """Process liveness probe (never calls upstream dependencies)."""

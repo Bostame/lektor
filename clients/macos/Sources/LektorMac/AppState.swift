@@ -43,12 +43,16 @@ final class AppState: ObservableObject {
     }
 
     func loadFromClipboardAndRewrite() async {
-        if let clip = NSPasteboard.general.string(forType: .string), !clip.isEmpty {
-            inputText = clip
-            await runRewrite()
-        } else {
+        guard let clip = NSPasteboard.general.string(forType: .string), !clip.isEmpty else {
             errorMessage = "Clipboard is empty. Copy text first (⌘C) and try again."
+            return
         }
+        if !apiKey.isEmpty && clip.trimmingCharacters(in: .whitespacesAndNewlines) == apiKey {
+            errorMessage = "Your clipboard still holds your Lektor API key. Copy some text you want to rewrite first (⌘C)!"
+            return
+        }
+        inputText = clip
+        await runRewrite()
     }
 
     func runRewrite() async {
