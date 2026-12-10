@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Environment
+.env
+.env.local
+
+# macOS / Swift
+.DS_Store
+clients/macos/.build/
+clients/macos/.swiftpm/
+*.xcodeproj/xcuserdata/
+
+# Docker / Logs
+*.log

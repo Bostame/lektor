@@ -1,0 +1,142 @@
+from dataclasses import dataclass
+
+from lektor_gateway.domain.models import (
+    FormalityLevel,
+    LanguageCode,
+    ModeInfo,
+    RewriteMode,
+)
+
+
+@dataclass(frozen=True)
+class PromptSpec:
+    mode: RewriteMode
+    label: str
+    description: str
+    temperature: float
+    instruction: str
+
+
+_BASE_RULES = (
+    "You are Lektor, an expert copy editor fluent in English and German. "
+    "Return ONLY the corrected or rewritten text—no preamble, no explanations, "
+    "no quotation marks wrapping the response, and no commentary. "
+    "Preserve the original meaning, technical terms, URLs, and code identifiers."
+)
+
+PROMPT_SPECS: dict[RewriteMode, PromptSpec] = {
+    RewriteMode.FIX_GRAMMAR: PromptSpec(
+        mode=RewriteMode.FIX_GRAMMAR,
+        label="Fix Grammar",
+        description="Fix spelling, grammar, and punctuation with minimal changes to your voice.",
+        temperature=0.1,
+        instruction=(
+            "Correct spelling, grammar, punctuation, capitalization, and obvious word errors. "
+            "Make the smallest possible edits needed so the text sounds natural while keeping "
+            "the author's exact tone and phrasing."
+        ),
+    ),
+    RewriteMode.IMPROVE_CLARITY: PromptSpec(
+        mode=RewriteMode.IMPROVE_CLARITY,
+        label="Improve Clarity",
+        description="Make awkward sentences clear, smooth, and natural to read.",
+        temperature=0.25,
+        instruction=(
+            "Fix all grammar and spelling issues and rewrite awkward phrasing for clarity, "
+            "flow, and readability without changing the intended meaning."
+        ),
+    ),
+    RewriteMode.CONCISE: PromptSpec(
+        mode=RewriteMode.CONCISE,
+        label="Make Concise",
+        description="Trim filler words and tighten sentences while keeping all key points.",
+        temperature=0.25,
+        instruction=(
+            "Tighten the writing by removing filler, redundancy, and wordiness while "
+            "preserving every key fact and fixing any grammar errors."
+        ),
+    ),
+    RewriteMode.PROFESSIONAL: PromptSpec(
+        mode=RewriteMode.PROFESSIONAL,
+        label="Professional",
+        description="Polish for work emails, proposals, and executive communication.",
+        temperature=0.3,
+        instruction=(
+            "Rewrite in a clear, polite, professional tone suitable for workplace emails "
+            "or documentation. Fix all grammar and spelling."
+        ),
+    ),
+    RewriteMode.CASUAL: PromptSpec(
+        mode=RewriteMode.CASUAL,
+        label="Casual",
+        description="Friendly, natural tone for Slack, chats, and everyday messages.",
+        temperature=0.3,
+        instruction=(
+            "Rewrite in a warm, natural, conversational tone suitable for chat or informal "
+            "messages while fixing grammar and spelling."
+        ),
+    ),
+}
+
+
+def _language_rule(language: LanguageCode, formality: FormalityLevel, mode: RewriteMode) -> str:
+    parts: list[str] = []
+
+    if language == LanguageCode.AUTO:
+        parts.append(
+            "Detect the language of the input text and respond strictly in that SAME language. "
+            "Never translate to another language."
+        )
+    elif language == LanguageCode.DE:
+        parts.append(
+            "The text is in German (Deutsch). Respond strictly in idiomatic standard German "
+            "(Neue deutsche Rechtschreibung, proper noun capitalization, accurate compound words "
+            "and comma placement)."
+        )
+    elif language == LanguageCode.EN:
+        parts.append("The text is in English. Respond strictly in natural, idiomatic English.")
+
+    # German Sie/du register guidance (critical for natural German rewrites)
+    if formality == FormalityLevel.FORMAL:
+        parts.append("Use formal register (in German: formal 'Sie' / 'Ihr').")
+    elif formality == FormalityLevel.INFORMAL:
+        parts.append("Use informal register (in German: informal 'du' / 'ihr').")
+    else:
+        if mode == RewriteMode.PROFESSIONAL:
+            parts.append(
+                "If German, preserve existing 'Sie'/'du' if clear; else default to formal 'Sie'."
+            )
+        elif mode == RewriteMode.CASUAL:
+            parts.append(
+                "If German, preserve existing 'Sie'/'du' if clear; else default to informal 'du'."
+            )
+        else:
+            parts.append(
+                "If German, strictly preserve the author's existing 'Sie' vs 'du' form of address."
+            )
+
+    return " ".join(parts)
+
+
+def build_system_prompt(
+    mode: RewriteMode,
+    preserve_formatting: bool,
+    language: LanguageCode = LanguageCode.AUTO,
+    formality: FormalityLevel = FormalityLevel.AUTO,
+) -> tuple[str, float]:
+    spec = PROMPT_SPECS[mode]
+    lang_rule = _language_rule(language, formality, mode)
+    fmt_rule = (
+        "Preserve original paragraph breaks, bullet lists, and Markdown syntax."
+        if preserve_formatting
+        else ""
+    )
+    prompt = " ".join(part for part in [_BASE_RULES, spec.instruction, lang_rule, fmt_rule] if part)
+    return prompt, spec.temperature
+
+
+def list_mode_info() -> list[ModeInfo]:
+    return [
+        ModeInfo(id=spec.mode, label=spec.label, description=spec.description)
+        for spec in PROMPT_SPECS.values()
+    ]

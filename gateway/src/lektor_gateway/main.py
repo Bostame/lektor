@@ -1,0 +1,53 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+
+from lektor_gateway import __version__
+from lektor_gateway.api.routes_health import router as health_router
+from lektor_gateway.api.routes_rewrite import router as rewrite_router
+from lektor_gateway.config import Settings, get_settings
+from lektor_gateway.core.errors import LektorError, lektor_error_handler
+from lektor_gateway.core.logging import configure_logging
+from lektor_gateway.core.middleware import RequestContextMiddleware
+from lektor_gateway.mcp.http_router import router as mcp_router
+from lektor_gateway.mcp.server import LektorMCPServer
+from lektor_gateway.services.llm_client import ProviderRegistry, build_provider_registry
+from lektor_gateway.services.rewriter import RewriteService
+
+
+def create_app(
+    settings: Settings | None = None,
+    registry: ProviderRegistry | None = None,
+) -> FastAPI:
+    """Application factory supporting clean dependency injection for production and testing."""
+    cfg = settings or get_settings()
+    configure_logging(cfg.log_level)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        reg = registry or build_provider_registry(cfg)
+        rewriter = RewriteService(registry=reg, settings=cfg)
+        app.state.settings = cfg
+        app.state.registry = reg
+        app.state.rewriter = rewriter
+        app.state.mcp = LektorMCPServer(rewriter=rewriter, registry=reg)
+        try:
+            yield
+        finally:
+            await reg.close_all()
+
+    app = FastAPI(
+        title="Lektor Gateway",
+        version=__version__,
+        description="Self-hosted enterprise AI writing gateway (EN + DE, multi-provider, MCP).",
+        lifespan=lifespan,
+    )
+
+    app.add_middleware(RequestContextMiddleware, rate_limit_rpm=cfg.rate_limit_rpm)
+    app.add_exception_handler(LektorError, lektor_error_handler)  # type: ignore[arg-type]
+
+    app.include_router(health_router)
+    app.include_router(rewrite_router)
+    app.include_router(mcp_router)
+    return app

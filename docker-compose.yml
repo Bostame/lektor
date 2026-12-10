@@ -1,0 +1,53 @@
+services:
+  lektor-gateway:
+    build:
+      context: ./gateway
+      dockerfile: Dockerfile
+    image: lektor-gateway:latest
+    container_name: lektor-gateway
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      # Tip: In production, bind directly to your WireGuard interface IP,
+      # e.g., "10.8.0.1:8090:8090"
+      - "${LEKTOR_PORT:-8090}:8090"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/healthz', timeout=2)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Optional Layer-1 inline grammar engine for German + English browser/editor hints.
+  # Start only if you want self-hosted LanguageTool alongside Harper:
+  #   docker compose --profile languagetool up -d
+  languagetool:
+    profiles: ["languagetool"]
+    image: erikvl87/languagetool:latest
+    container_name: lektor-languagetool
+    restart: unless-stopped
+    ports:
+      - "8010:8010"
+    environment:
+      - Java_Xms=512m
+      - Java_Xmx=1g
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

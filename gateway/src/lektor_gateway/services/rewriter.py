@@ -1,0 +1,72 @@
+import logging
+import time
+
+from lektor_gateway.config import Settings
+from lektor_gateway.core.errors import InputTooLongError
+from lektor_gateway.core.logging import request_id_ctx
+from lektor_gateway.domain.models import RewriteRequest, RewriteResponse
+from lektor_gateway.domain.prompts import build_system_prompt
+from lektor_gateway.services.diff_engine import compute_word_diff
+from lektor_gateway.services.llm_client import ProviderRegistry
+
+logger = logging.getLogger("lektor.rewriter")
+
+
+class RewriteService:
+    """Orchestrates validation, prompt construction, provider routing, and word-level diffing."""
+
+    def __init__(self, registry: ProviderRegistry, settings: Settings) -> None:
+        self._registry = registry
+        self._settings = settings
+
+    async def rewrite(self, req: RewriteRequest) -> RewriteResponse:
+        if len(req.text) > self._settings.max_input_chars:
+            raise InputTooLongError(self._settings.max_input_chars)
+
+        provider = self._registry.get(req.provider)
+        system_prompt, temperature = build_system_prompt(
+            mode=req.mode,
+            preserve_formatting=req.preserve_formatting,
+            language=req.language,
+            formality=req.formality,
+        )
+        start = time.perf_counter()
+        rewritten = await provider.complete(
+            system_prompt=system_prompt,
+            user_text=req.text,
+            temperature=temperature,
+        )
+        latency_ms = int((time.perf_counter() - start) * 1000)
+
+        diffs = compute_word_diff(req.text, rewritten)
+        changed = rewritten != req.text
+
+        # Privacy-safe metrics log: NEVER logs req.text or rewritten.
+        logger.info(
+            "rewrite_completed",
+            extra={
+                "extra_fields": {
+                    "mode": req.mode.value,
+                    "language": req.language.value,
+                    "provider": provider.provider_id,
+                    "model": provider.model_name,
+                    "input_chars": len(req.text),
+                    "output_chars": len(rewritten),
+                    "changed": changed,
+                    "latency_ms": latency_ms,
+                }
+            },
+        )
+
+        return RewriteResponse(
+            request_id=request_id_ctx.get(),
+            mode=req.mode,
+            language=req.language,
+            provider=provider.provider_id,
+            model=provider.model_name,
+            original_text=req.text,
+            rewritten_text=rewritten,
+            changed=changed,
+            diffs=diffs,
+            latency_ms=latency_ms,
+        )

@@ -1,0 +1,340 @@
+import asyncio
+import logging
+from abc import ABC, abstractmethod
+
+import httpx
+
+from lektor_gateway.config import Settings
+from lektor_gateway.core.errors import LektorError, UpstreamLLMError
+from lektor_gateway.domain.models import ProviderInfo
+
+logger = logging.getLogger("lektor.llm")
+
+
+class UnknownProviderError(LektorError):
+    def __init__(self, provider_id: str, available: list[str]) -> None:
+        super().__init__(
+            status_code=400,
+            error_type="urn:lektor:error:unknown-provider",
+            title="Unknown AI Provider",
+            detail=(
+                f"Provider '{provider_id}' is not configured. "
+                f"Available: {', '.join(available)}."
+            ),
+        )
+
+
+class LLMProvider(ABC):
+    """Abstract interface for any AI inference backend."""
+
+    @property
+    @abstractmethod
+    def provider_id(self) -> str: ...
+
+    @property
+    @abstractmethod
+    def label(self) -> str: ...
+
+    @property
+    @abstractmethod
+    def model_name(self) -> str: ...
+
+    @abstractmethod
+    async def complete(self, system_prompt: str, user_text: str, temperature: float) -> str: ...
+
+    @abstractmethod
+    async def health_check(self) -> bool: ...
+
+    @abstractmethod
+    async def close(self) -> None: ...
+
+
+class OpenAICompatibleProvider(LLMProvider):
+    """Resilient async client for Ollama, vLLM, llama.cpp, OpenAI/Codex, Gemini, and Mistral."""
+
+    def __init__(
+        self,
+        *,
+        provider_id: str,
+        label: str,
+        base_url: str,
+        api_key: str,
+        model: str,
+        timeout_seconds: float = 25.0,
+        max_retries: int = 2,
+        client: httpx.AsyncClient | None = None,
+    ) -> None:
+        self._provider_id = provider_id
+        self._label = label
+        self._base_url = base_url.rstrip("/")
+        self._model = model
+        self._max_retries = max_retries
+        self._owns_client = client is None
+        self._client = client or httpx.AsyncClient(
+            base_url=self._base_url,
+            timeout=httpx.Timeout(timeout_seconds),
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+            },
+        )
+
+    @property
+    def provider_id(self) -> str:
+        return self._provider_id
+
+    @property
+    def label(self) -> str:
+        return self._label
+
+    @property
+    def model_name(self) -> str:
+        return self._model
+
+    async def complete(self, system_prompt: str, user_text: str, temperature: float) -> str:
+        payload = {
+            "model": self._model,
+            "temperature": temperature,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_text},
+            ],
+        }
+
+        last_exc: Exception | None = None
+        for attempt in range(self._max_retries + 1):
+            try:
+                resp = await self._client.post("/chat/completions", json=payload)
+                resp.raise_for_status()
+                data = resp.json()
+                content = data["choices"][0]["message"]["content"]
+                if not isinstance(content, str):
+                    raise UpstreamLLMError("Upstream LLM returned non-text content.")
+                return content.strip()
+            except (httpx.TimeoutException, httpx.TransportError, httpx.HTTPStatusError) as exc:
+                last_exc = exc
+                is_retryable = isinstance(
+                    exc, (httpx.TimeoutException, httpx.TransportError)
+                ) or (isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code >= 500)
+                if not is_retryable or attempt >= self._max_retries:
+                    break
+                backoff = 0.25 * (2**attempt)
+                logger.warning(
+                    "llm_retry",
+                    extra={
+                        "extra_fields": {
+                            "provider": self._provider_id,
+                            "attempt": attempt + 1,
+                            "backoff_sec": backoff,
+                        }
+                    },
+                )
+                await asyncio.sleep(backoff)
+            except (KeyError, IndexError, ValueError) as exc:
+                raise UpstreamLLMError("Malformed response from upstream LLM.") from exc
+
+        logger.error(
+            "llm_request_failed",
+            extra={
+                "extra_fields": {
+                    "provider": self._provider_id,
+                    "error_type": type(last_exc).__name__,
+                }
+            },
+        )
+        raise UpstreamLLMError(f"Failed to get a completion from provider '{self._provider_id}'.")
+
+    async def health_check(self) -> bool:
+        try:
+            resp = await self._client.get("/models", timeout=3.0)
+            return resp.status_code == 200
+        except httpx.HTTPError:
+            return False
+
+    async def close(self) -> None:
+        if self._owns_client:
+            await self._client.aclose()
+
+
+class AnthropicProvider(LLMProvider):
+    """Native async client for Anthropic Claude (/v1/messages)."""
+
+    def __init__(
+        self,
+        *,
+        api_key: str,
+        model: str,
+        base_url: str = "https://api.anthropic.com",
+        timeout_seconds: float = 25.0,
+        max_retries: int = 2,
+        client: httpx.AsyncClient | None = None,
+    ) -> None:
+        self._model = model
+        self._max_retries = max_retries
+        self._owns_client = client is None
+        self._client = client or httpx.AsyncClient(
+            base_url=base_url.rstrip("/"),
+            timeout=httpx.Timeout(timeout_seconds),
+            headers={
+                "x-api-key": api_key,
+                "anthropic-version": "2023-06-01",
+                "Content-Type": "application/json",
+            },
+        )
+
+    @property
+    def provider_id(self) -> str:
+        return "claude"
+
+    @property
+    def label(self) -> str:
+        return "Anthropic Claude"
+
+    @property
+    def model_name(self) -> str:
+        return self._model
+
+    async def complete(self, system_prompt: str, user_text: str, temperature: float) -> str:
+        payload = {
+            "model": self._model,
+            "max_tokens": 4096,
+            "temperature": temperature,
+            "system": system_prompt,
+            "messages": [{"role": "user", "content": user_text}],
+        }
+
+        last_exc: Exception | None = None
+        for attempt in range(self._max_retries + 1):
+            try:
+                resp = await self._client.post("/v1/messages", json=payload)
+                resp.raise_for_status()
+                data = resp.json()
+                blocks = data.get("content", [])
+                text = "".join(b.get("text", "") for b in blocks if b.get("type") == "text")
+                if not text:
+                    raise UpstreamLLMError("Claude returned empty content.")
+                return text.strip()
+            except (httpx.TimeoutException, httpx.TransportError, httpx.HTTPStatusError) as exc:
+                last_exc = exc
+                is_retryable = isinstance(
+                    exc, (httpx.TimeoutException, httpx.TransportError)
+                ) or (isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code >= 500)
+                if not is_retryable or attempt >= self._max_retries:
+                    break
+                await asyncio.sleep(0.25 * (2**attempt))
+            except (KeyError, ValueError) as exc:
+                raise UpstreamLLMError("Malformed response from Claude.") from exc
+
+        logger.error(
+            "llm_request_failed",
+            extra={"extra_fields": {"provider": "claude", "error_type": type(last_exc).__name__}},
+        )
+        raise UpstreamLLMError("Failed to get a completion from provider 'claude'.")
+
+    async def health_check(self) -> bool:
+        try:
+            resp = await self._client.get("/v1/models", timeout=3.0)
+            return resp.status_code == 200
+        except httpx.HTTPError:
+            return False
+
+    async def close(self) -> None:
+        if self._owns_client:
+            await self._client.aclose()
+
+
+class ProviderRegistry:
+    """Manages multiple named AI providers and routes requests dynamically."""
+
+    def __init__(self, providers: dict[str, LLMProvider], default_id: str) -> None:
+        if not providers:
+            raise ValueError("At least one AI provider must be configured.")
+        if default_id not in providers:
+            default_id = next(iter(providers))
+        self._providers = providers
+        self._default_id = default_id
+
+    @property
+    def default_id(self) -> str:
+        return self._default_id
+
+    def get(self, provider_id: str | None = None) -> LLMProvider:
+        target = provider_id or self._default_id
+        provider = self._providers.get(target)
+        if provider is None:
+            raise UnknownProviderError(target, list(self._providers.keys()))
+        return provider
+
+    def list_info(self) -> list[ProviderInfo]:
+        return [
+            ProviderInfo(
+                id=pid,
+                label=p.label,
+                model=p.model_name,
+                is_default=(pid == self._default_id),
+            )
+            for pid, p in self._providers.items()
+        ]
+
+    async def close_all(self) -> None:
+        for provider in self._providers.values():
+            await provider.close()
+
+
+def build_provider_registry(settings: Settings) -> ProviderRegistry:
+    """Build the provider registry from environment settings."""
+    providers: dict[str, LLMProvider] = {
+        "homelab": OpenAICompatibleProvider(
+            provider_id="homelab",
+            label="Homelab AI",
+            base_url=settings.llm_base_url,
+            api_key=settings.llm_api_key.get_secret_value(),
+            model=settings.llm_model,
+            timeout_seconds=settings.llm_timeout_seconds,
+            max_retries=settings.llm_max_retries,
+        )
+    }
+
+    if settings.gemini_api_key and settings.gemini_api_key.get_secret_value():
+        providers["gemini"] = OpenAICompatibleProvider(
+            provider_id="gemini",
+            label="Google Gemini",
+            base_url=settings.gemini_base_url,
+            api_key=settings.gemini_api_key.get_secret_value(),
+            model=settings.gemini_model,
+            timeout_seconds=settings.llm_timeout_seconds,
+            max_retries=settings.llm_max_retries,
+        )
+
+    if settings.openai_api_key and settings.openai_api_key.get_secret_value():
+        providers["openai"] = OpenAICompatibleProvider(
+            provider_id="openai",
+            label="OpenAI / Codex",
+            base_url=settings.openai_base_url,
+            api_key=settings.openai_api_key.get_secret_value(),
+            model=settings.openai_model,
+            timeout_seconds=settings.llm_timeout_seconds,
+            max_retries=settings.llm_max_retries,
+        )
+
+    if settings.anthropic_api_key and settings.anthropic_api_key.get_secret_value():
+        providers["claude"] = AnthropicProvider(
+            api_key=settings.anthropic_api_key.get_secret_value(),
+            model=settings.anthropic_model,
+            base_url=settings.anthropic_base_url,
+            timeout_seconds=settings.llm_timeout_seconds,
+            max_retries=settings.llm_max_retries,
+        )
+
+    if settings.mistral_api_key and settings.mistral_api_key.get_secret_value():
+        providers["mistral"] = OpenAICompatibleProvider(
+            provider_id="mistral",
+            label="Mistral AI",
+            base_url=settings.mistral_base_url,
+            api_key=settings.mistral_api_key.get_secret_value(),
+            model=settings.mistral_model,
+            timeout_seconds=settings.llm_timeout_seconds,
+            max_retries=settings.llm_max_retries,
+        )
+
+    return ProviderRegistry(providers=providers, default_id=settings.default_provider)

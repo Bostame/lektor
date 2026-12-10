@@ -1,0 +1,67 @@
+from functools import lru_cache
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """12-factor typed configuration loaded from environment variables."""
+
+    model_config = SettingsConfigDict(
+        env_prefix="LEKTOR_",
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    # Server (defaults to loopback for safety; Docker overrides to 0.0.0.0)
+    host: str = "127.0.0.1"
+    port: int = Field(default=8090, ge=1, le=65535)
+    log_level: str = "INFO"
+
+    # Security
+    api_key: SecretStr | None = Field(
+        default=None,
+        description="Bearer token for /v1/* and /mcp. None disables auth (local dev only).",
+    )
+
+    # Active default provider ("homelab", "gemini", "openai", "claude", "mistral")
+    default_provider: str = "homelab"
+
+    # Common HTTP settings for all AI providers
+    llm_timeout_seconds: float = Field(default=25.0, gt=0.5, le=120.0)
+    llm_max_retries: int = Field(default=2, ge=0, le=5)
+
+    # 1. Homelab AI (Ollama / vLLM / llama.cpp — OpenAI-compatible)
+    llm_base_url: str = "http://localhost:11434/v1"
+    llm_api_key: SecretStr = SecretStr("ollama")
+    llm_model: str = "qwen2.5:7b-instruct"
+
+    # 2. Google Gemini API (OpenAI-compatible endpoint)
+    gemini_api_key: SecretStr | None = None
+    gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai"
+    gemini_model: str = "gemini-2.5-flash"
+
+    # 3. OpenAI / Codex API
+    openai_api_key: SecretStr | None = None
+    openai_base_url: str = "https://api.openai.com/v1"
+    openai_model: str = "gpt-4o-mini"
+
+    # 4. Anthropic Claude API (native /v1/messages)
+    anthropic_api_key: SecretStr | None = None
+    anthropic_base_url: str = "https://api.anthropic.com"
+    anthropic_model: str = "claude-3-5-haiku-latest"
+
+    # 5. Mistral API (OpenAI-compatible — strong for German & European languages)
+    mistral_api_key: SecretStr | None = None
+    mistral_base_url: str = "https://api.mistral.ai/v1"
+    mistral_model: str = "mistral-small-latest"
+
+    # Guardrails
+    max_input_chars: int = Field(default=8000, ge=100, le=50000)
+    rate_limit_rpm: int = Field(default=60, ge=1, le=10000)
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    return Settings()

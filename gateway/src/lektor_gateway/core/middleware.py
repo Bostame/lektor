@@ -1,0 +1,97 @@
+import logging
+import time
+import uuid
+from collections import defaultdict
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+
+from fastapi import Request, Response
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.responses import JSONResponse
+
+from lektor_gateway.core.logging import request_id_ctx
+
+logger = logging.getLogger("lektor.http")
+
+
+@dataclass
+class _Bucket:
+    tokens: float
+    last_refill: float
+
+
+class TokenBucketRateLimiter:
+    """In-memory per-client token-bucket rate limiter."""
+
+    def __init__(self, rpm: int) -> None:
+        self.capacity = float(max(1, rpm))
+        self.refill_per_sec = self.capacity / 60.0
+        self._buckets: dict[str, _Bucket] = defaultdict(
+            lambda: _Bucket(tokens=self.capacity, last_refill=time.monotonic())
+        )
+
+    def allow(self, client_key: str) -> bool:
+        now = time.monotonic()
+        bucket = self._buckets[client_key]
+        elapsed = now - bucket.last_refill
+        bucket.tokens = min(self.capacity, bucket.tokens + elapsed * self.refill_per_sec)
+        bucket.last_refill = now
+        if bucket.tokens >= 1.0:
+            bucket.tokens -= 1.0
+            return True
+        return False
+
+
+class RequestContextMiddleware(BaseHTTPMiddleware):
+    """Attaches X-Request-ID, X-Process-Time-Ms, structured access logs, and rate limiting."""
+
+    def __init__(self, app, rate_limit_rpm: int) -> None:  # type: ignore[no-untyped-def]
+        super().__init__(app)
+        self.limiter = TokenBucketRateLimiter(rate_limit_rpm)
+
+    async def dispatch(
+        self,
+        request: Request,
+        call_next: Callable[[Request], Awaitable[Response]],
+    ) -> Response:
+        req_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex
+        token = request_id_ctx.set(req_id)
+        start = time.perf_counter()
+
+        try:
+            # Skip rate limiting for health probes
+            if request.url.path.startswith("/v1/"):
+                client_ip = request.client.host if request.client else "unknown"
+                if not self.limiter.allow(client_ip):
+                    return JSONResponse(
+                        status_code=429,
+                        media_type="application/problem+json",
+                        headers={"X-Request-ID": req_id},
+                        content={
+                            "type": "urn:lektor:error:rate-limited",
+                            "title": "Rate Limit Exceeded",
+                            "status": 429,
+                            "detail": "Too many requests. Please slow down.",
+                            "request_id": req_id,
+                        },
+                    )
+
+            response = await call_next(request)
+            elapsed_ms = int((time.perf_counter() - start) * 1000)
+            response.headers["X-Request-ID"] = req_id
+            response.headers["X-Process-Time-Ms"] = str(elapsed_ms)
+
+            logger.info(
+                "http_request",
+                extra={
+                    "extra_fields": {
+                        "method": request.method,
+                        "path": request.url.path,
+                        "status_code": response.status_code,
+                        "latency_ms": elapsed_ms,
+                    }
+                },
+            )
+            return response
+        finally:
+            request_id_ctx.reset(token)

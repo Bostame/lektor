@@ -1,0 +1,104 @@
+from fastapi.testclient import TestClient
+
+from tests.conftest import FakeLLMProvider
+
+AUTH_HEADERS = {"Authorization": "Bearer test-secret-key"}
+
+
+def test_health_and_readiness(client: TestClient) -> None:
+    r = client.get("/healthz")
+    assert r.status_code == 200
+    assert r.json()["status"] == "ok"
+
+    ready = client.get("/readyz")
+    assert ready.status_code == 200
+    assert ready.json()["upstream_llm"] == "reachable"
+    assert ready.json()["default_provider"] == "homelab"
+
+
+def test_auth_required_on_v1(client: TestClient) -> None:
+    assert client.get("/v1/modes").status_code == 401
+    assert client.get("/v1/modes", headers={"Authorization": "Bearer wrong"}).status_code == 401
+    assert client.get("/v1/modes", headers=AUTH_HEADERS).status_code == 200
+
+
+def test_list_providers(client: TestClient) -> None:
+    r = client.get("/v1/providers", headers=AUTH_HEADERS)
+    assert r.status_code == 200
+    providers = r.json()
+    ids = [p["id"] for p in providers]
+    assert ids == ["homelab", "gemini"]
+    assert providers[0]["is_default"] is True
+
+
+def test_rewrite_json_default_provider(client: TestClient) -> None:
+    r = client.post(
+        "/v1/rewrite",
+        headers=AUTH_HEADERS,
+        json={
+            "text": "I has went to the store yesterday and buyed milk.",
+            "mode": "fix_grammar",
+        },
+    )
+    assert r.status_code == 200
+    data = r.json()
+    assert data["provider"] == "homelab"
+    assert data["changed"] is True
+    assert data["rewritten_text"] == "I went to the store yesterday and bought milk."
+    assert any(d["op"] == "delete" and "buyed" in d["text"] for d in data["diffs"])
+    assert "X-Request-ID" in r.headers
+
+
+def test_rewrite_german_with_provider_override(
+    client: TestClient, fake_providers: dict[str, FakeLLMProvider]
+) -> None:
+    r = client.post(
+        "/v1/rewrite",
+        headers=AUTH_HEADERS,
+        json={
+            "text": "Ich bin gestern in laden gegangen und habe milch gekauft.",
+            "mode": "professional",
+            "language": "de",
+            "formality": "formal",
+            "provider": "gemini",
+        },
+    )
+    assert r.status_code == 200
+    data = r.json()
+    assert data["provider"] == "gemini"
+    assert data["model"] == "gemini-2.5-flash"
+    assert data["language"] == "de"
+    assert fake_providers["gemini"].last_system_prompt is not None
+    assert "Neue deutsche Rechtschreibung" in fake_providers["gemini"].last_system_prompt
+
+
+def test_rewrite_unknown_provider_returns_rfc7807(client: TestClient) -> None:
+    r = client.post(
+        "/v1/rewrite",
+        headers=AUTH_HEADERS,
+        json={"text": "Hello", "provider": "nonexistent"},
+    )
+    assert r.status_code == 400
+    assert r.headers["content-type"] == "application/problem+json"
+    assert r.json()["type"] == "urn:lektor:error:unknown-provider"
+
+
+def test_rewrite_plain_endpoint_for_ios_shortcuts(client: TestClient) -> None:
+    r = client.post(
+        "/v1/rewrite/plain?mode=fix_grammar&language=auto",
+        headers={**AUTH_HEADERS, "Content-Type": "text/plain"},
+        content="I buyed milk.",
+    )
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("text/plain")
+    assert r.text == "I went to the store yesterday and bought milk."
+
+
+def test_input_too_long_returns_413(client: TestClient) -> None:
+    r = client.post(
+        "/v1/rewrite",
+        headers=AUTH_HEADERS,
+        json={"text": "a" * 501},
+    )
+    assert r.status_code == 413
+    assert r.json()["type"] == "urn:lektor:error:input-too-long"
