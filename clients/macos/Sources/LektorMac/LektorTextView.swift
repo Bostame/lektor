@@ -2,9 +2,15 @@ import AppKit
 import SwiftUI
 
 /// Native AppKit NSTextView wrapped for SwiftUI with 0ms continuous red/green
-/// spelling & grammar underlines and native right-click suggestions.
+/// spelling & grammar underlines, right-click suggestions, and keyboard-first shortcuts:
+/// - Tab: accept next instant hint (when available)
+/// - ⇧⌘F: fix all local hints
+/// - ⌘↩: trigger AI Rewrite
 struct LektorTextView: NSViewRepresentable {
     @Binding var text: String
+    var hasAutoFixableHint: Bool
+    var onAcceptFirstHint: () -> Void
+    var onFixAllLocal: () -> Void
     var onSubmit: () -> Void
 
     func makeCoordinator() -> Coordinator {
@@ -19,6 +25,9 @@ struct LektorTextView: NSViewRepresentable {
 
         let textView = SubmitAwareTextView()
         textView.delegate = context.coordinator
+        textView.hasAutoFixableHint = hasAutoFixableHint
+        textView.onAcceptFirstHint = onAcceptFirstHint
+        textView.onFixAllLocal = onFixAllLocal
         textView.onSubmit = onSubmit
         textView.isEditable = true
         textView.isSelectable = true
@@ -48,6 +57,9 @@ struct LektorTextView: NSViewRepresentable {
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         guard let textView = scrollView.documentView as? SubmitAwareTextView else { return }
+        textView.hasAutoFixableHint = hasAutoFixableHint
+        textView.onAcceptFirstHint = onAcceptFirstHint
+        textView.onFixAllLocal = onFixAllLocal
         textView.onSubmit = onSubmit
         if textView.string != text {
             let selectedRanges = textView.selectedRanges
@@ -77,14 +89,34 @@ struct LektorTextView: NSViewRepresentable {
 }
 
 final class SubmitAwareTextView: NSTextView {
+    var hasAutoFixableHint: Bool = false
+    var onAcceptFirstHint: (() -> Void)?
+    var onFixAllLocal: (() -> Void)?
     var onSubmit: (() -> Void)?
 
     override func keyDown(with event: NSEvent) {
-        // Trigger immediate rewrite on ⌘↩
-        if event.modifierFlags.contains(.command), event.keyCode == 36 {
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+
+        // ⌘↩ -> AI Rewrite
+        if flags == .command, event.keyCode == 36 {
             onSubmit?()
             return
         }
+
+        // ⇧⌘F -> Fix All Local Hints
+        if flags == [.command, .shift], event.charactersIgnoringModifiers?.lowercased() == "f" {
+            if hasAutoFixableHint {
+                onFixAllLocal?()
+                return
+            }
+        }
+
+        // Tab -> Accept first instant hint when one is available
+        if flags.isEmpty, event.keyCode == 48, hasAutoFixableHint {
+            onAcceptFirstHint?()
+            return
+        }
+
         super.keyDown(with: event)
     }
 }

@@ -31,8 +31,7 @@ struct PopoverContentView: View {
             }
         }
         .padding(16)
-        .frame(width: 540)
-        .fixedSize(horizontal: false, vertical: true)
+        .frame(width: 540, alignment: .top)
         .task {
             await state.refreshProviders()
         }
@@ -124,11 +123,16 @@ struct PopoverContentView: View {
     }
 
     private var editorSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            LektorTextView(text: $state.inputText) {
-                Task { await state.runRewrite() }
-            }
-            .frame(minHeight: 100, maxHeight: 150)
+        let hasFixable = state.localHints.contains { $0.isAutoFixable }
+        return VStack(alignment: .leading, spacing: 8) {
+            LektorTextView(
+                text: $state.inputText,
+                hasAutoFixableHint: hasFixable,
+                onAcceptFirstHint: { state.applyFirstAutoFixableHint() },
+                onFixAllLocal: { state.fixAllLocal() },
+                onSubmit: { Task { await state.runRewrite() } }
+            )
+            .frame(height: 112)
             .background(Color(nsColor: .textBackgroundColor).opacity(0.45))
             .cornerRadius(8)
             .overlay(
@@ -184,6 +188,9 @@ struct PopoverContentView: View {
                     .foregroundColor(.secondary)
                 Spacer()
                 if fixableCount > 0 {
+                    Text("Tab fix · ⇧⌘F all")
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
                     Button("Fix All (\(fixableCount))") {
                         state.fixAllLocal()
                     }

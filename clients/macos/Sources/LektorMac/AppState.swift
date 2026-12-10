@@ -103,6 +103,11 @@ final class AppState: ObservableObject {
         handleInputChanged()
     }
 
+    func applyFirstAutoFixableHint() {
+        guard let first = localHints.first(where: { $0.isAutoFixable }) else { return }
+        applyLocalHint(first)
+    }
+
     func fixAllLocal() {
         inputText = LocalChecker.applyAllAutoFixes(to: inputText, hints: localHints)
         handleInputChanged()
