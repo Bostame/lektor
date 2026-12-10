@@ -52,7 +52,7 @@ Edit `.env`:
 LEKTOR_API_KEY=pick-a-random-local-secret
 LEKTOR_DEFAULT_PROVIDER=gemini
 LEKTOR_GEMINI_API_KEY=<your-google-ai-studio-key>
-LEKTOR_GEMINI_MODEL=gemini-2.5-flash
+LEKTOR_GEMINI_MODEL=gemini-3.5-flash-lite
 ```
 *(Later, when your homelab is powered on, flip one line: `LEKTOR_DEFAULT_PROVIDER=homelab`.)*
 
