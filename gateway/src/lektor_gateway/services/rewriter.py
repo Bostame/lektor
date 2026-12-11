@@ -10,6 +10,7 @@ from lektor_gateway.domain.models import RewriteRequest, RewriteResponse
 from lektor_gateway.domain.prompts import (
     build_system_prompt,
     split_rewritten_and_explanations,
+    wrap_user_text,
 )
 from lektor_gateway.services.diff_engine import compute_word_diff
 from lektor_gateway.services.llm_client import LLMProvider, ProviderRegistry
@@ -46,12 +47,13 @@ class RewriteService:
             formality=req.formality,
             explain=req.explain,
         )
+        wrapped_text = wrap_user_text(req.text)
         start = time.perf_counter()
         fallback_from: str | None = None
         try:
             raw_output = await provider.complete(
                 system_prompt=system_prompt,
-                user_text=req.text,
+                user_text=wrapped_text,
                 temperature=temperature,
             )
         except UpstreamLLMError:
@@ -62,7 +64,7 @@ class RewriteService:
             provider = fallback
             raw_output = await provider.complete(
                 system_prompt=system_prompt,
-                user_text=req.text,
+                user_text=wrapped_text,
                 temperature=temperature,
             )
         latency_ms = int((time.perf_counter() - start) * 1000)
@@ -118,6 +120,7 @@ class RewriteService:
             formality=req.formality,
             explain=req.explain,
         )
+        wrapped_text = wrap_user_text(req.text)
         start = time.perf_counter()
         chunks: list[str] = []
         fallback_from: str | None = None
@@ -125,7 +128,7 @@ class RewriteService:
         try:
             async for delta in provider.stream_complete(
                 system_prompt=system_prompt,
-                user_text=req.text,
+                user_text=wrapped_text,
                 temperature=temperature,
             ):
                 chunks.append(delta)
@@ -138,7 +141,7 @@ class RewriteService:
             provider = fallback
             async for delta in provider.stream_complete(
                 system_prompt=system_prompt,
-                user_text=req.text,
+                user_text=wrapped_text,
                 temperature=temperature,
             ):
                 chunks.append(delta)

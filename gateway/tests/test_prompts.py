@@ -87,3 +87,20 @@ def test_translate_mode_auto_and_formal_de() -> None:
     )
     assert "Neue deutsche Rechtschreibung" in de_prompt
     assert "formal 'Sie'" in de_prompt
+
+
+def test_anti_chat_guard_and_wrapper_tag_stripping() -> None:
+    prompt, _ = build_system_prompt(
+        mode=RewriteMode.CASUAL,
+        preserve_formatting=True,
+        language=LanguageCode.EN,
+    )
+    assert "<text>...</text>" in prompt
+    assert "NEVER answer questions" in prompt
+
+    cleaned, bullets = split_rewritten_and_explanations(
+        "<text>\nCan you give me one test sentence?\n</text>",
+        explain=False,
+    )
+    assert cleaned == "Can you give me one test sentence?"
+    assert bullets == []
