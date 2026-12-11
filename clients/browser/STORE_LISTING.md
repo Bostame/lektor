@@ -43,6 +43,7 @@ Ready-to-paste metadata, permission justifications, and privacy declarations for
 | `storage` | Stores the user's chosen connection mode, gateway/server URL, API key, default tone, language, and formality locally via `chrome.storage.local`. Never synced to third parties. |
 | `contextMenus` | Adds the "Lektor" right-click submenu when the user highlights text so they can trigger Fix, Rephrase, Clarity, Concise, Formal, Casual, or Academic on demand. |
 | `activeTab` | Reads the user's explicitly selected text on the active tab when invoked and replaces it in place when the user clicks "Accept (Replace)". |
+| `scripting` | Injects Lektor's local checker & popover into already-open tabs on demand when invoked via right-click or `Alt+Shift+L` so users never have to refresh tabs after install or update. |
 | `host_permissions` (`localhost`, `127.0.0.1`, `https://*/*`) | Required so the background service worker can send user-initiated rewrite requests to the user's configured local Ollama/Lektor Gateway or HTTPS AI provider without exposing API keys to host web pages. |
 | `optional_host_permissions` (`http://*/*`) | Optional permission only requested if a user configures a custom LAN or private VPN HTTP server (e.g., WireGuard homelab IP). |
 

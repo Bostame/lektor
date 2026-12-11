@@ -8,10 +8,19 @@
  */
 
 (() => {
+  if (window.__lektorContentLoaded) return;
+  window.__lektorContentLoaded = true;
+
   let popoverHost = null;
   let badgeHost = null;
   let activeTarget = null;
   let focusedEditable = null;
+  let uiPillar = "fix"; // "fix" | "rewrite" | "translate"
+  let uiRewriteStyle = "rephrase";
+  let uiTranslateLang = "auto";
+  let uiTranslateTone = "auto";
+  let uiViewMode = "diff"; // "diff" | "clean"
+  let lastPopoverState = null;
 
   function clearPopoverDOM() {
     if (popoverHost) {
@@ -207,128 +216,357 @@
       .join("");
   }
 
+  function pillarForMode(mode) {
+    if (!mode || mode === "fix_grammar") return "fix";
+    if (mode === "translate") return "translate";
+    return "rewrite";
+  }
+
   function renderPopover(rect, state) {
     clearPopoverDOM();
+    lastPopoverState = { rect, state };
     popoverHost = document.createElement("div");
     popoverHost.id = "lektor-popover-host";
     const shadow = popoverHost.attachShadow({ mode: "open" });
 
-    const top = Math.min(window.innerHeight - 250, Math.max(12, rect.bottom + 8));
-    const left = Math.min(window.innerWidth - 440, Math.max(12, rect.left));
+    const cardWidth = 456;
+    const estHeight = state.diffHtml || state.cleanHtml ? 310 : 185;
+    let top = rect.bottom + 8;
+    if (top + estHeight > window.innerHeight - 12) {
+      top = Math.max(12, rect.top - estHeight - 8);
+    }
+    const left = Math.min(window.innerWidth - cardWidth - 12, Math.max(12, rect.left));
+    const isTranslate = uiPillar === "translate";
+    const showingClean = uiViewMode === "clean" || state.isTranslation;
+    const bodyHtml = showingClean ? state.cleanHtml : state.diffHtml;
 
     shadow.innerHTML = `
       <style>
         @keyframes lektorPopIn {
-          from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+          from { opacity: 0; transform: translateY(-5px) scale(0.985); }
           to   { opacity: 1; transform: translateY(0) scale(1); }
         }
+        @keyframes lektorShimmer {
+          0%   { background-position: -220px 0; }
+          100% { background-position: 220px 0; }
+        }
+        * { box-sizing: border-box; }
         .card {
           position: fixed;
           top: ${top}px;
           left: ${left}px;
-          width: 430px;
+          width: ${cardWidth}px;
           max-width: calc(100vw - 24px);
-          background: rgba(24, 24, 28, 0.92);
-          backdrop-filter: blur(18px);
-          -webkit-backdrop-filter: blur(18px);
+          background: rgba(24, 24, 27, 0.94);
+          backdrop-filter: blur(22px);
+          -webkit-backdrop-filter: blur(22px);
           color: #f5f5f7;
-          border: 1px solid rgba(255,255,255,0.16);
+          border: 1px solid rgba(255, 255, 255, 0.14);
           border-radius: 14px;
-          box-shadow: 0 18px 48px rgba(0,0,0,0.48);
-          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+          box-shadow: 0 22px 56px rgba(0, 0, 0, 0.54), 0 0 0 0.5px rgba(255, 255, 255, 0.06);
+          font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
           font-size: 13.5px;
           line-height: 1.5;
-          padding: 13px 15px;
+          padding: 13px 14px 14px;
           z-index: 2147483647;
-          animation: lektorPopIn 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+          animation: lektorPopIn 0.16s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
         .header {
           display: flex;
           align-items: center;
           justify-content: space-between;
-          margin-bottom: 8px;
-          font-weight: 600;
+          gap: 8px;
+          margin-bottom: 10px;
         }
-        .meta { font-size: 11px; color: #a1a1a6; font-weight: 400; }
-        .diff {
-          background: rgba(255,255,255,0.06);
-          border: 1px solid rgba(255,255,255,0.1);
+        .brand {
+          font-weight: 650;
+          font-size: 13.5px;
+          letter-spacing: -0.01em;
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+        }
+        .header-right {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+        }
+        .meta {
+          font-size: 11px;
+          color: #a1a1a6;
+          background: rgba(255, 255, 255, 0.07);
+          border: 1px solid rgba(255, 255, 255, 0.10);
+          padding: 2px 8px;
+          border-radius: 999px;
+          font-weight: 500;
+        }
+        .meta.fallback {
+          color: #ffb340;
+          background: rgba(255, 159, 10, 0.14);
+          border-color: rgba(255, 159, 10, 0.32);
+        }
+        .close {
+          border: none;
+          background: transparent;
+          color: #a1a1a6;
+          width: 22px;
+          height: 22px;
+          border-radius: 6px;
+          font-size: 13px;
+          cursor: pointer;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+        }
+        .close:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+
+        /* 3-Pillar Top Bar (1:1 macOS HUD parity) */
+        .pillars {
+          display: grid;
+          grid-template-columns: repeat(3, 1fr);
+          gap: 3px;
+          padding: 3px;
+          background: rgba(255, 255, 255, 0.065);
+          border: 1px solid rgba(255, 255, 255, 0.08);
+          border-radius: 10px;
+          margin-bottom: 9px;
+        }
+        .pillar {
+          border: none;
+          border-radius: 7px;
+          padding: 6px 8px;
+          font-size: 12px;
+          font-weight: 550;
+          color: rgba(245, 245, 247, 0.82);
+          background: transparent;
+          cursor: pointer;
+          transition: all 0.15s ease;
+        }
+        .pillar:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
+        .pillar.active {
+          color: #fff;
+          background: linear-gradient(135deg, #0a84ff, #0070e0);
+          box-shadow: 0 2px 8px rgba(10, 132, 255, 0.32);
+        }
+        .pillar.active.is-translate {
+          background: linear-gradient(135deg, #5e5ce6, #4b49c9);
+          box-shadow: 0 2px 8px rgba(94, 92, 230, 0.34);
+        }
+
+        /* Rewrite 6-style Sub-strip */
+        .substrip {
+          display: grid;
+          grid-template-columns: repeat(6, 1fr);
+          gap: 2px;
+          padding: 2.5px;
+          background: rgba(255, 255, 255, 0.04);
           border-radius: 8px;
-          padding: 10px;
-          max-height: 180px;
+          margin-bottom: 10px;
+        }
+        .sub-btn {
+          border: 1px solid transparent;
+          border-radius: 6px;
+          padding: 4.5px 3px;
+          font-size: 11px;
+          font-weight: 500;
+          color: #a1a1a6;
+          background: transparent;
+          cursor: pointer;
+          transition: all 0.14s ease;
+        }
+        .sub-btn:hover { color: #fff; }
+        .sub-btn.active {
+          color: #fff;
+          background: rgba(255, 255, 255, 0.13);
+          border-color: rgba(255, 255, 255, 0.16);
+        }
+
+        /* Translate Utility Row */
+        .translate-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 6px;
+          margin-bottom: 10px;
+          flex-wrap: wrap;
+        }
+        .pill-group {
+          display: inline-flex;
+          gap: 2px;
+          padding: 2px;
+          background: rgba(255, 255, 255, 0.055);
+          border: 1px solid rgba(255, 255, 255, 0.09);
+          border-radius: 999px;
+        }
+        .mini-pill {
+          border: none;
+          border-radius: 999px;
+          padding: 3px 8px;
+          font-size: 11px;
+          font-weight: 500;
+          color: #a1a1a6;
+          background: transparent;
+          cursor: pointer;
+        }
+        .mini-pill:hover { color: #fff; }
+        .mini-pill.active {
+          color: #fff;
+          background: rgba(255, 255, 255, 0.16);
+        }
+
+        /* Shimmer Loader */
+        .shimmer {
+          height: 5px;
+          border-radius: 999px;
+          background: linear-gradient(90deg, rgba(10,132,255,0.18) 0%, rgba(10,132,255,0.85) 50%, rgba(10,132,255,0.18) 100%);
+          background-size: 220px 100%;
+          animation: lektorShimmer 1.1s linear infinite;
+          margin: 6px 0 4px;
+        }
+
+        /* Result Diff / Clean Box */
+        .diff {
+          background: rgba(255, 255, 255, 0.055);
+          border: 1px solid rgba(255, 255, 255, 0.10);
+          border-radius: 9px;
+          padding: 11px 12px;
+          max-height: 190px;
           overflow-y: auto;
           white-space: pre-wrap;
           margin-bottom: 10px;
+          font-size: 13.5px;
+          line-height: 1.56;
         }
-        .del { color: #ff6961; text-decoration: line-through; margin-right: 3px; }
-        .ins { color: #30d158; font-weight: 600; }
-        .err { color: #ff6961; font-size: 12.5px; margin-bottom: 8px; }
-        .actions { display: flex; gap: 8px; align-items: center; }
-        button {
-          border: none;
-          border-radius: 6px;
-          padding: 6px 12px;
+        .del {
+          color: #ff6961;
+          background: rgba(255, 105, 97, 0.15);
+          text-decoration: line-through;
+          padding: 0 3px;
+          border-radius: 3px;
+          margin-right: 3px;
+        }
+        .ins {
+          color: #30d158;
+          background: rgba(48, 209, 88, 0.15);
+          font-weight: 600;
+          padding: 0 3px;
+          border-radius: 3px;
+        }
+        .err {
+          background: rgba(255, 69, 58, 0.13);
+          border: 1px solid rgba(255, 69, 58, 0.30);
+          color: #ff9c97;
+          border-radius: 8px;
+          padding: 9px 11px;
           font-size: 12.5px;
-          font-weight: 500;
-          cursor: pointer;
-        }
-        .primary { background: #0a84ff; color: #fff; }
-        .primary:hover { background: #409cff; }
-        .secondary { background: rgba(255,255,255,0.12); color: #f5f5f7; }
-        .secondary:hover { background: rgba(255,255,255,0.2); }
-        .tones {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 6px;
           margin-bottom: 8px;
+          line-height: 1.45;
         }
-        .tone-btn {
-          background: rgba(255,255,255,0.1);
-          color: #f5f5f7;
-          border: 1px solid rgba(255,255,255,0.14);
-          border-radius: 6px;
-          padding: 5px 10px;
+        .actions {
+          display: flex;
+          gap: 8px;
+          align-items: center;
+          justify-content: space-between;
+        }
+        .action-left { display: inline-flex; gap: 7px; align-items: center; }
+        .btn {
+          border: none;
+          border-radius: 7px;
+          padding: 6px 12px;
           font-size: 12px;
-          font-weight: 500;
+          font-weight: 550;
+          cursor: pointer;
+          transition: opacity 0.14s ease, background 0.14s ease;
+        }
+        .btn-primary { background: #0a84ff; color: #fff; }
+        .btn-primary:hover { background: #3098ff; }
+        .btn-indigo { background: #5e5ce6; color: #fff; }
+        .btn-indigo:hover { background: #7472f2; }
+        .btn-secondary { background: rgba(255, 255, 255, 0.11); color: #f5f5f7; }
+        .btn-secondary:hover { background: rgba(255, 255, 255, 0.18); }
+        .seg {
+          display: inline-flex;
+          padding: 2px;
+          border-radius: 6px;
+          background: rgba(255, 255, 255, 0.07);
+        }
+        .seg-btn {
+          border: none;
+          background: transparent;
+          color: #a1a1a6;
+          font-size: 11px;
+          font-weight: 550;
+          padding: 3px 8px;
+          border-radius: 4.5px;
           cursor: pointer;
         }
-        .tone-btn:hover { background: #0a84ff; border-color: #0a84ff; color: #fff; }
-        .tone-translate { background: rgba(94, 92, 230, 0.25); border-color: rgba(125, 122, 255, 0.45); }
-        .tone-translate:hover { background: #5e5ce6; border-color: #5e5ce6; color: #fff; }
-        .close { background: transparent; color: #a1a1a6; padding: 2px 6px; font-size: 15px; }
+        .seg-btn.active { background: rgba(255, 255, 255, 0.16); color: #fff; }
       </style>
       <div class="card">
         <div class="header">
-          <span>Lektor</span>
-          <span class="meta">${state.meta || ""}</span>
-          <button class="close" id="lektor-close" title="Close (Esc)">✕</button>
+          <span class="brand">✦ Lektor</span>
+          <div class="header-right">
+            ${state.meta ? `<span class="meta ${state.isFallback ? "fallback" : ""}">${escapeHtml(state.meta)}</span>` : ""}
+            <button class="close" id="lektor-close" title="Close (Esc)">✕</button>
+          </div>
         </div>
+
+        <div class="pillars">
+          <button class="pillar ${uiPillar === "fix" ? "active" : ""}" data-pillar="fix">✓ Fix</button>
+          <button class="pillar ${uiPillar === "rewrite" ? "active" : ""}" data-pillar="rewrite">✦ Rewrite</button>
+          <button class="pillar ${isTranslate ? "active is-translate" : ""}" data-pillar="translate">⇄ Translate</button>
+        </div>
+
         ${
-          state.chooseTone
-            ? `<div class="tones">
-                 <button class="tone-btn" data-mode="fix_grammar">Fix</button>
-                 <button class="tone-btn" data-mode="rephrase">Rephrase</button>
-                 <button class="tone-btn" data-mode="improve_clarity">Clarity</button>
-                 <button class="tone-btn" data-mode="concise">Concise</button>
-                 <button class="tone-btn" data-mode="professional">Formal</button>
-                 <button class="tone-btn" data-mode="casual">Casual</button>
-                 <button class="tone-btn" data-mode="academic">Academic</button>
-                 <button class="tone-btn tone-translate" data-mode="translate">⇄ Translate</button>
+          uiPillar === "rewrite"
+            ? `<div class="substrip">
+                 <button class="sub-btn ${uiRewriteStyle === "rephrase" ? "active" : ""}" data-style="rephrase">Rephrase</button>
+                 <button class="sub-btn ${uiRewriteStyle === "improve_clarity" ? "active" : ""}" data-style="improve_clarity">Clarity</button>
+                 <button class="sub-btn ${uiRewriteStyle === "concise" ? "active" : ""}" data-style="concise">Concise</button>
+                 <button class="sub-btn ${uiRewriteStyle === "professional" ? "active" : ""}" data-style="professional">Formal</button>
+                 <button class="sub-btn ${uiRewriteStyle === "casual" ? "active" : ""}" data-style="casual">Casual</button>
+                 <button class="sub-btn ${uiRewriteStyle === "academic" ? "active" : ""}" data-style="academic">Academic</button>
                </div>`
             : ""
         }
-        ${state.loading ? `<div class="diff">Rewriting…</div>` : ""}
+
+        ${
+          isTranslate
+            ? `<div class="translate-row">
+                 <div class="pill-group" title="Target language">
+                   <button class="mini-pill ${uiTranslateLang === "auto" ? "active" : ""}" data-tlang="auto">🌐 Auto</button>
+                   <button class="mini-pill ${uiTranslateLang === "en" ? "active" : ""}" data-tlang="en">EN</button>
+                   <button class="mini-pill ${uiTranslateLang === "de" ? "active" : ""}" data-tlang="de">DE</button>
+                 </div>
+                 <div class="pill-group" title="Tone (German Sie / du)">
+                   <button class="mini-pill ${uiTranslateTone === "auto" ? "active" : ""}" data-ttone="auto">👥 Auto</button>
+                   <button class="mini-pill ${uiTranslateTone === "formal" ? "active" : ""}" data-ttone="formal">Formal</button>
+                   <button class="mini-pill ${uiTranslateTone === "informal" ? "active" : ""}" data-ttone="informal">Casual</button>
+                 </div>
+                 <button class="btn btn-indigo" id="lektor-run-translate">Translate</button>
+               </div>`
+            : ""
+        }
+
+        ${state.loading ? `<div class="shimmer"></div>` : ""}
         ${state.error ? `<div class="err">${escapeHtml(state.error)}</div>` : ""}
-        ${state.diffHtml ? `<div class="diff">${state.diffHtml}</div>` : ""}
+        ${bodyHtml ? `<div class="diff">${bodyHtml}</div>` : ""}
+
         ${
           state.rewrittenText !== undefined
             ? `<div class="actions">
+                <div class="action-left">
+                  ${state.canReplace ? `<button class="btn btn-primary" id="lektor-accept">Accept (Replace)</button>` : ""}
+                  <button class="btn btn-secondary" id="lektor-copy">Copy</button>
+                </div>
                 ${
-                  state.canReplace
-                    ? `<button class="primary" id="lektor-accept">Accept (Replace)</button>`
+                  !state.isTranslation && state.changed
+                    ? `<div class="seg">
+                        <button class="seg-btn ${uiViewMode === "diff" ? "active" : ""}" data-view="diff">Diff</button>
+                        <button class="seg-btn ${uiViewMode === "clean" ? "active" : ""}" data-view="clean">Clean</button>
+                       </div>`
                     : ""
                 }
-                <button class="secondary" id="lektor-copy">Copy</button>
                </div>`
             : ""
         }
@@ -341,17 +579,59 @@
     });
 
     shadow.getElementById("lektor-close")?.addEventListener("click", removePopover);
-    shadow.querySelectorAll(".tone-btn").forEach((btn) => {
+
+    shadow.querySelectorAll(".pillar").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const chosenMode = btn.getAttribute("data-mode");
-        runAIRewriteForActiveTarget(chosenMode);
+        const nextPillar = btn.getAttribute("data-pillar");
+        uiPillar = nextPillar;
+        if (nextPillar === "fix") {
+          runAIRewriteForActiveTarget("fix_grammar");
+        } else if (nextPillar === "rewrite") {
+          renderPopover(rect, { meta: "Pick style (0 tokens yet)" });
+        } else {
+          renderPopover(rect, { meta: "Pick language & tone" });
+        }
       });
     });
+
+    shadow.querySelectorAll(".sub-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        uiRewriteStyle = btn.getAttribute("data-style");
+        runAIRewriteForActiveTarget(uiRewriteStyle);
+      });
+    });
+
+    shadow.querySelectorAll("[data-tlang]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        uiTranslateLang = btn.getAttribute("data-tlang");
+        renderPopover(rect, lastPopoverState.state);
+      });
+    });
+
+    shadow.querySelectorAll("[data-ttone]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        uiTranslateTone = btn.getAttribute("data-ttone");
+        renderPopover(rect, lastPopoverState.state);
+      });
+    });
+
+    shadow.getElementById("lektor-run-translate")?.addEventListener("click", () => {
+      runAIRewriteForActiveTarget("translate", uiTranslateLang, uiTranslateTone);
+    });
+
+    shadow.querySelectorAll(".seg-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        uiViewMode = btn.getAttribute("data-view");
+        renderPopover(rect, state);
+      });
+    });
+
     shadow.getElementById("lektor-accept")?.addEventListener("click", () => {
       applyReplacement(activeTarget, state.rewrittenText);
       removePopover();
       if (focusedEditable) updateCornerBadge(focusedEditable);
     });
+
     shadow.getElementById("lektor-copy")?.addEventListener("click", async () => {
       await navigator.clipboard.writeText(state.rewrittenText);
       const btn = shadow.getElementById("lektor-copy");
@@ -464,9 +744,12 @@
     });
   }
 
-  function runAIRewriteForActiveTarget(mode) {
+  function runAIRewriteForActiveTarget(mode, language = null, formality = null) {
     const target = activeTarget;
     if (!target) return;
+    uiPillar = pillarForMode(mode);
+    if (uiPillar === "rewrite") uiRewriteStyle = mode;
+
     if (target.text.length > 8000) {
       renderPopover(target.rect, {
         error: `Selection is ${target.text.length} chars (limit: 8,000). Select a shorter paragraph for fast, accurate AI polish.`,
@@ -475,29 +758,37 @@
     }
     renderPopover(target.rect, {
       loading: true,
-      meta: mode === "translate" ? "Translating…" : "Connecting…",
+      meta: mode === "translate" ? "Translating…" : "Polishing…",
     });
 
     chrome.runtime.sendMessage(
-      { type: "LEKTOR_REWRITE", text: target.text, mode },
+      { type: "LEKTOR_REWRITE", text: target.text, mode, language, formality },
       (resp) => {
-        if (!resp || !resp.ok) {
+        if (chrome.runtime.lastError || !resp || !resp.ok) {
           renderPopover(target.rect, {
-            error: resp?.error || "Could not reach Lektor Gateway. Check extension Settings.",
+            error:
+              resp?.error ||
+              chrome.runtime.lastError?.message ||
+              "Could not reach AI backend. Check Lektor extension Settings.",
           });
           return;
         }
         const data = resp.data;
-        const providerTag = data.fallback_from
+        const isFallback = Boolean(data.fallback_from);
+        const providerTag = isFallback
           ? `${data.provider} (fallback)`
           : data.provider;
         const isTranslation = mode === "translate" || data.mode === "translate";
+        uiViewMode = isTranslation ? "clean" : "diff";
         renderPopover(target.rect, {
           meta: `${providerTag} • ${data.latency_ms} ms`,
-          diffHtml:
-            isTranslation || !data.changed
-              ? escapeHtml(data.rewritten_text)
-              : formatDiffHtml(data.diffs),
+          isFallback,
+          isTranslation,
+          changed: data.changed,
+          diffHtml: data.changed
+            ? formatDiffHtml(data.diffs)
+            : escapeHtml(data.rewritten_text),
+          cleanHtml: escapeHtml(data.rewritten_text),
           rewrittenText: data.rewritten_text,
           canReplace: target.kind === "input" || target.kind === "contenteditable",
         });
@@ -510,12 +801,10 @@
     if (!target) return;
 
     activeTarget = target;
-    // If no explicit mode was chosen (e.g. Alt+Shift+L or ✨ button), show the Pre-AI Tone Strip
-    // so the user selects their tone BEFORE spending any AI tokens!
     if (!mode) {
+      uiPillar = "rewrite";
       renderPopover(target.rect, {
-        chooseTone: true,
-        meta: "Pick tone (0 tokens spent yet)",
+        meta: "Pick Fix, Rewrite, or Translate",
       });
       return;
     }

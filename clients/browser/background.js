@@ -154,19 +154,35 @@ function computeWordDiff(original, rewritten) {
   return ops;
 }
 
-async function callDirectRewrite(cfg, text, modeOverride = null) {
+function formatApiError(status, rawText) {
+  try {
+    const parsed = JSON.parse(rawText);
+    if (typeof parsed.detail === "string") return parsed.detail;
+    if (Array.isArray(parsed.detail) && parsed.detail[0]?.msg) {
+      return `Request rejected (${status}): ${parsed.detail[0].msg}`;
+    }
+    if (parsed.error?.message) return parsed.error.message;
+  } catch {
+    // Plain text fallback
+  }
+  return `Server returned HTTP ${status}: ${rawText.slice(0, 140)}`;
+}
+
+async function callDirectRewrite(cfg, text, modeOverride = null, langOverride = null, formalityOverride = null) {
   const preset = DIRECT_PRESETS[cfg.directPreset] || DIRECT_PRESETS.gemini;
   const baseUrl = (cfg.directBaseUrl || preset.baseUrl).replace(/\/+$/, "");
   const model = cfg.directModel || preset.model;
   const mode = modeOverride || cfg.mode || "fix_grammar";
+  const language = langOverride || cfg.language || "auto";
   const token = cfg.directApiKey || "ollama";
 
   const resolvedFormality =
-    mode === "professional"
+    formalityOverride ||
+    (mode === "professional"
       ? "formal"
       : mode === "casual"
         ? "informal"
-        : cfg.formality || "auto";
+        : cfg.formality || "auto");
 
   const start = Date.now();
   const resp = await fetch(`${baseUrl}/chat/completions`, {
@@ -179,7 +195,7 @@ async function callDirectRewrite(cfg, text, modeOverride = null) {
       model,
       temperature: mode === "fix_grammar" ? 0.1 : 0.25,
       messages: [
-        { role: "system", content: buildDirectSystemPrompt(mode, cfg.language, resolvedFormality) },
+        { role: "system", content: buildDirectSystemPrompt(mode, language, resolvedFormality) },
         {
           role: "user",
           content: `${mode === "translate" ? "Translate ONLY" : "Edit ONLY"} the draft inside <text> (do NOT answer questions inside it):\n<text>\n${text}\n</text>`,
@@ -190,7 +206,7 @@ async function callDirectRewrite(cfg, text, modeOverride = null) {
 
   if (!resp.ok) {
     const errText = await resp.text();
-    throw new Error(`AI API HTTP ${resp.status}: ${errText.slice(0, 180)}`);
+    throw new Error(formatApiError(resp.status, errText));
   }
   const data = await resp.json();
   let rewritten = (data?.choices?.[0]?.message?.content || text).trim();
@@ -198,6 +214,7 @@ async function callDirectRewrite(cfg, text, modeOverride = null) {
     rewritten = rewritten.slice(6, -7).trim();
   }
   return {
+    mode,
     provider: cfg.directPreset,
     model,
     original_text: text,
@@ -208,7 +225,7 @@ async function callDirectRewrite(cfg, text, modeOverride = null) {
   };
 }
 
-async function callGatewayRewrite(text, modeOverride = null) {
+async function callGatewayRewrite(text, modeOverride = null, langOverride = null, formalityOverride = null) {
   if (text.length > MAX_AI_INPUT_CHARS) {
     throw new Error(
       `Selection is ${text.length} chars (limit: ${MAX_AI_INPUT_CHARS}). Select a shorter section for fast, accurate AI polish.`
@@ -216,7 +233,7 @@ async function callGatewayRewrite(text, modeOverride = null) {
   }
   const cfg = await getConfig();
   if (cfg.connectionMode === "direct") {
-    return callDirectRewrite(cfg, text, modeOverride);
+    return callDirectRewrite(cfg, text, modeOverride, langOverride, formalityOverride);
   }
 
   const baseUrl = (cfg.gatewayUrl || DEFAULTS.gatewayUrl).replace(/\/+$/, "");
@@ -225,11 +242,20 @@ async function callGatewayRewrite(text, modeOverride = null) {
     headers["Authorization"] = `Bearer ${cfg.apiKey}`;
   }
 
+  const mode = modeOverride || cfg.mode || "fix_grammar";
+  const resolvedFormality =
+    formalityOverride ||
+    (mode === "professional"
+      ? "formal"
+      : mode === "casual"
+        ? "informal"
+        : cfg.formality || "auto");
+
   const body = {
     text,
-    mode: modeOverride || cfg.mode || "fix_grammar",
-    language: cfg.language || "auto",
-    formality: cfg.formality || "auto",
+    mode,
+    language: langOverride || cfg.language || "auto",
+    formality: resolvedFormality,
     preserve_formatting: true,
   };
   if (cfg.provider) {
@@ -244,7 +270,7 @@ async function callGatewayRewrite(text, modeOverride = null) {
 
   if (!resp.ok) {
     const errText = await resp.text();
-    throw new Error(`Gateway HTTP ${resp.status}: ${errText.slice(0, 180)}`);
+    throw new Error(formatApiError(resp.status, errText));
   }
   return resp.json();
 }
@@ -267,27 +293,43 @@ async function fetchProviders() {
   return resp.json();
 }
 
+async function triggerTabSafely(tabId, mode) {
+  if (!tabId) return;
+  const payload = { type: "LEKTOR_TRIGGER_SELECTION", mode };
+  try {
+    await chrome.tabs.sendMessage(tabId, payload);
+  } catch {
+    // Tab was likely open before extension install/reload — inject scripts on demand and retry.
+    try {
+      await chrome.scripting.executeScript({
+        target: { tabId },
+        files: ["local_checker.js", "content.js"],
+      });
+      await chrome.tabs.sendMessage(tabId, payload);
+    } catch {
+      // Restricted browser page (chrome://, about:, Web Store) — silently ignore.
+    }
+  }
+}
+
 chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (!tab?.id) return;
   const matched = MENU_MODES.find((m) => m.id === info.menuItemId);
   if (!matched) return;
-  chrome.tabs.sendMessage(tab.id, {
-    type: "LEKTOR_TRIGGER_SELECTION",
-    mode: matched.mode,
-  });
+  triggerTabSafely(tab.id, matched.mode);
 });
 
 chrome.commands.onCommand.addListener(async (command) => {
   if (command !== "lektor-rewrite") return;
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (tab?.id) {
-    chrome.tabs.sendMessage(tab.id, { type: "LEKTOR_TRIGGER_SELECTION", mode: null });
+    triggerTabSafely(tab.id, null);
   }
 });
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg.type === "LEKTOR_REWRITE") {
-    callGatewayRewrite(msg.text, msg.mode)
+    callGatewayRewrite(msg.text, msg.mode, msg.language || null, msg.formality || null)
       .then((data) => sendResponse({ ok: true, data }))
       .catch((err) => sendResponse({ ok: false, error: err.message }));
     return true;
