@@ -5,13 +5,18 @@ All notable changes to **Lektor** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.3.0] - 2026-12-11
 
 ### Added
 - **Encrypted Apple Keychain Storage (`Lektor.app`):** Direct & Gateway API keys now live in macOS Keychain (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`) with automatic migration & purge of legacy `UserDefaults` keys.
 - **1-Click Style Presets (`Lektor.app`):** Built-in bilingual presets (*German Email (Sie)*, *German Chat (du)*, *Concise Update (EN)*, *Academic Paper*) plus save/delete custom combos.
 - **Custom OpenAI-Compatible Endpoint (`custom`):** Point `Lektor.app` or Browser Extension directly at any self-hosted server (Ollama, LM Studio, Apple MLX, vLLM, LiteLLM, Open WebUI) without requiring Lektor Gateway.
 - **Project Compass & Community Guides:** Added `ROADMAP.md`, `docs/LOCAL_MODELS.md`, `docs/HOMELAB_DEPLOYMENT.md`, and redesigned editorial website (`site/index.html`).
+
+### Fixed
+- Auto-clear stale **Suggested Changes** card in `Lektor.app` when capturing or typing new text (quietly archiving into RAM-only `← Prev` history).
+- Keep Direct provider chips single-line (`Ollama`, `Custom API`).
+- Show a quiet frosted-glass `✨` corner pill inside web text boxes (e.g., Gmail) for 1-click Pre-AI tone selection without shortcut conflicts.
 
 ## [0.2.1] - 2026-12-11
 

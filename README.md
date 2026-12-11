@@ -42,7 +42,7 @@ flowchart LR
 ## Quick Start
 
 ### Option 1 — Normal Users (Zero Terminal, macOS & Browser)
-1. Download **`Lektor-macOS-arm64-v0.2.1.dmg`** (and/or **`lektor-browser-extension-v0.2.1.zip`**) from [GitHub Releases](https://github.com/Bostame/lektor/releases/latest).
+1. Download **`Lektor-macOS-arm64-v0.3.0.dmg`** (and/or **`lektor-browser-extension-v0.3.0.zip`**) from [GitHub Releases](https://github.com/Bostame/lektor/releases/latest).
 2. Drag **`Lektor.app`** to `/Applications` and open it.
 3. Choose **Local Only (`0 ms`)**, **Direct AI Key** (Gemini / OpenAI / Mistral / **Local Ollama**), or **Lektor Gateway** in the welcome card.
 
