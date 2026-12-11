@@ -86,3 +86,11 @@ flowchart LR
   - `Lektor-macOS-arm64-vX.Y.Z.dmg` (drag-to-Applications installer)
   - `Lektor-macOS-arm64-vX.Y.Z.zip`
   - `lektor-browser-extension-vX.Y.Z.zip` (Chrome Web Store & Firefox AMO ready)
+  - `SHA256SUMS.txt` (integrity checksums)
+
+---
+
+## 5. Companion Deployment Guides
+- **Local Models on Your Own Computer (Ollama / LM Studio / llama.cpp):** See [`docs/LOCAL_MODELS.md`](LOCAL_MODELS.md).
+- **Dedicated Homelab CT / Docker + WireGuard + Energy-Saving Topology:** See [`docs/HOMELAB_DEPLOYMENT.md`](HOMELAB_DEPLOYMENT.md).
+- **Guided Interactive Setup (`make setup`):** See [`scripts/setup.sh`](../scripts/setup.sh) and [`PRIVACY.md`](../PRIVACY.md).

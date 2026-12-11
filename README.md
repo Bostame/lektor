@@ -1,8 +1,8 @@
 # Lektor
 
-**A private, self-hosted, enterprise-grade Grammarly alternative for macOS, iPhone, and AI Agents (MCP) — supporting English & German across your AI Homelab and Cloud APIs.**
+**A private, local-first, open-source writing assistant for macOS, Browsers, iOS / iPadOS, and AI Agents (MCP) — supporting English & German with zero telemetry and zero data retention.**
 
-Lektor focuses exclusively on what matters for everyday writing: **instant inline grammar hints**, **fast AI corrections**, and **one-click rewrites** — with zero subscriptions, zero telemetry, and zero bloat.
+Website: **https://bostame.github.io/lektor/** · Latest Release: **https://github.com/Bostame/lektor/releases/latest**
 
 ---
 
@@ -10,94 +10,70 @@ Lektor focuses exclusively on what matters for everyday writing: **instant inlin
 
 ```mermaid
 flowchart LR
-    subgraph Clients["Your Devices & Agents"]
-        Mac["macOS\n• Harper (local <10ms hints)\n• LektorMac Menu Bar App (Diff UI)"]
-        iPhone["iOS / iPadOS\n• Apple Shortcuts\n(Share Sheet / Back Tap)"]
-        Agents["AI Agents / IDEs\n(MCP stdio / HTTP)"]
+    subgraph Clients["Clients (All Platforms)"]
+        Mac["macOS (Lektor.app)\n• 0 ms LektorCore + underlines\n• ⌥⌘L global hotkey + Apply"]
+        Browser["Browser Extension (MV3)\n• Chrome, Brave, Edge, Arc, Firefox\n• 0 ms pill + Alt+Shift+L popover"]
+        iOS["iOS / iPadOS\n• 3-action Apple Shortcut"]
+        Agents["AI Agents / IDEs\n• MCP (/mcp & stdio)"]
     end
 
-    subgraph VPN["Private Tunnel"]
-        WG["WireGuard VPN\n(On-Demand on iOS)"]
+    subgraph Runtime["Flexible Backends"]
+        Direct["Zero-Terminal Direct Mode\n(Local Ollama / LM Studio / Cloud API Key)"]
+        GW["Lektor Gateway (FastAPI + Docker)\nLocal LaunchAgent or Homelab over WireGuard"]
     end
 
-    subgraph Homelab["Homelab / Localhost"]
-        GW["Lektor Gateway\n(FastAPI • Auth • Rate Limit • Diff Engine • MCP)"]
-        AI["AI Providers\nHomelab (Ollama/vLLM) • Gemini • OpenAI/Codex • Claude • Mistral"]
-    end
-
-    Mac --> WG
-    iPhone --> WG
-    WG --> GW
+    Mac --> Direct
+    Browser --> Direct
+    Mac --> GW
+    Browser --> GW
+    iOS --> GW
     Agents --> GW
-    GW --> AI
 ```
 
-### Key Features
-- **Two-Layer Design:** Local `<10ms` inline hints ([Harper](https://writewithharper.com/) for English, optional `--profile languagetool` for German + English) paired with semantic AI rewriting via `lektor-gateway`.
-- **Bilingual (English + German):** Auto-detects language and **never translates**; enforces *Neue deutsche Rechtschreibung* and German `Sie` vs. `du` formality controls.
-- **Multi-Provider AI Routing:** Switch live or per request between `homelab` (Ollama / vLLM / llama.cpp), `gemini`, `openai`, `claude`, and `mistral`.
-- **Decoupled MCP Server:** Built-in JSON-RPC 2.0 MCP adapter over both `POST /mcp` and `python -m lektor_gateway.mcp.stdio`.
-- **Privacy by Design:** Zero PII logging, constant-time Bearer auth, token-bucket rate limiting, RFC 7807 errors, and non-root read-only Docker container.
+### Key Capabilities
+- **0 ms Local-First Checking:** Spelling, stray indentation, trailing whitespace, punctuation spacing, repeated words, English `a`/`an` & common traps (`discuss about`, `could of`, `alot`), and German Duden spacing (`z. B.`, `d. h.`, `u. a.`) run offline with zero API calls.
+- **7 Pre-AI Tone Pills:** Pick **Fix**, **Rephrase**, **Clarity**, **Concise**, **Formal**, **Casual**, or **Academic** *before* spending any AI tokens — with live SSE streaming, red/green word diffs, optional **Explain** bullets, and RAM-only undo history (`← Prev`).
+- **Native English & German:** Strict same-language lock (never translates) and explicit German `Sie` vs. `du` formality controls.
+- **Run Anywhere:** Completely offline (`0 ms`), directly against a **local model on your computer** ([docs/LOCAL_MODELS.md](docs/LOCAL_MODELS.md)), in a **dedicated Homelab over WireGuard** ([docs/HOMELAB_DEPLOYMENT.md](docs/HOMELAB_DEPLOYMENT.md)), or with your own Gemini / OpenAI / Claude / Mistral API key.
+- **Zero Telemetry & Zero Data Retention:** See [PRIVACY.md](PRIVACY.md) and [SECURITY.md](SECURITY.md).
 
 ---
 
-## Quick Start (Guided Installer — Recommended)
+## Quick Start
 
+### Option 1 — Normal Users (Zero Terminal, macOS & Browser)
+1. Download **`Lektor-macOS-arm64-v0.2.1.dmg`** (and/or **`lektor-browser-extension-v0.2.1.zip`**) from [GitHub Releases](https://github.com/Bostame/lektor/releases/latest).
+2. Drag **`Lektor.app`** to `/Applications` and open it.
+3. Choose **Local Only (`0 ms`)**, **Direct AI Key** (Gemini / OpenAI / Mistral / **Local Ollama**), or **Lektor Gateway** in the welcome card.
+
+### Option 2 — Guided Installer (Developers & Self-Hosters)
 ```bash
 git clone https://github.com/Bostame/lektor.git
 cd lektor
 make setup
 ```
-The guided installer explains Lektor's **zero-telemetry privacy model** ([PRIVACY.md](PRIVACY.md)), lets you choose your AI provider (Homelab, Gemini, OpenAI, Claude, or Mistral), optionally sets up the silent macOS background service & `/Applications/Lektor.app` (with clear permission explanations), and walks you through installing the browser extension.
+
+### Option 3 — Dedicated Homelab (Proxmox CT / Docker + WireGuard)
+See the full production deployment guide in [docs/HOMELAB_DEPLOYMENT.md](docs/HOMELAB_DEPLOYMENT.md).
 
 ---
 
-## Manual Quick Start (Zero Laptop Load — Gemini Free Tier)
-
-### 1. Configure Your Isolated Environment
-```bash
-cp .env.example .env
-```
-Edit `.env`:
-```env
-LEKTOR_API_KEY=pick-a-random-local-secret
-LEKTOR_DEFAULT_PROVIDER=gemini
-LEKTOR_GEMINI_API_KEY=<your-google-ai-studio-key>
-LEKTOR_GEMINI_MODEL=gemini-3.5-flash-lite
-```
-*(Later, when your homelab is powered on, flip one line: `LEKTOR_DEFAULT_PROVIDER=homelab`.)*
-
-### 2. Start the Gateway Locally (Isolated `.venv`)
-```bash
-make gateway-dev
-```
-Verify:
-```bash
-./clients/ios-shortcuts/test-curl.sh http://127.0.0.1:8090 <your-lektor-api-key>
-```
-
-### 3. Launch the Native macOS Menu Bar App
-```bash
-make macos-run
-```
-Click the **Lektor** icon in your menu bar → Gear icon → enter `http://127.0.0.1:8090` and your `LEKTOR_API_KEY` → **Test & Refresh Providers**.
-
-### 4. Connect Your iOS / iPadOS
-Follow the 3-action Apple Shortcut guide in [`clients/ios-shortcuts/README.md`](clients/ios-shortcuts/README.md).
-
----
-
-## Repository Layout
+## Repository Map
 
 | Path | Description |
 | --- | --- |
-| `AGENTS.md` | Enterprise Context Record (invariants, boundaries, verification gates) |
-| `docs/adr/` | Architecture Decision Records (`ADR-001` .. `ADR-005`) |
-| `docs/architecture.md` | Full system architecture, API contract, and roadmap |
-| `gateway/` | FastAPI AI Gateway + decoupled MCP server + isolated `.venv` + Docker |
-| `clients/macos/` | Native SwiftUI macOS Menu Bar App (`LektorMac` / `dist/Lektor.app`) |
-| `clients/browser/` | Cross-platform Manifest V3 Browser Extension (Chrome, Edge, Brave, Arc, Firefox — works on macOS, Windows & Linux) |
-| `clients/ios-shortcuts/` | Hassle-free iOS / iPadOS Apple Shortcuts guide & connectivity test script |
+| [`AGENTS.md`](AGENTS.md) | Authoritative Context Record, architectural invariants & verification gates |
+| [`PRIVACY.md`](PRIVACY.md) / [`SECURITY.md`](SECURITY.md) | Zero-data-retention disclosure & vulnerability reporting policy |
+| [`docs/APP_BLUEPRINT.md`](docs/APP_BLUEPRINT.md) | UX design system, 7 writing modes, keyboard shortcuts & client parity |
+| [`docs/INFRASTRUCTURE_BLUEPRINT.md`](docs/INFRASTRUCTURE_BLUEPRINT.md) | Deployment topologies, WireGuard/Docker hardening & CI/CD |
+| [`docs/LOCAL_MODELS.md`](docs/LOCAL_MODELS.md) | Step-by-step Ollama, LM Studio & llama.cpp setup guide |
+| [`docs/HOMELAB_DEPLOYMENT.md`](docs/HOMELAB_DEPLOYMENT.md) | Proxmox CT / Docker + WireGuard + energy-saving homelab guide |
+| [`docs/adr/`](docs/adr) | Architecture Decision Records (`ADR-001` .. `ADR-006`) |
+| [`gateway/`](gateway) | FastAPI AI Gateway (`REST`, `SSE`, `plain`, `MCP`) + `LaunchAgent` + Docker |
+| [`clients/macos/`](clients/macos) | Native SwiftUI/AppKit macOS app (`LektorCore` + `LektorMac` + `.dmg` packager) |
+| [`clients/browser/`](clients/browser) | Cross-platform Manifest V3 Browser Extension (Chrome, Brave, Edge, Arc, Firefox) |
+| [`clients/ios-shortcuts/`](clients/ios-shortcuts) | Hassle-free 3-action iOS / iPadOS Apple Shortcut guide |
+| [`site/`](site) | Project website deployed to [bostame.github.io/lektor](https://bostame.github.io/lektor/) |
 
 ---
 
