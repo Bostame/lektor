@@ -62,7 +62,7 @@ macos-bundle:
 	bash clients/macos/scripts/bundle-app.sh
 
 macos-dmg: macos-bundle
-	bash clients/macos/scripts/package-dmg.sh 0.2.0
+	bash clients/macos/scripts/package-dmg.sh 0.2.1
 
 macos-run:
 	cd clients/macos && swift run LektorMac

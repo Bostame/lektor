@@ -5,6 +5,14 @@ All notable changes to **Lektor** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-11
+
+### Added
+- **New `Rephrase` Mode (End-to-End):** Fresh, natural alternative wording across Gateway, `Lektor.app`, and Browser Extension.
+- **Raycast / Spotlight-Grade macOS UI:** Native macOS frosted-glass vibrancy (`NSVisualEffectView` `.hudWindow`), gliding Tone Pill highlight (`matchedGeometryEffect`), flat translucent `Menu` chips replacing system blue pickers, animated `ShimmerLoadingBar`, smooth `Esc` fade-out, and automatic welcome panel on first launch / app reopen.
+- **Browser Extension Polish:** Frosted-glass `backdrop-filter: blur(18px)` popover with spring entrance animation and reliable in-page `Alt+Shift+L` fallback.
+- **Industry-Standard Governance & Automation:** Added `docs/APP_BLUEPRINT.md`, `docs/INFRASTRUCTURE_BLUEPRINT.md`, `SECURITY.md`, PR template, automated GitHub Pages deployment (`pages.yml`), automated tag-driven Release workflow (`release.yml`), and `SHA256SUMS.txt` release verification.
+
 ## [0.2.0] - 2026-12-11
 
 ### Added

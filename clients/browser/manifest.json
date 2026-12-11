@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Lektor — Private AI Writing Assistant",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Minimalistic, self-hosted Grammarly alternative for English & German powered by your Lektor Gateway.",
   "icons": {
     "16": "icons/icon-16.png",
