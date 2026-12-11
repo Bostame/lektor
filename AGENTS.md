@@ -11,7 +11,7 @@ Lektor is a privacy-first, open-source, local-first writing assistant (instant `
 3. **Transport-Agnostic Core:** Business logic lives in `lektor_gateway/domain/` & `lektor_gateway/services/` (Python) and `clients/macos/Sources/LektorCore/` (Swift). REST (`api/`), MCP (`mcp/`), SwiftUI (`LektorMac/`), and Browser (`clients/browser/`) are thin adapters.
 4. **Pure Domain Layers:** Neither `lektor_gateway/domain/` nor `LektorCore` may perform network or filesystem I/O.
 5. **Constant-Time Auth:** Bearer token verification must always use `hmac.compare_digest`.
-6. **Bilingual Integrity:** Prompts strictly preserve input language when `language=auto` (never translate) and respect German `Sie`/`du` register rules.
+6. **Bilingual Integrity:** All 7 writing modes strictly preserve input language when `language=auto` (never translate), while explicit `mode=translate` translates `EN ⇄ DE` honoring German `Sie`/`du` register rules. All prompts wrap user drafts in `<text>...</text>` anti-chat framing.
 7. **Decoupled MCP:** Lektor exposes its own self-contained MCP interface (`POST /mcp` and `stdio`). Never couple Lektor to personal/external homelab MCP codebases.
 8. **Mandatory Documentation Synchronization:** Whenever any feature, mode, client, shortcut, or deployment flow changes, **always update all affected documents in the same commit**: `README.md`, `AGENTS.md`, `docs/APP_BLUEPRINT.md`, `docs/INFRASTRUCTURE_BLUEPRINT.md`, `CHANGELOG.md`, `site/index.html`, and relevant ADRs/guides.
 
@@ -20,14 +20,14 @@ Lektor is a privacy-first, open-source, local-first writing assistant (instant `
 - `AGENTS.md` — Authoritative Context Record & invariants
 - `PRIVACY.md` & `SECURITY.md` — Zero-data-retention disclosure & vulnerability reporting policy
 - `CONTRIBUTING.md` & `CHANGELOG.md` — Open-source contribution rules & SemVer history
-- `docs/APP_BLUEPRINT.md` — Product design system, 7 writing modes, shortcuts & client UX parity
+- `docs/APP_BLUEPRINT.md` — Product design system, 3-pillar HUD, 8 modes, shortcuts & client UX parity
 - `docs/INFRASTRUCTURE_BLUEPRINT.md` — Deployment topologies, WireGuard/Docker hardening & CI/CD
 - `docs/LOCAL_MODELS.md` — Step-by-step local model setup (Ollama, LM Studio, llama.cpp)
 - `docs/HOMELAB_DEPLOYMENT.md` — Dedicated homelab CT/Docker + WireGuard + energy-saving setup
 - `docs/adr/` — Architecture Decision Records (`ADR-001` .. `ADR-006`)
 - `gateway/` — FastAPI AI Gateway (`REST`, `SSE`, `plain`, `MCP`) + isolated `.venv` + macOS `LaunchAgent` scripts + Docker
 - `clients/macos/Sources/LektorCore/` — Pure deterministic `0 ms` EN+DE rule engine & `WordDiff` (unit-tested)
-- `clients/macos/Sources/LektorMac/` — Native macOS menu-bar & frosted-glass floating app (`Lektor.app` + `.dmg`)
+- `clients/macos/Sources/LektorMac/` — Native Universal (`arm64` + `x86_64`) code-signed macOS app (`NSStatusItem` + unified borderless frosted-glass `LektorFloatingPanel`, Keychain storage, `.dmg`)
 - `clients/browser/` — Zero-dependency Manifest V3 browser extension (background-isolated auth, `0 ms` pill, frosted-glass popover, Firefox `manifest.firefox.json`, and `STORE_LISTING.md` submission kit)
 - `clients/ios-shortcuts/` — Hassle-free iOS / iPadOS Apple Shortcuts guide, `print-setup.sh` (`make ios-setup`), and connectivity test script
 - `scripts/` — Guided interactive installer (`setup.sh` / `make setup`) and EN+DE latency benchmark suite (`benchmark.py` / `make benchmark`)

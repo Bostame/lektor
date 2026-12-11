@@ -736,7 +736,9 @@ struct PopoverContentView: View {
 
     private func streamingPreviewSection(_ text: String) -> some View {
         let displayText: String = {
-            if let range = text.range(of: "---EXPLAIN---") {
+            if let regex = try? NSRegularExpression(pattern: #"-{2,}\s*EXPLAIN\s*-{0,}"#, options: [.caseInsensitive]),
+               let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+               let range = Range(match.range, in: text) {
                 return String(text[..<range.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
             }
             return text

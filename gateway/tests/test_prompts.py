@@ -104,3 +104,9 @@ def test_anti_chat_guard_and_wrapper_tag_stripping() -> None:
     )
     assert cleaned == "Can you give me one test sentence?"
     assert bullets == []
+
+    # Local 7B models sometimes split --- and EXPLAIN--- across a newline
+    newline_raw = "Updated text.\n---\nEXPLAIN---\n- Fixed wording.\n- Improved flow."
+    main_text, why = split_rewritten_and_explanations(newline_raw, explain=True)
+    assert main_text == "Updated text."
+    assert why == ["Fixed wording.", "Improved flow."]

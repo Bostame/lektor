@@ -9,7 +9,7 @@ This document defines the deployment topologies, security controls, networking, 
 ### Topology A — Zero-Terminal Direct Mode (Casual Desktop / Browser Users)
 ```mermaid
 flowchart LR
-    App["Lektor.app / Browser Extension\n(0 ms Local Engine + WordDiff)"] -->|HTTPS TLS 1.3| Cloud["User's Chosen AI API\n(Gemini / OpenAI / Mistral / Local Ollama)"]
+    App["Lektor.app / Browser Extension\n(0 ms Local Engine + WordDiff)"] -->|HTTPS TLS 1.3| Cloud["User's Chosen AI API\n(Ollama / Custom Server / Gemini / Claude / OpenAI / Mistral)"]
 ```
 - **Zero infrastructure required:** No Python, no Docker, no Terminal.
 - API keys remain encrypted on the user's device (**macOS Keychain** in `Lektor.app` / isolated Browser `background.js` service worker).
@@ -64,6 +64,7 @@ flowchart LR
 | **Container** | Least privilege | Multi-stage `python:3.12-slim`, non-root user (`uid 10001`), `read_only: true`, `tmpfs: [/tmp]`, `cap_drop: [ALL]`, `no-new-privileges:true`. |
 | **Abuse Protection** | Guardrails & limits | Per-client token-bucket rate limiter (`LEKTOR_RATE_LIMIT_RPM`), `max_input_chars` cap (`413`), bounded exponential retries, RFC 7807 error payloads. |
 | **CORS** | Scoped origins | Explicitly allows `localhost`, `127.0.0.1`, `chrome-extension://`, and `moz-extension://`. |
+| **macOS TCC Identity** | Bundle code signing | `bundle-app.sh` signs `Lektor.app` (`--identifier dev.lektor.mac`, optional `LEKTOR_SIGN_IDENTITY`) so macOS Accessibility permissions persist across rebuilds. |
 
 ---
 
@@ -80,9 +81,9 @@ flowchart LR
 - **Concurrency:** `ci-${{ github.ref }}` with `cancel-in-progress: true` prevents runner queue congestion.
 - **Runtime:** Native Node 24 actions (`actions/checkout@v7`, `actions/setup-python@v7`).
 - **Automated Gates on Every Push & PR:**
-  1. **Gateway:** `ruff check src tests` + `pytest -v` (21+ tests)
+  1. **Gateway:** `ruff check src tests` + `pytest -v` (23+ tests)
   2. **Docker:** `docker build ./gateway` verification
-  3. **Browser Extension:** `node --test clients/browser/local_checker.test.mjs` (6+ tests) + Chrome & Firefox MV3 manifest validation
+  3. **Browser Extension:** `node --test clients/browser/local_checker.test.mjs` (7+ tests) + Chrome & Firefox MV3 manifest validation
   4. **macOS:** `swift run LektorCoreTests` (8+ unit tests) + Universal `swift build -c release --arch arm64 --arch x86_64`
 - **Release Artifacts (`make release-artifacts` + `make macos-dmg`):**
   - `Lektor-macOS-Universal-vX.Y.Z.dmg` (drag-to-Applications Universal installer — Apple Silicon + Intel)

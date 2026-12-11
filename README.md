@@ -31,20 +31,20 @@ flowchart LR
 ```
 
 ### Key Capabilities
-- **0 ms Local-First Checking:** Spelling, stray indentation, trailing whitespace, punctuation spacing, repeated words, English `a`/`an` & common traps (`discuss about`, `could of`, `alot`), and German Duden spacing (`z. B.`, `d. h.`, `u. a.`) run offline with zero API calls.
-- **7 Pre-AI Tone Pills:** Pick **Fix**, **Rephrase**, **Clarity**, **Concise**, **Formal**, **Casual**, or **Academic** *before* spending any AI tokens — with live SSE streaming, red/green word diffs, optional **Explain** bullets, and RAM-only undo history (`← Prev`).
-- **Native English & German:** Strict same-language lock (never translates) and explicit German `Sie` vs. `du` formality controls.
-- **Run Anywhere:** Completely offline (`0 ms`), directly against a **local model on your computer** ([docs/LOCAL_MODELS.md](docs/LOCAL_MODELS.md)), in a **dedicated Homelab over WireGuard** ([docs/HOMELAB_DEPLOYMENT.md](docs/HOMELAB_DEPLOYMENT.md)), or with your own Gemini / OpenAI / Claude / Mistral API key.
-- **Zero Telemetry & Zero Data Retention:** See [PRIVACY.md](PRIVACY.md) and [SECURITY.md](SECURITY.md).
+- **0 ms Local-First Checking:** Spelling, stray indentation, trailing whitespace, punctuation spacing, repeated words, English `a`/`an` & common traps (`discuss about`, `could of`, `alot`), and German Duden spacing (`z. B.`, `d. h.`, `u. a.`) run offline with zero API calls — plus optional auto-detected `harper-cli` integration on macOS.
+- **3-Pillar Progressive HUD (`Fix` · `Rewrite` · `Translate`):** Pick **Fix** (`⌘1`), **Rewrite** (`⌘2`: *Rephrase*, *Clarity*, *Concise*, *Formal*, *Casual*, *Academic*), or **Translate** (`⌘3`: *EN ⇄ DE*) *before* spending any AI tokens — with live SSE streaming, red/green word diffs, optional **Why** (`Explain`) bullets, editorial presets, `8,000`-char guardrails, and RAM-only undo history (`← Prev`).
+- **Native English & German:** All 7 writing modes strictly preserve the input language (never translate), while explicit **Translate** mode respects German `Sie` (*Formal*) vs. `du` (*Casual*) register — framed with 1-shot anti-chat `<text>` delimiters so even local 4B–7B models never chat back.
+- **Run Anywhere:** Completely offline (`0 ms`), directly against a **local model on your computer** ([docs/LOCAL_MODELS.md](docs/LOCAL_MODELS.md)), in a **dedicated Homelab CT over WireGuard** with fast 2-second cloud failover ([docs/HOMELAB_DEPLOYMENT.md](docs/HOMELAB_DEPLOYMENT.md)), or with your own **Gemini, OpenAI, Anthropic Claude, Mistral, or Custom OpenAI-compatible** endpoint.
+- **Zero Telemetry & Zero Data Retention:** Encrypted macOS Keychain storage, background-isolated browser auth, and strict zero-PII logs — see [PRIVACY.md](PRIVACY.md) and [SECURITY.md](SECURITY.md).
 
 ---
 
 ## Quick Start
 
 ### Option 1 — Normal Users (Zero Terminal, macOS & Browser)
-1. Download **`Lektor-macOS-arm64-v0.3.0.dmg`** (and/or **`lektor-browser-extension-v0.3.0.zip`**) from [GitHub Releases](https://github.com/Bostame/lektor/releases/latest).
+1. Download **`Lektor-macOS-Universal-vX.Y.Z.dmg`** (Apple Silicon + Intel) and/or **`lektor-browser-extension-vX.Y.Z.zip`** (Chrome/Brave/Edge/Arc) or **`lektor-browser-extension-firefox-vX.Y.Z.zip`** from [GitHub Releases](https://github.com/Bostame/lektor/releases/latest).
 2. Drag **`Lektor.app`** to `/Applications` and open it.
-3. Choose **Local Only (`0 ms`)**, **Direct AI Key** (Gemini / OpenAI / Mistral / **Local Ollama**), or **Lektor Gateway** in the welcome card.
+3. Choose **Local Only (`0 ms`)**, **Direct AI** (Local **Ollama**, **Custom Server**, **Gemini**, **Anthropic Claude**, **OpenAI**, or **Mistral**), or **Lektor Gateway** in the welcome card.
 
 ### Option 2 — Guided Installer (Developers & Self-Hosters)
 ```bash
@@ -65,15 +65,16 @@ See the full production deployment guide in [docs/HOMELAB_DEPLOYMENT.md](docs/HO
 | [`ROADMAP.md`](ROADMAP.md) | Living project compass (completed, current phase, upcoming milestones) |
 | [`AGENTS.md`](AGENTS.md) | Authoritative Context Record, architectural invariants & verification gates |
 | [`PRIVACY.md`](PRIVACY.md) / [`SECURITY.md`](SECURITY.md) | Zero-data-retention disclosure & vulnerability reporting policy |
-| [`docs/APP_BLUEPRINT.md`](docs/APP_BLUEPRINT.md) | UX design system, 7 writing modes, keyboard shortcuts & client parity |
-| [`docs/INFRASTRUCTURE_BLUEPRINT.md`](docs/INFRASTRUCTURE_BLUEPRINT.md) | Deployment topologies, WireGuard/Docker hardening & CI/CD |
-| [`docs/LOCAL_MODELS.md`](docs/LOCAL_MODELS.md) | Step-by-step Ollama, LM Studio & llama.cpp setup guide |
-| [`docs/HOMELAB_DEPLOYMENT.md`](docs/HOMELAB_DEPLOYMENT.md) | Proxmox CT / Docker + WireGuard + energy-saving homelab guide |
+| [`docs/APP_BLUEPRINT.md`](docs/APP_BLUEPRINT.md) | UX design system, 3-pillar HUD, 8 modes, keyboard shortcuts & client parity |
+| [`docs/INFRASTRUCTURE_BLUEPRINT.md`](docs/INFRASTRUCTURE_BLUEPRINT.md) | Deployment topologies, fast failover, WireGuard/Docker hardening & CI/CD |
+| [`docs/LOCAL_MODELS.md`](docs/LOCAL_MODELS.md) | Step-by-step Ollama, LM Studio & llama.cpp setup + verified local benchmarks |
+| [`docs/HOMELAB_DEPLOYMENT.md`](docs/HOMELAB_DEPLOYMENT.md) | Proxmox CT / Docker + WireGuard + 2s cloud failover homelab guide |
 | [`docs/adr/`](docs/adr) | Architecture Decision Records (`ADR-001` .. `ADR-006`) |
 | [`gateway/`](gateway) | FastAPI AI Gateway (`REST`, `SSE`, `plain`, `MCP`) + `LaunchAgent` + Docker |
-| [`clients/macos/`](clients/macos) | Native SwiftUI/AppKit macOS app (`LektorCore` + `LektorMac` + `.dmg` packager) |
-| [`clients/browser/`](clients/browser) | Cross-platform Manifest V3 Browser Extension (Chrome, Brave, Edge, Arc, Firefox) |
-| [`clients/ios-shortcuts/`](clients/ios-shortcuts) | Hassle-free 3-action iOS / iPadOS Apple Shortcut guide |
+| [`clients/macos/`](clients/macos) | Native Universal (`arm64` + `x86_64`) SwiftUI/AppKit macOS app (`LektorCore` + `LektorMac` + `.dmg`) |
+| [`clients/browser/`](clients/browser) | Cross-platform Manifest V3 Browser Extension (Chrome, Brave, Edge, Arc, Firefox + store kit) |
+| [`clients/ios-shortcuts/`](clients/ios-shortcuts) | Hassle-free 3-action iOS / iPadOS Apple Shortcut guide + `make ios-setup` helper |
+| [`scripts/`](scripts) | Guided installer (`make setup`) + EN/DE latency benchmark suite (`make benchmark`) |
 | [`site/`](site) | Project website deployed to [bostame.github.io/lektor](https://bostame.github.io/lektor/) |
 
 ---

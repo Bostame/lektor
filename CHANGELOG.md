@@ -26,6 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **1-Command iOS Shortcut Helper (`clients/ios-shortcuts/print-setup.sh`, `make ios-setup`):** Auto-detects host LAN IP (or accepts a WireGuard IP) and prints ready-to-paste `/v1/rewrite/plain` URLs and headers for Apple Shortcuts.
 - **Browser Store Submission Kit (`clients/browser/STORE_LISTING.md`, `manifest.firefox.json`, `make browser-package-firefox`):** Ready-to-upload Chrome Web Store & Firefox AMO `.zip` packages, store listing copy, permission justifications, and privacy disclosures.
 
+### Fixed
+- **Tolerant `---EXPLAIN---` Delimiter Parsing (`Lektor.app` + Gateway):** Local 4B–7B models (such as `qwen2.5:7b-instruct`) occasionally insert a newline inside the explanation marker (`---\nEXPLAIN---`). Replaced exact string splitting with a whitespace-tolerant regex (`-{2,}\s*EXPLAIN(?:\s*-{2,}|:)`) in both `prompts.py` and `GatewayClient.swift` (plus streaming preview hiding in `PopoverContentView.swift`) so **Why** bullets always render cleanly in their dedicated card below Suggested Changes.
+
 ## [0.3.0] - 2026-12-11
 
 ### Added

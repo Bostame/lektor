@@ -479,8 +479,14 @@ final class GatewayClient {
     }
 
     private static func splitExplanations(raw: String, explain: Bool) -> (String, [String]) {
-        let sep = "---EXPLAIN---"
-        guard explain, let range = raw.range(of: sep) else {
+        guard explain else {
+            return (stripWrapperTags(raw), [])
+        }
+        // Tolerate whitespace or accidental newlines inside the delimiter (e.g. "---\nEXPLAIN---")
+        let pattern = #"-{2,}\s*EXPLAIN(?:\s*-{2,}|:)"#
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]),
+              let match = regex.firstMatch(in: raw, range: NSRange(raw.startIndex..., in: raw)),
+              let range = Range(match.range, in: raw) else {
             return (stripWrapperTags(raw), [])
         }
         let main = stripWrapperTags(String(raw[..<range.lowerBound]))
@@ -488,8 +494,9 @@ final class GatewayClient {
         let bullets = tail
             .components(separatedBy: .newlines)
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty && $0 != sep }
+            .filter { !$0.isEmpty && $0.uppercased() != "---EXPLAIN---" }
             .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "-*• ")) }
+            .filter { !$0.isEmpty }
         return (main, Array(bullets.prefix(3)))
     }
 

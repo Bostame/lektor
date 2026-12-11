@@ -7,7 +7,7 @@ This document defines the product design system, client architecture, interactio
 ## 1. Product Philosophy
 1. **Minimalistic & Quiet:** Zero clutter, zero upsells, zero dark patterns. Every pixel serves writing clarity.
 2. **Local-First (`0 ms`):** Spelling, indentation, punctuation spacing, repeated words, capitalization, and EN/DE deterministic grammar rules run offline in `< 10 ms` with zero network calls.
-3. **On-Demand AI (Token-Conscious):** Users always pick their **Tone Pill** (`Fix`, `Rephrase`, `Clarity`, `Concise`, `Formal`, `Casual`, `Academic`) *before* calling AI. `Explain` mode is opt-in.
+3. **On-Demand AI (Token-Conscious):** Users choose their intent across 3 primary pillars (**Fix**, **Rewrite** [6 styles: *Rephrase*, *Clarity*, *Concise*, *Formal*, *Casual*, *Academic*], or **Translate** [*EN ⇄ DE*]) *before* spending any AI tokens. `Why` (`Explain`) mode is opt-in and parsed cleanly into its dedicated card below Suggested Changes.
 4. **Zero Data Retention:** Local checks never leave the device; in-memory undo history (last 5 rewrites) lives strictly in RAM and vanishes on quit; no analytics or telemetry ever.
 5. **Keyboard-First Ergonomics:** Every core action works without touching the mouse (`⌥⌘L` capture → `⌘1`/`⌘2`/`⌘3` Fix · Rewrite · Translate → `⌘[` `⌘]` cycle styles → `Tab` / `⇧⌘F` local fixes → `⌘↩` AI → `⇧⌘↩` apply, `Esc` dismiss).
 
@@ -50,7 +50,7 @@ This document defines the product design system, client architecture, interactio
 
 | Client | Local `0 ms` Engine | AI Connection Modes | Distribution |
 | --- | --- | --- | --- |
-| **macOS (`Lektor.app`)** | `LektorCore` + `NSSpellChecker` + optional `harper-cli` | Offline / Direct AI & Ollama (SSE) / Lektor Gateway (SSE) | Universal (`arm64` + `x86_64`) `.dmg` & `.zip` |
-| **Browser (MV3)** | `local_checker.js` (parity with `LektorCore`) + browser spellcheck | Direct AI Key / Lektor Gateway (via `background.js`) | Unpacked / Chrome Web Store / Firefox AMO |
+| **macOS (`Lektor.app`)** | `LektorCore` + `NSSpellChecker` + optional `harper-cli` | Offline / Direct AI (Ollama, Custom, Gemini, Claude, OpenAI, Mistral — SSE) / Lektor Gateway (SSE) | Code-signed Universal (`arm64` + `x86_64`) `.dmg` & `.zip` |
+| **Browser (MV3)** | `local_checker.js` (parity with `LektorCore`) + browser spellcheck | Direct AI (Ollama, Custom, Gemini, Claude, OpenAI, Mistral) / Lektor Gateway (via `background.js`) | Unpacked / Chrome Web Store / Firefox AMO |
 | **iOS / iPadOS** | Native iOS keyboard spellcheck | Lektor Gateway (`POST /v1/rewrite/plain`) | 3-action Apple Shortcut (Share Sheet / Back Tap) |
 | **AI Agents / IDEs** | N/A | Lektor Gateway (`POST /mcp` & `stdio`) | Built-in JSON-RPC 2.0 MCP Server |

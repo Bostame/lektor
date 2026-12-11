@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass
 
 from lektor_gateway.domain.models import (
@@ -168,6 +169,7 @@ def _language_rule(language: LanguageCode, formality: FormalityLevel, mode: Rewr
 
 
 EXPLAIN_DELIMITER = "---EXPLAIN---"
+_EXPLAIN_SPLIT_RE = re.compile(r"-{2,}\s*EXPLAIN(?:\s*-{2,}|:)", re.IGNORECASE)
 
 
 def build_system_prompt(
@@ -213,14 +215,18 @@ def _strip_wrapper_tags(text: str) -> str:
 
 
 def split_rewritten_and_explanations(raw: str, explain: bool) -> tuple[str, list[str]]:
-    """Split rewritten text from optional ---EXPLAIN--- bullet explanations."""
-    if not explain or EXPLAIN_DELIMITER not in raw:
+    """Split rewritten text from optional ---EXPLAIN--- bullets cleanly."""
+    if not explain:
         return _strip_wrapper_tags(raw), []
-    text_part, exp_part = raw.split(EXPLAIN_DELIMITER, 1)
+    match = _EXPLAIN_SPLIT_RE.search(raw)
+    if not match:
+        return _strip_wrapper_tags(raw), []
+    text_part = raw[: match.start()]
+    exp_part = raw[match.end() :]
     bullets = [
         line.lstrip("-*• ").strip()
         for line in exp_part.splitlines()
-        if line.strip() and line.strip() != EXPLAIN_DELIMITER
+        if line.strip() and not _EXPLAIN_SPLIT_RE.fullmatch(line.strip())
     ]
     return _strip_wrapper_tags(text_part), bullets[:3]
 
