@@ -95,6 +95,7 @@ final class AppState: ObservableObject {
     @Published var showShortcutGuide: Bool = false
     @Published var copiedFeedback: Bool = false
     @Published var showCleanResult: Bool = false
+    @Published var measuredContentHeight: CGFloat = 340
     @Published var sourceApp: NSRunningApplication?
     @Published var ignoredWords: Set<String> {
         didSet {

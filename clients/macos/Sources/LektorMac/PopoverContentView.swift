@@ -1,3 +1,4 @@
+import AppKit
 import LektorCore
 import SwiftUI
 
@@ -63,10 +64,11 @@ struct PopoverContentView: View {
             }
         )
         .onPreferenceChange(MeasuredHeightKey.self) { height in
-            if height > 100 {
-                onMeasuredHeight?(height)
-            }
+            guard height > 120, abs(state.measuredContentHeight - height) > 1.0 else { return }
+            state.measuredContentHeight = height
+            onMeasuredHeight?(height)
         }
+        .background(AutoSizingWindowBridge(targetHeight: state.measuredContentHeight))
         .animation(.spring(response: 0.26, dampingFraction: 0.85), value: state.showOnboarding)
         .animation(.spring(response: 0.26, dampingFraction: 0.85), value: state.showSettings)
         .animation(.spring(response: 0.26, dampingFraction: 0.85), value: state.showShortcutGuide)
@@ -1109,6 +1111,43 @@ private struct MeasuredHeightKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
         value = max(value, nextValue())
+    }
+}
+
+/// Keeps both MenuBarExtra(.window) popovers and the floating NSPanel sized to
+/// the exact measured SwiftUI content height (top-anchored so header & footer never clip).
+private struct AutoSizingWindowBridge: NSViewRepresentable {
+    let targetHeight: CGFloat
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        DispatchQueue.main.async { [weak view] in
+            resize(window: view?.window)
+        }
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        DispatchQueue.main.async { [weak nsView] in
+            resize(window: nsView?.window)
+        }
+    }
+
+    private func resize(window: NSWindow?) {
+        guard let window, targetHeight > 120 else { return }
+        let visibleFrame = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1200, height: 800)
+        let clampedContentHeight = min(ceil(targetHeight), visibleFrame.height - 60)
+        let neededFrame = window.frameRect(
+            forContentRect: NSRect(x: 0, y: 0, width: 572, height: clampedContentHeight)
+        )
+        guard abs(window.frame.height - neededFrame.height) > 1.5 || abs(window.frame.width - neededFrame.width) > 1.5 else {
+            return
+        }
+        var frame = window.frame
+        let topY = frame.maxY
+        frame.size = neededFrame.size
+        frame.origin.y = max(visibleFrame.minY + 12, topY - neededFrame.height)
+        window.setFrame(frame, display: true, animate: false)
     }
 }
 
