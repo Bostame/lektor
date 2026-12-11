@@ -1,11 +1,13 @@
-.PHONY: help gateway-install gateway-dev gateway-test gateway-lint docker-up docker-down macos-build macos-test macos-bundle macos-run
+.PHONY: help gateway-install gateway-dev gateway-test gateway-lint gateway-service-install gateway-service-uninstall docker-up docker-down macos-build macos-test macos-bundle macos-run
 
 help:
 	@echo "Lektor — Self-Hosted AI Writing Assistant"
 	@echo ""
 	@echo "Gateway (Homelab / Local):"
 	@echo "  make gateway-install   Install Python gateway in an isolated .venv"
-	@echo "  make gateway-dev       Run gateway locally with auto-reload"
+	@echo "  make gateway-dev               Run gateway locally with auto-reload"
+	@echo "  make gateway-service-install   Install silent macOS background service (auto-start)"
+	@echo "  make gateway-service-uninstall Stop and remove macOS background service"
 	@echo "  make gateway-test      Run gateway unit, API & MCP tests"
 	@echo "  make gateway-lint      Run ruff linter check"
 	@echo "  make docker-up         Build and start gateway container"
@@ -28,6 +30,12 @@ gateway-test:
 
 gateway-lint:
 	cd gateway && .venv/bin/ruff check src tests
+
+gateway-service-install:
+	bash gateway/scripts/install-macos-service.sh
+
+gateway-service-uninstall:
+	bash gateway/scripts/uninstall-macos-service.sh
 
 docker-up:
 	docker compose up -d --build
