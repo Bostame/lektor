@@ -11,8 +11,11 @@ Any runtime exposing an **OpenAI-compatible `/v1/chat/completions` API** works o
 | Runtime | Default Base URL | Best For |
 | --- | --- | --- |
 | **Ollama** | `http://127.0.0.1:11434/v1` | Simplest CLI & background daemon (macOS, Linux, Windows) |
-| **LM Studio** | `http://127.0.0.1:1234/v1` | Visual GUI model downloader & server |
-| **llama.cpp (`llama-server`)** | `http://127.0.0.1:8080/v1` | Maximum speed & minimal memory footprint |
+| **LM Studio** | `http://127.0.0.1:1234/v1` | Visual GUI model downloader & local server |
+| **Apple MLX (`mlx_lm.server`)** | `http://127.0.0.1:8080/v1` | Blazing-fast native Apple Silicon inference on laptops |
+| **llama.cpp (`llama-server`)** | `http://127.0.0.1:8080/v1` | Maximum portability & minimal memory footprint |
+
+> **Tip:** Select **`Local Ollama (Laptop)`** or **`Custom Server / API`** inside `Lektor.app` or the Browser Extension — paste any local Base URL and model name, with zero terminal or gateway required.
 
 ---
 

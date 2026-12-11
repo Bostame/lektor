@@ -17,38 +17,50 @@ enum ConnectionMode: String, CaseIterable, Identifiable, Codable {
 }
 
 enum DirectProviderPreset: String, CaseIterable, Identifiable, Codable {
+    case ollama = "ollama"
+    case custom = "custom"
     case gemini = "gemini"
     case openai = "openai"
     case mistral = "mistral"
-    case ollama = "ollama"
 
     var id: String { rawValue }
 
     var label: String {
         switch self {
+        case .ollama: return "Local Ollama (Laptop)"
+        case .custom: return "Custom Server / API"
         case .gemini: return "Google Gemini"
         case .openai: return "OpenAI"
         case .mistral: return "Mistral AI"
-        case .ollama: return "Local Ollama"
         }
     }
 
     var defaultBaseURL: String {
         switch self {
+        case .ollama: return "http://127.0.0.1:11434/v1"
+        case .custom: return "http://127.0.0.1:1234/v1"
         case .gemini: return "https://generativelanguage.googleapis.com/v1beta/openai"
         case .openai: return "https://api.openai.com/v1"
         case .mistral: return "https://api.mistral.ai/v1"
-        case .ollama: return "http://127.0.0.1:11434/v1"
         }
     }
 
     var defaultModel: String {
         switch self {
+        case .ollama: return "qwen2.5:7b-instruct"
+        case .custom: return "local-model"
         case .gemini: return "gemini-3.5-flash-lite"
         case .openai: return "gpt-4o-mini"
         case .mistral: return "mistral-small-latest"
-        case .ollama: return "qwen2.5:7b-instruct"
         }
+    }
+
+    var requiresBaseURLInput: Bool {
+        self == .ollama || self == .custom
+    }
+
+    var showsAPIKeyInput: Bool {
+        self != .ollama
     }
 }
 

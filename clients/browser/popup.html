@@ -65,10 +65,11 @@
       <div>
         <label for="directPreset">AI Provider</label>
         <select id="directPreset">
+          <option value="ollama">Local Ollama (Laptop)</option>
+          <option value="custom">Custom Server / API</option>
           <option value="gemini">Google Gemini</option>
           <option value="openai">OpenAI</option>
           <option value="mistral">Mistral AI</option>
-          <option value="ollama">Local Ollama</option>
         </select>
       </div>
       <div>
@@ -76,8 +77,12 @@
         <input id="directModel" type="text" placeholder="Default" />
       </div>
     </div>
-    <label for="directApiKey">Provider API Key</label>
-    <input id="directApiKey" type="password" placeholder="Paste your API key" />
+    <div id="directBaseUrlWrap">
+      <label for="directBaseUrl">Custom / Local Base URL (optional)</label>
+      <input id="directBaseUrl" type="url" placeholder="http://127.0.0.1:11434/v1" />
+    </div>
+    <label for="directApiKey">API Key (optional for local)</label>
+    <input id="directApiKey" type="password" placeholder="Paste API key if required" />
   </div>
 
   <div class="row">

@@ -3,22 +3,24 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Lektor — Local-first writing polish for macOS, browsers &amp; self-hosters</title>
-  <meta name="description" content="An open-source, zero-telemetry writing editor and self-hosted AI gateway for English and German. 0 ms local checks, on-demand rewrites via Ollama, your homelab, or your own API key." />
+  <title>Lektor — Local-first, open-source writing polish</title>
+  <meta name="description" content="A quiet, open-source, zero-telemetry writing assistant for English and German. 0 ms local checks paired with any AI model you choose — on your laptop, your own server, or your own API key." />
   <link rel="icon" type="image/svg+xml" href="./lektor-icon.svg" />
   <style>
     :root {
       --paper: #faf9f6;
       --surface: #ffffff;
       --surface-muted: #f2f0ea;
-      --ink: #161614;
+      --ink: #151513;
       --ink-secondary: #585752;
+      --ink-tertiary: #7c7a72;
       --rule: #e4e1d8;
       --del-fg: #b91c1c;
       --del-bg: #fef2f2;
       --ins-fg: #166534;
       --ins-bg: #f0fdf4;
       --accent: #1d4ed8;
+      --shadow-card: 0 1px 2px rgba(20,20,18,0.04), 0 12px 32px rgba(20,20,18,0.06);
       --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
       --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Helvetica, Arial, sans-serif;
       --serif: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
@@ -26,21 +28,24 @@
 
     @media (prefers-color-scheme: dark) {
       :root {
-        --paper: #121211;
-        --surface: #1a1a18;
-        --surface-muted: #22221f;
-        --ink: #f2f1ec;
-        --ink-secondary: #a1a09a;
-        --rule: #2d2d29;
+        --paper: #111110;
+        --surface: #191917;
+        --surface-muted: #21211e;
+        --ink: #f3f2ed;
+        --ink-secondary: #a5a49e;
+        --ink-tertiary: #76756f;
+        --rule: #2c2c28;
         --del-fg: #f87171;
-        --del-bg: rgba(248, 113, 113, 0.12);
+        --del-bg: rgba(248, 113, 113, 0.13);
         --ins-fg: #4ade80;
-        --ins-bg: rgba(74, 222, 128, 0.12);
+        --ins-bg: rgba(74, 222, 128, 0.13);
         --accent: #60a5fa;
+        --shadow-card: 0 1px 2px rgba(0,0,0,0.35), 0 18px 42px rgba(0,0,0,0.45);
       }
     }
 
     * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
 
     body {
       margin: 0;
@@ -53,15 +58,21 @@
     }
 
     .container {
-      max-width: 880px;
+      max-width: 900px;
       margin: 0 auto;
       padding: 0 24px;
     }
 
-    /* Header */
+    /* Sticky translucent editorial nav */
     header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: color-mix(in srgb, var(--paper) 86%, transparent);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
       border-bottom: 1px solid var(--rule);
-      padding: 20px 0;
+      padding: 15px 0;
     }
     .nav {
       display: flex;
@@ -76,46 +87,44 @@
       text-decoration: none;
       color: var(--ink);
       font-weight: 650;
-      font-size: 17px;
-      letter-spacing: -0.01em;
+      font-size: 16.5px;
+      letter-spacing: -0.015em;
     }
-    .brand img {
-      width: 28px;
-      height: 28px;
-      border-radius: 6px;
-    }
+    .brand img { width: 26px; height: 26px; border-radius: 6px; }
     .nav-links {
       display: flex;
+      align-items: center;
       gap: 22px;
-      font-size: 14px;
+      font-size: 13.5px;
     }
     .nav-links a {
       color: var(--ink-secondary);
       text-decoration: none;
+      transition: color 0.15s ease;
     }
     .nav-links a:hover { color: var(--ink); }
 
     /* Hero */
     .hero {
-      padding: 72px 0 56px;
+      padding: 76px 0 60px;
       border-bottom: 1px solid var(--rule);
     }
     .eyebrow {
       font-family: var(--mono);
-      font-size: 12px;
-      letter-spacing: 0.04em;
+      font-size: 11.5px;
+      letter-spacing: 0.05em;
       text-transform: uppercase;
-      color: var(--ink-secondary);
-      margin: 0 0 16px;
+      color: var(--ink-tertiary);
+      margin: 0 0 18px;
     }
     h1 {
       font-family: var(--serif);
-      font-size: clamp(36px, 5.5vw, 52px);
+      font-size: clamp(38px, 5.8vw, 56px);
       font-weight: 500;
-      line-height: 1.12;
-      letter-spacing: -0.025em;
+      line-height: 1.09;
+      letter-spacing: -0.028em;
       margin: 0 0 20px;
-      max-width: 18ch;
+      max-width: 17ch;
     }
     .lede {
       font-size: 18px;
@@ -128,7 +137,7 @@
       flex-wrap: wrap;
       gap: 12px;
       align-items: center;
-      margin-bottom: 44px;
+      margin-bottom: 24px;
     }
     .btn {
       display: inline-flex;
@@ -140,32 +149,44 @@
       font-weight: 550;
       text-decoration: none;
       border: 1px solid var(--rule);
-      transition: background 0.14s ease, border-color 0.14s ease;
+      transition: transform 0.14s ease, opacity 0.14s ease, background 0.14s ease;
     }
+    .btn:hover { transform: translateY(-1px); }
     .btn-primary {
       background: var(--ink);
       color: var(--paper);
       border-color: var(--ink);
     }
-    .btn-primary:hover { opacity: 0.88; }
+    .btn-primary:hover { opacity: 0.9; }
     .btn-ghost {
       background: var(--surface);
       color: var(--ink);
     }
     .btn-ghost:hover { background: var(--surface-muted); }
-    .meta-note {
-      font-size: 13px;
-      color: var(--ink-secondary);
+
+    /* Compatibility Strip */
+    .compat-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 14px;
       font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--ink-tertiary);
+      margin-bottom: 42px;
     }
+    .compat-strip span::before {
+      content: "· ";
+      opacity: 0.55;
+    }
+    .compat-strip span:first-child::before { content: ""; }
 
     /* Interactive Editorial Diff Demo */
     .editor-frame {
       background: var(--surface);
       border: 1px solid var(--rule);
-      border-radius: 12px;
+      border-radius: 14px;
       overflow: hidden;
-      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.04);
+      box-shadow: var(--shadow-card);
     }
     .editor-bar {
       display: flex;
@@ -186,35 +207,37 @@
       font-family: var(--sans);
       font-size: 12.5px;
       font-weight: 500;
-      padding: 4px 10px;
+      padding: 5px 11px;
       border-radius: 6px;
       border: 1px solid transparent;
       background: transparent;
       color: var(--ink-secondary);
       cursor: pointer;
+      transition: all 0.16s ease;
     }
     .tone-tab:hover { color: var(--ink); }
     .tone-tab.active {
       background: var(--surface);
       color: var(--ink);
       border-color: var(--rule);
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
     }
     .editor-meta {
       font-family: var(--mono);
       font-size: 11.5px;
-      color: var(--ink-secondary);
+      color: var(--ink-tertiary);
     }
     .editor-body {
-      padding: 22px 22px 18px;
-      font-size: 16.5px;
-      line-height: 1.7;
+      padding: 24px 24px 20px;
+      font-size: 17px;
+      line-height: 1.72;
+      transition: opacity 0.16s ease;
     }
     .del {
       color: var(--del-fg);
       background: var(--del-bg);
       text-decoration: line-through;
-      padding: 1px 4px;
+      padding: 1px 5px;
       border-radius: 4px;
       margin-right: 3px;
     }
@@ -222,12 +245,12 @@
       color: var(--ins-fg);
       background: var(--ins-bg);
       font-weight: 550;
-      padding: 1px 4px;
+      padding: 1px 5px;
       border-radius: 4px;
     }
     .editor-why {
-      margin-top: 14px;
-      padding-top: 12px;
+      margin-top: 16px;
+      padding-top: 13px;
       border-top: 1px dashed var(--rule);
       font-size: 13.5px;
       color: var(--ink-secondary);
@@ -256,31 +279,32 @@
 
     /* Sections */
     section.block {
-      padding: 56px 0;
+      padding: 60px 0;
       border-bottom: 1px solid var(--rule);
     }
     h2 {
       font-family: var(--serif);
-      font-size: 28px;
+      font-size: 30px;
       font-weight: 500;
-      letter-spacing: -0.015em;
+      letter-spacing: -0.02em;
       margin: 0 0 12px;
     }
     .section-intro {
       color: var(--ink-secondary);
-      max-width: 60ch;
-      margin: 0 0 32px;
+      max-width: 62ch;
+      margin: 0 0 34px;
     }
 
     .two-col {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: 28px 40px;
+      gap: 30px 44px;
     }
     .item h3 {
       font-size: 15.5px;
       font-weight: 600;
       margin: 0 0 6px;
+      letter-spacing: -0.01em;
     }
     .item p {
       margin: 0;
@@ -300,15 +324,15 @@
     }
     .shortcut-table th, .shortcut-table td {
       text-align: left;
-      padding: 12px 16px;
+      padding: 13px 16px;
       border-bottom: 1px solid var(--rule);
     }
     .shortcut-table tr:last-child td { border-bottom: none; }
     .shortcut-table th {
-      font-size: 12px;
+      font-size: 11.5px;
       text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: var(--ink-secondary);
+      letter-spacing: 0.05em;
+      color: var(--ink-tertiary);
       background: var(--surface-muted);
       font-family: var(--mono);
     }
@@ -330,14 +354,17 @@
       background: var(--surface);
       color: var(--ink-secondary);
       cursor: pointer;
+      transition: all 0.15s ease;
     }
+    .deploy-tab:hover { color: var(--ink); }
     .deploy-tab.active {
       background: var(--ink);
       color: var(--paper);
       border-color: var(--ink);
     }
     .deploy-panel { display: none; }
-    .deploy-panel.active { display: block; }
+    .deploy-panel.active { display: block; animation: fadeIn 0.18s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
     pre {
       margin: 12px 0 0;
       padding: 16px 18px;
@@ -347,14 +374,14 @@
       overflow-x: auto;
       font-family: var(--mono);
       font-size: 13px;
-      line-height: 1.6;
+      line-height: 1.62;
       color: var(--ink);
     }
     .doc-links {
       display: flex;
       flex-wrap: wrap;
-      gap: 16px;
-      margin-top: 16px;
+      gap: 12px 22px;
+      margin-top: 20px;
       font-size: 14px;
     }
     .doc-links a {
@@ -363,6 +390,21 @@
       font-weight: 500;
     }
     .doc-links a:hover { text-decoration: underline; }
+
+    /* Community Callout */
+    .community-box {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: 12px;
+      padding: 26px 28px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 20px;
+    }
+    .community-box h3 { margin: 0 0 6px; font-size: 18px; font-family: var(--serif); font-weight: 500; }
+    .community-box p { margin: 0; font-size: 14.5px; color: var(--ink-secondary); max-width: 52ch; }
 
     footer {
       padding: 36px 0 56px;
@@ -387,8 +429,8 @@
       <nav class="nav-links">
         <a href="#how-it-works">How it works</a>
         <a href="#shortcuts">Shortcuts</a>
-        <a href="#setup">Run it</a>
-        <a href="https://github.com/Bostame/lektor/blob/main/PRIVACY.md">Privacy</a>
+        <a href="#setup">Run anywhere</a>
+        <a href="https://github.com/Bostame/lektor/blob/main/ROADMAP.md">Roadmap</a>
         <a href="https://github.com/Bostame/lektor">GitHub</a>
       </nav>
     </div>
@@ -396,32 +438,40 @@
 
   <main class="container">
     <section class="hero">
-      <p class="eyebrow">MIT Open Source · v0.2.1 · Zero Telemetry · English &amp; Deutsch</p>
+      <p class="eyebrow">MIT Open Source · v0.2.1 · Zero Data Retention · English &amp; Deutsch</p>
       <h1>A quiet editor for everyday writing.</h1>
       <p class="lede">
-        Lektor checks spelling, punctuation, indentation, and common English &amp; German slips
-        locally in <strong>0 ms</strong>. When you want a deeper rewrite, rephrase, or tone shift,
-        it calls the model you choose — on your laptop, your homelab over WireGuard, or your own API key.
+        Lektor catches spelling, punctuation, indentation, and common English &amp; German slips
+        locally in <strong>0 ms</strong>. When you want a rewrite, rephrase, or tone change, it
+        connects to <strong>any model you choose</strong> — a small model on your laptop, your own
+        server, or your own API key.
       </p>
 
       <div class="actions">
-        <a class="btn btn-primary" href="https://github.com/Bostame/lektor/releases/latest">Download macOS (.dmg) &amp; Extension</a>
-        <a class="btn btn-ghost" href="#setup">Self-Host / Local Model Guide</a>
-        <span class="meta-note">macOS · Chrome / Firefox · iOS · MCP</span>
+        <a class="btn btn-primary" href="https://github.com/Bostame/lektor/releases/latest">Download v0.2.1 (.dmg &amp; Extension)</a>
+        <a class="btn btn-ghost" href="#setup">Connect Any Model</a>
       </div>
 
-      <!-- Interactive diff example -->
+      <div class="compat-strip" aria-label="Supported backends and platforms">
+        <span>Offline 0 ms</span>
+        <span>Ollama / LM Studio / Apple MLX</span>
+        <span>Any Custom OpenAI-Compatible Server</span>
+        <span>Gemini · OpenAI · Claude · Mistral</span>
+        <span>Optional Docker Gateway &amp; MCP</span>
+      </div>
+
+      <!-- Interactive editorial diff demo -->
       <div class="editor-frame" aria-label="Interactive Lektor diff preview">
         <div class="editor-bar">
           <div class="tone-tabs" role="tablist">
             <button class="tone-tab active" data-demo="en-fix">Fix (EN)</button>
             <button class="tone-tab" data-demo="en-rephrase">Rephrase (EN)</button>
             <button class="tone-tab" data-demo="de-formal">Formal · Sie (DE)</button>
-            <button class="tone-tab" data-demo="local">Local 0 ms</button>
+            <button class="tone-tab" data-demo="local">Local 0 ms (DE)</button>
           </div>
-          <span class="editor-meta" id="demo-meta">fix_grammar · local + on-demand AI</span>
+          <span class="editor-meta" id="demo-meta">fix_grammar · English</span>
         </div>
-        <div class="editor-body">
+        <div class="editor-body" id="demo-body">
           <div id="demo-diff">
             We should discuss <span class="del">about</span> <span class="del">alot</span><span class="ins">a lot</span> of topics <span class="del">in order to</span><span class="ins">to</span> finish before the deadline.
           </div>
@@ -430,78 +480,80 @@
           </div>
         </div>
         <div class="editor-footer">
-          <span>Capture anywhere: <kbd>⌥⌘L</kbd> · Fix local: <kbd>Tab</kbd> / <kbd>⇧⌘F</kbd> · AI: <kbd>⌘↩</kbd> · Apply: <kbd>⇧⌘↩</kbd></span>
-          <span>0 data retention</span>
+          <span>Capture: <kbd>⌥⌘L</kbd> · Local fix: <kbd>Tab</kbd> / <kbd>⇧⌘F</kbd> · AI: <kbd>⌘↩</kbd> · Apply: <kbd>⇧⌘↩</kbd></span>
+          <span>0 telemetry · 0 retention</span>
         </div>
       </div>
     </section>
 
     <section id="how-it-works" class="block">
-      <h2>Two speeds, zero bloat.</h2>
+      <h2>Designed around real writing, not subscriptions.</h2>
       <p class="section-intro">
-        Most writing tools either send every keystroke to a cloud server or bury basic grammar under
-        bloated sidebars. Lektor splits the problem cleanly in two.
+        Built as a community open-source tool with zero vendor lock-in: no forced cloud account, no
+        forced server layout, and no background keystroke tracking.
       </p>
       <div class="two-col">
         <div class="item">
           <h3>0 ms local checking by default</h3>
           <p>
-            Spelling, stray indentation, trailing spaces, punctuation spacing, repeated words, English
-            articles, and German Duden spacing (<code>z. B.</code>, <code>d. h.</code>) run offline
-            inside <code>LektorCore</code> and the browser extension with zero API calls.
+            Spelling, stray indentation, trailing whitespace, punctuation spacing, repeated words,
+            English articles, and German Duden spacing (<code>z. B.</code>, <code>d. h.</code>) run
+            offline inside <code>LektorCore</code> and the browser extension.
           </p>
         </div>
         <div class="item">
-          <h3>Pick your tone before spending tokens</h3>
+          <h3>Choose your tone before spending tokens</h3>
           <p>
-            Choose <strong>Fix</strong>, <strong>Rephrase</strong>, <strong>Clarity</strong>,
+            Pick <strong>Fix</strong>, <strong>Rephrase</strong>, <strong>Clarity</strong>,
             <strong>Concise</strong>, <strong>Formal</strong>, <strong>Casual</strong>, or
-            <strong>Academic</strong> up front, then stream the rewrite with word-level diffs and
-            optional <em>Why</em> bullets.
+            <strong>Academic</strong> up front — stream the rewrite, inspect red/green diffs, and
+            toggle optional <em>Why</em> bullets only when you want them.
           </p>
         </div>
         <div class="item">
-          <h3>Native English &amp; German handling</h3>
+          <h3>Built for your laptop's local AI</h3>
           <p>
-            Auto-detect locks responses to the same language so German text is never accidentally
-            translated. Explicit <code>Sie</code> / <code>du</code> formality rules keep emails and
-            chats natural.
+            Modern laptops run 4B–8B models effortlessly. Point Lektor directly at
+            <strong>Ollama</strong>, <strong>LM Studio</strong>, or <strong>Apple MLX</strong> for
+            100% offline rewrites with zero cloud dependency.
           </p>
         </div>
         <div class="item">
-          <h3>Bring your own model — or none at all</h3>
+          <h3>Your server, your architecture</h3>
           <p>
-            Run completely offline, point directly at Ollama or LM Studio on your computer, host the
-            FastAPI gateway on your homelab over WireGuard, or plug in Gemini, OpenAI, Claude, or Mistral.
+            Already have vLLM, LiteLLM, Open WebUI, or a custom reverse proxy? Paste your OpenAI-compatible
+            URL directly in Settings. Our hardened Docker Gateway is completely optional.
           </p>
         </div>
         <div class="item">
-          <h3>Zero data retention</h3>
+          <h3>Native English &amp; German care</h3>
           <p>
-            Structured gateway logs emit request IDs and latency only — raw text is never logged.
-            In-memory undo history lives strictly in RAM and clears when you quit.
+            Auto-detect locks output to the input language so German is never accidentally translated.
+            Explicit <code>Sie</code> / <code>du</code> formality controls keep business emails and
+            casual messages idiomatic.
           </p>
         </div>
         <div class="item">
-          <h3>Built for humans and agents (MCP)</h3>
+          <h3>Zero data retention &amp; MCP ready</h3>
           <p>
-            Use the native macOS menu-bar app, Manifest V3 browser extension, 3-action iOS Shortcut,
-            or connect your IDE/AI agent via the decoupled MCP server (<code>/mcp</code> and <code>stdio</code>).
+            Zero user text in logs; RAM-only undo history clears when you quit; plus a decoupled MCP
+            server (<code>/mcp</code> &amp; <code>stdio</code>) so your IDEs and agents can share the
+            same writing engine.
           </p>
         </div>
       </div>
     </section>
 
     <section id="shortcuts" class="block">
-      <h2>Keyboard-first, zero hassle.</h2>
+      <h2>Keyboard-first, zero friction.</h2>
       <p class="section-intro">
-        Fix a paragraph in Mail, Slack, Notes, VS Code, or Chrome without reaching for the trackpad.
+        Polish text inside Mail, Slack, Notes, VS Code, or any browser tab without reaching for the mouse.
       </p>
       <table class="shortcut-table">
         <thead>
           <tr>
             <th>Shortcut</th>
-            <th>Where</th>
+            <th>Context</th>
             <th>Action</th>
           </tr>
         </thead>
@@ -524,7 +576,7 @@
           <tr>
             <td><kbd>⌘↩</kbd></td>
             <td>Lektor.app</td>
-            <td>Run streaming AI Rewrite in the selected tone</td>
+            <td>Run streaming AI Rewrite in the chosen tone</td>
           </tr>
           <tr>
             <td><kbd>⇧⌘↩</kbd></td>
@@ -533,7 +585,7 @@
           </tr>
           <tr>
             <td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd></td>
-            <td>Browser (Chrome / Firefox / Edge)</td>
+            <td>Chrome / Firefox / Edge</td>
             <td>Open the frosted-glass Pre-AI Tone Strip over any web text field</td>
           </tr>
         </tbody>
@@ -541,59 +593,85 @@
     </section>
 
     <section id="setup" class="block">
-      <h2>Run Lektor your way.</h2>
+      <h2>Run it your way — no forced architecture.</h2>
       <p class="section-intro">
-        Start with zero terminal setup, run a local model on your own computer, or host the hardened
-        gateway in your homelab over WireGuard.
+        Start completely offline, connect a local model on your laptop, point at your own custom
+        server, or deploy our optional Docker Gateway.
       </p>
 
       <div class="deploy-tabs" role="tablist">
-        <button class="deploy-tab active" data-deploy="local-model">1. Local Model (Ollama / LM Studio)</button>
-        <button class="deploy-tab" data-deploy="homelab">2. Dedicated Homelab (Docker + WireGuard)</button>
-        <button class="deploy-tab" data-deploy="direct">3. Zero-Terminal Direct Key</button>
+        <button class="deploy-tab active" data-deploy="laptop">Laptop Local AI</button>
+        <button class="deploy-tab" data-deploy="custom">Any Custom Server</button>
+        <button class="deploy-tab" data-deploy="direct">Cloud API Key</button>
+        <button class="deploy-tab" data-deploy="gateway">Optional Docker Gateway</button>
       </div>
 
-      <div class="deploy-panel active" id="deploy-local-model">
+      <div class="deploy-panel active" id="deploy-laptop">
         <p class="item">
-          Run a local model directly on your computer — 100% offline, zero cloud APIs, zero gateway required.
+          Run a fast 4B–8B model directly on your laptop via <strong>Ollama</strong>, <strong>LM Studio</strong>,
+          or <strong>Apple MLX</strong> — zero terminal or gateway required inside Lektor.
         </p>
-        <pre><code># 1. Pull a fast bilingual (EN + DE) model in Ollama
+        <pre><code># 1. Pull a fast bilingual model on your laptop
 ollama pull qwen2.5:7b-instruct
 
-# 2. Download Lektor-macOS-arm64-v0.2.1.dmg and drag to /Applications
-# 3. Open Lektor → Settings → Connection Mode: "Direct AI Key (No Terminal)"
-#    Provider: Local Ollama  |  URL: http://127.0.0.1:11434/v1  |  Model: qwen2.5:7b-instruct</code></pre>
+# 2. Open Lektor.app (or Browser Extension) → Settings → "Direct AI Key (No Terminal)"
+#    Provider: Local Ollama (Laptop)  |  URL: http://127.0.0.1:11434/v1</code></pre>
       </div>
 
-      <div class="deploy-panel" id="deploy-homelab">
+      <div class="deploy-panel" id="deploy-custom">
         <p class="item">
-          Deploy the non-root gateway container on a lightweight Proxmox LXC/CT or Docker host, bound
-          to your private WireGuard IP so Mac, Browser, iPhone, and MCP clients share one endpoint.
+          Use whatever server stack you already run (vLLM, LiteLLM, Open WebUI, LocalAI, Tailscale,
+          WireGuard, or HTTPS proxy) — no Lektor gateway required.
         </p>
-        <pre><code>git clone https://github.com/Bostame/lektor.git &amp;&amp; cd lektor
-cp .env.example .env
-# Set LEKTOR_API_KEY, LEKTOR_DEFAULT_PROVIDER=homelab,
-# and LEKTOR_LLM_BASE_URL=http://&lt;your-ollama-or-vllm-ip&gt;:11434/v1
-docker compose up -d --build</code></pre>
+        <pre><code># In Lektor.app or Browser Extension → Settings → "Direct AI Key (No Terminal)":
+#   Provider: Custom Server / API
+#   Base URL: https://your-server.example/v1   (any OpenAI-compatible endpoint)
+#   Model:    your-model-name
+#   API Key:  optional</code></pre>
       </div>
 
       <div class="deploy-panel" id="deploy-direct">
         <p class="item">
-          No Python, no Docker, no Terminal. Download the macOS app or browser extension, choose
-          <strong>Direct AI Key</strong>, and paste a Gemini, OpenAI, or Mistral key — or stay in
-          <strong>Local Only (0 ms)</strong> mode forever.
+          Zero Terminal, zero Python, zero Docker. Download <code>Lektor.dmg</code> or the browser
+          extension, pick Gemini, OpenAI, or Mistral, paste your key — or stay in <strong>Local Only (0 ms)</strong> mode forever.
         </p>
-        <pre><code># Guided interactive installer (for developers &amp; self-hosters):
-git clone https://github.com/Bostame/lektor.git
-cd lektor
+        <pre><code># Or run the guided interactive installer from source:
+git clone https://github.com/Bostame/lektor.git &amp;&amp; cd lektor
 make setup</code></pre>
       </div>
 
+      <div class="deploy-panel" id="deploy-gateway">
+        <p class="item">
+          Optional self-hosted FastAPI container (~40 MB RAM, non-root) if you want centralized
+          multi-provider switching, iOS Shortcuts plain-text, and a decoupled MCP endpoint.
+        </p>
+        <pre><code>git clone https://github.com/Bostame/lektor.git &amp;&amp; cd lektor
+cp .env.example .env &amp;&amp; chmod 600 .env
+docker compose up -d --build</code></pre>
+      </div>
+
       <div class="doc-links">
-        <a href="https://github.com/Bostame/lektor/blob/main/docs/LOCAL_MODELS.md">Local Model Guide →</a>
-        <a href="https://github.com/Bostame/lektor/blob/main/docs/HOMELAB_DEPLOYMENT.md">Homelab &amp; WireGuard Guide →</a>
+        <a href="https://github.com/Bostame/lektor/blob/main/docs/LOCAL_MODELS.md">Laptop Local Models →</a>
+        <a href="https://github.com/Bostame/lektor/blob/main/docs/HOMELAB_DEPLOYMENT.md">Custom Server &amp; Optional Gateway →</a>
         <a href="https://github.com/Bostame/lektor/blob/main/docs/APP_BLUEPRINT.md">App Blueprint →</a>
         <a href="https://github.com/Bostame/lektor/blob/main/docs/INFRASTRUCTURE_BLUEPRINT.md">Infrastructure Blueprint →</a>
+      </div>
+    </section>
+
+    <section class="block" style="border-bottom: none; padding-bottom: 16px;">
+      <div class="community-box">
+        <div>
+          <h3>Built for the open-source community.</h3>
+          <p>
+            Lektor is MIT-licensed and openly documented with Architecture Decision Records, clear
+            blueprints, and automated CI. Contributions for Windows/Linux clients, new languages, and
+            local grammar rules are warmly welcome.
+          </p>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <a class="btn btn-primary" href="https://github.com/Bostame/lektor/blob/main/CONTRIBUTING.md">Contribute</a>
+          <a class="btn btn-ghost" href="https://github.com/Bostame/lektor/blob/main/ROADMAP.md">View Roadmap</a>
+        </div>
       </div>
     </section>
   </main>
@@ -632,14 +710,19 @@ make setup</code></pre>
       }
     };
 
+    const bodyEl = document.getElementById("demo-body");
     document.querySelectorAll(".tone-tab").forEach((btn) => {
       btn.addEventListener("click", () => {
         document.querySelectorAll(".tone-tab").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         const d = DEMOS[btn.dataset.demo];
-        document.getElementById("demo-meta").textContent = d.meta;
-        document.getElementById("demo-diff").innerHTML = d.diff;
-        document.getElementById("demo-why").innerHTML = d.why;
+        bodyEl.style.opacity = "0.4";
+        setTimeout(() => {
+          document.getElementById("demo-meta").textContent = d.meta;
+          document.getElementById("demo-diff").innerHTML = d.diff;
+          document.getElementById("demo-why").innerHTML = d.why;
+          bodyEl.style.opacity = "1";
+        }, 90);
       });
     });
 

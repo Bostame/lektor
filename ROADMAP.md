@@ -1,0 +1,41 @@
+# Lektor Roadmap & Project Compass
+
+This document is the single source of truth for where **Lektor** stands today and what comes next. Updated alongside every milestone so contributors and users never lose sight of the direction.
+
+---
+
+## Completed Milestones
+
+### v0.1.0 — Core Foundation
+- [x] Enterprise FastAPI Gateway (`REST`, `plain-text`, `MCP` `/mcp` & `stdio`)
+- [x] Multi-provider routing (`homelab`, `gemini`, `openai`, `claude`, `mistral`)
+- [x] Bilingual English & German prompts (same-language lock + German `Sie`/`du`)
+- [x] Native macOS menu-bar app (`Lektor.app`) + `0 ms` `LektorCore` engine + unit tests
+- [x] Manifest V3 cross-platform Browser Extension (background-isolated auth + Shadow DOM)
+- [x] iOS / iPadOS 3-action Apple Shortcut guide + hardened non-root Docker + Node 24 CI
+
+### v0.2.0 – v0.2.1 — Daily Polish, Zero-Terminal UX & Governance
+- [x] 7 Pre-AI Tone Pills (`Fix`, `Rephrase`, `Clarity`, `Concise`, `Formal`, `Casual`, `Academic`)
+- [x] Zero-Terminal Direct Mode & 2-step in-app onboarding (no Python/Docker required)
+- [x] Optional `Explain` learning toggle + RAM-only undo history (`← Prev`)
+- [x] Expanded `0 ms` EN + DE grammar rules + Personal Dictionary + optional Harper bridge
+- [x] Raycast/Spotlight-grade frosted-glass macOS UI, gliding pills, flat `Menu` chips & `⌥⌘L` / `⇧⌘↩`
+- [x] Formal `APP_BLUEPRINT.md`, `INFRASTRUCTURE_BLUEPRINT.md`, `PRIVACY.md`, `SECURITY.md`
+- [x] Automated tag-driven Releases (`v0.2.1` `.dmg` + `SHA256SUMS.txt`) & live GitHub Pages website
+
+---
+
+## Current Phase — v0.3.0 (Community Flexibility & Polish)
+- [x] **Bring-Your-Own Custom Endpoint (`custom`):** Point `Lektor.app` or Browser Extension directly at *any* OpenAI-compatible server (Ollama, LM Studio, Apple MLX, vLLM, LiteLLM, Open WebUI, OpenRouter, or your own server) — Homelab Gateway is 100% optional.
+- [x] **Community-First Editorial Website & Deployment Guides:** Clear paths for Offline (`0 ms`), Laptop Local AI, Any Custom Server, or Optional Self-Hosted Gateway.
+- [ ] **macOS Keychain Storage:** Migrate Direct/Gateway API keys from `UserDefaults` to Apple Keychain for stronger secret-at-rest hygiene.
+- [ ] **Style Presets:** User-saved 1-click combos (e.g., *"Work Email · DE · Sie"*, *"Academic · EN"*).
+- [ ] **Live Test with Laptop Local AI:** Benchmark 4B–8B models (Ollama / MLX) locally on Apple Silicon.
+
+---
+
+## Upcoming — v0.4.0+ (Ecosystem & Distribution)
+- [ ] **Browser Store Publishing:** Submit `lektor-browser-extension` to Firefox AMO (free) and Chrome Web Store (eliminates Developer Mode requirement).
+- [ ] **macOS Code Signing & Notarization / Homebrew Cask:** `brew install --cask lektor`.
+- [ ] **Cross-Platform Desktop Clients:** Community-contributed lightweight Windows & Linux tray clients sharing the same Gateway / Direct API contract.
+- [ ] **Deeper Offline Grammar:** Seamless one-click Harper integration (EN) and optional self-hosted LanguageTool integration (DE + 30 languages).

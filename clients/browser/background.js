@@ -10,7 +10,8 @@ const DEFAULTS = {
   connectionMode: "gateway", // "gateway" | "direct"
   gatewayUrl: "http://127.0.0.1:8090",
   apiKey: "",
-  directPreset: "gemini", // "gemini" | "openai" | "mistral" | "ollama"
+  directPreset: "gemini", // "ollama" | "custom" | "gemini" | "openai" | "mistral"
+  directBaseUrl: "",
   directApiKey: "",
   directModel: "",
   mode: "fix_grammar",
@@ -20,6 +21,14 @@ const DEFAULTS = {
 };
 
 const DIRECT_PRESETS = {
+  ollama: {
+    baseUrl: "http://127.0.0.1:11434/v1",
+    model: "qwen2.5:7b-instruct",
+  },
+  custom: {
+    baseUrl: "http://127.0.0.1:1234/v1",
+    model: "local-model",
+  },
   gemini: {
     baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
     model: "gemini-3.5-flash-lite",
@@ -31,10 +40,6 @@ const DIRECT_PRESETS = {
   mistral: {
     baseUrl: "https://api.mistral.ai/v1",
     model: "mistral-small-latest",
-  },
-  ollama: {
-    baseUrl: "http://127.0.0.1:11434/v1",
-    model: "qwen2.5:7b-instruct",
   },
 };
 
@@ -107,12 +112,13 @@ function computeSimpleWordDiff(original, rewritten) {
 
 async function callDirectRewrite(cfg, text, modeOverride = null) {
   const preset = DIRECT_PRESETS[cfg.directPreset] || DIRECT_PRESETS.gemini;
+  const baseUrl = (cfg.directBaseUrl || preset.baseUrl).replace(/\/+$/, "");
   const model = cfg.directModel || preset.model;
   const mode = modeOverride || cfg.mode || "fix_grammar";
   const token = cfg.directApiKey || "ollama";
 
   const start = Date.now();
-  const resp = await fetch(`${preset.baseUrl}/chat/completions`, {
+  const resp = await fetch(`${baseUrl}/chat/completions`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

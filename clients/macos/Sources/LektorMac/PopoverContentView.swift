@@ -647,12 +647,16 @@ struct PopoverContentView: View {
                         Text("\(p.label) (\(p.defaultModel))").tag(p)
                     }
                 }
-                if state.directPreset != .ollama {
-                    SecureField("Paste \(state.directPreset.label) API Key", text: $state.directAPIKey)
+                if state.directPreset.requiresBaseURLInput {
+                    TextField("Base URL (default: \(state.directPreset.defaultBaseURL))", text: $state.directBaseURL)
                         .textFieldStyle(.roundedBorder)
-                } else {
-                    TextField("Ollama URL (default http://127.0.0.1:11434/v1)", text: $state.directBaseURL)
-                        .textFieldStyle(.roundedBorder)
+                }
+                if state.directPreset.showsAPIKeyInput {
+                    SecureField(
+                        state.directPreset == .custom ? "API Key (optional)" : "Paste \(state.directPreset.label) API Key",
+                        text: $state.directAPIKey
+                    )
+                    .textFieldStyle(.roundedBorder)
                 }
             } else if state.connectionMode == .gateway {
                 TextField("Gateway URL (e.g. http://127.0.0.1:8090)", text: $state.gatewayURL)
@@ -707,14 +711,18 @@ struct PopoverContentView: View {
                         Text(p.label).tag(p)
                     }
                 }
+                if state.directPreset.requiresBaseURLInput {
+                    TextField("Base URL (default: \(state.directPreset.defaultBaseURL))", text: $state.directBaseURL)
+                        .textFieldStyle(.roundedBorder)
+                }
                 TextField("Model (default: \(state.directPreset.defaultModel))", text: $state.directModel)
                     .textFieldStyle(.roundedBorder)
-                if state.directPreset != .ollama {
-                    SecureField("\(state.directPreset.label) API Key", text: $state.directAPIKey)
-                        .textFieldStyle(.roundedBorder)
-                } else {
-                    TextField("Ollama URL (default: \(state.directPreset.defaultBaseURL))", text: $state.directBaseURL)
-                        .textFieldStyle(.roundedBorder)
+                if state.directPreset.showsAPIKeyInput {
+                    SecureField(
+                        state.directPreset == .custom ? "API Key (optional)" : "\(state.directPreset.label) API Key",
+                        text: $state.directAPIKey
+                    )
+                    .textFieldStyle(.roundedBorder)
                 }
             } else {
                 Text("Offline Mode: 0 ms local spelling, indentation, and formatting active. No network calls are made.")

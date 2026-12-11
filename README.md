@@ -62,6 +62,7 @@ See the full production deployment guide in [docs/HOMELAB_DEPLOYMENT.md](docs/HO
 
 | Path | Description |
 | --- | --- |
+| [`ROADMAP.md`](ROADMAP.md) | Living project compass (completed, current phase, upcoming milestones) |
 | [`AGENTS.md`](AGENTS.md) | Authoritative Context Record, architectural invariants & verification gates |
 | [`PRIVACY.md`](PRIVACY.md) / [`SECURITY.md`](SECURITY.md) | Zero-data-retention disclosure & vulnerability reporting policy |
 | [`docs/APP_BLUEPRINT.md`](docs/APP_BLUEPRINT.md) | UX design system, 7 writing modes, keyboard shortcuts & client parity |

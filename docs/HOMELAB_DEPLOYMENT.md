@@ -1,105 +1,60 @@
-# Hosting Lektor in a Dedicated Homelab (Proxmox CT / Docker + WireGuard)
+# Connecting Your Own Server or Homelab (100% Optional)
 
-This is the production homelab plan designed for Lektor from day 1: run a tiny, hardened **Lektor Gateway** container inside your homelab over **WireGuard** so your Mac, browser, iPhone/iPad, and MCP agents all share one private, encrypted endpoint from anywhere in the world.
+**Lektor never forces a specific server architecture.** Use whichever setup matches your own infrastructure:
 
 ---
 
-## 1. Recommended Topology (Energy-Conscious Design)
+## Option A — Connect Directly to Your Existing Server (Simplest, No Lektor Gateway Required)
 
-If your AI GPU server is power-hungry and you do **not** want to leave it running 24/7, separate the lightweight gateway from the GPU inference box:
+Already running **Ollama**, **vLLM**, **LiteLLM**, **Open WebUI**, **LocalAI**, **llama.cpp**, or your own reverse-proxied OpenAI-compatible server over Tailscale, WireGuard, Cloudflare Tunnel, or HTTPS?
+
+You do **not** need to deploy Lektor's Docker gateway at all:
+1. Open **`Lektor.app`** (or the **Browser Extension**) → **Settings**.
+2. Set **Connection Mode** to **`Direct AI Key (No Terminal)`**.
+3. Pick **`Custom Server / API`** (or `Local Ollama`).
+4. Enter your server's **Base URL** (e.g., `https://llm.yourdomain.com/v1` or `http://10.8.0.1:11434/v1`), **Model name**, and optional **API Key**.
+
+That's it — Lektor speaks standard OpenAI `/v1/chat/completions` directly to your server.
+
+---
+
+## Option B — Optional Self-Hosted Lektor Gateway (Docker)
+
+Deploy the optional **Lektor Gateway** (`docker-compose.yml`) only if you want:
+- **Multi-provider routing** (switch live between your GPU server, Gemini, Mistral, Claude, and OpenAI from one place)
+- **Zero-parsing iOS / iPadOS Shortcuts** (`POST /v1/rewrite/plain`)
+- **Decoupled MCP Server** (`POST /mcp`) for AI agents & IDEs
+- **Optional LanguageTool** (`--profile languagetool`) for heavy offline German + English rule sets
+
+### Reference Topology (Energy-Conscious Homelab Example)
+This is one example pattern — adapt freely to Kubernetes, Nomad, systemd, Podman, or any Docker host:
 
 ```mermaid
 flowchart LR
-    Devices["macOS · Browser · iPhone/iPad · MCP"] -->|WireGuard VPN| CT["Small Always-On CT / Mini-PC (~5W)\n• lektor-gateway (~40 MB RAM)\n• Optional LanguageTool"]
-    CT -->|When GPU rig is ON| GPU["AI Homelab (Ollama / vLLM)\n100% Private Local Inference"]
-    CT -.->|When GPU rig is OFF| Cloud["Optional Cloud Provider\n(Gemini / Mistral / Claude / OpenAI)"]
+    Devices["macOS · Browser · iOS · MCP"] -->|Your VPN / HTTPS| GW["Optional Lektor Gateway (~40 MB RAM)\nNon-root Docker • read_only • cap_drop ALL"]
+    GW -->|When GPU host is ON| Local["Your AI Server (Ollama / vLLM / llama.cpp)"]
+    GW -.->|Optional fallback| Cloud["Any Cloud API (Gemini / Mistral / Claude / OpenAI)"]
 ```
 
-- **Always-on Gateway CT (Proxmox LXC or small VM):** 1 vCPU, 512 MB RAM (2 GB if enabling `--profile languagetool`), 4 GB disk. Uses almost zero electricity.
-- **On-Demand AI Homelab:** When your GPU box is powered on, select **`Homelab AI`** in Lektor (or set `LEKTOR_DEFAULT_PROVIDER=homelab`). When your GPU box is powered off, switch to `gemini` / `mistral` / `claude` in 1 click without touching any client config!
+### Quick Docker Deployment
+1. On any Docker host (Proxmox CT/VM, Raspberry Pi, VPS, or NAS) using a non-root user:
+   ```bash
+   git clone https://github.com/Bostame/lektor.git
+   cd lektor
+   cp .env.example .env && chmod 600 .env
+   ```
+2. Set `LEKTOR_API_KEY` (`openssl rand -hex 32`), `LEKTOR_DEFAULT_PROVIDER=homelab`, and `LEKTOR_LLM_BASE_URL` pointing to your AI server (e.g. `http://192.168.1.50:11434/v1`).
+3. Bind `ports:` in `docker-compose.yml` to your private VPN/LAN interface (e.g. `"10.8.0.1:8090:8090"`) or place it behind your own TLS reverse proxy (Caddy, Traefik, Nginx).
+4. Start it:
+   ```bash
+   docker compose up -d --build
+   # Optional: include LanguageTool for deep DE + EN rules
+   docker compose --profile languagetool up -d --build
+   ```
+5. Verify:
+   ```bash
+   curl http://<your-gateway-host>:8090/healthz
+   curl http://<your-gateway-host>:8090/readyz
+   ```
 
----
-
-## 2. Step-by-Step Proxmox CT / Docker Host Setup
-
-### Step 1: Provision a Non-Root Docker Host (No Root SSH Required)
-Create a minimal Debian/Ubuntu LXC container (with nesting enabled for Docker) or small VM, then create a dedicated non-root user:
-```bash
-adduser lektor
-usermod -aG docker lektor
-```
-
-### Step 2: Clone & Configure `.env`
-As the `lektor` user:
-```bash
-git clone https://github.com/Bostame/lektor.git
-cd lektor
-cp .env.example .env
-chmod 600 .env
-```
-
-Edit `.env`:
-```env
-# Strong random bearer token (generate with: openssl rand -hex 32)
-LEKTOR_API_KEY=<your-generated-64-char-hex-token>
-
-# Default to your AI Homelab (or 'gemini'/'mistral' when GPU server is off)
-LEKTOR_DEFAULT_PROVIDER=homelab
-
-# Point to your AI Homelab's Ollama (:11434/v1) or vLLM (:8000/v1) LAN/VPN IP
-LEKTOR_LLM_BASE_URL=http://192.168.1.50:11434/v1
-LEKTOR_LLM_API_KEY=ollama
-LEKTOR_LLM_MODEL=qwen2.5:14b-instruct
-
-# Optional cloud fallback providers (switchable live from any client!)
-# LEKTOR_GEMINI_API_KEY=...
-# LEKTOR_MISTRAL_API_KEY=...
-```
-
-### Step 3: Bind Strictly to Your WireGuard Interface
-In `docker-compose.yml`, bind port `8090` to your WireGuard interface IP (never `0.0.0.0` on a public host):
-```yaml
-ports:
-  - "10.8.0.1:8090:8090"   # Replace 10.8.0.1 with your homelab WireGuard IP
-```
-
-### Step 4: Launch the Hardened Container
-```bash
-# Gateway only (~40 MB RAM, read-only rootfs, uid 10001, cap_drop ALL)
-docker compose up -d --build
-
-# Optional: include self-hosted LanguageTool for deep German + English inline rules
-docker compose --profile languagetool up -d --build
-```
-
-Verify liveness and upstream AI connectivity:
-```bash
-curl http://10.8.0.1:8090/healthz
-curl http://10.8.0.1:8090/readyz
-```
-
----
-
-## 3. Connect All Your Devices Over WireGuard
-
-1. **WireGuard On-Demand (iOS / iPadOS):**
-   - Open WireGuard → Edit tunnel → enable **On-Demand Activation** for Cellular and non-home Wi-Fi so Lektor works seamlessly everywhere.
-2. **macOS (`Lektor.app`) & Browser Extension:**
-   - Settings → Connection Mode: **Lektor Gateway**
-   - Gateway URL: `http://10.8.0.1:8090`
-   - API Key: `<your-LEKTOR_API_KEY>`
-   - Click **Test & Refresh Providers** — both `Homelab AI` and any configured cloud providers appear automatically.
-3. **iPhone / iPad (Apple Shortcuts):**
-   - Follow [`clients/ios-shortcuts/README.md`](../clients/ios-shortcuts/README.md) pointing to `http://10.8.0.1:8090/v1/rewrite/plain?mode=fix_grammar&language=auto`.
-4. **Existing Homelab MCP Aggregator (Optional):**
-   - Point your homelab MCP aggregator to `POST http://10.8.0.1:8090/mcp` with `Authorization: Bearer <LEKTOR_API_KEY>`. Lektor remains cleanly decoupled from your other homelab services.
-
----
-
-## 4. Upgrading Later
-```bash
-cd ~/lektor
-git pull origin main
-docker compose up -d --build
-```
-Zero state is stored inside the container — upgrades are instant and stateless.
+Zero state is persisted inside the container — upgrades are simply `git pull && docker compose up -d --build`.

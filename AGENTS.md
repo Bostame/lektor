@@ -16,6 +16,7 @@ Lektor is a privacy-first, open-source, local-first writing assistant (instant `
 8. **Mandatory Documentation Synchronization:** Whenever any feature, mode, client, shortcut, or deployment flow changes, **always update all affected documents in the same commit**: `README.md`, `AGENTS.md`, `docs/APP_BLUEPRINT.md`, `docs/INFRASTRUCTURE_BLUEPRINT.md`, `CHANGELOG.md`, `site/index.html`, and relevant ADRs/guides.
 
 ## 3. Repository Map
+- `ROADMAP.md` — Living project compass (completed, current phase, upcoming)
 - `AGENTS.md` — Authoritative Context Record & invariants
 - `PRIVACY.md` & `SECURITY.md` — Zero-data-retention disclosure & vulnerability reporting policy
 - `CONTRIBUTING.md` & `CHANGELOG.md` — Open-source contribution rules & SemVer history

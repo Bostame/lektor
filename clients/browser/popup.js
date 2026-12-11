@@ -3,6 +3,7 @@ const DEFAULTS = {
   gatewayUrl: "http://127.0.0.1:8090",
   apiKey: "",
   directPreset: "gemini",
+  directBaseUrl: "",
   directApiKey: "",
   directModel: "",
   mode: "fix_grammar",
