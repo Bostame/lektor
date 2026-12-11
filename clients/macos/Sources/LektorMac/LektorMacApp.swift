@@ -122,14 +122,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             })
         }
         panel.onEscape = dismissAction
+        let resizePanel: (CGFloat) -> Void = { [weak panel] measuredHeight in
+            guard let panel else { return }
+            let screenHeight = panel.screen?.visibleFrame.height ?? 800
+            let targetHeight = min(max(ceil(measuredHeight), 280), screenHeight - 60)
+            guard abs(panel.frame.height - targetHeight) > 1.5 else { return }
+            var frame = panel.frame
+            let topY = frame.maxY
+            frame.size.height = targetHeight
+            frame.origin.y = max(
+                (panel.screen?.visibleFrame.minY ?? 20) + 12,
+                topY - targetHeight
+            )
+            panel.setFrame(frame, display: true, animate: false)
+        }
+
         let hostingView = NSHostingView(
-            rootView: PopoverContentView(state: state, onDismissPanel: dismissAction)
-                .padding(.top, 10)
-                .background(VisualEffectBackground(material: .hudWindow, blendingMode: .behindWindow))
+            rootView: PopoverContentView(
+                state: state,
+                isFloatingPanel: true,
+                onDismissPanel: dismissAction,
+                onMeasuredHeight: resizePanel
+            )
+            .background(VisualEffectBackground(material: .hudWindow, blendingMode: .behindWindow))
         )
-        hostingView.sizingOptions = [.intrinsicContentSize]
         panel.contentView = hostingView
-        panel.setContentSize(hostingView.fittingSize)
+        let initialSize = hostingView.fittingSize
+        panel.setContentSize(NSSize(width: 572, height: max(initialSize.height, 340)))
         panel.center()
         panel.alphaValue = 0
         panel.makeKeyAndOrderFront(nil)
