@@ -27,6 +27,9 @@ class Settings(BaseSettings):
 
     # Active default provider ("homelab", "gemini", "openai", "claude", "mistral")
     default_provider: str = "homelab"
+    # Optional fallback provider when default_provider is unreachable (e.g., sleeping GPU host).
+    # Never triggers if the caller explicitly pins a specific provider on the request.
+    fallback_provider: str | None = None
 
     # Common HTTP settings for all AI providers
     llm_timeout_seconds: float = Field(default=25.0, gt=0.5, le=120.0)

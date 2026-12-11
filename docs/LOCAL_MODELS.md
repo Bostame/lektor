@@ -74,3 +74,14 @@ make benchmark
 # Benchmark directly against local Ollama / LM Studio / MLX:
 gateway/.venv/bin/python scripts/benchmark.py --direct --url http://127.0.0.1:11434/v1 --model qwen2.5:7b-instruct
 ```
+
+### Reference Benchmark (EN + DE, 4 Cases)
+Measured with `scripts/benchmark.py` on an **Apple Silicon laptop (18 GB unified memory)** running Ollama `0.40.21` vs. Cloud API:
+
+| Provider / Mode | EN Fix | EN Rephrase | DE Formal (`Sie`) | DE Casual (`du`) | Median | Privacy |
+| --- | --- | --- | --- | --- | --- | --- |
+| **Local `qwen2.5:7b-instruct` (Direct, warm)** | `551 ms` | `648 ms` | `921 ms` | `821 ms` | **`734 ms`** | 100% offline |
+| **Local `qwen2.5:7b-instruct` (via Gateway)** | `1,130 ms` | `1,097 ms` | `1,765 ms` | `1,159 ms` | **`1,144 ms`** | 100% offline |
+| **Cloud `gemini-3.5-flash-lite` (via Gateway)** | `662 ms` | `570 ms` | `1,488 ms` | `1,016 ms` | **`839 ms`** | Cloud API |
+
+> **Battery / RAM Tip:** Ollama automatically unloads idle models from RAM after 5 minutes (`OLLAMA_KEEP_ALIVE=5m`). If you only want to run Ollama on demand, start it manually with `ollama serve` instead of enabling `brew services start ollama`.

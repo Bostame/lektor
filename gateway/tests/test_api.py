@@ -1,5 +1,10 @@
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 
+from lektor_gateway.config import Settings
+from lektor_gateway.core.errors import UpstreamLLMError
+from lektor_gateway.main import create_app
+from lektor_gateway.services.llm_client import ProviderRegistry
 from tests.conftest import FakeLLMProvider
 
 AUTH_HEADERS = {"Authorization": "Bearer test-secret-key"}
@@ -119,3 +124,49 @@ def test_rewrite_stream_sse_returns_delta_and_done(client: TestClient) -> None:
     assert "event: delta" in r.text
     assert "event: done" in r.text
     assert "I went to the store yesterday and bought milk." in r.text
+
+
+class _OfflineLLMProvider(FakeLLMProvider):
+    async def complete(self, system_prompt: str, user_text: str, temperature: float) -> str:
+        raise UpstreamLLMError("Homelab GPU host is sleeping")
+
+
+def test_fallback_provider_used_when_default_is_unreachable() -> None:
+    providers = {
+        "homelab": _OfflineLLMProvider(
+            provider_id="homelab",
+            label="Homelab AI",
+            model="qwen2.5:7b-instruct",
+        ),
+        "gemini": FakeLLMProvider(
+            provider_id="gemini",
+            label="Google Gemini",
+            model="gemini-3.5-flash-lite",
+            reply="I went to the store yesterday and bought milk.",
+        ),
+    }
+    settings = Settings(
+        api_key=SecretStr("test-secret-key"),
+        default_provider="homelab",
+        fallback_provider="gemini",
+    )
+    registry = ProviderRegistry(providers=providers, default_id="homelab")
+    with TestClient(create_app(settings=settings, registry=registry)) as c:
+        # 1. Default request (no explicit provider pin) falls back cleanly to gemini
+        r = c.post(
+            "/v1/rewrite",
+            headers=AUTH_HEADERS,
+            json={"text": "I buyed milk.", "mode": "fix_grammar"},
+        )
+        assert r.status_code == 200
+        assert r.json()["provider"] == "gemini"
+        assert r.json()["rewritten_text"] == "I went to the store yesterday and bought milk."
+
+        # 2. Explicit pin to 'homelab' MUST NOT silently leak to cloud fallback
+        pinned = c.post(
+            "/v1/rewrite",
+            headers=AUTH_HEADERS,
+            json={"text": "I buyed milk.", "mode": "fix_grammar", "provider": "homelab"},
+        )
+        assert pinned.status_code == 502
+        assert pinned.json()["type"] == "urn:lektor:error:upstream-llm"

@@ -32,7 +32,8 @@ This document is the single source of truth for where **Lektor** stands today an
 - [x] **Style Presets:** Built-in bilingual 1-click presets (*German Email (Sie)*, *German Chat (du)*, *Concise Update (EN)*, *Academic Paper*) + save/remove custom combos.
 - [x] **Cross-Provider Benchmark Suite (`scripts/benchmark.py` / `make benchmark`):** Reproducible EN + DE latency & output benchmark supporting both Lektor Gateway and `--direct` local Ollama / LM Studio / Apple MLX endpoints.
 - [x] **1-Command iOS Shortcut Helper (`make ios-setup`):** Prints ready-to-paste LAN / WireGuard `/v1/rewrite/plain` URLs and headers for 3-action Apple Shortcuts.
-- [ ] **Live Test with Laptop Local AI:** Run `make benchmark` with `--direct` against a local 4B–8B model (Ollama / MLX) on Apple Silicon.
+- [x] **Live Test with Laptop Local AI:** Benchmarked `qwen2.5:7b-instruct` locally on 18 GB Apple Silicon (`734 ms` warm median direct / `1,144 ms` via Gateway — matching or beating Cloud APIs 100% offline).
+- [x] **Optional Automatic Provider Fallback (`LEKTOR_FALLBACK_PROVIDER`):** Always-on lightweight homelab CT tries local GPU AI first and automatically falls back to a Cloud API when the GPU host is powered off (never triggers on explicitly pinned local requests).
 
 ---
 

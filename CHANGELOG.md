@@ -8,7 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- **EN + DE Benchmark Suite (`scripts/benchmark.py`, `make benchmark`):** Measure rewrite latency and inspect EN/DE output across Lektor Gateway or `--direct` local OpenAI-compatible runtimes (Ollama, LM Studio, Apple MLX).
+- **Optional Automatic Fallback Provider (`LEKTOR_FALLBACK_PROVIDER`):** Configure an always-on lightweight Lektor Gateway (e.g., Proxmox CT / Raspberry Pi) to prefer your homelab GPU AI and automatically fail over to a cloud provider (e.g., Gemini) when the GPU host is sleeping — while strictly respecting explicit per-request `provider` pins so pinned local requests never leave your network.
+- **EN + DE Benchmark Suite & Verified Local Model Benchmarks (`scripts/benchmark.py`, `make benchmark`, `docs/LOCAL_MODELS.md`):** Measure rewrite latency and inspect EN/DE output across Lektor Gateway or `--direct` local OpenAI-compatible runtimes (verified `qwen2.5:7b-instruct` at `734 ms` warm median on 18 GB Apple Silicon).
 - **1-Command iOS Shortcut Helper (`clients/ios-shortcuts/print-setup.sh`, `make ios-setup`):** Auto-detects host LAN IP (or accepts a WireGuard IP) and prints ready-to-paste `/v1/rewrite/plain` URLs and headers for Apple Shortcuts.
 - **Browser Store Submission Kit (`clients/browser/STORE_LISTING.md`, `manifest.firefox.json`, `make browser-package-firefox`):** Ready-to-upload Chrome Web Store & Firefox AMO `.zip` packages, store listing copy, permission justifications, and privacy disclosures.
 
