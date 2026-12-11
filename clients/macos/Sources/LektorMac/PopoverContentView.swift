@@ -6,13 +6,16 @@ struct PopoverContentView: View {
     var onDismissPanel: (() -> Void)? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 12) {
             headerBar
 
             if state.showSettings {
                 settingsSection
+            } else if state.showShortcutGuide {
+                shortcutGuideSection
             } else {
-                controlsSection
+                tonePillBar
+                secondaryControlsRow
                 editorSection
                 if !state.localHints.isEmpty {
                     localHintsBar
@@ -32,7 +35,7 @@ struct PopoverContentView: View {
             }
         }
         .padding(16)
-        .frame(width: 540, alignment: .top)
+        .frame(width: 550, alignment: .top)
         .task {
             await state.refreshProviders()
         }
@@ -62,9 +65,20 @@ struct PopoverContentView: View {
             }
             .toggleStyle(.switch)
             .controlSize(.mini)
-            .help("Automatically fetch AI suggestions ~0.9s after you pause typing")
+            .help("Automatically fetch AI suggestions ~0.45s after you pause typing")
 
             Button {
+                state.showSettings = false
+                state.showShortcutGuide.toggle()
+            } label: {
+                Image(systemName: state.showShortcutGuide ? "xmark.circle" : "questionmark.circle")
+                    .font(.system(size: 14))
+            }
+            .buttonStyle(.borderless)
+            .help("Keyboard Shortcuts")
+
+            Button {
+                state.showShortcutGuide = false
                 state.showSettings.toggle()
             } label: {
                 Image(systemName: state.showSettings ? "checkmark.circle" : "gearshape")
@@ -84,42 +98,57 @@ struct PopoverContentView: View {
         }
     }
 
-    private var controlsSection: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 8) {
-                Picker("Mode", selection: $state.selectedMode) {
-                    ForEach(RewriteMode.allCases) { mode in
-                        Text(mode.label).tag(mode)
-                    }
+    /// 1-click Tone Pill Bar so users pick the exact rewrite goal BEFORE spending AI tokens.
+    private var tonePillBar: some View {
+        HStack(spacing: 6) {
+            ForEach(RewriteMode.allCases) { mode in
+                let isSelected = state.selectedMode == mode
+                Button {
+                    state.selectedMode = mode
+                } label: {
+                    Text(mode.shortLabel)
+                        .font(.caption.weight(isSelected ? .semibold : .regular))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .frame(maxWidth: .infinity)
+                        .background(isSelected ? Color.accentColor : Color.secondary.opacity(0.14))
+                        .foregroundColor(isSelected ? .white : .primary)
+                        .cornerRadius(7)
                 }
-                .labelsHidden()
-
-                Picker("Language", selection: $state.selectedLanguage) {
-                    ForEach(LanguageCode.allCases) { lang in
-                        Text(lang.label).tag(lang)
-                    }
-                }
-                .labelsHidden()
-                .frame(width: 140)
+                .buttonStyle(.plain)
+                .help(mode.label)
             }
+        }
+    }
 
-            HStack(spacing: 8) {
-                Picker("Formality", selection: $state.selectedFormality) {
-                    ForEach(FormalityLevel.allCases) { f in
-                        Text(f.label).tag(f)
-                    }
+    private var secondaryControlsRow: some View {
+        HStack(spacing: 8) {
+            Picker("Language", selection: $state.selectedLanguage) {
+                ForEach(LanguageCode.allCases) { lang in
+                    Text(lang.label).tag(lang)
                 }
-                .labelsHidden()
-                .frame(width: 140)
-
-                Picker("Provider", selection: $state.selectedProvider) {
-                    Text("Default Provider").tag("")
-                    ForEach(state.providers) { p in
-                        Text("\(p.label) (\(p.model))").tag(p.id)
-                    }
-                }
-                .labelsHidden()
             }
+            .labelsHidden()
+            .controlSize(.small)
+            .frame(width: 130)
+
+            Picker("Formality", selection: $state.selectedFormality) {
+                ForEach(FormalityLevel.allCases) { f in
+                    Text(f.label).tag(f)
+                }
+            }
+            .labelsHidden()
+            .controlSize(.small)
+            .frame(width: 120)
+
+            Picker("Provider", selection: $state.selectedProvider) {
+                Text("Default Provider").tag("")
+                ForEach(state.providers) { p in
+                    Text("\(p.label) (\(p.model))").tag(p.id)
+                }
+            }
+            .labelsHidden()
+            .controlSize(.small)
         }
     }
 
@@ -147,7 +176,7 @@ struct PopoverContentView: View {
                     .stroke(Color.secondary.opacity(0.28), lineWidth: 1)
             )
 
-            HStack {
+            HStack(spacing: 8) {
                 if let app = state.sourceApp, let name = app.localizedName {
                     Button("Apply to \(name)") {
                         onDismissPanel?()
@@ -176,6 +205,12 @@ struct PopoverContentView: View {
 
                 Spacer()
 
+                if state.wordCount > 0 {
+                    Text("\(state.wordCount)w · \(state.charCount)c")
+                        .font(.caption2.monospacedDigit())
+                        .foregroundColor(.secondary)
+                }
+
                 if state.isLoading {
                     ProgressView()
                         .scaleEffect(0.75)
@@ -184,7 +219,7 @@ struct PopoverContentView: View {
                 Button {
                     Task { await state.runRewrite() }
                 } label: {
-                    Label("AI Rewrite", systemImage: "sparkles")
+                    Label("AI \(state.selectedMode.shortLabel)", systemImage: "sparkles")
                 }
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.return, modifiers: .command)
@@ -220,33 +255,47 @@ struct PopoverContentView: View {
                 HStack(spacing: 6) {
                     ForEach(state.localHints) { hint in
                         if hint.isAutoFixable {
-                            Button {
-                                state.applyLocalHint(hint)
-                            } label: {
-                                HStack(spacing: 4) {
-                                    Text(hint.original)
-                                        .strikethrough()
-                                        .foregroundColor(hintColor(hint.kind))
-                                    if !hint.suggestion.isEmpty {
-                                        Text("→")
-                                            .foregroundColor(.secondary)
-                                        Text(hint.suggestion)
-                                            .bold()
-                                            .foregroundColor(.green)
-                                    } else {
-                                        Text("✕")
+                            HStack(spacing: 4) {
+                                Button {
+                                    state.applyLocalHint(hint)
+                                } label: {
+                                    HStack(spacing: 4) {
+                                        Text(hint.original)
+                                            .strikethrough()
+                                            .foregroundColor(hintColor(hint.kind))
+                                        if !hint.suggestion.isEmpty {
+                                            Text("→")
+                                                .foregroundColor(.secondary)
+                                            Text(hint.suggestion)
+                                                .bold()
+                                                .foregroundColor(.green)
+                                        } else {
+                                            Text("✕")
+                                                .font(.caption2)
+                                                .foregroundColor(.secondary)
+                                        }
+                                    }
+                                }
+                                .buttonStyle(.plain)
+                                .help(hint.reason)
+
+                                if hint.kind == .spelling {
+                                    Button {
+                                        state.ignoreWord(hint.original)
+                                    } label: {
+                                        Image(systemName: "plus.circle")
                                             .font(.caption2)
                                             .foregroundColor(.secondary)
                                     }
+                                    .buttonStyle(.plain)
+                                    .help("Add '\(hint.original)' to Personal Dictionary")
                                 }
-                                .font(.caption)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 4)
-                                .background(hintColor(hint.kind).opacity(0.12))
-                                .cornerRadius(6)
                             }
-                            .buttonStyle(.plain)
-                            .help(hint.reason)
+                            .font(.caption)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(hintColor(hint.kind).opacity(0.12))
+                            .cornerRadius(6)
                         } else {
                             HStack(spacing: 4) {
                                 Text(hint.original)
@@ -373,7 +422,7 @@ struct PopoverContentView: View {
                     state.inputText = result.rewrittenText
                 }
                 Spacer()
-                Text("⌥⌘L global · ⌘↩ AI")
+                Text("⇧⌘↩ apply · ⌘↩ AI")
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
@@ -398,6 +447,36 @@ struct PopoverContentView: View {
         return result
     }
 
+    private var shortcutGuideSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Keyboard Shortcuts").font(.headline)
+            shortcutRow("⌥⌘L", "Capture highlighted text from any Mac app")
+            shortcutRow("Tab", "Accept the next instant local hint (0 ms)")
+            shortcutRow("⇧⌘F", "Fix all instant local spelling & formatting hints")
+            shortcutRow("⌘↩", "Run AI Rewrite in the selected tone")
+            shortcutRow("⇧⌘↩", "Apply result directly back into the calling app")
+            Divider()
+            Text("Zero Data Retention: Local checks never leave your Mac. AI Rewrite sends text only to the provider you select.")
+                .font(.caption)
+                .foregroundColor(.secondary)
+        }
+    }
+
+    private func shortcutRow(_ keys: String, _ desc: String) -> some View {
+        HStack {
+            Text(keys)
+                .font(.system(.caption, design: .monospaced).bold())
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(Color.secondary.opacity(0.18))
+                .cornerRadius(5)
+                .frame(width: 64, alignment: .center)
+            Text(desc)
+                .font(.callout)
+            Spacer()
+        }
+    }
+
     private var settingsSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Gateway Connection").font(.headline)
@@ -417,9 +496,19 @@ struct PopoverContentView: View {
             }
 
             Divider()
-            Text("Tip: Install Harper (writewithharper.com) for <10ms local English underlines alongside Lektor AI rewrites.")
-                .font(.caption)
-                .foregroundColor(.secondary)
+            HStack {
+                Text("Personal Dictionary: \(state.ignoredWords.count) word(s)")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                Spacer()
+                if !state.ignoredWords.isEmpty {
+                    Button("Reset Dictionary") {
+                        state.clearIgnoredWords()
+                    }
+                    .font(.caption)
+                    .controlSize(.small)
+                }
+            }
         }
     }
 }

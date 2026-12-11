@@ -6,6 +6,7 @@ enum RewriteMode: String, CaseIterable, Identifiable, Codable {
     case concise = "concise"
     case professional = "professional"
     case casual = "casual"
+    case academic = "academic"
 
     var id: String { rawValue }
 
@@ -16,6 +17,18 @@ enum RewriteMode: String, CaseIterable, Identifiable, Codable {
         case .concise: return "Make Concise"
         case .professional: return "Professional"
         case .casual: return "Casual"
+        case .academic: return "Academic"
+        }
+    }
+
+    var shortLabel: String {
+        switch self {
+        case .fixGrammar: return "Fix"
+        case .improveClarity: return "Clarity"
+        case .concise: return "Concise"
+        case .professional: return "Formal"
+        case .casual: return "Casual"
+        case .academic: return "Academic"
         }
     }
 }

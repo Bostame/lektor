@@ -7,7 +7,11 @@ enum LocalChecker {
     /// LektorCore's deterministic StyleAndFormatChecker (indentation, spacing,
     /// punctuation, capitalization, repeated words, and English articles) in <5ms.
     @MainActor
-    static func check(text: String, language: LanguageCode) -> [LocalHint] {
+    static func check(
+        text: String,
+        language: LanguageCode,
+        ignoredWords: Set<String> = []
+    ) -> [LocalHint] {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.count >= 2 else { return [] }
 
@@ -53,6 +57,9 @@ enum LocalChecker {
             }
 
             if match.resultType == NSTextCheckingResult.CheckingType.spelling {
+                if ignoredWords.contains(original.lowercased()) {
+                    continue
+                }
                 let guesses = checker.guesses(
                     forWordRange: match.range,
                     in: text,

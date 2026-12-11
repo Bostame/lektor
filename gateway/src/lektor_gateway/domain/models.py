@@ -10,6 +10,7 @@ class RewriteMode(StrEnum):
     CONCISE = "concise"
     PROFESSIONAL = "professional"
     CASUAL = "casual"
+    ACADEMIC = "academic"
 
 
 class LanguageCode(StrEnum):

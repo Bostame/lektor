@@ -76,6 +76,16 @@ PROMPT_SPECS: dict[RewriteMode, PromptSpec] = {
             "messages while fixing grammar and spelling."
         ),
     ),
+    RewriteMode.ACADEMIC: PromptSpec(
+        mode=RewriteMode.ACADEMIC,
+        label="Academic",
+        description="Objective, precise scholarly tone for papers, theses, and reports.",
+        temperature=0.2,
+        instruction=(
+            "Rewrite in a clear, objective, precise academic register suitable for university "
+            "papers, theses, or technical reports. Avoid colloquialisms while fixing all grammar."
+        ),
+    ),
 }
 
 

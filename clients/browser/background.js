@@ -21,6 +21,7 @@ const MENU_MODES = [
   { id: "lektor-concise", mode: "concise", title: "Make Concise" },
   { id: "lektor-professional", mode: "professional", title: "Professional" },
   { id: "lektor-casual", mode: "casual", title: "Casual" },
+  { id: "lektor-academic", mode: "academic", title: "Academic" },
 ];
 
 chrome.runtime.onInstalled.addListener(() => {

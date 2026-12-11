@@ -269,6 +269,23 @@
         .primary:hover { background: #409cff; }
         .secondary { background: rgba(255,255,255,0.12); color: #f5f5f7; }
         .secondary:hover { background: rgba(255,255,255,0.2); }
+        .tones {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 6px;
+          margin-bottom: 8px;
+        }
+        .tone-btn {
+          background: rgba(255,255,255,0.1);
+          color: #f5f5f7;
+          border: 1px solid rgba(255,255,255,0.14);
+          border-radius: 6px;
+          padding: 5px 10px;
+          font-size: 12px;
+          font-weight: 500;
+          cursor: pointer;
+        }
+        .tone-btn:hover { background: #0a84ff; border-color: #0a84ff; color: #fff; }
         .close { background: transparent; color: #a1a1a6; padding: 2px 6px; font-size: 15px; }
       </style>
       <div class="card">
@@ -277,6 +294,18 @@
           <span class="meta">${state.meta || ""}</span>
           <button class="close" id="lektor-close" title="Close (Esc)">✕</button>
         </div>
+        ${
+          state.chooseTone
+            ? `<div class="tones">
+                 <button class="tone-btn" data-mode="fix_grammar">Fix</button>
+                 <button class="tone-btn" data-mode="improve_clarity">Clarity</button>
+                 <button class="tone-btn" data-mode="concise">Concise</button>
+                 <button class="tone-btn" data-mode="professional">Formal</button>
+                 <button class="tone-btn" data-mode="casual">Casual</button>
+                 <button class="tone-btn" data-mode="academic">Academic</button>
+               </div>`
+            : ""
+        }
         ${state.loading ? `<div class="diff">Rewriting…</div>` : ""}
         ${state.error ? `<div class="err">${escapeHtml(state.error)}</div>` : ""}
         ${state.diffHtml ? `<div class="diff">${state.diffHtml}</div>` : ""}
@@ -301,6 +330,12 @@
     });
 
     shadow.getElementById("lektor-close")?.addEventListener("click", removePopover);
+    shadow.querySelectorAll(".tone-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const chosenMode = btn.getAttribute("data-mode");
+        runAIRewriteForActiveTarget(chosenMode);
+      });
+    });
     shadow.getElementById("lektor-accept")?.addEventListener("click", () => {
       applyReplacement(activeTarget, state.rewrittenText);
       removePopover();
@@ -414,11 +449,9 @@
     });
   }
 
-  function triggerAIRewrite(mode) {
-    const target = captureSelection();
+  function runAIRewriteForActiveTarget(mode) {
+    const target = activeTarget;
     if (!target) return;
-
-    activeTarget = target;
     renderPopover(target.rect, { loading: true, meta: "Connecting…" });
 
     chrome.runtime.sendMessage(
@@ -441,6 +474,23 @@
         });
       }
     );
+  }
+
+  function triggerAIRewrite(mode) {
+    const target = captureSelection();
+    if (!target) return;
+
+    activeTarget = target;
+    // If no explicit mode was chosen (e.g. Alt+Shift+L or ✨ button), show the Pre-AI Tone Strip
+    // so the user selects their tone BEFORE spending any AI tokens!
+    if (!mode) {
+      renderPopover(target.rect, {
+        chooseTone: true,
+        meta: "Pick tone (0 tokens spent yet)",
+      });
+      return;
+    }
+    runAIRewriteForActiveTarget(mode);
   }
 
   document.addEventListener(

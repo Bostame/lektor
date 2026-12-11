@@ -27,9 +27,23 @@ final class AppState: ObservableObject {
     @Published var isLoading: Bool = false
     @Published var errorMessage: String?
     @Published var showSettings: Bool = false
+    @Published var showShortcutGuide: Bool = false
     @Published var copiedFeedback: Bool = false
     @Published var showCleanResult: Bool = false
     @Published var sourceApp: NSRunningApplication?
+    @Published var ignoredWords: Set<String> {
+        didSet {
+            UserDefaults.standard.set(Array(ignoredWords).sorted(), forKey: "lektor.ignoredWords")
+        }
+    }
+
+    var wordCount: Int {
+        inputText.split(whereSeparator: { $0.isWhitespace }).count
+    }
+
+    var charCount: Int {
+        inputText.count
+    }
 
     private let client = GatewayClient()
     private var debounceTask: Task<Void, Never>?
@@ -43,6 +57,8 @@ final class AppState: ObservableObject {
         } else {
             self.liveAIEnabled = UserDefaults.standard.bool(forKey: "lektor.liveAIEnabled")
         }
+        let savedIgnored = UserDefaults.standard.stringArray(forKey: "lektor.ignoredWords") ?? []
+        self.ignoredWords = Set(savedIgnored.map { $0.lowercased() })
     }
 
     func refreshProviders() async {
@@ -63,7 +79,11 @@ final class AppState: ObservableObject {
     /// 2) Optional 900ms debounced AI rewrite with automatic cancellation of stale requests
     func handleInputChanged(forceAI: Bool = false) {
         // Speed 1: Instant local spelling/grammar hints (<5ms, zero API calls)
-        localHints = LocalChecker.check(text: inputText, language: selectedLanguage)
+        localHints = LocalChecker.check(
+            text: inputText,
+            language: selectedLanguage,
+            ignoredWords: ignoredWords
+        )
 
         // Cancel any previous pending AI debounce task
         debounceTask?.cancel()
@@ -114,6 +134,22 @@ final class AppState: ObservableObject {
         handleInputChanged()
     }
 
+    func ignoreWord(_ word: String) {
+        let key = word.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !key.isEmpty else { return }
+        ignoredWords.insert(key)
+        NSSpellChecker.shared.learnWord(word)
+        handleInputChanged()
+    }
+
+    func clearIgnoredWords() {
+        for word in ignoredWords {
+            NSSpellChecker.shared.unlearnWord(word)
+        }
+        ignoredWords.removeAll()
+        handleInputChanged()
+    }
+
     func loadFromClipboardAndRewrite() async {
         guard let clip = NSPasteboard.general.string(forType: .string), !clip.isEmpty else {
             errorMessage = "Clipboard is empty. Copy text first (⌘C) and try again."
@@ -125,7 +161,11 @@ final class AppState: ObservableObject {
         }
         debounceTask?.cancel()
         inputText = clip
-        localHints = LocalChecker.check(text: inputText, language: selectedLanguage)
+        localHints = LocalChecker.check(
+            text: inputText,
+            language: selectedLanguage,
+            ignoredWords: ignoredWords
+        )
         await runRewrite()
     }
 

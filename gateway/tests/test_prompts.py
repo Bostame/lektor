@@ -34,3 +34,13 @@ def test_german_informal_enforces_du() -> None:
     )
     assert "informal 'du'" in prompt
     assert "Markdown" not in prompt
+
+
+def test_academic_mode_prompt() -> None:
+    prompt, temp = build_system_prompt(
+        mode=RewriteMode.ACADEMIC,
+        preserve_formatting=True,
+        language=LanguageCode.EN,
+    )
+    assert temp == 0.2
+    assert "academic register" in prompt
