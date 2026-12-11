@@ -315,6 +315,29 @@ async function callGatewayRewrite(text, modeOverride = null, langOverride = null
   return resp.json();
 }
 
+async function callGatewayCheck(text, language = "auto") {
+  const cfg = await getConfig();
+  if (cfg.connectionMode !== "gateway") {
+    return { engine: "none", hints: [] };
+  }
+  const baseUrl = (cfg.gatewayUrl || DEFAULTS.gatewayUrl).replace(/\/+$/, "");
+  const headers = { "Content-Type": "application/json" };
+  if (cfg.apiKey) {
+    headers["Authorization"] = `Bearer ${cfg.apiKey}`;
+  }
+  try {
+    const resp = await fetch(`${baseUrl}/v1/check`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ text, language: language || cfg.language || "auto" }),
+    });
+    if (!resp.ok) return { engine: "none", hints: [] };
+    return await resp.json();
+  } catch {
+    return { engine: "none", hints: [] };
+  }
+}
+
 async function fetchProviders() {
   const cfg = await getConfig();
   if (cfg.connectionMode === "direct") {
@@ -378,6 +401,12 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     fetchProviders()
       .then((data) => sendResponse({ ok: true, data }))
       .catch((err) => sendResponse({ ok: false, error: err.message }));
+    return true;
+  }
+  if (msg.type === "LEKTOR_DEEP_CHECK") {
+    callGatewayCheck(msg.text, msg.language || "auto")
+      .then((data) => sendResponse({ ok: true, data }))
+      .catch(() => sendResponse({ ok: true, data: { engine: "none", hints: [] } }));
     return true;
   }
   return false;

@@ -1,7 +1,7 @@
 import Foundation
 import LektorCore
 
-/// Optional local Tier-B grammar engine bridge for Harper (https://writewithharper.com/).
+/// Optional local Tier-B offline grammar engine bridge for Harper (https://writewithharper.com/).
 /// Zero overhead when not installed; automatically activates if `harper-cli` is present.
 enum HarperBridge {
     private static let candidatePaths = [
@@ -18,10 +18,18 @@ enum HarperBridge {
         binaryPath != nil
     }
 
-    /// Runs `harper-cli lint` on a temporary file in /tmp (<15ms, offline) and returns
-    /// non-destructive grammar hint messages. Never blocks the main thread.
-    static func lintAsync(text: String) async -> [LocalHint] {
-        guard let bin = binaryPath, text.count >= 5 else { return [] }
+    /// Runs `harper-cli lint --format json` on a temporary file in `/tmp` (100% offline, ~20–100 ms)
+    /// and returns exact-span auto-fixable grammar hints. Never blocks the main thread.
+    static func lintAsync(
+        text: String,
+        language: LanguageCode,
+        ignoredWords: Set<String> = []
+    ) async -> [LocalHint] {
+        guard let bin = binaryPath, text.count >= 6 else { return [] }
+        // Harper is an English grammar engine — skip when German is selected or clearly detected.
+        if language == .de { return [] }
+        if language == .auto && HarperOutputParser.looksLikelyGerman(text) { return [] }
+
         return await Task.detached(priority: .utility) {
             let tmp = URL(fileURLWithPath: NSTemporaryDirectory())
                 .appendingPathComponent("lektor-harper-\(UUID().uuidString).txt")
@@ -30,43 +38,26 @@ enum HarperBridge {
                 try text.write(to: tmp, atomically: true, encoding: .utf8)
                 let proc = Process()
                 proc.executableURL = URL(fileURLWithPath: bin)
-                proc.arguments = ["lint", tmp.path]
-                let pipe = Pipe()
-                proc.standardOutput = pipe
-                proc.standardError = Pipe()
+                proc.arguments = ["lint", "--format", "json", tmp.path]
+                let stdoutPipe = Pipe()
+                let stderrPipe = Pipe()
+                proc.standardOutput = stdoutPipe
+                proc.standardError = stderrPipe
                 try proc.run()
+
+                // Read stdout before waitUntilExit to avoid pipe buffer deadlocks on large outputs.
+                let data = stdoutPipe.fileHandleForReading.readDataToEndOfFile()
                 proc.waitUntilExit()
-                let data = pipe.fileHandleForReading.readDataToEndOfFile()
-                guard let output = String(data: data, encoding: .utf8), !output.isEmpty else {
-                    return []
-                }
-                return parseHarperLines(output)
+
+                guard !data.isEmpty else { return [] }
+                return HarperOutputParser.parse(
+                    jsonData: data,
+                    sourceText: text,
+                    ignoredWords: ignoredWords
+                )
             } catch {
                 return []
             }
         }.value
-    }
-
-    private static func parseHarperLines(_ output: String) -> [LocalHint] {
-        var hints: [LocalHint] = []
-        for (idx, rawLine) in output.components(separatedBy: .newlines).enumerated() {
-            let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !line.isEmpty, line.contains(":"), hints.count < 4 else { continue }
-            let parts = line.components(separatedBy: ":")
-            let msg = parts.last?.trimmingCharacters(in: .whitespaces) ?? line
-            guard !msg.isEmpty else { continue }
-            hints.append(
-                LocalHint(
-                    id: "harper:\(idx):\(msg)",
-                    range: NSRange(location: 0, length: 0),
-                    original: "Harper",
-                    suggestion: msg,
-                    kind: .grammar,
-                    reason: msg,
-                    isAutoFixable: false
-                )
-            )
-        }
-        return hints
     }
 }

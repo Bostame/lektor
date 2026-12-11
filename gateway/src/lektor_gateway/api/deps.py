@@ -5,6 +5,7 @@ from fastapi import Depends, HTTPException, Request, Security, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from lektor_gateway.config import Settings
+from lektor_gateway.services.grammar_checker import GrammarCheckService
 from lektor_gateway.services.llm_client import ProviderRegistry
 from lektor_gateway.services.rewriter import RewriteService
 
@@ -21,6 +22,10 @@ def get_provider_registry(request: Request) -> ProviderRegistry:
 
 def get_rewrite_service(request: Request) -> RewriteService:
     return request.app.state.rewriter  # type: ignore[no-any-return]
+
+
+def get_grammar_checker(request: Request) -> GrammarCheckService:
+    return request.app.state.checker  # type: ignore[no-any-return]
 
 
 async def verify_api_key(

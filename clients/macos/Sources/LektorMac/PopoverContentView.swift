@@ -593,7 +593,11 @@ struct PopoverContentView: View {
                 Image(systemName: "bolt.fill")
                     .font(.caption2)
                     .foregroundColor(.orange)
-                Text("Instant Hints (Local • 0 ms)")
+                Text(
+                    state.activeDeepEngine.isEmpty
+                        ? "Instant Hints (Local • 0 ms)"
+                        : "Instant Hints (Local + \(state.activeDeepEngine))"
+                )
                     .font(.caption.bold())
                     .foregroundColor(.secondary)
                 Spacer()
@@ -1066,9 +1070,11 @@ struct PopoverContentView: View {
             }
             HStack {
                 Text(
-                    HarperBridge.isAvailable
-                        ? "Local Engine: LektorCore + Harper ✓"
-                        : "Local Engine: LektorCore (Optional: brew install harper)"
+                    state.activeDeepEngine == "LanguageTool"
+                        ? "Grammar Engine: LektorCore + LanguageTool (EN + DE) ✓"
+                        : (HarperBridge.isAvailable
+                            ? "Grammar Engine: LektorCore + Harper (EN) ✓"
+                            : "Grammar Engine: LektorCore (Optional: brew install harper)")
                 )
                 .font(.caption2)
                 .foregroundColor(.secondary)

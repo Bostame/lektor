@@ -181,6 +181,22 @@
     return deduplicateNonOverlapping(hints);
   }
 
+  function mergeDeepHints(baseHints, deepHints) {
+    if (!deepHints || deepHints.length === 0) return baseHints;
+    const merged = [...baseHints];
+    for (const candidate of deepHints) {
+      if (typeof candidate.start !== "number" || typeof candidate.end !== "number") continue;
+      if (candidate.end <= candidate.start) continue;
+      const overlaps = baseHints.some(
+        (b) => b.start < candidate.end && candidate.start < b.end
+      );
+      if (!overlaps) {
+        merged.push(candidate);
+      }
+    }
+    return deduplicateNonOverlapping(merged);
+  }
+
   function applyAllLocalFixes(text, hints) {
     const sorted = deduplicateNonOverlapping(hints).sort((a, b) => b.start - a.start);
     let out = text;
@@ -190,7 +206,7 @@
     return out;
   }
 
-  const api = { checkLocalText, applyAllLocalFixes };
+  const api = { checkLocalText, applyAllLocalFixes, mergeDeepHints };
   if (typeof window !== "undefined") {
     window.__lektorLocal = api;
   }

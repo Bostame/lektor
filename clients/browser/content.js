@@ -649,6 +649,59 @@
     document.documentElement.appendChild(popoverHost);
   }
 
+  let deepCheckTimer = null;
+  let cachedDeepCheck = { text: "", engine: "none", hints: [] };
+
+  function mergeDeepHints(baseHints, deepHints) {
+    if (window.__lektorLocal && typeof window.__lektorLocal.mergeDeepHints === "function") {
+      return window.__lektorLocal.mergeDeepHints(baseHints, deepHints);
+    }
+    return baseHints;
+  }
+
+  function scheduleBrowserDeepCheck(el, text) {
+    if (deepCheckTimer) {
+      clearTimeout(deepCheckTimer);
+      deepCheckTimer = null;
+    }
+    if (!text || text.trim().length < 8 || text.length > 8000) return;
+    if (cachedDeepCheck.text === text) return;
+
+    deepCheckTimer = setTimeout(() => {
+      deepCheckTimer = null;
+      if (focusedEditable !== el || getElementText(el) !== text) return;
+      try {
+        chrome.runtime.sendMessage(
+          { type: "LEKTOR_DEEP_CHECK", text, language: "auto" },
+          (resp) => {
+            if (chrome.runtime.lastError || !resp || !resp.ok || !resp.data) return;
+            const data = resp.data;
+            const mapped = (data.hints || [])
+              .filter((h) => h.is_auto_fixable && typeof h.utf16_offset === "number" && h.utf16_length > 0)
+              .map((h) => ({
+                start: h.utf16_offset,
+                end: h.utf16_offset + h.utf16_length,
+                original: h.original,
+                suggestion: h.suggestion,
+                kind: h.kind || "grammar",
+                reason: h.message || "",
+              }));
+            cachedDeepCheck = {
+              text,
+              engine: data.engine || "none",
+              hints: mapped,
+            };
+            if (focusedEditable === el && getElementText(el) === text && mapped.length > 0) {
+              updateCornerBadge(el);
+            }
+          }
+        );
+      } catch {
+        // Ignore if extension context was invalidated after reload
+      }
+    }, 350);
+  }
+
   // Minimalistic Grammarly-style corner pill: shows "Fix (N) · ✨" when local hints exist,
   // or a quiet "✨" button whenever you're writing in a web text box (zero shortcut needed!).
   function updateCornerBadge(el) {
@@ -661,7 +714,15 @@
       removeBadge();
       return;
     }
-    const hints = window.__lektorLocal.checkLocalText(text, "auto");
+    const baseHints = window.__lektorLocal.checkLocalText(text, "auto");
+    const deepHints = cachedDeepCheck.text === text ? cachedDeepCheck.hints : [];
+    const hints = mergeDeepHints(baseHints, deepHints);
+    const engineSuffix =
+      cachedDeepCheck.text === text && cachedDeepCheck.engine && cachedDeepCheck.engine !== "none"
+        ? ` + ${cachedDeepCheck.engine === "languagetool" ? "LanguageTool" : "Harper"}`
+        : "";
+
+    scheduleBrowserDeepCheck(el, text);
 
     const rect = el.getBoundingClientRect();
     if (rect.width < 100 || rect.height < 36) {
@@ -728,7 +789,7 @@
           display: block;
         }
       </style>
-      <div class="pill" title="Lektor: ${hints.length > 0 ? `${hints.length} instant local fix(es) · ` : ""}Click icon to Fix, Rewrite, or Translate">
+      <div class="pill" title="Lektor (Local${engineSuffix}): ${hints.length > 0 ? `${hints.length} instant fix(es) · ` : ""}Click icon to Fix, Rewrite, or Translate">
         ${hints.length > 0 ? `<button class="fix" id="lektor-fix-local">Fix (${hints.length})</button>` : ""}
         <button class="ai" id="lektor-ai-btn" title="Open Lektor (Option+Shift+L)"><img class="badge-icon" src="${iconUrl}" alt="Lektor" /></button>
       </div>
@@ -740,7 +801,9 @@
 
     badgeHost.shadowRoot.getElementById("lektor-fix-local")?.addEventListener("click", () => {
       const currentText = getElementText(el);
-      const latestHints = window.__lektorLocal.checkLocalText(currentText, "auto");
+      const latestBase = window.__lektorLocal.checkLocalText(currentText, "auto");
+      const latestDeep = cachedDeepCheck.text === currentText ? cachedDeepCheck.hints : [];
+      const latestHints = mergeDeepHints(latestBase, latestDeep);
       const fixed = window.__lektorLocal.applyAllLocalFixes(currentText, latestHints);
       const target = {
         kind: el.tagName === "TEXTAREA" || el.tagName === "INPUT" ? "input" : "contenteditable",
@@ -751,6 +814,7 @@
         replaceAll: true,
       };
       applyReplacement(target, fixed);
+      cachedDeepCheck = { text: "", engine: "none", hints: [] };
       updateCornerBadge(el);
     });
 

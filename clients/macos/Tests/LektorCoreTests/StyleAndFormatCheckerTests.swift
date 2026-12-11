@@ -85,6 +85,63 @@ struct LektorCoreTestsMain {
             assertEqual("testExpandedGermanRules", fixed, "Wir brauchen z. B. ein bisschen Zeit, d. h. danke im Voraus.")
         }
 
+        // 9. Harper JSON parser handles Unicode/emoji scalar offsets & curly-quoted suggestions
+        do {
+            let input = "🚀 I waited since 3 hours for this."
+            // Unicode scalar indices: 🚀(0) ' '(1) I(2) ' '(3) w(4)a(5)i(6)t(7)e(8)d(9) ' '(10) s(11)..s(24)
+            let sampleJSON = """
+            [
+              {
+                "file": "sample.txt",
+                "lint_count": 1,
+                "lints": [
+                  {
+                    "rule": "SinceDuration",
+                    "kind": "Miscellaneous",
+                    "span": { "char_start": 11, "char_end": 24 },
+                    "message": "Use 'for' instead of 'since'.",
+                    "suggestions": ["Replace with: “for 3 hours”"],
+                    "matched_text": "since 3 hours"
+                  }
+                ]
+              }
+            ]
+            """.data(using: .utf8)!
+            let hints = HarperOutputParser.parse(jsonData: sampleJSON, sourceText: input)
+            let fixed = StyleAndFormatChecker.applyAllAutoFixes(to: input, hints: hints)
+            assertEqual("testHarperJSONParsingWithUnicodeOffsets", fixed, "🚀 I waited for 3 hours for this.")
+        }
+
+        // 10. Hint merger deduplicates overlapping deep grammar hints & preserves German detector
+        do {
+            let input = "I could of waited since 3 hours."
+            let base = StyleAndFormatChecker.check(text: input, languageCode: "en")
+            let overlapping = LocalHint(
+                id: "harper:modalof",
+                range: NSRange(location: 2, length: 8),
+                original: "could of",
+                suggestion: "could have",
+                kind: .grammar,
+                reason: "Duplicate rule"
+            )
+            let fresh = LocalHint(
+                id: "harper:since",
+                range: NSRange(location: 18, length: 13),
+                original: "since 3 hours",
+                suggestion: "for 3 hours",
+                kind: .grammar,
+                reason: "Use 'for' for durations"
+            )
+            let merged = HarperOutputParser.mergeHints(base: base, deep: [overlapping, fresh])
+            let fixed = StyleAndFormatChecker.applyAllAutoFixes(to: input, hints: merged)
+            assertEqual("testMergeHintsDeduplicatesOverlaps", fixed, "I could have waited for 3 hours.")
+            assertEqual(
+                "testGermanLanguageHeuristic",
+                HarperOutputParser.looksLikelyGerman("Ich habe eine Frage und brauche Hilfe.") ? "de" : "en",
+                "de"
+            )
+        }
+
         print("\nLektorCoreTests: \(passed) passed, \(failed) failed")
         if failed > 0 {
             exit(1)

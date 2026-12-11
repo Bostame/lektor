@@ -64,6 +64,12 @@ class Settings(BaseSettings):
     # Guardrails
     max_input_chars: int = Field(default=8000, ge=100, le=50000)
     rate_limit_rpm: int = Field(default=60, ge=1, le=10000)
+
+    # Optional Tier-2 offline grammar engines (/v1/check — zero cloud calls, zero PII logs)
+    languagetool_url: str | None = None
+    languagetool_timeout_seconds: float = Field(default=3.0, gt=0.2, le=15.0)
+    enable_harper: bool = True
+
     cors_allow_origins: list[str] = Field(
         default_factory=lambda: ["http://127.0.0.1", "http://localhost"],
         description="Allowed CORS origins for browser clients (extensions use host_permissions).",

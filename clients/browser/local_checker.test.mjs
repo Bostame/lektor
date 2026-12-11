@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import test from "node:test";
 
 const require = createRequire(import.meta.url);
-const { checkLocalText, applyAllLocalFixes } = require("./local_checker.js");
+const { checkLocalText, applyAllLocalFixes, mergeDeepHints } = require("./local_checker.js");
 
 test("detects repeated words in English and German", () => {
   const hints = checkLocalText("This is the the best tool.", "en");
@@ -62,4 +62,16 @@ test("skips live scanning safely on huge pastes (>12,000 chars) to prevent UI la
   const huge = "This is the the test. ".repeat(700);
   assert.ok(huge.length > 12000);
   assert.deepEqual(checkLocalText(huge, "en"), []);
+});
+
+test("merges non-overlapping deep grammar hints cleanly without duplicating base fixes", () => {
+  const input = "I could of waited since 3 hours.";
+  const base = checkLocalText(input, "en");
+  const deep = [
+    { start: 2, end: 10, original: "could of", suggestion: "could have", kind: "grammar", reason: "dup" },
+    { start: 18, end: 31, original: "since 3 hours", suggestion: "for 3 hours", kind: "grammar", reason: "duration" },
+  ];
+  const merged = mergeDeepHints(base, deep);
+  assert.equal(merged.length, 2);
+  assert.equal(applyAllLocalFixes(input, merged), "I could have waited for 3 hours.");
 });

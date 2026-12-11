@@ -42,6 +42,86 @@ final class GatewayClient {
         return try JSONDecoder().decode([ProviderInfo].self, from: data)
     }
 
+    private struct GatewayCheckResponse: Decodable {
+        let engine: String
+        let hints: [GatewayCheckHint]
+    }
+
+    private struct GatewayCheckHint: Decodable {
+        let utf16Offset: Int
+        let utf16Length: Int
+        let original: String
+        let suggestion: String
+        let message: String
+        let kind: String
+        let rule: String
+        let isAutoFixable: Bool
+
+        enum CodingKeys: String, CodingKey {
+            case original, suggestion, message, kind, rule
+            case utf16Offset = "utf16_offset"
+            case utf16Length = "utf16_length"
+            case isAutoFixable = "is_auto_fixable"
+        }
+    }
+
+    /// Queries optional offline Tier-2 grammar engines (LanguageTool EN+DE or Harper EN) on Lektor Gateway.
+    /// Returns nil silently if Gateway is unreachable or has no deep engine configured.
+    func checkGrammar(
+        baseURL: String,
+        apiKey: String,
+        text: String,
+        language: LanguageCode,
+        ignoredWords: Set<String>
+    ) async -> (engine: String, hints: [LocalHint])? {
+        guard let url = URL(string: "\(baseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/")))/v1/check") else {
+            return nil
+        }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 4
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if !apiKey.isEmpty {
+            req.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+        }
+        let body: [String: String] = ["text": text, "language": language.rawValue]
+        guard let encoded = try? JSONSerialization.data(withJSONObject: body) else { return nil }
+        req.httpBody = encoded
+
+        do {
+            let (data, resp) = try await session.data(for: req)
+            guard let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+                return nil
+            }
+            let decoded = try JSONDecoder().decode(GatewayCheckResponse.self, from: data)
+            guard decoded.engine != "none" else { return nil }
+
+            let nsLen = (text as NSString).length
+            let mapped: [LocalHint] = decoded.hints.enumerated().compactMap { idx, item in
+                guard item.utf16Offset >= 0,
+                      item.utf16Length > 0,
+                      item.utf16Offset + item.utf16Length <= nsLen else {
+                    return nil
+                }
+                let lowered = item.original.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                if ignoredWords.contains(lowered) { return nil }
+                let kind: LocalHintKind = item.kind == "spelling" ? .spelling : .grammar
+                return LocalHint(
+                    id: "\(decoded.engine):\(item.rule):\(item.utf16Offset):\(item.utf16Length):\(idx)",
+                    range: NSRange(location: item.utf16Offset, length: item.utf16Length),
+                    original: item.original,
+                    suggestion: item.suggestion,
+                    kind: kind,
+                    reason: item.message,
+                    isAutoFixable: item.isAutoFixable
+                )
+            }
+            return (decoded.engine, mapped)
+        } catch {
+            return nil
+        }
+    }
+
     func rewrite(
         baseURL: String,
         apiKey: String,

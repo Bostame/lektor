@@ -92,3 +92,27 @@ class HealthResponse(BaseModel):
     version: str
     default_provider: str | None = None
     upstream_llm: str | None = None
+
+
+class CheckRequest(BaseModel):
+    text: str = Field(..., min_length=1, description="Text to check with local offline grammar.")
+    language: LanguageCode = Field(default=LanguageCode.AUTO)
+
+
+class GrammarHint(BaseModel):
+    offset: int
+    length: int
+    utf16_offset: int
+    utf16_length: int
+    original: str
+    suggestion: str
+    message: str
+    kind: Literal["spelling", "grammar", "style"] = "grammar"
+    rule: str = ""
+    is_auto_fixable: bool = True
+
+
+class CheckResponse(BaseModel):
+    engine: Literal["languagetool", "harper", "none"]
+    hints: list[GrammarHint] = Field(default_factory=list)
+    latency_ms: int = 0

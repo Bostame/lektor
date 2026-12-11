@@ -84,6 +84,7 @@ final class AppState: ObservableObject {
     @Published var providers: [ProviderInfo] = []
     @Published var inputText: String = ""
     @Published var localHints: [LocalHint] = []
+    @Published var activeDeepEngine: String = ""
     @Published var streamingText: String = ""
     @Published var lastResult: RewriteResponsePayload?
     @Published var explainChanges: Bool = false
@@ -133,6 +134,7 @@ final class AppState: ObservableObject {
 
     private let client = GatewayClient()
     private var debounceTask: Task<Void, Never>?
+    private var deepCheckTask: Task<Void, Never>?
     private var lastRewrittenInput: String = ""
 
     init() {
@@ -201,20 +203,25 @@ final class AppState: ObservableObject {
         }
     }
 
-    /// Two-speed live pipeline:
-    /// 1) Instant (<5ms) offline NSSpellChecker hints
-    /// 2) Optional 900ms debounced AI rewrite with automatic cancellation of stale requests
+    /// Multi-speed live pipeline:
+    /// 1) Instant (<5ms) offline LektorCore + NSSpellChecker hints
+    /// 2) Fast (~180ms debounced) offline deep grammar pass (local Harper CLI and/or Gateway LanguageTool)
+    /// 3) Optional 450ms debounced AI rewrite with automatic cancellation of stale requests
     func handleInputChanged(forceAI: Bool = false) {
         // Speed 1: Instant local spelling/grammar hints (<5ms, zero API calls).
         // Pause live scanning on massive pastes (>12k chars) to guarantee zero typing lag.
+        deepCheckTask?.cancel()
         if inputText.count > LektorLimits.maxLocalCheckChars {
             localHints = []
+            activeDeepEngine = ""
         } else {
-            localHints = LocalChecker.check(
+            let baseHints = LocalChecker.check(
                 text: inputText,
                 language: selectedLanguage,
                 ignoredWords: ignoredWords
             )
+            localHints = baseHints
+            scheduleDeepOfflineGrammar(snapshot: inputText, baseHints: baseHints)
         }
 
         // Cancel any previous pending AI debounce task
@@ -254,6 +261,68 @@ final class AppState: ObservableObject {
             }
             guard !Task.isCancelled, let self else { return }
             await self.runRewrite()
+        }
+    }
+
+    private func scheduleDeepOfflineGrammar(snapshot: String, baseHints: [LocalHint]) {
+        let trimmed = snapshot.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count >= 6, snapshot.count <= LektorLimits.maxAIInputChars else {
+            activeDeepEngine = ""
+            return
+        }
+        let lang = selectedLanguage
+        let ignored = ignoredWords
+        let mode = connectionMode
+        let gwURL = gatewayURL
+        let gwKey = apiKey
+
+        // Only launch background work if a deep engine is potentially available
+        let canUseGatewayCheck = (mode == .gateway && !gwURL.trimmingCharacters(in: .whitespaces).isEmpty)
+        let canUseLocalHarper = HarperBridge.isAvailable
+        guard canUseGatewayCheck || canUseLocalHarper else {
+            activeDeepEngine = ""
+            return
+        }
+
+        deepCheckTask = Task { [weak self] in
+            do {
+                try await Task.sleep(nanoseconds: 180_000_000)
+            } catch {
+                return
+            }
+            guard !Task.isCancelled, let self else { return }
+
+            // 1. In Gateway mode, check if LanguageTool (EN+DE) or host Harper is configured
+            if canUseGatewayCheck,
+               let remote = await self.client.checkGrammar(
+                baseURL: gwURL,
+                apiKey: gwKey,
+                text: snapshot,
+                language: lang,
+                ignoredWords: ignored
+               ) {
+                guard !Task.isCancelled, self.inputText == snapshot else { return }
+                let label = remote.engine == "languagetool" ? "LanguageTool" : "Harper"
+                self.activeDeepEngine = label
+                if !remote.hints.isEmpty {
+                    self.localHints = HarperOutputParser.mergeHints(base: baseHints, deep: remote.hints)
+                }
+                return
+            }
+
+            // 2. Local offline Harper CLI (zero network, works in Offline & Direct modes too)
+            if canUseLocalHarper {
+                let harperHints = await HarperBridge.lintAsync(
+                    text: snapshot,
+                    language: lang,
+                    ignoredWords: ignored
+                )
+                guard !Task.isCancelled, self.inputText == snapshot else { return }
+                self.activeDeepEngine = (lang == .de || (lang == .auto && HarperOutputParser.looksLikelyGerman(snapshot))) ? "" : "Harper"
+                if !harperHints.isEmpty {
+                    self.localHints = HarperOutputParser.mergeHints(base: baseHints, deep: harperHints)
+                }
+            }
         }
     }
 

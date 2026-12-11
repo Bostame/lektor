@@ -50,7 +50,7 @@ This document defines the product design system, client architecture, interactio
 
 | Client | Local `0 ms` Engine | AI Connection Modes | Distribution |
 | --- | --- | --- | --- |
-| **macOS (`Lektor.app`)** | `LektorCore` + `NSSpellChecker` + optional `harper-cli` | Offline / Direct AI (Ollama, Custom, Gemini, Claude, OpenAI, Mistral — SSE) / Lektor Gateway (SSE) | Code-signed Universal (`arm64` + `x86_64`) `.dmg` & `.zip` |
-| **Browser (MV3)** | `local_checker.js` (parity with `LektorCore`) + browser spellcheck | Direct AI (Ollama, Custom, Gemini, Claude, OpenAI, Mistral) / Lektor Gateway (via `background.js`) | Unpacked / Chrome Web Store / Firefox AMO |
+| **macOS (`Lektor.app`)** | `LektorCore` + `NSSpellChecker` + live `harper-cli` (EN) + Gateway LanguageTool (EN+DE) | Offline / Direct AI (Ollama, Custom, Gemini, Claude, OpenAI, Mistral — SSE) / Lektor Gateway (SSE) | Code-signed Universal (`arm64` + `x86_64`) `.dmg` & `.zip` |
+| **Browser (MV3)** | `local_checker.js` (parity with `LektorCore`) + Gateway `/v1/check` (Harper / LanguageTool) | Direct AI (Ollama, Custom, Gemini, Claude, OpenAI, Mistral) / Lektor Gateway (via `background.js`) | Unpacked / Chrome Web Store / Firefox AMO |
 | **iOS / iPadOS** | Native iOS keyboard spellcheck | Lektor Gateway (`POST /v1/rewrite/plain`) | 3-action Apple Shortcut (Share Sheet / Back Tap) |
 | **AI Agents / IDEs** | N/A | Lektor Gateway (`POST /mcp` & `stdio`) | Built-in JSON-RPC 2.0 MCP Server |

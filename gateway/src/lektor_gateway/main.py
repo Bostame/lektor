@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from lektor_gateway import __version__
+from lektor_gateway.api.routes_check import router as check_router
 from lektor_gateway.api.routes_health import router as health_router
 from lektor_gateway.api.routes_rewrite import router as rewrite_router
 from lektor_gateway.config import Settings, get_settings
@@ -14,6 +15,7 @@ from lektor_gateway.core.logging import configure_logging
 from lektor_gateway.core.middleware import RequestContextMiddleware
 from lektor_gateway.mcp.http_router import router as mcp_router
 from lektor_gateway.mcp.server import LektorMCPServer
+from lektor_gateway.services.grammar_checker import GrammarCheckService
 from lektor_gateway.services.llm_client import ProviderRegistry, build_provider_registry
 from lektor_gateway.services.rewriter import RewriteService
 
@@ -30,9 +32,11 @@ def create_app(
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         reg = registry or build_provider_registry(cfg)
         rewriter = RewriteService(registry=reg, settings=cfg)
+        checker = GrammarCheckService(settings=cfg)
         app.state.settings = cfg
         app.state.registry = reg
         app.state.rewriter = rewriter
+        app.state.checker = checker
         app.state.mcp = LektorMCPServer(rewriter=rewriter, registry=reg)
         # Non-blocking connection warm-up so the first rewrite avoids cold TLS handshake.
         warmup_task = asyncio.create_task(reg.get().health_check())
@@ -40,6 +44,7 @@ def create_app(
             yield
         finally:
             warmup_task.cancel()
+            await checker.close()
             await reg.close_all()
 
     app = FastAPI(
@@ -61,5 +66,6 @@ def create_app(
 
     app.include_router(health_router)
     app.include_router(rewrite_router)
+    app.include_router(check_router)
     app.include_router(mcp_router)
     return app
