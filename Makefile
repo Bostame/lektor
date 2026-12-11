@@ -1,4 +1,4 @@
-.PHONY: help setup gateway-install gateway-dev gateway-test gateway-lint gateway-service-install gateway-service-uninstall docker-up docker-down macos-build macos-test macos-bundle macos-run
+.PHONY: help setup gateway-install gateway-dev gateway-test gateway-lint gateway-service-install gateway-service-uninstall docker-up docker-down macos-build macos-test macos-bundle macos-run browser-package release-artifacts
 
 help:
 	@echo "Lektor — Self-Hosted AI Writing Assistant"
@@ -21,6 +21,8 @@ help:
 	@echo "  make macos-build       Build native SwiftUI menu-bar app"
 	@echo "  make macos-bundle      Package standalone dist/Lektor.app (no Dock icon)"
 	@echo "  make macos-run         Run native SwiftUI menu-bar app"
+	@echo "  make browser-package   Package store-ready dist/lektor-browser-extension.zip"
+	@echo "  make release-artifacts Build both macOS app & browser extension release zips"
 
 setup:
 	bash scripts/setup.sh
@@ -60,3 +62,12 @@ macos-bundle:
 
 macos-run:
 	cd clients/macos && swift run LektorMac
+
+browser-package:
+	mkdir -p dist
+	cd clients/browser && zip -r ../../dist/lektor-browser-extension.zip manifest.json background.js content.js local_checker.js popup.html popup.js icons/ -x "*.DS_Store"
+	@echo "✓ Created dist/lektor-browser-extension.zip"
+
+release-artifacts: macos-bundle browser-package
+	cd dist && zip -r Lektor-macOS-arm64.zip Lektor.app -x "*.DS_Store"
+	@echo "✓ Release artifacts ready in dist/"
