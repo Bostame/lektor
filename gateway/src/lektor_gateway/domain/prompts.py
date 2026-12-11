@@ -96,13 +96,37 @@ PROMPT_SPECS: dict[RewriteMode, PromptSpec] = {
             "papers, theses, or technical reports. Avoid colloquialisms while fixing all grammar."
         ),
     ),
+    RewriteMode.TRANSLATE: PromptSpec(
+        mode=RewriteMode.TRANSLATE,
+        label="Translate (EN ⇄ DE)",
+        description="Translate naturally between English and German with Sie/du control.",
+        temperature=0.2,
+        instruction=(
+            "Translate the text accurately and idiomatically while preserving meaning, tone, "
+            "and formatting. Return ONLY the translated text."
+        ),
+    ),
 }
 
 
 def _language_rule(language: LanguageCode, formality: FormalityLevel, mode: RewriteMode) -> str:
     parts: list[str] = []
 
-    if language == LanguageCode.AUTO:
+    if mode == RewriteMode.TRANSLATE:
+        if language == LanguageCode.AUTO:
+            parts.append(
+                "Detect whether the input is English or German and translate it into the OTHER "
+                "language (English -> standard German using Neue deutsche Rechtschreibung; "
+                "German -> natural, idiomatic English)."
+            )
+        elif language == LanguageCode.DE:
+            parts.append(
+                "Translate the text into idiomatic standard German (Neue deutsche Rechtschreibung, "
+                "proper noun capitalization, accurate compound words and comma placement)."
+            )
+        elif language == LanguageCode.EN:
+            parts.append("Translate the text into natural, idiomatic English.")
+    elif language == LanguageCode.AUTO:
         parts.append(
             "Detect the language of the input text and respond strictly in that SAME language. "
             "Never translate to another language."

@@ -28,8 +28,10 @@
     return kept;
   }
 
+  const MAX_LOCAL_CHECK_CHARS = 12000;
+
   function checkLocalText(text, language = "auto") {
-    if (!text || text.trim().length < 2) return [];
+    if (!text || text.trim().length < 2 || text.length > MAX_LOCAL_CHECK_CHARS) return [];
     const hints = [];
 
     // 1. Repeated words (EN + DE)

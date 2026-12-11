@@ -43,6 +43,8 @@ const DIRECT_PRESETS = {
   },
 };
 
+const MAX_AI_INPUT_CHARS = 8000;
+
 const MENU_MODES = [
   { id: "lektor-fix_grammar", mode: "fix_grammar", title: "Fix Grammar" },
   { id: "lektor-rephrase", mode: "rephrase", title: "Rephrase" },
@@ -51,6 +53,7 @@ const MENU_MODES = [
   { id: "lektor-professional", mode: "professional", title: "Professional" },
   { id: "lektor-casual", mode: "casual", title: "Casual" },
   { id: "lektor-academic", mode: "academic", title: "Academic" },
+  { id: "lektor-translate", mode: "translate", title: "Translate (EN ⇄ DE)" },
 ];
 
 chrome.runtime.onInstalled.addListener(() => {
@@ -79,7 +82,7 @@ async function getConfig() {
 
 function buildDirectSystemPrompt(mode, language, formality) {
   const base =
-    "You are Lektor, an expert copy editor fluent in English and German. Return ONLY the rewritten text—no preamble, no explanations, no surrounding quotes.";
+    "You are Lektor, an expert copy editor fluent in English and German. Return ONLY the resulting text—no preamble, no explanations, no surrounding quotes.";
   const modeMap = {
     fix_grammar: "Fix spelling, grammar, and punctuation with minimal edits.",
     rephrase: "Rephrase using fresh, natural, idiomatic wording while keeping the exact same meaning.",
@@ -88,12 +91,20 @@ function buildDirectSystemPrompt(mode, language, formality) {
     professional: "Rewrite in a clear, polite, professional workplace tone.",
     casual: "Rewrite in a warm, natural conversational tone.",
     academic: "Rewrite in an objective, precise academic register.",
+    translate: "Translate accurately and idiomatically while preserving meaning and formatting.",
   };
-  const langMap = {
-    auto: "Respond strictly in the SAME language as the input. Never translate.",
-    en: "Respond strictly in idiomatic English.",
-    de: "Respond strictly in standard German (Neue deutsche Rechtschreibung).",
-  };
+  const langMap =
+    mode === "translate"
+      ? {
+          auto: "Detect whether the input is English or German and translate into the OTHER language (English -> standard German using Neue deutsche Rechtschreibung; German -> natural English).",
+          en: "Translate into natural, idiomatic English.",
+          de: "Translate into idiomatic standard German (Neue deutsche Rechtschreibung).",
+        }
+      : {
+          auto: "Respond strictly in the SAME language as the input. Never translate.",
+          en: "Respond strictly in idiomatic English.",
+          de: "Respond strictly in standard German (Neue deutsche Rechtschreibung).",
+        };
   const formMap = {
     auto: "If German, preserve existing Sie/du.",
     formal: "Use formal register (German: Sie/Ihr).",
@@ -185,6 +196,11 @@ async function callDirectRewrite(cfg, text, modeOverride = null) {
 }
 
 async function callGatewayRewrite(text, modeOverride = null) {
+  if (text.length > MAX_AI_INPUT_CHARS) {
+    throw new Error(
+      `Selection is ${text.length} chars (limit: ${MAX_AI_INPUT_CHARS}). Select a shorter section for fast, accurate AI polish.`
+    );
+  }
   const cfg = await getConfig();
   if (cfg.connectionMode === "direct") {
     return callDirectRewrite(cfg, text, modeOverride);

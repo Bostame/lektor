@@ -118,8 +118,8 @@ struct PopoverContentView: View {
 
     /// Gliding 1-click Tone Pill Bar (Raycast / Apple Dynamic-Island style matchedGeometryEffect).
     private var tonePillBar: some View {
-        HStack(spacing: 4) {
-            ForEach(RewriteMode.allCases) { mode in
+        HStack(spacing: 3) {
+            ForEach(RewriteMode.writingTones) { mode in
                 let isSelected = state.selectedMode == mode
                 Button {
                     withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
@@ -131,13 +131,13 @@ struct PopoverContentView: View {
                         .padding(.horizontal, 8)
                         .padding(.vertical, 6)
                         .frame(maxWidth: .infinity)
-                        .foregroundColor(isSelected ? .white : .primary.opacity(0.82))
+                        .foregroundColor(isSelected ? .white : .primary.opacity(0.8))
                         .background {
                             if isSelected {
                                 RoundedRectangle(cornerRadius: 7, style: .continuous)
                                     .fill(
                                         LinearGradient(
-                                            colors: [Color.accentColor, Color.accentColor.opacity(0.85)],
+                                            colors: [Color.accentColor, Color.accentColor.opacity(0.86)],
                                             startPoint: .topLeading,
                                             endPoint: .bottomTrailing
                                         )
@@ -152,17 +152,19 @@ struct PopoverContentView: View {
             }
         }
         .padding(3)
-        .background(Color.primary.opacity(0.07))
+        .background(Color.primary.opacity(0.065))
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(Color.primary.opacity(0.08), lineWidth: 1)
+                .stroke(Color.primary.opacity(0.08), lineWidth: 0.75)
         )
     }
 
-    /// Sleek flat translucent Menu chips (replaces bulky blue system Picker boxes).
+    /// De-cluttered Secondary Row: 3 calm left controls (Presets, Unified EN/DE + Register, Provider)
+    /// + 2 sleek right toggles (EN ⇄ DE Translate, compact Explain lightbulb).
     private var secondaryControlsRow: some View {
-        HStack(spacing: 6) {
+        let isTranslating = state.selectedMode == .translate
+        return HStack(spacing: 6) {
             Menu {
                 ForEach(state.allPresets) { preset in
                     Button(preset.name) {
@@ -190,25 +192,43 @@ struct PopoverContentView: View {
             .menuStyle(.borderlessButton)
             .fixedSize()
 
+            // Unified Language + Register (Sie / du) Menu — eliminates an entire extra pill
             Menu {
-                ForEach(LanguageCode.allCases) { lang in
-                    Button(lang.label) { state.selectedLanguage = lang }
+                Section("Language") {
+                    ForEach(LanguageCode.allCases) { lang in
+                        Button {
+                            state.selectedLanguage = lang
+                        } label: {
+                            HStack {
+                                Text(lang.label)
+                                if state.selectedLanguage == lang {
+                                    Image(systemName: "checkmark")
+                                }
+                            }
+                        }
+                    }
+                }
+                Divider()
+                Section("Register (German Sie / du)") {
+                    ForEach(FormalityLevel.allCases) { f in
+                        Button {
+                            state.selectedFormality = f
+                        } label: {
+                            HStack {
+                                Text(f.label)
+                                if state.selectedFormality == f {
+                                    Image(systemName: "checkmark")
+                                }
+                            }
+                        }
+                    }
                 }
             } label: {
-                chipLabel(icon: "globe", text: state.selectedLanguage.label)
+                chipLabel(icon: "globe", text: state.compactLanguageRegisterLabel)
             }
             .menuStyle(.borderlessButton)
             .fixedSize()
-
-            Menu {
-                ForEach(FormalityLevel.allCases) { f in
-                    Button(f.label) { state.selectedFormality = f }
-                }
-            } label: {
-                chipLabel(icon: "person.2", text: state.selectedFormality.label)
-            }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
+            .help("Language & Formality Register (German Sie / du)")
 
             if state.connectionMode == .gateway {
                 Menu {
@@ -217,19 +237,52 @@ struct PopoverContentView: View {
                         Button("\(p.label) (\(p.model))") { state.selectedProvider = p.id }
                     }
                 } label: {
-                    chipLabel(icon: "cpu", text: activeProviderLabel)
+                    providerChipLabel(text: activeProviderLabel, connected: !state.providers.isEmpty)
                 }
                 .menuStyle(.borderlessButton)
                 .fixedSize()
             } else {
-                chipLabel(
-                    icon: state.connectionMode == .offline ? "bolt.shield" : "key",
-                    text: state.connectionMode == .offline ? "Offline" : state.directPreset.shortLabel
+                providerChipLabel(
+                    text: state.connectionMode == .offline ? "Offline" : state.directPreset.shortLabel,
+                    connected: state.connectionMode == .direct,
+                    showChevron: false
                 )
             }
 
             Spacer()
 
+            // Explicit EN ⇄ DE Translate Toggle (keeps writing modes 100% same-language locked)
+            Button {
+                withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
+                    state.selectedMode = isTranslating ? .fixGrammar : .translate
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "arrow.left.arrow.right")
+                        .font(.system(size: 10, weight: .semibold))
+                    Text("Translate")
+                        .font(.system(size: 11.5, weight: isTranslating ? .semibold : .medium))
+                }
+                .padding(.horizontal, 9)
+                .padding(.vertical, 4.5)
+                .background(
+                    isTranslating
+                        ? Color.indigo.opacity(0.88)
+                        : Color.primary.opacity(0.06)
+                )
+                .foregroundColor(isTranslating ? .white : .primary.opacity(0.82))
+                .clipShape(Capsule())
+                .overlay(
+                    Capsule().stroke(
+                        isTranslating ? Color.indigo.opacity(0.95) : Color.primary.opacity(0.09),
+                        lineWidth: 0.75
+                    )
+                )
+            }
+            .buttonStyle(.plain)
+            .help("Translate between English and German (respects Sie / du register)")
+
+            // Compact Explain Toggle — quiet icon when off, gentle glow + 'Why' when active
             Button {
                 withAnimation(.spring(response: 0.24, dampingFraction: 0.85)) {
                     state.explainChanges.toggle()
@@ -238,10 +291,12 @@ struct PopoverContentView: View {
                 HStack(spacing: 4) {
                     Image(systemName: state.explainChanges ? "lightbulb.fill" : "lightbulb")
                         .font(.system(size: 10.5))
-                    Text("Explain")
-                        .font(.system(size: 11.5, weight: .medium))
+                    if state.explainChanges {
+                        Text("Why")
+                            .font(.system(size: 11, weight: .semibold))
+                    }
                 }
-                .padding(.horizontal, 9)
+                .padding(.horizontal, state.explainChanges ? 9 : 7)
                 .padding(.vertical, 4.5)
                 .background(
                     state.explainChanges
@@ -253,23 +308,52 @@ struct PopoverContentView: View {
                 .overlay(
                     Capsule().stroke(
                         state.explainChanges ? Color.accentColor.opacity(0.45) : Color.primary.opacity(0.08),
-                        lineWidth: 1
+                        lineWidth: 0.75
                     )
                 )
             }
             .buttonStyle(.plain)
-            .help("Include 1–3 brief bullets explaining grammar/style edits after AI Rewrite")
+            .help("Explain changes: include 1–3 brief 'Why' bullets after AI output")
         }
     }
 
     private var activeProviderLabel: String {
-        if let found = state.providers.first(where: { $0.id == state.selectedProvider }) {
-            return found.label
+        let raw: String = {
+            if let found = state.providers.first(where: { $0.id == state.selectedProvider }) {
+                return found.label
+            }
+            if let def = state.providers.first(where: { $0.isDefault }) {
+                return def.label
+            }
+            return "Gateway"
+        }()
+        return raw
+            .replacingOccurrences(of: "Google ", with: "")
+            .replacingOccurrences(of: "Anthropic ", with: "")
+            .replacingOccurrences(of: " AI", with: "")
+    }
+
+    private func providerChipLabel(text: String, connected: Bool, showChevron: Bool = true) -> some View {
+        HStack(spacing: 5) {
+            Circle()
+                .fill(connected ? Color.green.opacity(0.85) : Color.secondary.opacity(0.45))
+                .frame(width: 6, height: 6)
+            Text(text)
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundColor(.primary.opacity(0.9))
+                .lineLimit(1)
+            if showChevron {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 8.5, weight: .semibold))
+                    .foregroundColor(.secondary.opacity(0.7))
+            }
         }
-        if let def = state.providers.first(where: { $0.isDefault }) {
-            return def.label
-        }
-        return "Gateway"
+        .fixedSize()
+        .padding(.horizontal, 9)
+        .padding(.vertical, 4.5)
+        .background(Color.primary.opacity(0.06))
+        .clipShape(Capsule())
+        .overlay(Capsule().stroke(Color.primary.opacity(0.09), lineWidth: 0.75))
     }
 
     private func chipLabel(icon: String, text: String) -> some View {
@@ -283,14 +367,14 @@ struct PopoverContentView: View {
                 .lineLimit(1)
             Image(systemName: "chevron.down")
                 .font(.system(size: 8.5, weight: .semibold))
-                .foregroundColor(.secondary.opacity(0.75))
+                .foregroundColor(.secondary.opacity(0.7))
         }
         .fixedSize()
         .padding(.horizontal, 9)
         .padding(.vertical, 4.5)
         .background(Color.primary.opacity(0.06))
         .clipShape(Capsule())
-        .overlay(Capsule().stroke(Color.primary.opacity(0.09), lineWidth: 1))
+        .overlay(Capsule().stroke(Color.primary.opacity(0.09), lineWidth: 0.75))
     }
 
     private var editorSection: some View {
@@ -309,13 +393,33 @@ struct PopoverContentView: View {
                 },
                 onSubmit: { Task { await state.runRewrite() } }
             )
-            .frame(height: 112)
-            .background(Color(nsColor: .textBackgroundColor).opacity(0.45))
-            .cornerRadius(8)
+            .frame(height: 114)
+            .background(Color(nsColor: .textBackgroundColor).opacity(0.44))
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 8)
-                    .stroke(Color.secondary.opacity(0.28), lineWidth: 1)
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .stroke(
+                        state.isOverAILimit ? Color.red.opacity(0.55) : Color.primary.opacity(0.12),
+                        lineWidth: 0.75
+                    )
             )
+
+            if state.isOverAILimit {
+                HStack(spacing: 6) {
+                    Image(systemName: "text.badge.xmark")
+                        .font(.caption)
+                        .foregroundColor(.orange)
+                    Text("Long text (\(state.charCount) / \(LektorLimits.maxAIInputChars) chars) — select a shorter section for fast, accurate AI results.")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.orange.opacity(0.11))
+                .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+            }
 
             if state.isLoading {
                 ShimmerLoadingBar()
@@ -353,9 +457,14 @@ struct PopoverContentView: View {
                 Spacer()
 
                 if state.wordCount > 0 {
-                    Text("\(state.wordCount)w · \(state.charCount)c")
+                    let countText = (state.isNearAILimit || state.isOverAILimit)
+                        ? "\(state.charCount) / \(LektorLimits.maxAIInputChars)c"
+                        : "\(state.wordCount)w · \(state.charCount)c"
+                    Text(countText)
                         .font(.caption2.monospacedDigit())
-                        .foregroundColor(.secondary)
+                        .foregroundColor(
+                            state.isOverAILimit ? .red : (state.isNearAILimit ? .orange : .secondary)
+                        )
                 }
 
                 if state.isLoading {
@@ -366,11 +475,19 @@ struct PopoverContentView: View {
                 Button {
                     Task { await state.runRewrite() }
                 } label: {
-                    Label("AI \(state.selectedMode.shortLabel)", systemImage: "sparkles")
+                    if state.selectedMode == .translate {
+                        Label("Translate", systemImage: "arrow.left.arrow.right")
+                    } else {
+                        Label("AI \(state.selectedMode.shortLabel)", systemImage: "sparkles")
+                    }
                 }
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.return, modifiers: .command)
-                .disabled(state.isLoading || state.inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .disabled(
+                    state.isLoading
+                        || state.isOverAILimit
+                        || state.inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                )
             }
         }
     }
@@ -564,6 +681,7 @@ struct PopoverContentView: View {
 
     private func diffResultSection(_ result: RewriteResponsePayload) -> some View {
         let isFallback = (result.fallbackFrom?.isEmpty == false)
+        let isTranslation = (result.mode == RewriteMode.translate.rawValue)
         let badgeText = isFallback
             ? "\(result.provider) (fallback) • \(result.latencyMs) ms"
             : "\(result.provider) • \(result.latencyMs) ms"
@@ -571,7 +689,11 @@ struct PopoverContentView: View {
         return VStack(alignment: .leading, spacing: 10) {
             Divider()
             HStack(spacing: 8) {
-                Text(result.changed ? "Suggested Changes" : "Looks great — no changes needed")
+                Text(
+                    isTranslation
+                        ? "Translation (EN ⇄ DE)"
+                        : (result.changed ? "Suggested Changes" : "Looks great — no changes needed")
+                )
                     .font(.headline)
 
                 Spacer()

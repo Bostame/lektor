@@ -1,5 +1,11 @@
 import Foundation
 
+enum LektorLimits {
+    static let maxAIInputChars = 8_000
+    static let warnAIInputChars = 6_500
+    static let maxLocalCheckChars = 12_000
+}
+
 enum ConnectionMode: String, CaseIterable, Identifiable, Codable {
     case offline = "offline"
     case direct = "direct"
@@ -82,6 +88,11 @@ enum RewriteMode: String, CaseIterable, Identifiable, Codable {
     case professional = "professional"
     case casual = "casual"
     case academic = "academic"
+    case translate = "translate"
+
+    static let writingTones: [RewriteMode] = [
+        .fixGrammar, .rephrase, .improveClarity, .concise, .professional, .casual, .academic,
+    ]
 
     var id: String { rawValue }
 
@@ -94,6 +105,7 @@ enum RewriteMode: String, CaseIterable, Identifiable, Codable {
         case .professional: return "Professional"
         case .casual: return "Casual"
         case .academic: return "Academic"
+        case .translate: return "Translate (EN ⇄ DE)"
         }
     }
 
@@ -106,6 +118,7 @@ enum RewriteMode: String, CaseIterable, Identifiable, Codable {
         case .professional: return "Formal"
         case .casual: return "Casual"
         case .academic: return "Academic"
+        case .translate: return "Translate"
         }
     }
 }
@@ -181,6 +194,22 @@ struct StylePreset: Identifiable, Codable, Equatable {
             mode: .academic,
             language: .auto,
             formality: .formal,
+            isBuiltIn: true
+        ),
+        StylePreset(
+            id: "builtin-translate-de-formal",
+            name: "Translate → Deutsch (Sie)",
+            mode: .translate,
+            language: .de,
+            formality: .formal,
+            isBuiltIn: true
+        ),
+        StylePreset(
+            id: "builtin-translate-en",
+            name: "Translate → English",
+            mode: .translate,
+            language: .en,
+            formality: .auto,
             isBuiltIn: true
         ),
     ]

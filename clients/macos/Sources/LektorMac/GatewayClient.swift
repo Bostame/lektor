@@ -368,7 +368,7 @@ final class GatewayClient {
         formality: FormalityLevel,
         explain: Bool
     ) -> String {
-        let base = "You are Lektor, an expert copy editor fluent in English and German. Return ONLY the rewritten text—no preamble, no explanations, no surrounding quotes."
+        let base = "You are Lektor, an expert copy editor fluent in English and German. Return ONLY the resulting text—no preamble, no explanations, no surrounding quotes."
         let modeRule: String = {
             switch mode {
             case .fixGrammar: return "Fix spelling, grammar, and punctuation with minimal edits."
@@ -378,9 +378,17 @@ final class GatewayClient {
             case .professional: return "Rewrite in a clear, polite, professional workplace tone."
             case .casual: return "Rewrite in a warm, natural conversational tone."
             case .academic: return "Rewrite in an objective, precise academic register."
+            case .translate: return "Translate accurately and idiomatically while preserving meaning and formatting."
             }
         }()
         let langRule: String = {
+            if mode == .translate {
+                switch language {
+                case .auto: return "Detect whether the input is English or German and translate into the OTHER language (English -> standard German using Neue deutsche Rechtschreibung; German -> natural English)."
+                case .en: return "Translate into natural, idiomatic English."
+                case .de: return "Translate into idiomatic standard German (Neue deutsche Rechtschreibung)."
+                }
+            }
             switch language {
             case .auto: return "Respond strictly in the SAME language as the input. Never translate."
             case .en: return "Respond strictly in idiomatic English."
@@ -395,7 +403,7 @@ final class GatewayClient {
             }
         }()
         let explainRule = explain
-            ? " After the rewritten text, output a new line with '---EXPLAIN---' followed by 1 to 3 short bullet points starting with '- ' explaining key improvements in the same language."
+            ? " After the output text, output a new line with '---EXPLAIN---' followed by 1 to 3 short bullet points starting with '- ' explaining key improvements or translation choices."
             : ""
         return "\(base) \(modeRule) \(langRule) \(formRule)\(explainRule)"
     }

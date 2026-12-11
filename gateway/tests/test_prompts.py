@@ -67,3 +67,23 @@ def test_explain_delimiter_and_parser() -> None:
     assert text == "I went to the store."
     assert len(bullets) == 2
     assert "verb tense" in bullets[0]
+
+
+def test_translate_mode_auto_and_formal_de() -> None:
+    auto_prompt, temp = build_system_prompt(
+        mode=RewriteMode.TRANSLATE,
+        preserve_formatting=True,
+        language=LanguageCode.AUTO,
+    )
+    assert temp == 0.2
+    assert "OTHER language" in auto_prompt
+    assert "Never translate" not in auto_prompt
+
+    de_prompt, _ = build_system_prompt(
+        mode=RewriteMode.TRANSLATE,
+        preserve_formatting=True,
+        language=LanguageCode.DE,
+        formality=FormalityLevel.FORMAL,
+    )
+    assert "Neue deutsche Rechtschreibung" in de_prompt
+    assert "formal 'Sie'" in de_prompt

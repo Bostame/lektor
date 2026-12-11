@@ -19,7 +19,7 @@ This document defines the product design system, client architecture, interactio
 | --- | --- |
 | **Window Surface** | True macOS vibrancy (`NSVisualEffectView`, `.hudWindow` material) on macOS; `backdrop-filter: blur(18px)` frosted glass in Browser Extension. |
 | **Tone Selector** | Gliding accent pill (`@Namespace` + `matchedGeometryEffect`, spring `response: 0.28, dampingFraction: 0.82`) — never snapping abruptly. |
-| **Secondary Controls** | Flat translucent `Menu` pill chips (`bookmark` Style Presets, `globe` Language, `person.2` Register, `cpu` Provider, `lightbulb` Explain) — no heavy system blue `<Picker>` boxes. |
+| **Secondary Controls** | De-cluttered 3-pill left bar (`bookmark` Style Presets, unified `globe` Language + German `Sie`/`du` Register, green-dot Provider) + 2 quiet right toggles (`⇄ Translate` and compact `💡` Explain that expands to `Why` when active). |
 | **Diff Highlighting** | Semantic red strikethrough (deletions) + crisp spacing + emerald green bold (insertions); instant **Diff / Clean** segmented toggle. |
 | **Loading & Streaming** | Sleek animated shimmer bar + live token-by-token SSE streaming in both Direct Mode (Ollama / Cloud) and Gateway Mode (cleanly hiding `---EXPLAIN---`). |
 | **Error Recovery & Status** | Transparent provider/fallback pill (`gemini (fallback) • 640 ms`) and actionable translucent error banner with 1-click **Retry with <Provider>** and **Open Settings**. |
@@ -38,6 +38,11 @@ This document defines the product design system, client architecture, interactio
 | `professional` | **Formal** | Polished workplace register (German: `Sie`) | `0.30` |
 | `casual` | **Casual** | Warm, conversational chat register (German: `du`) | `0.30` |
 | `academic` | **Academic** | Objective, scholarly tone for papers & theses | `0.20` |
+| `translate` | **⇄ Translate** | Explicit EN ⇄ DE translation respecting `Sie`/`du` register (never triggers on writing modes) | `0.20` |
+
+### Input Length Guardrails (All Clients & Gateway)
+- **AI Limit (`8,000` chars ≈ ~1,200 words):** Live counter shifts amber above `6,500` chars and red above `8,000` chars with a friendly inline guide; Gateway enforces `LEKTOR_MAX_INPUT_CHARS` (`413 Input Too Long`).
+- **Local Scan Freeze Guard (`12,000` chars):** Live keystroke regex scanning pauses cleanly on massive pastes so the editor never lags.
 
 ---
 

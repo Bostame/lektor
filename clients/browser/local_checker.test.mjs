@@ -57,3 +57,9 @@ test("fixes common English grammar traps", () => {
   const fixed = applyAllLocalFixes(input, checkLocalText(input, "en"));
   assert.equal(fixed, "We could have discuss a lot of topics to return early.");
 });
+
+test("skips live scanning safely on huge pastes (>12,000 chars) to prevent UI lag", () => {
+  const huge = "This is the the test. ".repeat(700);
+  assert.ok(huge.length > 12000);
+  assert.deepEqual(checkLocalText(huge, "en"), []);
+});

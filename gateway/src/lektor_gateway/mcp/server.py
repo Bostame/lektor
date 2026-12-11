@@ -19,8 +19,8 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
         "name": "lektor_rewrite",
         "description": (
-            "Proofread or rewrite English or German text using Lektor's configured AI provider. "
-            "Returns the rewritten text and change metadata without translating."
+            "Proofread, rewrite, or explicitly translate (EN <-> DE via mode='translate') text "
+            "using Lektor's configured AI provider. Normal rewrite modes never translate."
         ),
         "inputSchema": {
             "type": "object",

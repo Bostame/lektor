@@ -77,6 +77,33 @@ final class AppState: ObservableObject {
         inputText.count
     }
 
+    var isNearAILimit: Bool {
+        charCount > LektorLimits.warnAIInputChars && charCount <= LektorLimits.maxAIInputChars
+    }
+
+    var isOverAILimit: Bool {
+        charCount > LektorLimits.maxAIInputChars
+    }
+
+    var isLocalScanPausedForSize: Bool {
+        charCount > LektorLimits.maxLocalCheckChars
+    }
+
+    var compactLanguageRegisterLabel: String {
+        let langPart: String = {
+            switch selectedLanguage {
+            case .auto: return "Auto"
+            case .en: return "EN"
+            case .de: return "DE"
+            }
+        }()
+        switch selectedFormality {
+        case .auto: return langPart
+        case .formal: return "\(langPart) · Sie"
+        case .informal: return "\(langPart) · du"
+        }
+    }
+
     private let client = GatewayClient()
     private var debounceTask: Task<Void, Never>?
     private var lastRewrittenInput: String = ""
@@ -151,12 +178,17 @@ final class AppState: ObservableObject {
     /// 1) Instant (<5ms) offline NSSpellChecker hints
     /// 2) Optional 900ms debounced AI rewrite with automatic cancellation of stale requests
     func handleInputChanged(forceAI: Bool = false) {
-        // Speed 1: Instant local spelling/grammar hints (<5ms, zero API calls)
-        localHints = LocalChecker.check(
-            text: inputText,
-            language: selectedLanguage,
-            ignoredWords: ignoredWords
-        )
+        // Speed 1: Instant local spelling/grammar hints (<5ms, zero API calls).
+        // Pause live scanning on massive pastes (>12k chars) to guarantee zero typing lag.
+        if inputText.count > LektorLimits.maxLocalCheckChars {
+            localHints = []
+        } else {
+            localHints = LocalChecker.check(
+                text: inputText,
+                language: selectedLanguage,
+                ignoredWords: ignoredWords
+            )
+        }
 
         // Cancel any previous pending AI debounce task
         debounceTask?.cancel()
@@ -176,7 +208,7 @@ final class AppState: ObservableObject {
             archiveAndClearLastResult()
         }
 
-        guard liveAIEnabled else { return }
+        guard liveAIEnabled, !isOverAILimit else { return }
 
         // Avoid firing AI on a single partial word
         let wordCount = trimmed.split(whereSeparator: { $0.isWhitespace }).count
@@ -254,6 +286,11 @@ final class AppState: ObservableObject {
         let trimmed = snapshot.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
 
+        if snapshot.count > LektorLimits.maxAIInputChars {
+            errorMessage = "Input is \(snapshot.count) characters (AI limit: \(LektorLimits.maxAIInputChars)). Select a shorter section for fast, accurate results."
+            return
+        }
+
         if connectionMode == .offline {
             errorMessage = "Running in Local-Only (0 ms) mode. Switch to Direct AI Key or Gateway in Settings to use AI Rewrite."
             return
@@ -304,6 +341,7 @@ final class AppState: ObservableObject {
                     history.insert(prev, at: 0)
                     if history.count > 5 { history = Array(history.prefix(5)) }
                 }
+                showCleanResult = (res.mode == RewriteMode.translate.rawValue)
                 lastResult = res
                 lastRewrittenInput = trimmed
             }

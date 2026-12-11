@@ -293,6 +293,8 @@
           cursor: pointer;
         }
         .tone-btn:hover { background: #0a84ff; border-color: #0a84ff; color: #fff; }
+        .tone-translate { background: rgba(94, 92, 230, 0.25); border-color: rgba(125, 122, 255, 0.45); }
+        .tone-translate:hover { background: #5e5ce6; border-color: #5e5ce6; color: #fff; }
         .close { background: transparent; color: #a1a1a6; padding: 2px 6px; font-size: 15px; }
       </style>
       <div class="card">
@@ -311,6 +313,7 @@
                  <button class="tone-btn" data-mode="professional">Formal</button>
                  <button class="tone-btn" data-mode="casual">Casual</button>
                  <button class="tone-btn" data-mode="academic">Academic</button>
+                 <button class="tone-btn tone-translate" data-mode="translate">⇄ Translate</button>
                </div>`
             : ""
         }
@@ -464,7 +467,16 @@
   function runAIRewriteForActiveTarget(mode) {
     const target = activeTarget;
     if (!target) return;
-    renderPopover(target.rect, { loading: true, meta: "Connecting…" });
+    if (target.text.length > 8000) {
+      renderPopover(target.rect, {
+        error: `Selection is ${target.text.length} chars (limit: 8,000). Select a shorter paragraph for fast, accurate AI polish.`,
+      });
+      return;
+    }
+    renderPopover(target.rect, {
+      loading: true,
+      meta: mode === "translate" ? "Translating…" : "Connecting…",
+    });
 
     chrome.runtime.sendMessage(
       { type: "LEKTOR_REWRITE", text: target.text, mode },
@@ -479,11 +491,13 @@
         const providerTag = data.fallback_from
           ? `${data.provider} (fallback)`
           : data.provider;
+        const isTranslation = mode === "translate" || data.mode === "translate";
         renderPopover(target.rect, {
           meta: `${providerTag} • ${data.latency_ms} ms`,
-          diffHtml: data.changed
-            ? formatDiffHtml(data.diffs)
-            : escapeHtml(data.rewritten_text),
+          diffHtml:
+            isTranslation || !data.changed
+              ? escapeHtml(data.rewritten_text)
+              : formatDiffHtml(data.diffs),
           rewrittenText: data.rewritten_text,
           canReplace: target.kind === "input" || target.kind === "contenteditable",
         });
