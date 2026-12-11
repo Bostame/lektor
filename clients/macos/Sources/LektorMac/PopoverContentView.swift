@@ -4,6 +4,7 @@ import SwiftUI
 struct PopoverContentView: View {
     @ObservedObject var state: AppState
     var onDismissPanel: (() -> Void)? = nil
+    @Namespace private var toneNamespace
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -49,7 +50,7 @@ struct PopoverContentView: View {
             }
         }
         .padding(16)
-        .frame(width: 550, alignment: .top)
+        .frame(width: 572, alignment: .top)
         .animation(.spring(response: 0.26, dampingFraction: 0.85), value: state.showOnboarding)
         .animation(.spring(response: 0.26, dampingFraction: 0.85), value: state.showSettings)
         .animation(.spring(response: 0.26, dampingFraction: 0.85), value: state.showShortcutGuide)
@@ -119,64 +120,152 @@ struct PopoverContentView: View {
         }
     }
 
-    /// 1-click Tone Pill Bar so users pick the exact rewrite goal BEFORE spending AI tokens.
+    /// Gliding 1-click Tone Pill Bar (Raycast / Apple Dynamic-Island style matchedGeometryEffect).
     private var tonePillBar: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 4) {
             ForEach(RewriteMode.allCases) { mode in
                 let isSelected = state.selectedMode == mode
                 Button {
-                    state.selectedMode = mode
+                    withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                        state.selectedMode = mode
+                    }
                 } label: {
                     Text(mode.shortLabel)
-                        .font(.caption.weight(isSelected ? .semibold : .regular))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
+                        .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 6)
                         .frame(maxWidth: .infinity)
-                        .background(isSelected ? Color.accentColor : Color.secondary.opacity(0.14))
-                        .foregroundColor(isSelected ? .white : .primary)
-                        .cornerRadius(7)
+                        .foregroundColor(isSelected ? .white : .primary.opacity(0.82))
+                        .background {
+                            if isSelected {
+                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                    .fill(
+                                        LinearGradient(
+                                            colors: [Color.accentColor, Color.accentColor.opacity(0.85)],
+                                            startPoint: .topLeading,
+                                            endPoint: .bottomTrailing
+                                        )
+                                    )
+                                    .shadow(color: Color.accentColor.opacity(0.32), radius: 4, y: 1)
+                                    .matchedGeometryEffect(id: "activeTonePill", in: toneNamespace)
+                            }
+                        }
                 }
                 .buttonStyle(.plain)
                 .help(mode.label)
             }
         }
+        .padding(3)
+        .background(Color.primary.opacity(0.07))
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .stroke(Color.primary.opacity(0.08), lineWidth: 1)
+        )
     }
 
+    /// Sleek flat translucent Menu chips (replaces bulky blue system Picker boxes).
     private var secondaryControlsRow: some View {
-        HStack(spacing: 8) {
-            Picker("Language", selection: $state.selectedLanguage) {
+        HStack(spacing: 7) {
+            Menu {
                 ForEach(LanguageCode.allCases) { lang in
-                    Text(lang.label).tag(lang)
+                    Button(lang.label) { state.selectedLanguage = lang }
                 }
+            } label: {
+                chipLabel(icon: "globe", text: state.selectedLanguage.label)
             }
-            .labelsHidden()
-            .controlSize(.small)
-            .frame(width: 130)
+            .menuStyle(.borderlessButton)
+            .fixedSize()
 
-            Picker("Formality", selection: $state.selectedFormality) {
+            Menu {
                 ForEach(FormalityLevel.allCases) { f in
-                    Text(f.label).tag(f)
+                    Button(f.label) { state.selectedFormality = f }
                 }
+            } label: {
+                chipLabel(icon: "person.2", text: state.selectedFormality.label)
             }
-            .labelsHidden()
-            .controlSize(.small)
-            .frame(width: 120)
+            .menuStyle(.borderlessButton)
+            .fixedSize()
 
-            Picker("Provider", selection: $state.selectedProvider) {
-                Text("Default Provider").tag("")
-                ForEach(state.providers) { p in
-                    Text("\(p.label) (\(p.model))").tag(p.id)
+            if state.connectionMode == .gateway {
+                Menu {
+                    Button("Default Provider") { state.selectedProvider = "" }
+                    ForEach(state.providers) { p in
+                        Button("\(p.label) (\(p.model))") { state.selectedProvider = p.id }
+                    }
+                } label: {
+                    chipLabel(icon: "cpu", text: activeProviderLabel)
                 }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+            } else {
+                chipLabel(
+                    icon: state.connectionMode == .offline ? "bolt.shield" : "key",
+                    text: state.connectionMode == .offline ? "Offline 0 ms" : state.directPreset.label
+                )
             }
-            .labelsHidden()
-            .controlSize(.small)
 
-            Toggle("Explain", isOn: $state.explainChanges)
-                .toggleStyle(.checkbox)
-                .controlSize(.small)
-                .font(.caption)
-                .help("Include 1–3 brief bullets explaining grammar/style edits (uses a few extra tokens)")
+            Spacer()
+
+            Button {
+                withAnimation(.spring(response: 0.24, dampingFraction: 0.85)) {
+                    state.explainChanges.toggle()
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: state.explainChanges ? "lightbulb.fill" : "lightbulb")
+                        .font(.system(size: 10.5))
+                    Text("Explain")
+                        .font(.system(size: 11.5, weight: .medium))
+                }
+                .padding(.horizontal, 9)
+                .padding(.vertical, 4.5)
+                .background(
+                    state.explainChanges
+                        ? Color.accentColor.opacity(0.22)
+                        : Color.primary.opacity(0.06)
+                )
+                .foregroundColor(state.explainChanges ? .accentColor : .secondary)
+                .clipShape(Capsule())
+                .overlay(
+                    Capsule().stroke(
+                        state.explainChanges ? Color.accentColor.opacity(0.45) : Color.primary.opacity(0.08),
+                        lineWidth: 1
+                    )
+                )
+            }
+            .buttonStyle(.plain)
+            .help("Include 1–3 brief bullets explaining grammar/style edits after AI Rewrite")
         }
+    }
+
+    private var activeProviderLabel: String {
+        if let found = state.providers.first(where: { $0.id == state.selectedProvider }) {
+            return found.label
+        }
+        if let def = state.providers.first(where: { $0.isDefault }) {
+            return def.label
+        }
+        return "Gateway"
+    }
+
+    private func chipLabel(icon: String, text: String) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: icon)
+                .font(.system(size: 10.5))
+                .foregroundColor(.secondary)
+            Text(text)
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundColor(.primary.opacity(0.9))
+            Image(systemName: "chevron.down")
+                .font(.system(size: 8.5, weight: .semibold))
+                .foregroundColor(.secondary.opacity(0.75))
+        }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 4.5)
+        .background(Color.primary.opacity(0.06))
+        .clipShape(Capsule())
+        .overlay(Capsule().stroke(Color.primary.opacity(0.09), lineWidth: 1))
     }
 
     private var editorSection: some View {
@@ -202,6 +291,12 @@ struct PopoverContentView: View {
                 RoundedRectangle(cornerRadius: 8)
                     .stroke(Color.secondary.opacity(0.28), lineWidth: 1)
             )
+
+            if state.isLoading {
+                ShimmerLoadingBar()
+                    .padding(.vertical, 2)
+                    .transition(.opacity)
+            }
 
             HStack(spacing: 8) {
                 if let app = state.sourceApp, let name = app.localizedName {

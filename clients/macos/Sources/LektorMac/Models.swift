@@ -54,6 +54,7 @@ enum DirectProviderPreset: String, CaseIterable, Identifiable, Codable {
 
 enum RewriteMode: String, CaseIterable, Identifiable, Codable {
     case fixGrammar = "fix_grammar"
+    case rephrase = "rephrase"
     case improveClarity = "improve_clarity"
     case concise = "concise"
     case professional = "professional"
@@ -65,6 +66,7 @@ enum RewriteMode: String, CaseIterable, Identifiable, Codable {
     var label: String {
         switch self {
         case .fixGrammar: return "Fix Grammar"
+        case .rephrase: return "Rephrase"
         case .improveClarity: return "Improve Clarity"
         case .concise: return "Make Concise"
         case .professional: return "Professional"
@@ -76,6 +78,7 @@ enum RewriteMode: String, CaseIterable, Identifiable, Codable {
     var shortLabel: String {
         switch self {
         case .fixGrammar: return "Fix"
+        case .rephrase: return "Rephrase"
         case .improveClarity: return "Clarity"
         case .concise: return "Concise"
         case .professional: return "Formal"

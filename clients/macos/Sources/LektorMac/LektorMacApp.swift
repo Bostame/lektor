@@ -79,26 +79,49 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showFloatingPanel(state: AppState) {
         if let existing = floatingWindow {
+            existing.alphaValue = 0
             existing.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.16
+                ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                existing.animator().alphaValue = 1
+            }
             return
         }
 
-        let panel = NSPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 540, height: 420),
+        let panel = LektorFloatingPanel(
+            contentRect: NSRect(x: 0, y: 0, width: 572, height: 420),
             styleMask: [.titled, .closable, .fullSizeContentView, .nonactivatingPanel],
             backing: .buffered,
             defer: false
         )
-        panel.title = "Lektor (⌥⌘L)"
+        panel.title = ""
+        panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
+        panel.isMovableByWindowBackground = true
+        panel.backgroundColor = .clear
+        panel.isOpaque = false
+        panel.hasShadow = true
         panel.isFloatingPanel = true
         panel.level = .floating
         panel.center()
-        panel.contentView = NSHostingView(
-            rootView: PopoverContentView(state: state, onDismissPanel: { [weak panel] in
-                panel?.close()
+
+        let dismissAction: () -> Void = { [weak panel] in
+            guard let panel else { return }
+            NSAnimationContext.runAnimationGroup({ ctx in
+                ctx.duration = 0.14
+                ctx.timingFunction = CAMediaTimingFunction(name: .easeIn)
+                panel.animator().alphaValue = 0
+            }, completionHandler: {
+                panel.orderOut(nil)
+                panel.alphaValue = 1
             })
+        }
+        panel.onEscape = dismissAction
+        panel.contentView = NSHostingView(
+            rootView: PopoverContentView(state: state, onDismissPanel: dismissAction)
+                .background(VisualEffectBackground(material: .hudWindow, blendingMode: .behindWindow))
         )
         panel.alphaValue = 0
         panel.makeKeyAndOrderFront(nil)
@@ -109,5 +132,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             panel.animator().alphaValue = 1
         }
         self.floatingWindow = panel
+    }
+}
+
+final class LektorFloatingPanel: NSPanel {
+    var onEscape: (() -> Void)?
+
+    override func cancelOperation(_ sender: Any?) {
+        onEscape?()
     }
 }

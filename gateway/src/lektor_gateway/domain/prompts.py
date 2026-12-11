@@ -36,6 +36,16 @@ PROMPT_SPECS: dict[RewriteMode, PromptSpec] = {
             "the author's exact tone and phrasing."
         ),
     ),
+    RewriteMode.REPHRASE: PromptSpec(
+        mode=RewriteMode.REPHRASE,
+        label="Rephrase",
+        description="Express the exact same idea in fresh, natural wording.",
+        temperature=0.45,
+        instruction=(
+            "Rephrase the text using fresh, natural, idiomatic wording while preserving the "
+            "exact same meaning and key details. Fix any grammar or spelling errors."
+        ),
+    ),
     RewriteMode.IMPROVE_CLARITY: PromptSpec(
         mode=RewriteMode.IMPROVE_CLARITY,
         label="Improve Clarity",

@@ -24,7 +24,9 @@ Lektor is a privacy-first, open-source, self-hosted writing assistant (instant l
 - `clients/macos/Sources/LektorMac/` — Native SwiftUI + AppKit (`NSTextView`) macOS menu-bar app
 - `clients/browser/` — Zero-dependency Manifest V3 browser extension (background-isolated auth + Shadow DOM diff popover)
 - `clients/ios-shortcuts/` — Hassle-free iOS / iPadOS Apple Shortcuts guide & connectivity script
-- `docs/adr/` — Architecture Decision Records (`ADR-001` .. `ADR-005`)
+- `docs/APP_BLUEPRINT.md` — Product design system, client UX & motion standards
+- `docs/INFRASTRUCTURE_BLUEPRINT.md` — Deployment topologies, WireGuard/Docker hardening & CI/CD
+- `docs/adr/` — Architecture Decision Records (`ADR-001` .. `ADR-006`)
 
 ## 4. Verification Gates (Required Before Merging)
 ```bash

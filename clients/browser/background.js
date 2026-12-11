@@ -40,6 +40,7 @@ const DIRECT_PRESETS = {
 
 const MENU_MODES = [
   { id: "lektor-fix_grammar", mode: "fix_grammar", title: "Fix Grammar" },
+  { id: "lektor-rephrase", mode: "rephrase", title: "Rephrase" },
   { id: "lektor-improve_clarity", mode: "improve_clarity", title: "Improve Clarity" },
   { id: "lektor-concise", mode: "concise", title: "Make Concise" },
   { id: "lektor-professional", mode: "professional", title: "Professional" },
@@ -76,6 +77,7 @@ function buildDirectSystemPrompt(mode, language, formality) {
     "You are Lektor, an expert copy editor fluent in English and German. Return ONLY the rewritten text—no preamble, no explanations, no surrounding quotes.";
   const modeMap = {
     fix_grammar: "Fix spelling, grammar, and punctuation with minimal edits.",
+    rephrase: "Rephrase using fresh, natural, idiomatic wording while keeping the exact same meaning.",
     improve_clarity: "Improve clarity, flow, and natural phrasing.",
     concise: "Tighten the text and remove filler while keeping all key facts.",
     professional: "Rewrite in a clear, polite, professional workplace tone.",

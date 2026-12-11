@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 class RewriteMode(StrEnum):
     FIX_GRAMMAR = "fix_grammar"
+    REPHRASE = "rephrase"
     IMPROVE_CLARITY = "improve_clarity"
     CONCISE = "concise"
     PROFESSIONAL = "professional"

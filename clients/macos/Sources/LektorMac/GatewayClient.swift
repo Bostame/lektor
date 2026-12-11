@@ -265,6 +265,7 @@ final class GatewayClient {
         let modeRule: String = {
             switch mode {
             case .fixGrammar: return "Fix spelling, grammar, and punctuation with minimal edits."
+            case .rephrase: return "Rephrase using fresh, natural, idiomatic wording while keeping the exact same meaning."
             case .improveClarity: return "Improve clarity, flow, and natural phrasing."
             case .concise: return "Make the text tighter and more concise while keeping key facts."
             case .professional: return "Rewrite in a clear, polite, professional workplace tone."

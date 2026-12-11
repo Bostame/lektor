@@ -1,0 +1,88 @@
+# Lektor — Infrastructure Blueprint (`INFRASTRUCTURE_BLUEPRINT.md`)
+
+This document defines the deployment topologies, security controls, networking, observability, and CI/CD standards for running **Lektor** in local, homelab, and production environments.
+
+---
+
+## 1. Deployment Topologies
+
+### Topology A — Zero-Terminal Direct Mode (Casual Desktop / Browser Users)
+```mermaid
+flowchart LR
+    App["Lektor.app / Browser Extension\n(0 ms Local Engine + WordDiff)"] -->|HTTPS TLS 1.3| Cloud["User's Chosen AI API\n(Gemini / OpenAI / Mistral / Local Ollama)"]
+```
+- **Zero infrastructure required:** No Python, no Docker, no Terminal.
+- API keys remain exclusively on the user's device (macOS `UserDefaults` / Browser `background.js` service worker).
+
+### Topology B — Local macOS Background Service (Single-Host + Home Wi-Fi)
+```mermaid
+flowchart LR
+    Mac["Lektor.app + Browser"] --> GW["lektor-gateway\n(macOS LaunchAgent • ~40 MB RAM)"]
+    Phone["iPhone / iPad\n(Apple Shortcuts on LAN)"] --> GW
+    GW --> AI["Gemini / OpenAI / Claude / Mistral / Ollama"]
+```
+- Managed via `make gateway-service-install` / `make gateway-service-uninstall` (`~/Library/LaunchAgents/dev.lektor.gateway.plist`).
+- Runs inside an isolated Python `.venv` (`gateway/.venv`) so dependencies never collide with other projects.
+
+### Topology C — Enterprise Homelab Production (Multi-Device Over WireGuard)
+```mermaid
+flowchart LR
+    subgraph Clients["Remote & Local Devices"]
+        Mac["macOS (Lektor.app + Browser)"]
+        iOS["iOS / iPadOS (Shortcuts)"]
+        IDE["AI Agents (MCP)"]
+    end
+
+    subgraph VPN["WireGuard Private Mesh"]
+        WG["WireGuard Tunnel\n(On-Demand on iOS)"]
+    end
+
+    subgraph Homelab["Homelab Docker Host (Non-Root)"]
+        GW["lektor-gateway Container\n(read_only • cap_drop ALL • uid 10001)"]
+        LLM["Ollama / vLLM / llama.cpp"]
+        LT["LanguageTool (Optional --profile languagetool)"]
+    end
+
+    Mac --> WG
+    iOS --> WG
+    IDE --> WG
+    WG --> GW
+    GW --> LLM
+    GW -.->|Optional cloud fallback| Cloud["Gemini / Mistral / Claude / OpenAI"]
+    Mac -.->|Optional DE inline rules| LT
+```
+
+---
+
+## 2. Security & Hardening Baseline
+
+| Layer | Control | Implementation |
+| --- | --- | --- |
+| **Network** | Private-by-default binding | Gateway defaults to `127.0.0.1`; bind Docker port to WireGuard interface IP (`10.x.x.x:8090:8090`). Never expose unauthenticated to public internet. |
+| **Authentication** | Constant-time Bearer token | `hmac.compare_digest` on all `/v1/*` and `/mcp` routes (`LEKTOR_API_KEY`). |
+| **Secrets** | Strict file hygiene | `.env` is `.gitignore`d and `chmod 600`; zero secrets in logs or images. |
+| **Container** | Least privilege | Multi-stage `python:3.12-slim`, non-root user (`uid 10001`), `read_only: true`, `tmpfs: [/tmp]`, `cap_drop: [ALL]`, `no-new-privileges:true`. |
+| **Abuse Protection** | Guardrails & limits | Per-client token-bucket rate limiter (`LEKTOR_RATE_LIMIT_RPM`), `max_input_chars` cap (`413`), bounded exponential retries, RFC 7807 error payloads. |
+| **CORS** | Scoped origins | Explicitly allows `localhost`, `127.0.0.1`, `chrome-extension://`, and `moz-extension://`. |
+
+---
+
+## 3. Observability & Health Probes (Zero-PII)
+- **Liveness:** `GET /healthz` (process healthy, no upstream calls, Docker `HEALTHCHECK` every 30s).
+- **Readiness:** `GET /readyz` (verifies default AI provider connectivity).
+- **Structured JSON Logs:** Every request emits `timestamp`, `level`, `request_id` (`X-Request-ID`), `method`, `path`, `status_code`, `mode`, `language`, `provider`, `model`, `input_chars`, `output_chars`, `latency_ms`. **Raw user text is never logged.**
+- **Startup Warm-Up:** Non-blocking background TLS warm-up in FastAPI `lifespan` eliminates first-request handshake lag.
+
+---
+
+## 4. CI/CD & Release Pipeline (`.github/workflows/ci.yml`)
+- **Concurrency:** `ci-${{ github.ref }}` with `cancel-in-progress: true` prevents runner queue congestion.
+- **Runtime:** Native Node 24 actions (`actions/checkout@v7`, `actions/setup-python@v7`).
+- **Automated Gates on Every Push & PR:**
+  1. **Gateway:** `ruff check src tests` + `pytest -v` (20+ tests)
+  2. **Docker:** `docker build ./gateway` verification
+  3. **macOS:** `swift run LektorCoreTests` (8+ unit tests) + `swift build -c release`
+- **Release Artifacts (`make release-artifacts` + `make macos-dmg`):**
+  - `Lektor-macOS-arm64-vX.Y.Z.dmg` (drag-to-Applications installer)
+  - `Lektor-macOS-arm64-vX.Y.Z.zip`
+  - `lektor-browser-extension-vX.Y.Z.zip` (Chrome Web Store & Firefox AMO ready)

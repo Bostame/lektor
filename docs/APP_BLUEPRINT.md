@@ -1,0 +1,50 @@
+# Lektor — Application Blueprint (`APP_BLUEPRINT.md`)
+
+This document defines the product design system, client architecture, interaction patterns, and quality bar for all **Lektor** user-facing applications.
+
+---
+
+## 1. Product Philosophy
+1. **Minimalistic & Quiet:** Zero clutter, zero upsells, zero dark patterns. Every pixel serves writing clarity.
+2. **Local-First (`0 ms`):** Spelling, indentation, punctuation spacing, repeated words, capitalization, and EN/DE deterministic grammar rules run offline in `< 10 ms` with zero network calls.
+3. **On-Demand AI (Token-Conscious):** Users always pick their **Tone Pill** (`Fix`, `Rephrase`, `Clarity`, `Concise`, `Formal`, `Casual`, `Academic`) *before* calling AI. `Explain` mode is opt-in.
+4. **Zero Data Retention:** Local checks never leave the device; in-memory undo history (last 5 rewrites) lives strictly in RAM and vanishes on quit; no analytics or telemetry ever.
+5. **Keyboard-First Ergonomics:** Every core action works without touching the mouse (`⌥⌘L` → `Tab` / `⇧⌘F` → `⌘↩` → `⇧⌘↩`, `Esc` to dismiss).
+
+---
+
+## 2. Visual Design System (Native macOS & Browser Parity)
+
+| Element | Standard |
+| --- | --- |
+| **Window Surface** | True macOS vibrancy (`NSVisualEffectView`, `.hudWindow` material) on macOS; `backdrop-filter: blur(18px)` frosted glass in Browser Extension. |
+| **Tone Selector** | Gliding accent pill (`@Namespace` + `matchedGeometryEffect`, spring `response: 0.28, dampingFraction: 0.82`) — never snapping abruptly. |
+| **Secondary Controls** | Flat translucent `Menu` pill chips (`globe` Language, `person.2` Register, `cpu` Provider, `lightbulb` Explain) — no heavy system blue `<Picker>` boxes. |
+| **Diff Highlighting** | Semantic red strikethrough (deletions) + crisp spacing + emerald green bold (insertions); instant **Diff / Clean** segmented toggle. |
+| **Loading State** | Sleek animated shimmer bar during live SSE streaming (no jarring spinners). |
+| **Dismissal** | Smooth `NSAnimationContext` fade-in (`0.18s`) and `Esc` fade-out (`0.14s`) returning focus to the calling app. |
+
+---
+
+## 3. Writing Modes Contract
+
+| Mode ID | Pill Label | Purpose | Temperature |
+| --- | --- | --- | --- |
+| `fix_grammar` | **Fix** | Minimal spelling, grammar & punctuation fixes preserving voice | `0.10` |
+| `rephrase` | **Rephrase** | Fresh, natural alternative wording with identical meaning | `0.45` |
+| `improve_clarity` | **Clarity** | Smooth out awkward structure and improve readability | `0.25` |
+| `concise` | **Concise** | Trim filler and wordiness while keeping all key facts | `0.25` |
+| `professional` | **Formal** | Polished workplace register (German: `Sie`) | `0.30` |
+| `casual` | **Casual** | Warm, conversational chat register (German: `du`) | `0.30` |
+| `academic` | **Academic** | Objective, scholarly tone for papers & theses | `0.20` |
+
+---
+
+## 4. Client Matrix & Architecture Parity
+
+| Client | Local `0 ms` Engine | AI Connection Modes | Distribution |
+| --- | --- | --- | --- |
+| **macOS (`Lektor.app`)** | `LektorCore` + `NSSpellChecker` + optional `harper-cli` | Offline / Direct AI Key / Lektor Gateway (SSE) | `.dmg` drag-to-Applications & `.zip` |
+| **Browser (MV3)** | `local_checker.js` (parity with `LektorCore`) + browser spellcheck | Direct AI Key / Lektor Gateway (via `background.js`) | Unpacked / Chrome Web Store / Firefox AMO |
+| **iOS / iPadOS** | Native iOS keyboard spellcheck | Lektor Gateway (`POST /v1/rewrite/plain`) | 3-action Apple Shortcut (Share Sheet / Back Tap) |
+| **AI Agents / IDEs** | N/A | Lektor Gateway (`POST /mcp` & `stdio`) | Built-in JSON-RPC 2.0 MCP Server |

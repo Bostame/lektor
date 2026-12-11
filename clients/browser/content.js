@@ -305,6 +305,7 @@
           state.chooseTone
             ? `<div class="tones">
                  <button class="tone-btn" data-mode="fix_grammar">Fix</button>
+                 <button class="tone-btn" data-mode="rephrase">Rephrase</button>
                  <button class="tone-btn" data-mode="improve_clarity">Clarity</button>
                  <button class="tone-btn" data-mode="concise">Concise</button>
                  <button class="tone-btn" data-mode="professional">Formal</button>
