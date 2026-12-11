@@ -25,7 +25,8 @@ Lektor is a privacy-first, open-source, local-first writing assistant (instant `
 - `docs/LOCAL_MODELS.md` — Step-by-step local model setup (Ollama, LM Studio, llama.cpp)
 - `docs/HOMELAB_DEPLOYMENT.md` — Dedicated homelab CT/Docker + WireGuard + energy-saving setup
 - `docs/adr/` — Architecture Decision Records (`ADR-001` .. `ADR-006`)
-- `gateway/` — FastAPI AI Gateway (`REST`, `SSE`, `plain`, `MCP`) + isolated `.venv` + macOS `LaunchAgent` scripts + Docker
+- `Casks/lektor.rb` — Homebrew Cask formula for macOS (`brew install --cask lektor`)
+- `gateway/` — FastAPI AI Gateway (`REST`, `SSE`, `plain`, `/v1/check` LanguageTool/Harper, `/app` Mobile PWA, `MCP`) + isolated `.venv` + macOS `LaunchAgent` scripts + Docker
 - `clients/macos/Sources/LektorCore/` — Pure deterministic `0 ms` EN+DE rule engine & `WordDiff` (unit-tested)
 - `clients/macos/Sources/LektorMac/` — Native Universal (`arm64` + `x86_64`) code-signed macOS app (`NSStatusItem` + unified borderless frosted-glass `LektorFloatingPanel`, Keychain storage, `.dmg`)
 - `clients/browser/` — Zero-dependency Manifest V3 browser extension (background-isolated auth, `0 ms` pill, frosted-glass popover, Firefox `manifest.firefox.json`, and `STORE_LISTING.md` submission kit)

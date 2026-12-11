@@ -5,9 +5,11 @@ All notable changes to **Lektor** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.4.0] - 2026-12-11
 
 ### Added
+- **Built-In Mobile & Cross-Platform Web App (PWA at `GET /app`):** Zero-dependency, zero-tracking Progressive Web App served directly from Lektor Gateway (`/app`, `/app/manifest.webmanifest`, `/app/icon.svg`) — works on **iPhone, iPad, Android, Linux, Windows, and Chromebooks** via *Add to Home Screen* with full 3-pillar `Fix` · `Rewrite` · `Translate`, `💡 Why` bullets, `Diff`/`Clean` toggle, live `/v1/check` offline grammar pills (`Fix All`), and local-only Bearer key storage.
+- **Homebrew Cask (`Casks/lektor.rb`):** Install the Universal macOS app with `brew tap Bostame/lektor https://github.com/Bostame/lektor && brew install --cask lektor`.
 - **Deeper Offline Grammar Engine (`Harper` EN + Gateway `POST /v1/check` LanguageTool EN & DE):**
   - **`Lektor.app`:** Replaced the stub `HarperBridge` with full structured `harper-cli lint --format json` integration (`HarperOutputParser` in `LektorCore`), mapping exact Unicode scalar spans to UTF-16 `NSRange`s, parsing `Replace`/`Remove`/`Insert` suggestions into 1-click auto-fixable hints (`Tab` / `⇧⌘F` / blue underlines), auto-skipping German prose so English rules never false-positive on German, and deduplicating overlaps cleanly in a non-blocking `180 ms` background pass.
   - **Gateway (`POST /v1/check`):** Added zero-PII `GrammarCheckService` supporting optional self-hosted **LanguageTool** (`LEKTOR_LANGUAGETOOL_URL`, full German + English grammar) and host **`harper-cli`** (`LEKTOR_ENABLE_HARPER=true`), emitting UTF-16 offsets for exact client highlighting.

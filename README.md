@@ -13,7 +13,7 @@ flowchart LR
     subgraph Clients["Clients (All Platforms)"]
         Mac["macOS (Lektor.app)\n• 0 ms LektorCore + underlines\n• ⌥⌘L global hotkey + Apply"]
         Browser["Browser Extension (MV3)\n• Chrome, Brave, Edge, Arc, Firefox\n• 0 ms pill + Alt+Shift+L popover"]
-        iOS["iOS / iPadOS\n• 3-action Apple Shortcut"]
+        iOS["iOS, iPadOS & Android\n• Built-in /app PWA + 3-action Shortcuts"]
         Agents["AI Agents / IDEs\n• MCP (/mcp & stdio)"]
     end
 
@@ -42,9 +42,15 @@ flowchart LR
 ## Quick Start
 
 ### Option 1 — Normal Users (Zero Terminal, macOS & Browser)
-1. Download **`Lektor-macOS-Universal-vX.Y.Z.dmg`** (Apple Silicon + Intel) and/or **`lektor-browser-extension-vX.Y.Z.zip`** (Chrome/Brave/Edge/Arc) or **`lektor-browser-extension-firefox-vX.Y.Z.zip`** from [GitHub Releases](https://github.com/Bostame/lektor/releases/latest).
+1. Download **`Lektor-macOS-Universal-v0.4.0.dmg`** (Apple Silicon + Intel) and/or **`lektor-browser-extension-v0.4.0.zip`** (Chrome/Brave/Edge/Arc) or **`lektor-browser-extension-firefox-v0.4.0.zip`** from [GitHub Releases](https://github.com/Bostame/lektor/releases/latest) — or install on macOS via Homebrew:
+   ```bash
+   brew tap Bostame/lektor https://github.com/Bostame/lektor
+   brew install --cask lektor
+   brew install harper   # optional: deeper offline English grammar (0 AI tokens)
+   ```
 2. Drag **`Lektor.app`** to `/Applications` and open it.
 3. Choose **Local Only (`0 ms`)**, **Direct AI** (Local **Ollama**, **Custom Server**, **Gemini**, **Anthropic Claude**, **OpenAI**, or **Mistral**), or **Lektor Gateway** in the welcome card.
+4. **Phones & Tablets (iPhone, iPad, Android):** Open `http://<your-gateway>:8090/app` in Safari/Chrome and tap **Add to Home Screen** (or run `make ios-setup` for 3-action Apple Shortcuts).
 
 ### Option 2 — Guided Installer (Developers & Self-Hosters)
 ```bash
@@ -70,7 +76,8 @@ See the full production deployment guide in [docs/HOMELAB_DEPLOYMENT.md](docs/HO
 | [`docs/LOCAL_MODELS.md`](docs/LOCAL_MODELS.md) | Step-by-step Ollama, LM Studio & llama.cpp setup + verified local benchmarks |
 | [`docs/HOMELAB_DEPLOYMENT.md`](docs/HOMELAB_DEPLOYMENT.md) | Proxmox CT / Docker + WireGuard + 2s cloud failover homelab guide |
 | [`docs/adr/`](docs/adr) | Architecture Decision Records (`ADR-001` .. `ADR-006`) |
-| [`gateway/`](gateway) | FastAPI AI Gateway (`REST`, `SSE`, `plain`, `MCP`) + `LaunchAgent` + Docker |
+| [`Casks/lektor.rb`](Casks/lektor.rb) | Homebrew Cask formula for macOS (`brew install --cask lektor`) |
+| [`gateway/`](gateway) | FastAPI AI Gateway (`REST`, `SSE`, `plain`, `/v1/check`, `/app` PWA, `MCP`) + `LaunchAgent` + Docker |
 | [`clients/macos/`](clients/macos) | Native Universal (`arm64` + `x86_64`) SwiftUI/AppKit macOS app (`LektorCore` + `LektorMac` + `.dmg`) |
 | [`clients/browser/`](clients/browser) | Cross-platform Manifest V3 Browser Extension (Chrome, Brave, Edge, Arc, Firefox + store kit) |
 | [`clients/ios-shortcuts/`](clients/ios-shortcuts) | Hassle-free 3-action iOS / iPadOS Apple Shortcut guide + `make ios-setup` helper |

@@ -52,5 +52,6 @@ This document defines the product design system, client architecture, interactio
 | --- | --- | --- | --- |
 | **macOS (`Lektor.app`)** | `LektorCore` + `NSSpellChecker` + live `harper-cli` (EN) + Gateway LanguageTool (EN+DE) | Offline / Direct AI (Ollama, Custom, Gemini, Claude, OpenAI, Mistral — SSE) / Lektor Gateway (SSE) | Code-signed Universal (`arm64` + `x86_64`) `.dmg` & `.zip` |
 | **Browser (MV3)** | `local_checker.js` (parity with `LektorCore`) + Gateway `/v1/check` (Harper / LanguageTool) | Direct AI (Ollama, Custom, Gemini, Claude, OpenAI, Mistral) / Lektor Gateway (via `background.js`) | Unpacked / Chrome Web Store / Firefox AMO |
-| **iOS / iPadOS** | Native iOS keyboard spellcheck | Lektor Gateway (`POST /v1/rewrite/plain`) | 3-action Apple Shortcut (Share Sheet / Back Tap) |
+| **Mobile & Web (`/app` PWA)** | Gateway `/v1/check` (Harper / LanguageTool) + device spellcheck | Lektor Gateway (`POST /v1/rewrite` & `/v1/check`) | Built-in zero-dependency PWA (iOS, Android, Linux, Windows) |
+| **iOS / iPadOS Shortcuts** | Native iOS keyboard spellcheck | Lektor Gateway (`POST /v1/rewrite/plain`) | 3-action Apple Shortcut (Share Sheet / Back Tap) |
 | **AI Agents / IDEs** | N/A | Lektor Gateway (`POST /mcp` & `stdio`) | Built-in JSON-RPC 2.0 MCP Server |

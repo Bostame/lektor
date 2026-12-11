@@ -81,10 +81,10 @@ flowchart LR
 - **Concurrency:** `ci-${{ github.ref }}` with `cancel-in-progress: true` prevents runner queue congestion.
 - **Runtime:** Native Node 24 actions (`actions/checkout@v7`, `actions/setup-python@v7`).
 - **Automated Gates on Every Push & PR:**
-  1. **Gateway:** `ruff check src tests` + `pytest -v` (27+ tests, including `/v1/check` LanguageTool & Harper bridge)
+  1. **Gateway:** `ruff check src tests` + `pytest -v` (28+ tests, including `/v1/check` & `/app` PWA)
   2. **Docker:** `docker build ./gateway` verification
   3. **Browser Extension:** `node --test clients/browser/local_checker.test.mjs` (8+ tests) + Chrome & Firefox MV3 manifest validation
-  4. **macOS:** `swift run LektorCoreTests` (11+ unit tests) + Universal `swift build -c release --arch arm64 --arch x86_64`
+  4. **macOS:** `swift run LektorCoreTests` (12+ unit tests) + Universal `swift build -c release --arch arm64 --arch x86_64`
 - **Release Artifacts (`make release-artifacts` + `make macos-dmg`):**
   - `Lektor-macOS-Universal-vX.Y.Z.dmg` (drag-to-Applications Universal installer — Apple Silicon + Intel)
   - `Lektor-macOS-Universal-vX.Y.Z.zip`

@@ -18,11 +18,13 @@ async def root() -> dict[str, object]:
         "version": __version__,
         "status": "ok",
         "endpoints": {
+            "app": "/app",
             "docs": "/docs",
             "health": "/healthz",
             "readiness": "/readyz",
             "providers": "/v1/providers",
             "modes": "/v1/modes",
+            "check": "/v1/check",
             "rewrite": "/v1/rewrite",
             "rewrite_plain": "/v1/rewrite/plain",
             "mcp": "/mcp",

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "lektor-gateway"
-version = "0.3.0"
+version = "0.4.0"
 description = "Enterprise-grade self-hosted AI writing & grammar gateway"
 requires-python = ">=3.11"
 license = { text = "MIT" }

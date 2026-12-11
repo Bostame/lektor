@@ -42,8 +42,9 @@ This document is the single source of truth for where **Lektor** stands today an
 ---
 
 - [x] **Deeper Offline Grammar (Harper EN + Optional LanguageTool EN & DE):** Live structured `harper-cli lint --format json` integration in `Lektor.app` (`HarperOutputParser` + `HarperBridge` with exact Unicode/UTF-16 spans, 1-click `Tab`/`Fix All` pills, and German auto-skip), plus Gateway `POST /v1/check` bridging optional self-hosted LanguageTool (`LEKTOR_LANGUAGETOOL_URL`) and host `harper-cli` directly into both `Lektor.app` and the Browser Extension corner pill (`Fix (N)`).
+- [x] **Built-In Mobile & Cross-Platform Web App (`/app` PWA) & Homebrew Cask (`v0.4.0`):** Zero-dependency installable PWA at `GET /app` for iPhone, iPad, Android, Linux & Windows + `Casks/lektor.rb` (`brew install --cask lektor`) + automated Universal `v0.4.0` release.
 
-## Upcoming — v0.4.0+ (Ecosystem & Distribution)
-- [ ] **Browser Store Publishing (Listing Kit & Firefox MV3 Package Ready):** Upload `dist/lektor-browser-extension-firefox.zip` to Firefox AMO (free) and `dist/lektor-browser-extension.zip` to Chrome Web Store using `clients/browser/STORE_LISTING.md` (eliminates Developer Mode requirement).
-- [ ] **macOS Code Signing & Notarization / Homebrew Cask:** `brew install --cask lektor`.
-- [ ] **Cross-Platform Desktop Clients (Windows & Linux):** Lightweight Tauri v2 companion tray app (Rust + embedded `harper-core` + OS credential store) sharing the same Direct / Gateway OpenAI-compatible contract.
+## Upcoming — v0.5.0+ (Store Distribution & Native Cross-Platform)
+- [ ] **Browser Store Publishing (Listing Kit & Firefox MV3 Package Ready):** Upload `dist/lektor-browser-extension-firefox-v0.4.0.zip` to Firefox AMO (free) and `dist/lektor-browser-extension-v0.4.0.zip` to Chrome Web Store using `clients/browser/STORE_LISTING.md` (eliminates Developer Mode requirement).
+- [ ] **Apple Developer ID Notarization:** Optional paid Developer ID certificate for Gatekeeper-notarized `.dmg` builds.
+- [ ] **Native Windows & Linux Companion Tray App:** Lightweight Tauri v2 tray app (Rust + embedded `harper-core` + OS credential store) sharing the same Direct / Gateway contract.

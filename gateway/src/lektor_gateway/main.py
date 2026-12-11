@@ -9,6 +9,7 @@ from lektor_gateway import __version__
 from lektor_gateway.api.routes_check import router as check_router
 from lektor_gateway.api.routes_health import router as health_router
 from lektor_gateway.api.routes_rewrite import router as rewrite_router
+from lektor_gateway.api.routes_web import router as web_router
 from lektor_gateway.config import Settings, get_settings
 from lektor_gateway.core.errors import LektorError, lektor_error_handler
 from lektor_gateway.core.logging import configure_logging
@@ -65,6 +66,7 @@ def create_app(
     app.add_exception_handler(LektorError, lektor_error_handler)  # type: ignore[arg-type]
 
     app.include_router(health_router)
+    app.include_router(web_router)
     app.include_router(rewrite_router)
     app.include_router(check_router)
     app.include_router(mcp_router)

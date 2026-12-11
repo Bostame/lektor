@@ -797,9 +797,10 @@
         <div class="compat-strip" aria-label="Supported backends and platforms">
           <span>macOS Universal (Apple Silicon + Intel)</span>
           <span>Chrome · Brave · Edge · Firefox</span>
+          <span>Harper &amp; LanguageTool Offline Grammar</span>
           <span>Ollama · LM Studio · Apple MLX</span>
-          <span>Gemini · OpenAI · Claude · Mistral</span>
-          <span>iOS Shortcuts · MCP</span>
+          <span>Gemini · Claude · OpenAI · Mistral</span>
+          <span>iOS / Android PWA · Shortcuts · MCP</span>
         </div>
       </div>
 
@@ -870,11 +871,12 @@
       <div class="grid-3">
         <div class="card">
           <p class="card-kicker">01 · LOCAL ENGINE</p>
-          <h3>0 ms offline checks by default</h3>
+          <h3>0 ms + deep offline grammar</h3>
           <p>
-            Spelling, stray indentation, double spaces (including HTML non-breaking spaces), punctuation
-            spacing, English articles, and German Duden rules (<code>z. B.</code>, <code>d. h.</code>,
-            <code>im Voraus</code>) run completely offline inside <code>LektorCore</code> and the browser extension.
+            Spelling, stray indentation, double spaces, punctuation spacing, English articles, and German
+            Duden rules (<code>z. B.</code>, <code>d. h.</code>, <code>im Voraus</code>) run in
+            <code>0 ms</code> — automatically enriched by offline <strong>Harper</strong> (EN) and optional
+            self-hosted <strong>LanguageTool</strong> (EN + DE) with zero AI tokens.
           </p>
         </div>
         <div class="card">
@@ -901,7 +903,7 @@
           <p>
             Stream live directly from <strong>Ollama</strong>, <strong>LM Studio</strong>,
             <strong>Apple MLX</strong>, <strong>vLLM</strong>, <strong>LiteLLM</strong>, or direct
-            Gemini / OpenAI / Mistral keys — with zero terminal required.
+            Gemini / <strong>Anthropic Claude</strong> / OpenAI / Mistral keys — with zero terminal required.
           </p>
         </div>
         <div class="card">
@@ -971,12 +973,12 @@
         <div class="plat">
           <span class="plat-status">Ready · MV3</span>
           <h3>Chrome &amp; Firefox</h3>
-          <p>Zero-dependency Manifest V3 extension with 0 ms corner pill, Shadow DOM diff popover, and in-place replacement.</p>
+          <p>Zero-dependency Manifest V3 extension with 3-pillar Shadow DOM HUD, 0 ms + Gateway grammar pill, Claude Direct Mode, and in-place replacement.</p>
         </div>
         <div class="plat">
-          <span class="plat-status">Ready · 3 Actions</span>
-          <h3>iOS &amp; iPadOS</h3>
-          <p>Zero-JSON Apple Shortcuts powered by <code>POST /v1/rewrite/plain</code> + <code>make ios-setup</code> over LAN or WireGuard.</p>
+          <span class="plat-status">Ready · PWA + Shortcuts</span>
+          <h3>iOS, iPadOS &amp; Android</h3>
+          <p>Built-in installable Web App at <code>/app</code> (Add to Home Screen) plus 3-action Apple Shortcuts (<code>POST /v1/rewrite/plain</code>) over LAN or WireGuard.</p>
         </div>
         <div class="plat">
           <span class="plat-status">Ready · JSON-RPC 2.0</span>
@@ -984,9 +986,9 @@
           <p>Decoupled Model Context Protocol server over HTTP (<code>/mcp</code>) and <code>stdio</code> for IDEs and local agents.</p>
         </div>
         <div class="plat">
-          <span class="plat-status planned">Roadmap · v0.4.0+</span>
-          <h3>Windows &amp; Linux</h3>
-          <p>Planned lightweight Tauri v2 companion tray app with embedded <code>harper-core</code> and OS keyring integration.</p>
+          <span class="plat-status planned">Roadmap · v0.5.0+</span>
+          <h3>Native Windows &amp; Linux</h3>
+          <p>Browser Extension &amp; <code>/app</code> Web App work today; planned lightweight Tauri v2 companion tray app with embedded <code>harper-core</code>.</p>
         </div>
       </div>
     </section>
@@ -1089,14 +1091,16 @@ ollama pull qwen2.5:7b-instruct
 
       <div class="deploy-panel" id="deploy-direct">
         <p style="color:var(--ink-secondary);margin:0;">
-          Download the Universal macOS <code>.dmg</code> or Browser Extension, pick Gemini, OpenAI, or
-          Mistral, paste your key into macOS Keychain — or stay in <strong>Local Only (0 ms)</strong> mode forever.
+          Download the Universal macOS <code>.dmg</code> (or install via Homebrew Cask), pick Gemini,
+          Anthropic Claude, OpenAI, or Mistral, paste your key into macOS Keychain — or stay in
+          <strong>Local Only (0 ms + Harper)</strong> mode forever.
         </p>
         <div class="code-wrap">
           <button class="copy-btn" data-copy>Copy</button>
-          <pre><code># Optional: guided interactive setup from source
-git clone https://github.com/Bostame/lektor.git &amp;&amp; cd lektor
-make setup</code></pre>
+          <pre><code># Install macOS Universal app via Homebrew Cask (optional: add Harper offline grammar)
+brew tap Bostame/lektor https://github.com/Bostame/lektor
+brew install --cask lektor
+brew install harper</code></pre>
         </div>
       </div>
 

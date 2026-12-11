@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#141418" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Lektor" />
+  <title>Lektor — Private Writing Assistant</title>
+  <link rel="manifest" href="/app/manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="/app/icon.svg" />
+  <link rel="apple-touch-icon" href="/app/icon.svg" />
+  <style>
+    :root {
+      --bg: #f5f5f7;
+      --surface: rgba(255, 255, 255, 0.88);
+      --surface-solid: #ffffff;
+      --surface-soft: rgba(0, 0, 0, 0.05);
+      --border: rgba(0, 0, 0, 0.1);
+      --text: #111114;
+      --muted: #63636a;
+      --accent: #007aff;
+      --accent-soft: rgba(0, 122, 255, 0.14);
+      --green: #1e8e3e;
+      --green-bg: rgba(48, 209, 88, 0.14);
+      --red: #d93025;
+      --red-bg: rgba(255, 69, 58, 0.14);
+      --amber: #b26a00;
+      --amber-bg: rgba(255, 159, 10, 0.16);
+      --radius: 16px;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f0f13;
+        --surface: rgba(28, 28, 34, 0.86);
+        --surface-solid: #1c1c22;
+        --surface-soft: rgba(255, 255, 255, 0.07);
+        --border: rgba(255, 255, 255, 0.12);
+        --text: #f5f5f7;
+        --muted: #9b9ba6;
+        --accent: #0a84ff;
+        --accent-soft: rgba(10, 132, 255, 0.2);
+        --green: #30d158;
+        --green-bg: rgba(48, 209, 88, 0.16);
+        --red: #ff6961;
+        --red-bg: rgba(255, 69, 58, 0.18);
+        --amber: #ffd60a;
+        --amber-bg: rgba(255, 159, 10, 0.18);
+        --shadow: 0 14px 38px rgba(0, 0, 0, 0.45);
+      }
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      font-size: 15px;
+      line-height: 1.45;
+    }
+    .shell {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: calc(14px + env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .card {
+      background: var(--surface);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 17px;
+      letter-spacing: -0.01em;
+    }
+    .brand img { width: 24px; height: 24px; border-radius: 6px; }
+    .icon-btn {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 999px;
+      height: 32px;
+      padding: 0 11px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .icon-btn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+    .pillars {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 3px;
+    }
+    .pillar {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 13.5px;
+      padding: 8px 6px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: background 0.16s, color 0.16s;
+    }
+    .pillar.active {
+      background: var(--accent);
+      color: #ffffff;
+    }
+    .substrip {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: none;
+    }
+    .substrip::-webkit-scrollbar { display: none; }
+    .subpill {
+      flex: 0 0 auto;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .subpill.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .utility {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+    }
+    .chip-select {
+      appearance: none;
+      -webkit-appearance: none;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 999px;
+      height: 30px;
+      padding: 0 24px 0 11px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+        linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+      background-position: calc(100% - 13px) 12px, calc(100% - 8px) 12px;
+      background-size: 5px 5px, 5px 5px;
+      background-repeat: no-repeat;
+    }
+    .spacer { flex: 1; }
+    textarea {
+      width: 100%;
+      min-height: 138px;
+      resize: vertical;
+      border: 1px solid var(--border);
+      background: var(--surface-solid);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 12px;
+      font: inherit;
+      font-size: 15px;
+      outline: none;
+    }
+    textarea:focus { border-color: var(--accent); }
+    .actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .actions-left, .actions-right {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 8px 13px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .counter { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .counter.warn { color: var(--amber); font-weight: 600; }
+    .counter.over { color: var(--red); font-weight: 700; }
+    .hints-box {
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .hints-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .hints-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .hint-pill {
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 12.5px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .hint-pill .del { color: var(--red); text-decoration: line-through; }
+    .hint-pill .add { color: var(--green); font-weight: 700; }
+    .result-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .meta-pill {
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--surface-soft);
+      color: var(--muted);
+    }
+    .meta-pill.fallback { background: var(--amber-bg); color: var(--amber); }
+    .seg {
+      display: inline-flex;
+      background: var(--surface-soft);
+      border-radius: 8px;
+      padding: 2px;
+    }
+    .seg button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .seg button.active { background: var(--surface-solid); color: var(--text); }
+    .output {
+      background: var(--surface-solid);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 15px;
+    }
+    .diff-del {
+      background: var(--red-bg);
+      color: var(--red);
+      text-decoration: line-through;
+      border-radius: 4px;
+      padding: 0 2px;
+    }
+    .diff-ins {
+      background: var(--green-bg);
+      color: var(--green);
+      font-weight: 600;
+      border-radius: 4px;
+      padding: 0 2px;
+    }
+    .why-box {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 10px 12px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .why-box ul { margin: 5px 0 0 18px; padding: 0; }
+    .why-box li { margin: 3px 0; color: var(--text); }
+    .banner {
+      border-radius: 11px;
+      padding: 10px 12px;
+      font-size: 13px;
+      background: var(--red-bg);
+      color: var(--red);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .settings-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .settings-panel input {
+      width: 100%;
+      border: 1px solid var(--border);
+      background: var(--surface-solid);
+      color: var(--text);
+      border-radius: 9px;
+      padding: 9px 11px;
+      font: inherit;
+      font-size: 14px;
+    }
+    .tiny { font-size: 12px; color: var(--muted); }
+    .shimmer {
+      height: 4px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      background-size: 200% 100%;
+      animation: slide 1.1s linear infinite;
+    }
+    @keyframes slide { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <section class="card">
+      <div class="topbar">
+        <div class="brand">
+          <img src="/app/icon.svg" alt="Lektor" />
+          <span>Lektor</span>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button id="whyBtn" class="icon-btn" type="button" title="Explain changes">💡 Why</button>
+          <button id="settingsBtn" class="icon-btn" type="button" title="Gateway API Key">⚙ Key</button>
+        </div>
+      </div>
+
+      <div id="settingsPanel" class="settings-panel hidden">
+        <label class="tiny" for="apiKeyInput"><strong>Gateway Bearer API Key</strong> (stored only in this browser's local storage; leave blank if auth is disabled)</label>
+        <input id="apiKeyInput" type="password" autocomplete="off" placeholder="Paste LEKTOR_API_KEY…" />
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <span class="tiny">Zero telemetry · Zero cloud storage · Runs against this Gateway</span>
+          <button id="saveKeyBtn" class="btn primary" type="button">Save &amp; Connect</button>
+        </div>
+      </div>
+
+      <div class="pillars" role="tablist">
+        <button class="pillar active" data-pillar="fix" type="button">✓ Fix</button>
+        <button class="pillar" data-pillar="rewrite" type="button">✦ Rewrite</button>
+        <button class="pillar" data-pillar="translate" type="button">⇄ Translate</button>
+      </div>
+
+      <div id="rewriteStrip" class="substrip hidden">
+        <button class="subpill active" data-style="rephrase" type="button">Rephrase</button>
+        <button class="subpill" data-style="improve_clarity" type="button">Clarity</button>
+        <button class="subpill" data-style="concise" type="button">Concise</button>
+        <button class="subpill" data-style="professional" type="button">Formal</button>
+        <button class="subpill" data-style="casual" type="button">Casual</button>
+        <button class="subpill" data-style="academic" type="button">Academic</button>
+      </div>
+
+      <div class="utility">
+        <select id="langSelect" class="chip-select" aria-label="Language">
+          <option value="auto">🌐 Auto</option>
+          <option value="en">🌐 EN</option>
+          <option value="de">🌐 DE</option>
+        </select>
+        <select id="toneSelect" class="chip-select hidden" aria-label="Translation tone">
+          <option value="auto">👥 Auto</option>
+          <option value="formal">👥 Formal (Sie)</option>
+          <option value="informal">👥 Casual (du)</option>
+        </select>
+        <select id="providerSelect" class="chip-select" aria-label="AI Provider">
+          <option value="">⚡ Auto</option>
+        </select>
+        <span class="spacer"></span>
+        <span id="counter" class="counter">0w · 0c</span>
+      </div>
+
+      <textarea id="inputText" placeholder="Paste or type English or German text…"></textarea>
+
+      <div class="actions">
+        <div class="actions-left">
+          <button id="pasteBtn" class="btn" type="button">Paste</button>
+          <button id="clearBtn" class="btn" type="button">Clear</button>
+        </div>
+        <div class="actions-right">
+          <button id="runBtn" class="btn primary" type="button">✦ AI Fix</button>
+        </div>
+      </div>
+
+      <div id="loadingBar" class="shimmer hidden"></div>
+      <div id="errorBanner" class="banner hidden">
+        <span id="errorText"></span>
+        <button id="openKeyFromErr" class="btn" type="button">Key</button>
+      </div>
+
+      <div id="hintsBox" class="hints-box hidden">
+        <div class="hints-head">
+          <span id="hintsTitle">⚡ Offline Grammar Hints</span>
+          <button id="fixAllBtn" class="btn" style="padding:4px 10px;font-size:12px;" type="button">Fix All</button>
+        </div>
+        <div id="hintsRow" class="hints-row"></div>
+      </div>
+    </section>
+
+    <section id="resultCard" class="card hidden">
+      <div class="result-head">
+        <strong>Suggested Changes</strong>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div class="seg">
+            <button id="diffTab" class="active" type="button">Diff</button>
+            <button id="cleanTab" type="button">Clean</button>
+          </div>
+          <span id="metaPill" class="meta-pill"></span>
+        </div>
+      </div>
+      <div id="outputBox" class="output"></div>
+      <div id="whyBox" class="why-box hidden">
+        <strong>Why:</strong>
+        <ul id="whyList"></ul>
+      </div>
+      <div class="actions">
+        <div class="actions-left">
+          <button id="copyBtn" class="btn primary" type="button">Copy Result</button>
+          <button id="useAsInputBtn" class="btn" type="button">Use as Input</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = "lektor_pwa_api_key";
+      const MAX_CHARS = 8000;
+      const $ = (id) => document.getElementById(id);
+
+      const state = {
+        pillar: "fix",
+        rewriteStyle: "rephrase",
+        explain: false,
+        viewMode: "diff",
+        apiKey: localStorage.getItem(STORAGE_KEY) || "",
+        hints: [],
+        lastResult: null,
+        checkTimer: null,
+      };
+
+      const styleLabels = {
+        fix_grammar: "AI Fix",
+        rephrase: "AI Rephrase",
+        improve_clarity: "AI Clarity",
+        concise: "AI Concise",
+        professional: "AI Formal",
+        casual: "AI Casual",
+        academic: "AI Academic",
+        translate: "AI Translate",
+      };
+
+      function activeMode() {
+        if (state.pillar === "fix") return "fix_grammar";
+        if (state.pillar === "translate") return "translate";
+        return state.rewriteStyle;
+      }
+
+      function effectiveFormality() {
+        const mode = activeMode();
+        if (mode === "professional") return "formal";
+        if (mode === "casual") return "informal";
+        if (mode === "translate") return $("toneSelect").value;
+        return "auto";
+      }
+
+      function headers() {
+        const h = { "Content-Type": "application/json" };
+        if (state.apiKey) h["Authorization"] = `Bearer ${state.apiKey}`;
+        return h;
+      }
+
+      function escapeHtml(s) {
+        return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      }
+
+      function syncUI() {
+        document.querySelectorAll(".pillar").forEach((b) =>
+          b.classList.toggle("active", b.dataset.pillar === state.pillar)
+        );
+        $("rewriteStrip").classList.toggle("hidden", state.pillar !== "rewrite");
+        $("toneSelect").classList.toggle("hidden", state.pillar !== "translate");
+        document.querySelectorAll(".subpill").forEach((b) =>
+          b.classList.toggle("active", b.dataset.style === state.rewriteStyle)
+        );
+        $("whyBtn").classList.toggle("active", state.explain);
+        $("runBtn").textContent = `✦ ${styleLabels[activeMode()] || "AI Fix"}`;
+
+        const text = $("inputText").value;
+        const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+        const chars = text.length;
+        const cEl = $("counter");
+        cEl.textContent = `${words}w · ${chars}c`;
+        cEl.className = "counter" + (chars > MAX_CHARS ? " over" : chars > 6500 ? " warn" : "");
+        $("runBtn").disabled = !text.trim() || chars > MAX_CHARS;
+      }
+
+      function showError(msg) {
+        if (!msg) {
+          $("errorBanner").classList.add("hidden");
+          return;
+        }
+        $("errorText").textContent = msg;
+        $("errorBanner").classList.remove("hidden");
+      }
+
+      async function loadProviders() {
+        try {
+          const resp = await fetch("/v1/providers", { headers: headers() });
+          if (resp.status === 401) {
+            $("settingsPanel").classList.remove("hidden");
+            return;
+          }
+          if (!resp.ok) return;
+          const items = await resp.json();
+          const sel = $("providerSelect");
+          const current = sel.value;
+          sel.innerHTML = `<option value="">⚡ Auto</option>` + items
+            .map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.label)}${p.is_default ? " ★" : ""}</option>`)
+            .join("");
+          if ([...sel.options].some((o) => o.value === current)) sel.value = current;
+        } catch {}
+      }
+
+      function renderHints(engine, hints) {
+        state.hints = hints.filter((h) => h.is_auto_fixable && h.utf16_length > 0);
+        if (!state.hints.length) {
+          $("hintsBox").classList.add("hidden");
+          return;
+        }
+        const engName = engine === "languagetool" ? "LanguageTool" : "Harper";
+        $("hintsTitle").textContent = `⚡ Offline Grammar (${engName} · 0 AI tokens)`;
+        $("fixAllBtn").textContent = `Fix All (${state.hints.length})`;
+        $("hintsRow").innerHTML = state.hints
+          .map((h, i) => `
+            <button class="hint-pill" data-idx="${i}" type="button" title="${escapeHtml(h.message)}">
+              <span class="del">${escapeHtml(h.original)}</span>
+              <span>→</span>
+              <span class="add">${escapeHtml(h.suggestion || "✕")}</span>
+            </button>
+          `)
+          .join("");
+        $("hintsRow").querySelectorAll(".hint-pill").forEach((btn) => {
+          btn.addEventListener("click", () => applySingleHint(Number(btn.dataset.idx)));
+        });
+        $("hintsBox").classList.remove("hidden");
+      }
+
+      function applySingleHint(idx) {
+        const h = state.hints[idx];
+        if (!h) return;
+        const val = $("inputText").value;
+        $("inputText").value = val.slice(0, h.utf16_offset) + h.suggestion + val.slice(h.utf16_offset + h.utf16_length);
+        onInputChanged();
+      }
+
+      function applyAllHints() {
+        let val = $("inputText").value;
+        const sorted = [...state.hints].sort((a, b) => b.utf16_offset - a.utf16_offset);
+        for (const h of sorted) {
+          val = val.slice(0, h.utf16_offset) + h.suggestion + val.slice(h.utf16_offset + h.utf16_length);
+        }
+        $("inputText").value = val;
+        onInputChanged();
+      }
+
+      function scheduleCheck() {
+        clearTimeout(state.checkTimer);
+        const text = $("inputText").value;
+        if (text.trim().length < 6 || text.length > MAX_CHARS) {
+          $("hintsBox").classList.add("hidden");
+          return;
+        }
+        state.checkTimer = setTimeout(async () => {
+          try {
+            const resp = await fetch("/v1/check", {
+              method: "POST",
+              headers: headers(),
+              body: JSON.stringify({ text, language: $("langSelect").value }),
+            });
+            if (!resp.ok) return;
+            const data = await resp.json();
+            if ($("inputText").value === text && data.engine !== "none") {
+              renderHints(data.engine, data.hints || []);
+            }
+          } catch {}
+        }, 350);
+      }
+
+      function renderResult() {
+        const res = state.lastResult;
+        if (!res) {
+          $("resultCard").classList.add("hidden");
+          return;
+        }
+        $("resultCard").classList.remove("hidden");
+        $("diffTab").classList.toggle("active", state.viewMode === "diff");
+        $("cleanTab").classList.toggle("active", state.viewMode === "clean");
+        const meta = $("metaPill");
+        const isFb = Boolean(res.fallback_from);
+        meta.textContent = `${res.provider}${isFb ? " (fallback)" : ""} · ${res.latency_ms} ms`;
+        meta.className = "meta-pill" + (isFb ? " fallback" : "");
+
+        if (state.viewMode === "clean" || !res.changed) {
+          $("outputBox").textContent = res.rewritten_text;
+        } else {
+          $("outputBox").innerHTML = (res.diffs || [])
+            .map((d) => {
+              const safe = escapeHtml(d.text);
+              if (d.op === "delete") return `<span class="diff-del">${safe}</span>`;
+              if (d.op === "insert") return `<span class="diff-ins">${safe}</span>`;
+              return safe;
+            })
+            .join("");
+        }
+
+        if (res.explanations && res.explanations.length) {
+          $("whyList").innerHTML = res.explanations.map((e) => `<li>${escapeHtml(e)}</li>`).join("");
+          $("whyBox").classList.remove("hidden");
+        } else {
+          $("whyBox").classList.add("hidden");
+        }
+      }
+
+      async function runAI() {
+        const text = $("inputText").value;
+        if (!text.trim() || text.length > MAX_CHARS) return;
+        showError("");
+        $("loadingBar").classList.remove("hidden");
+        $("runBtn").disabled = true;
+
+        try {
+          const payload = {
+            text,
+            mode: activeMode(),
+            language: $("langSelect").value,
+            formality: effectiveFormality(),
+            explain: state.explain,
+            preserve_formatting: true,
+          };
+          const prov = $("providerSelect").value;
+          if (prov) payload.provider = prov;
+
+          const resp = await fetch("/v1/rewrite", {
+            method: "POST",
+            headers: headers(),
+            body: JSON.stringify(payload),
+          });
+          if (resp.status === 401) {
+            $("settingsPanel").classList.remove("hidden");
+            throw new Error("Enter your Gateway API Key in ⚙ Key to connect.");
+          }
+          if (!resp.ok) {
+            const err = await resp.json().catch(() => ({}));
+            throw new Error(err.detail || `Gateway HTTP ${resp.status}`);
+          }
+          state.lastResult = await resp.json();
+          state.viewMode = activeMode() === "translate" ? "clean" : "diff";
+          renderResult();
+        } catch (err) {
+          showError(err.message || "Could not reach Lektor Gateway.");
+        } finally {
+          $("loadingBar").classList.add("hidden");
+          syncUI();
+        }
+      }
+
+      function onInputChanged() {
+        syncUI();
+        scheduleCheck();
+      }
+
+      document.querySelectorAll(".pillar").forEach((b) =>
+        b.addEventListener("click", () => { state.pillar = b.dataset.pillar; syncUI(); })
+      );
+      document.querySelectorAll(".subpill").forEach((b) =>
+        b.addEventListener("click", () => { state.rewriteStyle = b.dataset.style; syncUI(); })
+      );
+      $("whyBtn").addEventListener("click", () => { state.explain = !state.explain; syncUI(); });
+      $("settingsBtn").addEventListener("click", () => $("settingsPanel").classList.toggle("hidden"));
+      $("openKeyFromErr").addEventListener("click", () => $("settingsPanel").classList.remove("hidden"));
+      $("saveKeyBtn").addEventListener("click", () => {
+        state.apiKey = $("apiKeyInput").value.trim();
+        localStorage.setItem(STORAGE_KEY, state.apiKey);
+        $("settingsPanel").classList.add("hidden");
+        showError("");
+        loadProviders();
+      });
+      $("inputText").addEventListener("input", onInputChanged);
+      $("langSelect").addEventListener("change", scheduleCheck);
+      $("runBtn").addEventListener("click", runAI);
+      $("fixAllBtn").addEventListener("click", applyAllHints);
+      $("pasteBtn").addEventListener("click", async () => {
+        try {
+          const clip = await navigator.clipboard.readText();
+          if (clip) { $("inputText").value = clip; onInputChanged(); }
+        } catch { showError("Clipboard paste blocked by browser — tap inside the box and Paste."); }
+      });
+      $("clearBtn").addEventListener("click", () => {
+        $("inputText").value = "";
+        state.lastResult = null;
+        renderResult();
+        showError("");
+        onInputChanged();
+      });
+      $("diffTab").addEventListener("click", () => { state.viewMode = "diff"; renderResult(); });
+      $("cleanTab").addEventListener("click", () => { state.viewMode = "clean"; renderResult(); });
+      $("copyBtn").addEventListener("click", async () => {
+        if (!state.lastResult) return;
+        await navigator.clipboard.writeText(state.lastResult.rewritten_text);
+        $("copyBtn").textContent = "Copied ✓";
+        setTimeout(() => { $("copyBtn").textContent = "Copy Result"; }, 1200);
+      });
+      $("useAsInputBtn").addEventListener("click", () => {
+        if (!state.lastResult) return;
+        $("inputText").value = state.lastResult.rewritten_text;
+        state.lastResult = null;
+        renderResult();
+        onInputChanged();
+      });
+
+      $("apiKeyInput").value = state.apiKey;
+      syncUI();
+      loadProviders();
+    })();
+  </script>
+</body>
+</html>
