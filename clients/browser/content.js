@@ -359,21 +359,22 @@
     document.documentElement.appendChild(popoverHost);
   }
 
-  // Minimalistic Grammarly-style corner pill for 0ms local hints
+  // Minimalistic Grammarly-style corner pill: shows "Fix (N) · ✨" when local hints exist,
+  // or a quiet "✨" button whenever you're writing in a web text box (zero shortcut needed!).
   function updateCornerBadge(el) {
     if (!el || !isEditableElement(el) || !window.__lektorLocal) {
       removeBadge();
       return;
     }
     const text = getElementText(el);
-    const hints = window.__lektorLocal.checkLocalText(text, "auto");
-    if (hints.length === 0) {
+    if (text.trim().length < 3) {
       removeBadge();
       return;
     }
+    const hints = window.__lektorLocal.checkLocalText(text, "auto");
 
     const rect = el.getBoundingClientRect();
-    if (rect.width < 80 || rect.height < 28) {
+    if (rect.width < 100 || rect.height < 36) {
       removeBadge();
       return;
     }
@@ -386,7 +387,8 @@
     }
 
     const top = Math.min(window.innerHeight - 34, rect.bottom - 30);
-    const left = Math.min(window.innerWidth - 135, rect.right - 125);
+    const pillWidth = hints.length > 0 ? 128 : 42;
+    const left = Math.min(window.innerWidth - (pillWidth + 10), rect.right - (pillWidth + 8));
 
     badgeHost.shadowRoot.innerHTML = `
       <style>
@@ -397,7 +399,9 @@
           display: inline-flex;
           align-items: center;
           gap: 6px;
-          background: #1c1c1e;
+          background: rgba(24, 24, 28, 0.9);
+          backdrop-filter: blur(12px);
+          -webkit-backdrop-filter: blur(12px);
           color: #f5f5f7;
           border: 1px solid rgba(255,255,255,0.18);
           border-radius: 999px;
@@ -420,15 +424,15 @@
         .ai {
           background: transparent;
           border: none;
-          color: #0a84ff;
+          color: #409cff;
           font-size: 12px;
           cursor: pointer;
           padding: 0 2px;
         }
       </style>
-      <div class="pill" title="Lektor: ${hints.length} instant local fix(es) — 0 ms">
-        <button class="fix" id="lektor-fix-local">Fix (${hints.length})</button>
-        <button class="ai" id="lektor-ai-btn" title="AI Rewrite (Alt+Shift+L)">✨</button>
+      <div class="pill" title="Lektor: ${hints.length > 0 ? `${hints.length} instant local fix(es) · ` : ""}Click ✨ to pick tone & rewrite">
+        ${hints.length > 0 ? `<button class="fix" id="lektor-fix-local">Fix (${hints.length})</button>` : ""}
+        <button class="ai" id="lektor-ai-btn" title="Pick tone & AI Rewrite (Option+Shift+L)">✨</button>
       </div>
     `;
 

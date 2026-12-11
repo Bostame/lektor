@@ -228,7 +228,7 @@ struct PopoverContentView: View {
             } else {
                 chipLabel(
                     icon: state.connectionMode == .offline ? "bolt.shield" : "key",
-                    text: state.connectionMode == .offline ? "Offline 0 ms" : state.directPreset.label
+                    text: state.connectionMode == .offline ? "Offline" : state.directPreset.shortLabel
                 )
             }
 
@@ -284,10 +284,12 @@ struct PopoverContentView: View {
             Text(text)
                 .font(.system(size: 11.5, weight: .medium))
                 .foregroundColor(.primary.opacity(0.9))
+                .lineLimit(1)
             Image(systemName: "chevron.down")
                 .font(.system(size: 8.5, weight: .semibold))
                 .foregroundColor(.secondary.opacity(0.75))
         }
+        .fixedSize()
         .padding(.horizontal, 9)
         .padding(.vertical, 4.5)
         .background(Color.primary.opacity(0.06))

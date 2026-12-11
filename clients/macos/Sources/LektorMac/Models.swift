@@ -35,6 +35,16 @@ enum DirectProviderPreset: String, CaseIterable, Identifiable, Codable {
         }
     }
 
+    var shortLabel: String {
+        switch self {
+        case .ollama: return "Ollama"
+        case .custom: return "Custom API"
+        case .gemini: return "Gemini"
+        case .openai: return "OpenAI"
+        case .mistral: return "Mistral"
+        }
+    }
+
     var defaultBaseURL: String {
         switch self {
         case .ollama: return "http://127.0.0.1:11434/v1"

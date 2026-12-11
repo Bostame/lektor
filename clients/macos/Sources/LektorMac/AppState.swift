@@ -163,10 +163,17 @@ final class AppState: ObservableObject {
 
         let trimmed = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
-            lastResult = nil
+            archiveAndClearLastResult()
             errorMessage = nil
             lastRewrittenInput = ""
             return
+        }
+
+        // Clear stale Suggested Changes when the user enters different text
+        if let prev = lastResult,
+           prev.originalText.trimmingCharacters(in: .whitespacesAndNewlines) != trimmed,
+           prev.rewrittenText.trimmingCharacters(in: .whitespacesAndNewlines) != trimmed {
+            archiveAndClearLastResult()
         }
 
         guard liveAIEnabled else { return }
@@ -330,6 +337,17 @@ final class AppState: ObservableObject {
 
     func deleteCustomPreset(id: String) {
         customPresets.removeAll { $0.id == id }
+    }
+
+    func archiveAndClearLastResult() {
+        if let prev = lastResult {
+            if history.first?.requestId != prev.requestId {
+                history.insert(prev, at: 0)
+                if history.count > 5 { history = Array(history.prefix(5)) }
+            }
+            lastResult = nil
+        }
+        errorMessage = nil
     }
 
     func restorePreviousFromHistory() {

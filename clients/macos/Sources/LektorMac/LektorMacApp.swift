@@ -71,6 +71,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         state.sourceApp = sourceApp
         if let captured, !captured.isEmpty,
            captured.trimmingCharacters(in: .whitespacesAndNewlines) != state.apiKey {
+            if captured != state.inputText {
+                state.archiveAndClearLastResult()
+            }
             state.inputText = captured
             state.handleInputChanged()
         }
