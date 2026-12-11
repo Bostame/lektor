@@ -19,7 +19,7 @@ This document defines the product design system, client architecture, interactio
 | --- | --- |
 | **Window Surface** | True macOS vibrancy (`NSVisualEffectView`, `.hudWindow` material) on macOS; `backdrop-filter: blur(18px)` frosted glass in Browser Extension. |
 | **Tone Selector** | Gliding accent pill (`@Namespace` + `matchedGeometryEffect`, spring `response: 0.28, dampingFraction: 0.82`) — never snapping abruptly. |
-| **Secondary Controls** | Flat translucent `Menu` pill chips (`globe` Language, `person.2` Register, `cpu` Provider, `lightbulb` Explain) — no heavy system blue `<Picker>` boxes. |
+| **Secondary Controls** | Flat translucent `Menu` pill chips (`bookmark` Style Presets, `globe` Language, `person.2` Register, `cpu` Provider, `lightbulb` Explain) — no heavy system blue `<Picker>` boxes. |
 | **Diff Highlighting** | Semantic red strikethrough (deletions) + crisp spacing + emerald green bold (insertions); instant **Diff / Clean** segmented toggle. |
 | **Loading State** | Sleek animated shimmer bar during live SSE streaming (no jarring spinners). |
 | **Dismissal** | Smooth `NSAnimationContext` fade-in (`0.18s`) and `Esc` fade-out (`0.14s`) returning focus to the calling app. |

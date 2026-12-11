@@ -12,7 +12,7 @@ flowchart LR
     App["Lektor.app / Browser Extension\n(0 ms Local Engine + WordDiff)"] -->|HTTPS TLS 1.3| Cloud["User's Chosen AI API\n(Gemini / OpenAI / Mistral / Local Ollama)"]
 ```
 - **Zero infrastructure required:** No Python, no Docker, no Terminal.
-- API keys remain exclusively on the user's device (macOS `UserDefaults` / Browser `background.js` service worker).
+- API keys remain encrypted on the user's device (**macOS Keychain** in `Lektor.app` / isolated Browser `background.js` service worker).
 
 ### Topology B — Local macOS Background Service (Single-Host + Home Wi-Fi)
 ```mermaid

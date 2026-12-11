@@ -132,6 +132,50 @@ enum FormalityLevel: String, CaseIterable, Identifiable, Codable {
     }
 }
 
+struct StylePreset: Identifiable, Codable, Equatable {
+    let id: String
+    let name: String
+    let mode: RewriteMode
+    let language: LanguageCode
+    let formality: FormalityLevel
+    let isBuiltIn: Bool
+
+    static let builtInDefaults: [StylePreset] = [
+        StylePreset(
+            id: "builtin-de-email",
+            name: "German Email (Sie)",
+            mode: .professional,
+            language: .de,
+            formality: .formal,
+            isBuiltIn: true
+        ),
+        StylePreset(
+            id: "builtin-de-chat",
+            name: "German Chat (du)",
+            mode: .casual,
+            language: .de,
+            formality: .informal,
+            isBuiltIn: true
+        ),
+        StylePreset(
+            id: "builtin-en-concise",
+            name: "Concise Update (EN)",
+            mode: .concise,
+            language: .en,
+            formality: .auto,
+            isBuiltIn: true
+        ),
+        StylePreset(
+            id: "builtin-academic",
+            name: "Academic Paper",
+            mode: .academic,
+            language: .auto,
+            formality: .formal,
+            isBuiltIn: true
+        ),
+    ]
+}
+
 struct ProviderInfo: Identifiable, Codable, Hashable {
     let id: String
     let label: String

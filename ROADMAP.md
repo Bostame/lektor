@@ -28,8 +28,8 @@ This document is the single source of truth for where **Lektor** stands today an
 ## Current Phase — v0.3.0 (Community Flexibility & Polish)
 - [x] **Bring-Your-Own Custom Endpoint (`custom`):** Point `Lektor.app` or Browser Extension directly at *any* OpenAI-compatible server (Ollama, LM Studio, Apple MLX, vLLM, LiteLLM, Open WebUI, OpenRouter, or your own server) — Homelab Gateway is 100% optional.
 - [x] **Community-First Editorial Website & Deployment Guides:** Clear paths for Offline (`0 ms`), Laptop Local AI, Any Custom Server, or Optional Self-Hosted Gateway.
-- [ ] **macOS Keychain Storage:** Migrate Direct/Gateway API keys from `UserDefaults` to Apple Keychain for stronger secret-at-rest hygiene.
-- [ ] **Style Presets:** User-saved 1-click combos (e.g., *"Work Email · DE · Sie"*, *"Academic · EN"*).
+- [x] **macOS Keychain Storage:** Migrated Direct & Gateway API keys from `UserDefaults` to encrypted Apple Keychain (`KeychainStore.swift`, automatic legacy purge).
+- [x] **Style Presets:** Built-in bilingual 1-click presets (*German Email (Sie)*, *German Chat (du)*, *Concise Update (EN)*, *Academic Paper*) + save/remove custom combos.
 - [ ] **Live Test with Laptop Local AI:** Benchmark 4B–8B models (Ollama / MLX) locally on Apple Silicon.
 
 ---

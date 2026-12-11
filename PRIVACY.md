@@ -5,7 +5,7 @@
 ## 1. Zero Telemetry & Zero User-Text Logging
 - Lektor **never** collects analytics, usage telemetry, crash dumps, or user input.
 - The Lektor Gateway logs only operational metadata (`request_id`, `mode`, `language`, `provider`, `model`, `input_chars`, `output_chars`, `latency_ms`, HTTP status). **Raw text and rewritten text are never written to logs.**
-- Configuration secrets live exclusively in your local `.env` file (`chmod 600`, gitignored).
+- Configuration secrets live exclusively in your local `.env` file (`chmod 600`, gitignored) for the gateway, in **Apple's encrypted macOS Keychain** (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`) inside `Lektor.app`, or in the isolated Manifest V3 background worker for the browser extension.
 
 ## 2. Two-Layer Data Flow
 

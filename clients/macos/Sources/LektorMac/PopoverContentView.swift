@@ -166,7 +166,34 @@ struct PopoverContentView: View {
 
     /// Sleek flat translucent Menu chips (replaces bulky blue system Picker boxes).
     private var secondaryControlsRow: some View {
-        HStack(spacing: 7) {
+        HStack(spacing: 6) {
+            Menu {
+                ForEach(state.allPresets) { preset in
+                    Button(preset.name) {
+                        withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
+                            state.applyPreset(preset)
+                        }
+                    }
+                }
+                Divider()
+                Button("Save Current Combo") {
+                    state.saveCurrentAsPreset()
+                }
+                if !state.customPresets.isEmpty {
+                    Menu("Remove Custom") {
+                        ForEach(state.customPresets) { p in
+                            Button("Delete \(p.name)", role: .destructive) {
+                                state.deleteCustomPreset(id: p.id)
+                            }
+                        }
+                    }
+                }
+            } label: {
+                chipLabel(icon: "bookmark", text: "Presets")
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+
             Menu {
                 ForEach(LanguageCode.allCases) { lang in
                     Button(lang.label) { state.selectedLanguage = lang }
@@ -731,6 +758,15 @@ struct PopoverContentView: View {
             }
 
             Divider()
+            HStack {
+                Image(systemName: "lock.shield")
+                    .font(.caption2)
+                    .foregroundColor(.green)
+                Text("API keys stored encrypted in macOS Keychain")
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+                Spacer()
+            }
             HStack {
                 Text(
                     HarperBridge.isAvailable

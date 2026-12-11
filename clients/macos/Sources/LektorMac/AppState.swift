@@ -11,7 +11,7 @@ final class AppState: ObservableObject {
         didSet { UserDefaults.standard.set(directPreset.rawValue, forKey: "lektor.directPreset") }
     }
     @Published var directAPIKey: String {
-        didSet { UserDefaults.standard.set(directAPIKey, forKey: "lektor.directAPIKey") }
+        didSet { KeychainStore.save(directAPIKey, account: "direct_api_key") }
     }
     @Published var directBaseURL: String {
         didSet { UserDefaults.standard.set(directBaseURL, forKey: "lektor.directBaseURL") }
@@ -26,7 +26,18 @@ final class AppState: ObservableObject {
         didSet { UserDefaults.standard.set(gatewayURL, forKey: "lektor.gatewayURL") }
     }
     @Published var apiKey: String {
-        didSet { UserDefaults.standard.set(apiKey, forKey: "lektor.apiKey") }
+        didSet { KeychainStore.save(apiKey, account: "gateway_api_key") }
+    }
+    @Published var customPresets: [StylePreset] {
+        didSet {
+            if let data = try? JSONEncoder().encode(customPresets) {
+                UserDefaults.standard.set(data, forKey: "lektor.customPresets")
+            }
+        }
+    }
+
+    var allPresets: [StylePreset] {
+        StylePreset.builtInDefaults + customPresets
     }
     @Published var liveAIEnabled: Bool {
         didSet { UserDefaults.standard.set(liveAIEnabled, forKey: "lektor.liveAIEnabled") }
@@ -72,7 +83,10 @@ final class AppState: ObservableObject {
 
     init() {
         let savedGatewayURL = UserDefaults.standard.string(forKey: "lektor.gatewayURL") ?? "http://127.0.0.1:8090"
-        let savedAPIKey = UserDefaults.standard.string(forKey: "lektor.apiKey") ?? ""
+        let savedAPIKey = KeychainStore.loadOrMigrate(
+            account: "gateway_api_key",
+            legacyDefaultsKey: "lektor.apiKey"
+        )
         self.gatewayURL = savedGatewayURL
         self.apiKey = savedAPIKey
 
@@ -89,10 +103,20 @@ final class AppState: ObservableObject {
         } else {
             self.directPreset = .gemini
         }
-        let savedDirectKey = UserDefaults.standard.string(forKey: "lektor.directAPIKey") ?? ""
+        let savedDirectKey = KeychainStore.loadOrMigrate(
+            account: "direct_api_key",
+            legacyDefaultsKey: "lektor.directAPIKey"
+        )
         self.directAPIKey = savedDirectKey
         self.directBaseURL = UserDefaults.standard.string(forKey: "lektor.directBaseURL") ?? ""
         self.directModel = UserDefaults.standard.string(forKey: "lektor.directModel") ?? ""
+
+        if let data = UserDefaults.standard.data(forKey: "lektor.customPresets"),
+           let decoded = try? JSONDecoder().decode([StylePreset].self, from: data) {
+            self.customPresets = decoded
+        } else {
+            self.customPresets = []
+        }
 
         let alreadyOnboarded = UserDefaults.standard.bool(forKey: "lektor.onboarded")
         self.showOnboarding = !alreadyOnboarded && savedAPIKey.isEmpty && savedDirectKey.isEmpty
@@ -281,6 +305,31 @@ final class AppState: ObservableObject {
             }
             errorMessage = error.localizedDescription
         }
+    }
+
+    func applyPreset(_ preset: StylePreset) {
+        selectedMode = preset.mode
+        selectedLanguage = preset.language
+        selectedFormality = preset.formality
+    }
+
+    func saveCurrentAsPreset() {
+        let name = "\(selectedMode.shortLabel) · \(selectedLanguage.rawValue.uppercased())"
+            + (selectedFormality == .auto ? "" : " · \(selectedFormality.label)")
+        guard !customPresets.contains(where: { $0.name == name }) else { return }
+        let preset = StylePreset(
+            id: UUID().uuidString,
+            name: name,
+            mode: selectedMode,
+            language: selectedLanguage,
+            formality: selectedFormality,
+            isBuiltIn: false
+        )
+        customPresets.append(preset)
+    }
+
+    func deleteCustomPreset(id: String) {
+        customPresets.removeAll { $0.id == id }
     }
 
     func restorePreviousFromHistory() {
