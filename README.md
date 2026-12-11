@@ -41,7 +41,18 @@ flowchart LR
 
 ---
 
-## Quick Start (Zero Laptop Load — Gemini Free Tier)
+## Quick Start (Guided Installer — Recommended)
+
+```bash
+git clone https://github.com/Bostame/lektor.git
+cd lektor
+make setup
+```
+The guided installer explains Lektor's **zero-telemetry privacy model** ([PRIVACY.md](PRIVACY.md)), lets you choose your AI provider (Homelab, Gemini, OpenAI, Claude, or Mistral), optionally sets up the silent macOS background service & `/Applications/Lektor.app` (with clear permission explanations), and walks you through installing the browser extension.
+
+---
+
+## Manual Quick Start (Zero Laptop Load — Gemini Free Tier)
 
 ### 1. Configure Your Isolated Environment
 ```bash

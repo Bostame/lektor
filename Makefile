@@ -1,7 +1,10 @@
-.PHONY: help gateway-install gateway-dev gateway-test gateway-lint gateway-service-install gateway-service-uninstall docker-up docker-down macos-build macos-test macos-bundle macos-run
+.PHONY: help setup gateway-install gateway-dev gateway-test gateway-lint gateway-service-install gateway-service-uninstall docker-up docker-down macos-build macos-test macos-bundle macos-run
 
 help:
 	@echo "Lektor — Self-Hosted AI Writing Assistant"
+	@echo ""
+	@echo "Quick Start:"
+	@echo "  make setup                     Run guided interactive installer (privacy + provider + clients)"
 	@echo ""
 	@echo "Gateway (Homelab / Local):"
 	@echo "  make gateway-install   Install Python gateway in an isolated .venv"
@@ -18,6 +21,9 @@ help:
 	@echo "  make macos-build       Build native SwiftUI menu-bar app"
 	@echo "  make macos-bundle      Package standalone dist/Lektor.app (no Dock icon)"
 	@echo "  make macos-run         Run native SwiftUI menu-bar app"
+
+setup:
+	bash scripts/setup.sh
 
 gateway-install:
 	cd gateway && python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
