@@ -50,9 +50,11 @@ public enum StyleAndFormatChecker {
         hints.append(contentsOf: checkSpaceBeforePunctuation(text))
         hints.append(contentsOf: checkMissingSpaceAfterPunctuation(text))
         hints.append(contentsOf: checkSentenceCapitalization(text))
+        hints.append(contentsOf: checkGermanTypographyAndCommonErrors(text))
 
         if languageCode != "de" {
             hints.append(contentsOf: checkEnglishArticles(text))
+            hints.append(contentsOf: checkEnglishGrammarAndStyle(text))
         }
 
         return deduplicateNonOverlapping(hints)
@@ -223,8 +225,8 @@ public enum StyleAndFormatChecker {
     }
 
     private static func checkSentenceCapitalization(_ text: String) -> [LocalHint] {
-        // Flag lowercase letter at start of text (even after stray leading spaces) or after `. `, `! `, `? `
-        regexMatches(pattern: #"(?:^\s*|[.!?]\s+)([a-zäöü])"#, in: text).compactMap { match, nsText in
+        // Flag lowercase letter at start of text or after real sentence end (skip single-letter abbr like z.B. / d.h. / e.g.)
+        regexMatches(pattern: #"(?:^\s*|[A-Za-zÄÖÜäöüß]{2,}[.!?]\s+)([a-zäöü])"#, in: text).compactMap { match, nsText in
             let letterRange = match.range(at: 1)
             guard letterRange.location != NSNotFound else { return nil }
             let ch = nsText.substring(with: letterRange)
@@ -265,6 +267,71 @@ public enum StyleAndFormatChecker {
                 reason: "Use '\(replacement)' before '\(nextWord)'"
             )
         }
+    }
+
+    private static func checkEnglishGrammarAndStyle(_ text: String) -> [LocalHint] {
+        let rules: [(pattern: String, replacement: String, reason: String)] = [
+            (#"\bcould of\b"#, "could have", "Use 'could have' instead of 'could of'"),
+            (#"\bwould of\b"#, "would have", "Use 'would have' instead of 'would of'"),
+            (#"\bshould of\b"#, "should have", "Use 'should have' instead of 'should of'"),
+            (#"\balot\b"#, "a lot", "Write 'a lot' as two words"),
+            (#"\bdiscuss about\b"#, "discuss", "Remove redundant 'about' after 'discuss'"),
+            (#"\breturn back\b"#, "return", "Remove redundant 'back' after 'return'"),
+            (#"\bin order to\b"#, "to", "Tighter phrasing: use 'to'"),
+        ]
+        var hints: [LocalHint] = []
+        for rule in rules {
+            for (match, nsText) in regexMatches(pattern: rule.pattern, in: text, options: [.caseInsensitive]) {
+                let orig = nsText.substring(with: match.range)
+                let rep = preserveCase(template: orig, replacement: rule.replacement)
+                hints.append(
+                    LocalHint(
+                        id: "enrule:\(match.range.location):\(orig)",
+                        range: match.range,
+                        original: orig,
+                        suggestion: rep,
+                        kind: .grammar,
+                        reason: rule.reason
+                    )
+                )
+            }
+        }
+        return hints
+    }
+
+    private static func checkGermanTypographyAndCommonErrors(_ text: String) -> [LocalHint] {
+        // Duden / DIN 5008 standard German spacing & frequent writing traps (0 ms)
+        let rules: [(pattern: String, replacement: String, kind: LocalHintKind, reason: String)] = [
+            (#"\bz\.B\."#, "z. B.", .format, "Duden spacing: 'z. B.'"),
+            (#"\bd\.h\."#, "d. h.", .format, "Duden spacing: 'd. h.'"),
+            (#"\bu\.a\."#, "u. a.", .format, "Duden spacing: 'u. a.'"),
+            (#"\bein bischen\b"#, "ein bisschen", .grammar, "Rechtschreibung: 'ein bisschen'"),
+            (#"\bim vorraus\b"#, "im Voraus", .grammar, "Rechtschreibung: 'im Voraus'"),
+        ]
+        var hints: [LocalHint] = []
+        for rule in rules {
+            for (match, nsText) in regexMatches(pattern: rule.pattern, in: text, options: [.caseInsensitive]) {
+                let orig = nsText.substring(with: match.range)
+                hints.append(
+                    LocalHint(
+                        id: "derule:\(match.range.location):\(orig)",
+                        range: match.range,
+                        original: orig,
+                        suggestion: rule.replacement,
+                        kind: rule.kind,
+                        reason: rule.reason
+                    )
+                )
+            }
+        }
+        return hints
+    }
+
+    private static func preserveCase(template: String, replacement: String) -> String {
+        guard let first = template.first, first.isUppercase, let repFirst = replacement.first else {
+            return replacement
+        }
+        return repFirst.uppercased() + replacement.dropFirst()
     }
 
     private static func startsWithVowelSound(_ lowerWord: String) -> Bool {

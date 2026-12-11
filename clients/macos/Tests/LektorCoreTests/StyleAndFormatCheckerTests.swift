@@ -69,6 +69,22 @@ struct LektorCoreTestsMain {
             assertEqual("testWordDiffReconstructsRewrittenText", reconstructed, "I bought milk.")
         }
 
+        // 7. Expanded English grammar rules (discuss about, could of, alot, in order to)
+        do {
+            let input = "We should discuss about alot of topics in order to finish."
+            let hints = StyleAndFormatChecker.check(text: input, languageCode: "en")
+            let fixed = StyleAndFormatChecker.applyAllAutoFixes(to: input, hints: hints)
+            assertEqual("testExpandedEnglishGrammarRules", fixed, "We should discuss a lot of topics to finish.")
+        }
+
+        // 8. Expanded German Duden typography & common traps
+        do {
+            let input = "Wir brauchen z.B. ein bischen Zeit, d.h. danke im vorraus."
+            let hints = StyleAndFormatChecker.check(text: input, languageCode: "de")
+            let fixed = StyleAndFormatChecker.applyAllAutoFixes(to: input, hints: hints)
+            assertEqual("testExpandedGermanRules", fixed, "Wir brauchen z. B. ein bisschen Zeit, d. h. danke im Voraus.")
+        }
+
         print("\nLektorCoreTests: \(passed) passed, \(failed) failed")
         if failed > 0 {
             exit(1)

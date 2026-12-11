@@ -87,8 +87,8 @@
       });
     }
 
-    // 5. Lowercase sentence starts
-    const capRe = /(?:^\s*|[.!?]\s+)([a-zäöü])/g;
+    // 5. Lowercase sentence starts (skip single-letter abbreviations like z.B., d.h., e.g.)
+    const capRe = /(?:^\s*|[A-Za-zÄÖÜäöüß]{2,}[.!?]\s+)([a-zäöü])/g;
     while ((m = capRe.exec(text)) !== null) {
       const ch = m[1];
       const upper = ch.toUpperCase();
@@ -105,7 +105,28 @@
       }
     }
 
-    // 6. English a/an article agreement (skipped when explicitly German)
+    // 6. German Duden spacing & frequent traps (0 ms)
+    const deRules = [
+      { re: /\bz\.B\./gi, rep: "z. B.", kind: "format", reason: "Duden spacing: 'z. B.'" },
+      { re: /\bd\.h\./gi, rep: "d. h.", kind: "format", reason: "Duden spacing: 'd. h.'" },
+      { re: /\bu\.a\./gi, rep: "u. a.", kind: "format", reason: "Duden spacing: 'u. a.'" },
+      { re: /\bein bischen\b/gi, rep: "ein bisschen", kind: "grammar", reason: "Rechtschreibung: 'ein bisschen'" },
+      { re: /\bim vorraus\b/gi, rep: "im Voraus", kind: "grammar", reason: "Rechtschreibung: 'im Voraus'" },
+    ];
+    for (const rule of deRules) {
+      while ((m = rule.re.exec(text)) !== null) {
+        hints.push({
+          start: m.index,
+          end: m.index + m[0].length,
+          original: m[0],
+          suggestion: rule.rep,
+          kind: rule.kind,
+          reason: rule.reason,
+        });
+      }
+    }
+
+    // 7. English a/an article agreement + common grammar rules (skipped when explicitly German)
     if (language !== "de") {
       const articleRe = /\b(a|an|A|An)\s+([A-Za-z]+)\b/g;
       while ((m = articleRe.exec(text)) !== null) {
@@ -125,6 +146,33 @@
           kind: "grammar",
           reason: `Use '${rep}' before '${nextWord}'`,
         });
+      }
+
+      const enRules = [
+        { re: /\bcould of\b/gi, rep: "could have", reason: "Use 'could have'" },
+        { re: /\bwould of\b/gi, rep: "would have", reason: "Use 'would have'" },
+        { re: /\bshould of\b/gi, rep: "should have", reason: "Use 'should have'" },
+        { re: /\balot\b/gi, rep: "a lot", reason: "Write 'a lot' as two words" },
+        { re: /\bdiscuss about\b/gi, rep: "discuss", reason: "Remove redundant 'about'" },
+        { re: /\breturn back\b/gi, rep: "return", reason: "Remove redundant 'back'" },
+        { re: /\bin order to\b/gi, rep: "to", reason: "Tighter phrasing: 'to'" },
+      ];
+      for (const rule of enRules) {
+        while ((m = rule.re.exec(text)) !== null) {
+          const orig = m[0];
+          const rep =
+            orig[0] === orig[0].toUpperCase()
+              ? rule.rep[0].toUpperCase() + rule.rep.slice(1)
+              : rule.rep;
+          hints.push({
+            start: m.index,
+            end: m.index + orig.length,
+            original: orig,
+            suggestion: rep,
+            kind: "grammar",
+            reason: rule.reason,
+          });
+        }
       }
     }
 

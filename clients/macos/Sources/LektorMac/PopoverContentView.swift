@@ -610,6 +610,17 @@ struct PopoverContentView: View {
 
             Divider()
             HStack {
+                Text(
+                    HarperBridge.isAvailable
+                        ? "Local Engine: LektorCore + Harper ✓"
+                        : "Local Engine: LektorCore (Optional: brew install harper)"
+                )
+                .font(.caption2)
+                .foregroundColor(.secondary)
+                Spacer()
+            }
+
+            HStack {
                 Text("Personal Dictionary: \(state.ignoredWords.count) word(s)")
                     .font(.caption)
                     .foregroundColor(.secondary)
