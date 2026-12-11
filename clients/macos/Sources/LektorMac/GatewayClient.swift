@@ -1,4 +1,5 @@
 import Foundation
+import LektorCore
 
 enum GatewayError: LocalizedError {
     case invalidURL
@@ -155,6 +156,111 @@ final class GatewayClient {
             formality: formality,
             provider: provider
         )
+    }
+
+    /// Zero-Terminal Direct Mode: calls an OpenAI-compatible AI endpoint directly
+    /// (Gemini, OpenAI, Mistral, or Local Ollama) and computes word diffs locally via LektorCore.
+    func rewriteDirect(
+        preset: DirectProviderPreset,
+        baseURL: String,
+        apiKey: String,
+        model: String,
+        text: String,
+        mode: RewriteMode,
+        language: LanguageCode,
+        formality: FormalityLevel
+    ) async throws -> RewriteResponsePayload {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw GatewayError.emptyInput }
+
+        let resolvedBase = (baseURL.isEmpty ? preset.defaultBaseURL : baseURL)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        let resolvedModel = model.isEmpty ? preset.defaultModel : model
+
+        guard let url = URL(string: "\(resolvedBase)/chat/completions") else {
+            throw GatewayError.invalidURL
+        }
+
+        let start = Date()
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let token = apiKey.isEmpty ? "ollama" : apiKey
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+
+        let systemPrompt = Self.buildDirectPrompt(mode: mode, language: language, formality: formality)
+        let body: [String: Any] = [
+            "model": resolvedModel,
+            "temperature": mode == .fixGrammar ? 0.1 : 0.25,
+            "messages": [
+                ["role": "system", "content": systemPrompt],
+                ["role": "user", "content": text]
+            ]
+        ]
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+
+        let (data, resp) = try await session.data(for: req)
+        try validate(resp: resp, data: data)
+
+        struct OpenAIChoice: Decodable {
+            struct Message: Decodable { let content: String }
+            let message: Message
+        }
+        struct OpenAIResponse: Decodable { let choices: [OpenAIChoice] }
+
+        let decoded = try JSONDecoder().decode(OpenAIResponse.self, from: data)
+        let rewritten = (decoded.choices.first?.message.content ?? text)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let latencyMs = Int(Date().timeIntervalSince(start) * 1000)
+
+        let coreDiffs = WordDiff.compute(original: text, rewritten: rewritten)
+        let diffs = coreDiffs.map { DiffOp(op: $0.op, text: $0.text) }
+
+        return RewriteResponsePayload(
+            requestId: UUID().uuidString,
+            mode: mode.rawValue,
+            language: language.rawValue,
+            provider: preset.rawValue,
+            model: resolvedModel,
+            originalText: text,
+            rewrittenText: rewritten,
+            changed: rewritten != text,
+            diffs: diffs,
+            latencyMs: latencyMs
+        )
+    }
+
+    private static func buildDirectPrompt(
+        mode: RewriteMode,
+        language: LanguageCode,
+        formality: FormalityLevel
+    ) -> String {
+        let base = "You are Lektor, an expert copy editor fluent in English and German. Return ONLY the rewritten text—no preamble, no explanations, no surrounding quotes."
+        let modeRule: String = {
+            switch mode {
+            case .fixGrammar: return "Fix spelling, grammar, and punctuation with minimal edits."
+            case .improveClarity: return "Improve clarity, flow, and natural phrasing."
+            case .concise: return "Make the text tighter and more concise while keeping key facts."
+            case .professional: return "Rewrite in a clear, polite, professional workplace tone."
+            case .casual: return "Rewrite in a warm, natural conversational tone."
+            case .academic: return "Rewrite in an objective, precise academic register."
+            }
+        }()
+        let langRule: String = {
+            switch language {
+            case .auto: return "Respond strictly in the SAME language as the input. Never translate."
+            case .en: return "Respond strictly in idiomatic English."
+            case .de: return "Respond strictly in standard German (Neue deutsche Rechtschreibung)."
+            }
+        }()
+        let formRule: String = {
+            switch formality {
+            case .formal: return "Use formal register (German: Sie/Ihr)."
+            case .informal: return "Use informal register (German: du/ihr)."
+            case .auto: return "If German, preserve existing Sie/du."
+            }
+        }()
+        return "\(base) \(modeRule) \(langRule) \(formRule)"
     }
 
     private func validate(resp: URLResponse, data: Data) throws {

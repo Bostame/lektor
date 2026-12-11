@@ -1,18 +1,41 @@
 /**
  * Lektor Background Service Worker (Manifest V3)
  *
- * Security boundary: All authenticated HTTP requests to the Lektor Gateway happen
- * exclusively inside this service worker so web pages and content scripts never
- * see the user's Bearer API key.
+ * Security boundary: All authenticated HTTP requests (both Lektor Gateway mode
+ * and Zero-Terminal Direct AI API mode) happen exclusively inside this service
+ * worker so web pages and content scripts never see the user's API key.
  */
 
 const DEFAULTS = {
+  connectionMode: "gateway", // "gateway" | "direct"
   gatewayUrl: "http://127.0.0.1:8090",
   apiKey: "",
+  directPreset: "gemini", // "gemini" | "openai" | "mistral" | "ollama"
+  directApiKey: "",
+  directModel: "",
   mode: "fix_grammar",
   language: "auto",
   formality: "auto",
   provider: "",
+};
+
+const DIRECT_PRESETS = {
+  gemini: {
+    baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+    model: "gemini-3.5-flash-lite",
+  },
+  openai: {
+    baseUrl: "https://api.openai.com/v1",
+    model: "gpt-4o-mini",
+  },
+  mistral: {
+    baseUrl: "https://api.mistral.ai/v1",
+    model: "mistral-small-latest",
+  },
+  ollama: {
+    baseUrl: "http://127.0.0.1:11434/v1",
+    model: "qwen2.5:7b-instruct",
+  },
 };
 
 const MENU_MODES = [
@@ -48,8 +71,84 @@ async function getConfig() {
   });
 }
 
+function buildDirectSystemPrompt(mode, language, formality) {
+  const base =
+    "You are Lektor, an expert copy editor fluent in English and German. Return ONLY the rewritten text—no preamble, no explanations, no surrounding quotes.";
+  const modeMap = {
+    fix_grammar: "Fix spelling, grammar, and punctuation with minimal edits.",
+    improve_clarity: "Improve clarity, flow, and natural phrasing.",
+    concise: "Tighten the text and remove filler while keeping all key facts.",
+    professional: "Rewrite in a clear, polite, professional workplace tone.",
+    casual: "Rewrite in a warm, natural conversational tone.",
+    academic: "Rewrite in an objective, precise academic register.",
+  };
+  const langMap = {
+    auto: "Respond strictly in the SAME language as the input. Never translate.",
+    en: "Respond strictly in idiomatic English.",
+    de: "Respond strictly in standard German (Neue deutsche Rechtschreibung).",
+  };
+  const formMap = {
+    auto: "If German, preserve existing Sie/du.",
+    formal: "Use formal register (German: Sie/Ihr).",
+    informal: "Use informal register (German: du/ihr).",
+  };
+  return `${base} ${modeMap[mode] || modeMap.fix_grammar} ${langMap[language] || langMap.auto} ${formMap[formality] || formMap.auto}`;
+}
+
+function computeSimpleWordDiff(original, rewritten) {
+  if (original === rewritten) return [{ op: "equal", text: original }];
+  return [
+    { op: "delete", text: original },
+    { op: "insert", text: rewritten },
+  ];
+}
+
+async function callDirectRewrite(cfg, text, modeOverride = null) {
+  const preset = DIRECT_PRESETS[cfg.directPreset] || DIRECT_PRESETS.gemini;
+  const model = cfg.directModel || preset.model;
+  const mode = modeOverride || cfg.mode || "fix_grammar";
+  const token = cfg.directApiKey || "ollama";
+
+  const start = Date.now();
+  const resp = await fetch(`${preset.baseUrl}/chat/completions`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({
+      model,
+      temperature: mode === "fix_grammar" ? 0.1 : 0.25,
+      messages: [
+        { role: "system", content: buildDirectSystemPrompt(mode, cfg.language, cfg.formality) },
+        { role: "user", content: text },
+      ],
+    }),
+  });
+
+  if (!resp.ok) {
+    const errText = await resp.text();
+    throw new Error(`AI API HTTP ${resp.status}: ${errText.slice(0, 180)}`);
+  }
+  const data = await resp.json();
+  const rewritten = (data?.choices?.[0]?.message?.content || text).trim();
+  return {
+    provider: cfg.directPreset,
+    model,
+    original_text: text,
+    rewritten_text: rewritten,
+    changed: rewritten !== text,
+    diffs: computeSimpleWordDiff(text, rewritten),
+    latency_ms: Date.now() - start,
+  };
+}
+
 async function callGatewayRewrite(text, modeOverride = null) {
   const cfg = await getConfig();
+  if (cfg.connectionMode === "direct") {
+    return callDirectRewrite(cfg, text, modeOverride);
+  }
+
   const baseUrl = (cfg.gatewayUrl || DEFAULTS.gatewayUrl).replace(/\/+$/, "");
   const headers = { "Content-Type": "application/json" };
   if (cfg.apiKey) {
@@ -82,6 +181,10 @@ async function callGatewayRewrite(text, modeOverride = null) {
 
 async function fetchProviders() {
   const cfg = await getConfig();
+  if (cfg.connectionMode === "direct") {
+    const p = DIRECT_PRESETS[cfg.directPreset] || DIRECT_PRESETS.gemini;
+    return [{ id: cfg.directPreset, label: `Direct (${cfg.directPreset})`, model: cfg.directModel || p.model, is_default: true }];
+  }
   const baseUrl = (cfg.gatewayUrl || DEFAULTS.gatewayUrl).replace(/\/+$/, "");
   const headers = {};
   if (cfg.apiKey) {
@@ -94,7 +197,6 @@ async function fetchProviders() {
   return resp.json();
 }
 
-// Context menu click -> ask active tab's content script to rewrite current selection
 chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (!tab?.id) return;
   const matched = MENU_MODES.find((m) => m.id === info.menuItemId);
@@ -105,7 +207,6 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   });
 });
 
-// Keyboard shortcut (Alt+Shift+L)
 chrome.commands.onCommand.addListener(async (command) => {
   if (command !== "lektor-rewrite") return;
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -114,7 +215,6 @@ chrome.commands.onCommand.addListener(async (command) => {
   }
 });
 
-// Message bus for content script and popup
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg.type === "LEKTOR_REWRITE") {
     callGatewayRewrite(msg.text, msg.mode)

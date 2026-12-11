@@ -5,7 +5,7 @@
   <title>Lektor Settings</title>
   <style>
     body {
-      width: 320px;
+      width: 330px;
       margin: 0;
       padding: 14px;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -13,7 +13,7 @@
       background: #1c1c1e;
       color: #f5f5f7;
     }
-    h1 { font-size: 15px; margin: 0 0 12px; display: flex; justify-content: space-between; }
+    h1 { font-size: 15px; margin: 0 0 10px; display: flex; justify-content: space-between; }
     label { display: block; font-size: 11.5px; color: #a1a1a6; margin: 8px 0 4px; }
     input, select {
       width: 100%;
@@ -40,25 +40,54 @@
     .secondary { background: rgba(255,255,255,0.12); color: #f5f5f7; }
     #status { font-size: 11.5px; color: #30d158; margin-top: 8px; min-height: 16px; }
     .hint { font-size: 11px; color: #a1a1a6; margin-top: 10px; line-height: 1.4; }
+    .hidden { display: none; }
   </style>
 </head>
 <body>
-  <h1><span>Lektor</span><span style="font-size:11px;color:#a1a1a6;">v0.1.0</span></h1>
+  <h1><span>Lektor</span><span style="font-size:11px;color:#a1a1a6;">v0.2.0</span></h1>
 
-  <label for="gatewayUrl">Gateway URL</label>
-  <input id="gatewayUrl" type="url" placeholder="http://127.0.0.1:8090" />
+  <label for="connectionMode">Connection Mode</label>
+  <select id="connectionMode">
+    <option value="gateway">Self-Hosted Lektor Gateway (Homelab)</option>
+    <option value="direct">Direct AI Key (No Terminal / No Gateway)</option>
+  </select>
 
-  <label for="apiKey">Bearer API Key (LEKTOR_API_KEY)</label>
-  <input id="apiKey" type="password" placeholder="Optional for local dev" />
+  <div id="gatewayFields">
+    <label for="gatewayUrl">Gateway URL</label>
+    <input id="gatewayUrl" type="url" placeholder="http://127.0.0.1:8090" />
+
+    <label for="apiKey">Bearer API Key (LEKTOR_API_KEY)</label>
+    <input id="apiKey" type="password" placeholder="Optional for local dev" />
+  </div>
+
+  <div id="directFields" class="hidden">
+    <div class="row">
+      <div>
+        <label for="directPreset">AI Provider</label>
+        <select id="directPreset">
+          <option value="gemini">Google Gemini</option>
+          <option value="openai">OpenAI</option>
+          <option value="mistral">Mistral AI</option>
+          <option value="ollama">Local Ollama</option>
+        </select>
+      </div>
+      <div>
+        <label for="directModel">Model (optional)</label>
+        <input id="directModel" type="text" placeholder="Default" />
+      </div>
+    </div>
+    <label for="directApiKey">Provider API Key</label>
+    <input id="directApiKey" type="password" placeholder="Paste your API key" />
+  </div>
 
   <div class="row">
     <div>
-      <label for="mode">Default Mode</label>
+      <label for="mode">Default Tone</label>
       <select id="mode">
         <option value="fix_grammar">Fix Grammar</option>
         <option value="improve_clarity">Improve Clarity</option>
         <option value="concise">Make Concise</option>
-        <option value="professional">Professional</option>
+        <option value="professional">Formal</option>
         <option value="casual">Casual</option>
         <option value="academic">Academic</option>
       </select>
@@ -82,8 +111,8 @@
         <option value="informal">Informal (du)</option>
       </select>
     </div>
-    <div>
-      <label for="provider">AI Provider</label>
+    <div id="providerWrap">
+      <label for="provider">Gateway Provider</label>
       <select id="provider">
         <option value="">Default Provider</option>
       </select>
@@ -96,7 +125,7 @@
   </div>
   <div id="status"></div>
   <div class="hint">
-    Select text on any page and press <b>Alt+Shift+L</b> or right-click → <b>Lektor</b>.
+    Zero telemetry. Select text and press <b>Alt+Shift+L</b> to pick a tone before spending any tokens.
   </div>
 
   <script src="popup.js"></script>

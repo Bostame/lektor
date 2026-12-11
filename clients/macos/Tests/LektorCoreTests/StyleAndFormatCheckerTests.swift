@@ -62,6 +62,13 @@ struct LektorCoreTestsMain {
             assertEqual("testGermanSkipsEnglishArticleRuleAndPreservesUmlauts", fixed, "Ich habe ein großes Haus.")
         }
 
+        // 6. WordDiff computes clean delete/insert ops for Direct Mode
+        do {
+            let ops = WordDiff.compute(original: "I buyed milk.", rewritten: "I bought milk.")
+            let reconstructed = ops.filter { $0.op != "delete" }.map { $0.text }.joined()
+            assertEqual("testWordDiffReconstructsRewrittenText", reconstructed, "I bought milk.")
+        }
+
         print("\nLektorCoreTests: \(passed) passed, \(failed) failed")
         if failed > 0 {
             exit(1)

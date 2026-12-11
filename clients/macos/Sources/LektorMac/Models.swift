@@ -1,5 +1,57 @@
 import Foundation
 
+enum ConnectionMode: String, CaseIterable, Identifiable, Codable {
+    case offline = "offline"
+    case direct = "direct"
+    case gateway = "gateway"
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .offline: return "Local Only (0 ms)"
+        case .direct: return "Direct AI Key (No Terminal)"
+        case .gateway: return "Lektor Gateway (Homelab)"
+        }
+    }
+}
+
+enum DirectProviderPreset: String, CaseIterable, Identifiable, Codable {
+    case gemini = "gemini"
+    case openai = "openai"
+    case mistral = "mistral"
+    case ollama = "ollama"
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .gemini: return "Google Gemini"
+        case .openai: return "OpenAI"
+        case .mistral: return "Mistral AI"
+        case .ollama: return "Local Ollama"
+        }
+    }
+
+    var defaultBaseURL: String {
+        switch self {
+        case .gemini: return "https://generativelanguage.googleapis.com/v1beta/openai"
+        case .openai: return "https://api.openai.com/v1"
+        case .mistral: return "https://api.mistral.ai/v1"
+        case .ollama: return "http://127.0.0.1:11434/v1"
+        }
+    }
+
+    var defaultModel: String {
+        switch self {
+        case .gemini: return "gemini-3.5-flash-lite"
+        case .openai: return "gpt-4o-mini"
+        case .mistral: return "mistral-small-latest"
+        case .ollama: return "qwen2.5:7b-instruct"
+        }
+    }
+}
+
 enum RewriteMode: String, CaseIterable, Identifiable, Codable {
     case fixGrammar = "fix_grammar"
     case improveClarity = "improve_clarity"

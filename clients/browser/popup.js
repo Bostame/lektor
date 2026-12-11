@@ -1,18 +1,33 @@
 const DEFAULTS = {
+  connectionMode: "gateway",
   gatewayUrl: "http://127.0.0.1:8090",
   apiKey: "",
+  directPreset: "gemini",
+  directApiKey: "",
+  directModel: "",
   mode: "fix_grammar",
   language: "auto",
   formality: "auto",
   provider: "",
 };
 
-const fields = ["gatewayUrl", "apiKey", "mode", "language", "formality", "provider"];
+const fields = Object.keys(DEFAULTS);
 const statusEl = document.getElementById("status");
+const modeSel = document.getElementById("connectionMode");
+const gatewayFields = document.getElementById("gatewayFields");
+const directFields = document.getElementById("directFields");
+const providerWrap = document.getElementById("providerWrap");
 
 function setStatus(text, isError = false) {
   statusEl.textContent = text;
   statusEl.style.color = isError ? "#ff6961" : "#30d158";
+}
+
+function syncVisibility() {
+  const isDirect = modeSel.value === "direct";
+  gatewayFields.classList.toggle("hidden", isDirect);
+  directFields.classList.toggle("hidden", !isDirect);
+  providerWrap.classList.toggle("hidden", isDirect);
 }
 
 function loadProviders(selectedProvider = "") {
@@ -30,14 +45,15 @@ function loadProviders(selectedProvider = "") {
       sel.appendChild(opt);
     }
     sel.value = selectedProvider;
-    setStatus(`Connected • ${resp.data.length} provider(s) ready`);
+    setStatus(`Ready • ${resp.data.length} provider(s)`);
   });
 }
 
 function saveSettings(andTest = false) {
   const payload = {};
   for (const id of fields) {
-    payload[id] = document.getElementById(id).value.trim();
+    const el = document.getElementById(id);
+    if (el) payload[id] = el.value.trim();
   }
   chrome.storage.local.set(payload, () => {
     setStatus("Saved!");
@@ -47,10 +63,13 @@ function saveSettings(andTest = false) {
 
 chrome.storage.local.get(DEFAULTS, (cfg) => {
   for (const id of fields) {
-    document.getElementById(id).value = cfg[id] ?? "";
+    const el = document.getElementById(id);
+    if (el) el.value = cfg[id] ?? "";
   }
+  syncVisibility();
   loadProviders(cfg.provider || "");
 });
 
+modeSel.addEventListener("change", syncVisibility);
 document.getElementById("saveBtn").addEventListener("click", () => saveSettings(false));
 document.getElementById("testBtn").addEventListener("click", () => saveSettings(true));

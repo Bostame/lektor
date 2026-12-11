@@ -4,6 +4,24 @@ import LektorCore
 
 @MainActor
 final class AppState: ObservableObject {
+    @Published var connectionMode: ConnectionMode {
+        didSet { UserDefaults.standard.set(connectionMode.rawValue, forKey: "lektor.connectionMode") }
+    }
+    @Published var directPreset: DirectProviderPreset {
+        didSet { UserDefaults.standard.set(directPreset.rawValue, forKey: "lektor.directPreset") }
+    }
+    @Published var directAPIKey: String {
+        didSet { UserDefaults.standard.set(directAPIKey, forKey: "lektor.directAPIKey") }
+    }
+    @Published var directBaseURL: String {
+        didSet { UserDefaults.standard.set(directBaseURL, forKey: "lektor.directBaseURL") }
+    }
+    @Published var directModel: String {
+        didSet { UserDefaults.standard.set(directModel, forKey: "lektor.directModel") }
+    }
+    @Published var showOnboarding: Bool {
+        didSet { UserDefaults.standard.set(!showOnboarding, forKey: "lektor.onboarded") }
+    }
     @Published var gatewayURL: String {
         didSet { UserDefaults.standard.set(gatewayURL, forKey: "lektor.gatewayURL") }
     }
@@ -50,8 +68,32 @@ final class AppState: ObservableObject {
     private var lastRewrittenInput: String = ""
 
     init() {
-        self.gatewayURL = UserDefaults.standard.string(forKey: "lektor.gatewayURL") ?? "http://127.0.0.1:8090"
-        self.apiKey = UserDefaults.standard.string(forKey: "lektor.apiKey") ?? ""
+        let savedGatewayURL = UserDefaults.standard.string(forKey: "lektor.gatewayURL") ?? "http://127.0.0.1:8090"
+        let savedAPIKey = UserDefaults.standard.string(forKey: "lektor.apiKey") ?? ""
+        self.gatewayURL = savedGatewayURL
+        self.apiKey = savedAPIKey
+
+        if let rawMode = UserDefaults.standard.string(forKey: "lektor.connectionMode"),
+           let mode = ConnectionMode(rawValue: rawMode) {
+            self.connectionMode = mode
+        } else {
+            self.connectionMode = .gateway
+        }
+
+        if let rawPreset = UserDefaults.standard.string(forKey: "lektor.directPreset"),
+           let preset = DirectProviderPreset(rawValue: rawPreset) {
+            self.directPreset = preset
+        } else {
+            self.directPreset = .gemini
+        }
+        let savedDirectKey = UserDefaults.standard.string(forKey: "lektor.directAPIKey") ?? ""
+        self.directAPIKey = savedDirectKey
+        self.directBaseURL = UserDefaults.standard.string(forKey: "lektor.directBaseURL") ?? ""
+        self.directModel = UserDefaults.standard.string(forKey: "lektor.directModel") ?? ""
+
+        let alreadyOnboarded = UserDefaults.standard.bool(forKey: "lektor.onboarded")
+        self.showOnboarding = !alreadyOnboarded && savedAPIKey.isEmpty && savedDirectKey.isEmpty
+
         if UserDefaults.standard.object(forKey: "lektor.liveAIEnabled") == nil {
             self.liveAIEnabled = false
         } else {
@@ -62,6 +104,10 @@ final class AppState: ObservableObject {
     }
 
     func refreshProviders() async {
+        guard connectionMode == .gateway else {
+            errorMessage = nil
+            return
+        }
         do {
             let fetched = try await client.fetchProviders(baseURL: gatewayURL, apiKey: apiKey)
             providers = fetched
@@ -174,6 +220,11 @@ final class AppState: ObservableObject {
         let trimmed = snapshot.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
 
+        if connectionMode == .offline {
+            errorMessage = "Running in Local-Only (0 ms) mode. Switch to Direct AI Key or Gateway in Settings to use AI Rewrite."
+            return
+        }
+
         isLoading = true
         errorMessage = nil
         streamingText = ""
@@ -183,17 +234,31 @@ final class AppState: ObservableObject {
         }
 
         do {
-            let res = try await client.rewriteStream(
-                baseURL: gatewayURL,
-                apiKey: apiKey,
-                text: snapshot,
-                mode: selectedMode,
-                language: selectedLanguage,
-                formality: selectedFormality,
-                provider: selectedProvider.isEmpty ? nil : selectedProvider
-            ) { [weak self] delta in
-                guard let self, self.inputText == snapshot else { return }
-                self.streamingText += delta
+            let res: RewriteResponsePayload
+            if connectionMode == .direct {
+                res = try await client.rewriteDirect(
+                    preset: directPreset,
+                    baseURL: directBaseURL,
+                    apiKey: directAPIKey,
+                    model: directModel,
+                    text: snapshot,
+                    mode: selectedMode,
+                    language: selectedLanguage,
+                    formality: selectedFormality
+                )
+            } else {
+                res = try await client.rewriteStream(
+                    baseURL: gatewayURL,
+                    apiKey: apiKey,
+                    text: snapshot,
+                    mode: selectedMode,
+                    language: selectedLanguage,
+                    formality: selectedFormality,
+                    provider: selectedProvider.isEmpty ? nil : selectedProvider
+                ) { [weak self] delta in
+                    guard let self, self.inputText == snapshot else { return }
+                    self.streamingText += delta
+                }
             }
             if inputText == snapshot {
                 lastResult = res

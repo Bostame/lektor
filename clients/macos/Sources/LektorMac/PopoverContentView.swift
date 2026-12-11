@@ -9,7 +9,9 @@ struct PopoverContentView: View {
         VStack(alignment: .leading, spacing: 12) {
             headerBar
 
-            if state.showSettings {
+            if state.showOnboarding {
+                onboardingSection
+            } else if state.showSettings {
                 settingsSection
             } else if state.showShortcutGuide {
                 shortcutGuideSection
@@ -477,20 +479,98 @@ struct PopoverContentView: View {
         }
     }
 
-    private var settingsSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Gateway Connection").font(.headline)
-            TextField("Gateway URL (e.g. http://127.0.0.1:8090 or WireGuard IP)", text: $state.gatewayURL)
-                .textFieldStyle(.roundedBorder)
-            SecureField("Bearer API Key (LEKTOR_API_KEY)", text: $state.apiKey)
-                .textFieldStyle(.roundedBorder)
+    private var onboardingSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Welcome to Lektor").font(.title3.bold())
+            Text("Zero telemetry. Zero data retention. Local spelling, indentation & grammar run 100% offline (0 ms). AI Rewrite sends text only to the backend you choose.")
+                .font(.caption)
+                .foregroundColor(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Picker("Connection", selection: $state.connectionMode) {
+                ForEach(ConnectionMode.allCases) { m in
+                    Text(m.label).tag(m)
+                }
+            }
+            .pickerStyle(.radioGroup)
+
+            if state.connectionMode == .direct {
+                Picker("Provider", selection: $state.directPreset) {
+                    ForEach(DirectProviderPreset.allCases) { p in
+                        Text("\(p.label) (\(p.defaultModel))").tag(p)
+                    }
+                }
+                if state.directPreset != .ollama {
+                    SecureField("Paste \(state.directPreset.label) API Key", text: $state.directAPIKey)
+                        .textFieldStyle(.roundedBorder)
+                } else {
+                    TextField("Ollama URL (default http://127.0.0.1:11434/v1)", text: $state.directBaseURL)
+                        .textFieldStyle(.roundedBorder)
+                }
+            } else if state.connectionMode == .gateway {
+                TextField("Gateway URL (e.g. http://127.0.0.1:8090)", text: $state.gatewayURL)
+                    .textFieldStyle(.roundedBorder)
+                SecureField("Bearer API Key (LEKTOR_API_KEY)", text: $state.apiKey)
+                    .textFieldStyle(.roundedBorder)
+            }
 
             HStack {
-                Button("Test & Refresh Providers") {
+                Button("Enable ⌥⌘L Permission") {
+                    _ = GlobalHotkeyManager.hasAccessibilityPermission(prompt: true)
+                }
+                .controlSize(.small)
+                Spacer()
+                Button("Start Writing") {
+                    state.showOnboarding = false
                     Task { await state.refreshProviders() }
                 }
-                Spacer()
-                Text("\(state.providers.count) provider(s)")
+                .buttonStyle(.borderedProminent)
+            }
+        }
+    }
+
+    private var settingsSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Connection Mode").font(.headline)
+            Picker("Mode", selection: $state.connectionMode) {
+                ForEach(ConnectionMode.allCases) { m in
+                    Text(m.label).tag(m)
+                }
+            }
+            .labelsHidden()
+
+            if state.connectionMode == .gateway {
+                TextField("Gateway URL (e.g. http://127.0.0.1:8090 or WireGuard IP)", text: $state.gatewayURL)
+                    .textFieldStyle(.roundedBorder)
+                SecureField("Bearer API Key (LEKTOR_API_KEY)", text: $state.apiKey)
+                    .textFieldStyle(.roundedBorder)
+
+                HStack {
+                    Button("Test & Refresh Providers") {
+                        Task { await state.refreshProviders() }
+                    }
+                    Spacer()
+                    Text("\(state.providers.count) provider(s)")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+            } else if state.connectionMode == .direct {
+                Picker("AI Provider", selection: $state.directPreset) {
+                    ForEach(DirectProviderPreset.allCases) { p in
+                        Text(p.label).tag(p)
+                    }
+                }
+                TextField("Model (default: \(state.directPreset.defaultModel))", text: $state.directModel)
+                    .textFieldStyle(.roundedBorder)
+                if state.directPreset != .ollama {
+                    SecureField("\(state.directPreset.label) API Key", text: $state.directAPIKey)
+                        .textFieldStyle(.roundedBorder)
+                } else {
+                    TextField("Ollama URL (default: \(state.directPreset.defaultBaseURL))", text: $state.directBaseURL)
+                        .textFieldStyle(.roundedBorder)
+                }
+            } else {
+                Text("Offline Mode: 0 ms local spelling, indentation, and formatting active. No network calls are made.")
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
@@ -501,6 +581,12 @@ struct PopoverContentView: View {
                     .font(.caption)
                     .foregroundColor(.secondary)
                 Spacer()
+                Button("Setup Wizard") {
+                    state.showSettings = false
+                    state.showOnboarding = true
+                }
+                .font(.caption)
+                .controlSize(.small)
                 if !state.ignoredWords.isEmpty {
                     Button("Reset Dictionary") {
                         state.clearIgnoredWords()
