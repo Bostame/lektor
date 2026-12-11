@@ -25,7 +25,7 @@ This document is the single source of truth for where **Lektor** stands today an
 
 ---
 
-## Current Phase — v0.3.0 (Community Flexibility & Polish)
+### v0.3.0 – v0.4.0 — Community Flexibility, Offline Grammar & Mobile PWA
 - [x] **Bring-Your-Own Custom Endpoint (`custom`):** Point `Lektor.app` or Browser Extension directly at *any* OpenAI-compatible server (Ollama, LM Studio, Apple MLX, vLLM, LiteLLM, Open WebUI, OpenRouter, or your own server) — Homelab Gateway is 100% optional.
 - [x] **Community-First Editorial Website & Deployment Guides:** Clear paths for Offline (`0 ms`), Laptop Local AI, Any Custom Server, or Optional Self-Hosted Gateway.
 - [x] **macOS Keychain Storage:** Migrated Direct & Gateway API keys from `UserDefaults` to encrypted Apple Keychain (`KeychainStore.swift`, automatic legacy purge).

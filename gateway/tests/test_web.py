@@ -27,3 +27,4 @@ def test_mobile_pwa_routes_served() -> None:
         icon = client.get("/app/icon.svg")
         assert icon.status_code == 200
         assert "<svg" in icon.text
+        assert "Fountain Pen Nib" in icon.text

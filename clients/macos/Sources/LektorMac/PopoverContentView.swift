@@ -90,8 +90,15 @@ struct PopoverContentView: View {
     }
 
     private var headerBar: some View {
-        HStack(spacing: 10) {
-            Label("Lektor", systemImage: "pencil.and.outline")
+        HStack(spacing: 8) {
+            if let appIcon = NSApp.applicationIconImage {
+                Image(nsImage: appIcon)
+                    .resizable()
+                    .interpolation(.high)
+                    .frame(width: 22, height: 22)
+                    .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+            }
+            Text("Lektor")
                 .font(.title3.bold())
             Spacer()
 
