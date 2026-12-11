@@ -8,8 +8,12 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
 DIST_DIR="${REPO_ROOT}/dist"
 APP_BUNDLE="${DIST_DIR}/Lektor.app"
-VERSION="${1:-0.2.0}"
-DMG_PATH="${DIST_DIR}/Lektor-macOS-arm64-v${VERSION}.dmg"
+VERSION="${1:-0.3.0}"
+ARCH_LABEL="arm64"
+if [[ -f "${APP_BUNDLE}/Contents/MacOS/LektorMac" ]] && lipo -archs "${APP_BUNDLE}/Contents/MacOS/LektorMac" 2>/dev/null | grep -q "x86_64" && lipo -archs "${APP_BUNDLE}/Contents/MacOS/LektorMac" 2>/dev/null | grep -q "arm64"; then
+  ARCH_LABEL="Universal"
+fi
+DMG_PATH="${DIST_DIR}/Lektor-macOS-${ARCH_LABEL}-v${VERSION}.dmg"
 STAGE_DIR="$(mktemp -d)"
 
 trap 'rm -rf "${STAGE_DIR}"' EXIT

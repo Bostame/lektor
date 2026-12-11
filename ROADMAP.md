@@ -33,12 +33,14 @@ This document is the single source of truth for where **Lektor** stands today an
 - [x] **Cross-Provider Benchmark Suite (`scripts/benchmark.py` / `make benchmark`):** Reproducible EN + DE latency & output benchmark supporting both Lektor Gateway and `--direct` local Ollama / LM Studio / Apple MLX endpoints.
 - [x] **1-Command iOS Shortcut Helper (`make ios-setup`):** Prints ready-to-paste LAN / WireGuard `/v1/rewrite/plain` URLs and headers for 3-action Apple Shortcuts.
 - [x] **Live Test with Laptop Local AI:** Benchmarked `qwen2.5:7b-instruct` locally on 18 GB Apple Silicon (`734 ms` warm median direct / `1,144 ms` via Gateway — matching or beating Cloud APIs 100% offline).
-- [x] **Optional Automatic Provider Fallback (`LEKTOR_FALLBACK_PROVIDER`):** Always-on lightweight homelab CT tries local GPU AI first and automatically falls back to a Cloud API when the GPU host is powered off (never triggers on explicitly pinned local requests).
+- [x] **Fast-Failover Provider Routing (`LEKTOR_FALLBACK_PROVIDER` + `2s` connect timeout):** Always-on lightweight homelab CT tries local GPU AI first and automatically falls back to a Cloud API in ≤ 2 s when the GPU host is powered off (never triggers on explicitly pinned local requests; surfaces transparent `(fallback)` badge in clients).
+- [x] **Direct Mode SSE Streaming & Premium UI Polish:** Live token streaming in `Lektor.app` Direct Mode (Ollama / Custom API / Cloud keys), real word-level LCS diff in Browser Direct Mode, transparent fallback badges, and actionable error recovery banner (*Retry with <Provider>*).
+- [x] **Universal macOS Binary (`arm64` + `x86_64`) & Browser JS CI Tests:** Single `.dmg` supports both Apple Silicon and Intel Macs; zero-dependency `node --test` suite tests `local_checker.js` + Chrome/Firefox manifests on every push.
 
 ---
 
 ## Upcoming — v0.4.0+ (Ecosystem & Distribution)
 - [ ] **Browser Store Publishing (Listing Kit & Firefox MV3 Package Ready):** Upload `dist/lektor-browser-extension-firefox.zip` to Firefox AMO (free) and `dist/lektor-browser-extension.zip` to Chrome Web Store using `clients/browser/STORE_LISTING.md` (eliminates Developer Mode requirement).
 - [ ] **macOS Code Signing & Notarization / Homebrew Cask:** `brew install --cask lektor`.
-- [ ] **Cross-Platform Desktop Clients:** Community-contributed lightweight Windows & Linux tray clients sharing the same Gateway / Direct API contract.
+- [ ] **Cross-Platform Desktop Clients (Windows & Linux):** Lightweight Tauri v2 companion tray app (Rust + embedded `harper-core` + OS credential store) sharing the same Direct / Gateway OpenAI-compatible contract.
 - [ ] **Deeper Offline Grammar:** Seamless one-click Harper integration (EN) and optional self-hosted LanguageTool integration (DE + 30 languages).

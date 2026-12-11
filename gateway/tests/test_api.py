@@ -160,6 +160,7 @@ def test_fallback_provider_used_when_default_is_unreachable() -> None:
         )
         assert r.status_code == 200
         assert r.json()["provider"] == "gemini"
+        assert r.json()["fallback_from"] == "homelab"
         assert r.json()["rewritten_text"] == "I went to the store yesterday and bought milk."
 
         # 2. Explicit pin to 'homelab' MUST NOT silently leak to cloud fallback

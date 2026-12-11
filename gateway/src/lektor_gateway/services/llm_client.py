@@ -69,7 +69,9 @@ class OpenAICompatibleProvider(LLMProvider):
         api_key: str,
         model: str,
         timeout_seconds: float = 25.0,
+        connect_timeout_seconds: float = 2.0,
         max_retries: int = 2,
+        fail_fast_on_connect: bool = False,
         client: httpx.AsyncClient | None = None,
     ) -> None:
         self._provider_id = provider_id
@@ -77,10 +79,11 @@ class OpenAICompatibleProvider(LLMProvider):
         self._base_url = base_url.rstrip("/")
         self._model = model
         self._max_retries = max_retries
+        self._fail_fast_on_connect = fail_fast_on_connect
         self._owns_client = client is None
         self._client = client or httpx.AsyncClient(
             base_url=self._base_url,
-            timeout=httpx.Timeout(timeout_seconds),
+            timeout=httpx.Timeout(timeout_seconds, connect=connect_timeout_seconds),
             limits=httpx.Limits(max_keepalive_connections=10, keepalive_expiry=60.0),
             headers={
                 "Authorization": f"Bearer {api_key}",
@@ -122,6 +125,10 @@ class OpenAICompatibleProvider(LLMProvider):
                 return content.strip()
             except (httpx.TimeoutException, httpx.TransportError, httpx.HTTPStatusError) as exc:
                 last_exc = exc
+                if self._fail_fast_on_connect and isinstance(
+                    exc, (httpx.ConnectTimeout, httpx.ConnectError)
+                ):
+                    break
                 is_retryable = isinstance(
                     exc, (httpx.TimeoutException, httpx.TransportError)
                 ) or (isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code >= 500)
@@ -218,6 +225,7 @@ class AnthropicProvider(LLMProvider):
         model: str,
         base_url: str = "https://api.anthropic.com",
         timeout_seconds: float = 25.0,
+        connect_timeout_seconds: float = 2.0,
         max_retries: int = 2,
         client: httpx.AsyncClient | None = None,
     ) -> None:
@@ -226,7 +234,7 @@ class AnthropicProvider(LLMProvider):
         self._owns_client = client is None
         self._client = client or httpx.AsyncClient(
             base_url=base_url.rstrip("/"),
-            timeout=httpx.Timeout(timeout_seconds),
+            timeout=httpx.Timeout(timeout_seconds, connect=connect_timeout_seconds),
             headers={
                 "x-api-key": api_key,
                 "anthropic-version": "2023-06-01",
@@ -268,6 +276,10 @@ class AnthropicProvider(LLMProvider):
                 return text.strip()
             except (httpx.TimeoutException, httpx.TransportError, httpx.HTTPStatusError) as exc:
                 last_exc = exc
+                if self._fail_fast_on_connect and isinstance(
+                    exc, (httpx.ConnectTimeout, httpx.ConnectError)
+                ):
+                    break
                 is_retryable = isinstance(
                     exc, (httpx.TimeoutException, httpx.TransportError)
                 ) or (isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code >= 500)
@@ -335,6 +347,7 @@ class ProviderRegistry:
 
 def build_provider_registry(settings: Settings) -> ProviderRegistry:
     """Build the provider registry from environment settings."""
+    has_fallback = bool((settings.fallback_provider or "").strip())
     providers: dict[str, LLMProvider] = {
         "homelab": OpenAICompatibleProvider(
             provider_id="homelab",
@@ -343,7 +356,9 @@ def build_provider_registry(settings: Settings) -> ProviderRegistry:
             api_key=settings.llm_api_key.get_secret_value(),
             model=settings.llm_model,
             timeout_seconds=settings.llm_timeout_seconds,
+            connect_timeout_seconds=settings.llm_connect_timeout_seconds,
             max_retries=settings.llm_max_retries,
+            fail_fast_on_connect=(has_fallback and settings.default_provider == "homelab"),
         )
     }
 
@@ -355,7 +370,9 @@ def build_provider_registry(settings: Settings) -> ProviderRegistry:
             api_key=settings.gemini_api_key.get_secret_value(),
             model=settings.gemini_model,
             timeout_seconds=settings.llm_timeout_seconds,
+            connect_timeout_seconds=settings.llm_connect_timeout_seconds,
             max_retries=settings.llm_max_retries,
+            fail_fast_on_connect=(has_fallback and settings.default_provider == "gemini"),
         )
 
     if settings.openai_api_key and settings.openai_api_key.get_secret_value():
@@ -366,7 +383,9 @@ def build_provider_registry(settings: Settings) -> ProviderRegistry:
             api_key=settings.openai_api_key.get_secret_value(),
             model=settings.openai_model,
             timeout_seconds=settings.llm_timeout_seconds,
+            connect_timeout_seconds=settings.llm_connect_timeout_seconds,
             max_retries=settings.llm_max_retries,
+            fail_fast_on_connect=(has_fallback and settings.default_provider == "openai"),
         )
 
     if settings.anthropic_api_key and settings.anthropic_api_key.get_secret_value():
@@ -375,6 +394,7 @@ def build_provider_registry(settings: Settings) -> ProviderRegistry:
             model=settings.anthropic_model,
             base_url=settings.anthropic_base_url,
             timeout_seconds=settings.llm_timeout_seconds,
+            connect_timeout_seconds=settings.llm_connect_timeout_seconds,
             max_retries=settings.llm_max_retries,
         )
 
@@ -386,7 +406,9 @@ def build_provider_registry(settings: Settings) -> ProviderRegistry:
             api_key=settings.mistral_api_key.get_secret_value(),
             model=settings.mistral_model,
             timeout_seconds=settings.llm_timeout_seconds,
+            connect_timeout_seconds=settings.llm_connect_timeout_seconds,
             max_retries=settings.llm_max_retries,
+            fail_fast_on_connect=(has_fallback and settings.default_provider == "mistral"),
         )
 
     return ProviderRegistry(providers=providers, default_id=settings.default_provider)

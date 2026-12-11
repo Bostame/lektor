@@ -70,7 +70,7 @@ flowchart LR
 ## 3. Observability & Health Probes (Zero-PII)
 - **Liveness:** `GET /healthz` (process healthy, no upstream calls, Docker `HEALTHCHECK` every 30s).
 - **Readiness:** `GET /readyz` (verifies default AI provider connectivity).
-- **Fallback Routing (`LEKTOR_FALLBACK_PROVIDER`):** Optional automatic failover when the default provider (e.g., a sleeping homelab GPU host) is unreachable. Respects explicit per-request `provider` pins so pinned local requests never silently route to a cloud API.
+- **Fallback Routing (`LEKTOR_FALLBACK_PROVIDER` + `LEKTOR_LLM_CONNECT_TIMEOUT_SECONDS=2.0`):** Fast 2-second connect-timeout failover when the default provider (e.g., a sleeping homelab GPU host) is unreachable. Respects explicit per-request `provider` pins so pinned local requests never silently route to a cloud API.
 - **Structured JSON Logs:** Every request emits `timestamp`, `level`, `request_id` (`X-Request-ID`), `method`, `path`, `status_code`, `mode`, `language`, `provider`, `fallback_from`, `model`, `input_chars`, `output_chars`, `latency_ms`. **Raw user text is never logged.**
 - **Startup Warm-Up:** Non-blocking background TLS warm-up in FastAPI `lifespan` eliminates first-request handshake lag.
 
@@ -80,13 +80,14 @@ flowchart LR
 - **Concurrency:** `ci-${{ github.ref }}` with `cancel-in-progress: true` prevents runner queue congestion.
 - **Runtime:** Native Node 24 actions (`actions/checkout@v7`, `actions/setup-python@v7`).
 - **Automated Gates on Every Push & PR:**
-  1. **Gateway:** `ruff check src tests` + `pytest -v` (20+ tests)
+  1. **Gateway:** `ruff check src tests` + `pytest -v` (21+ tests)
   2. **Docker:** `docker build ./gateway` verification
-  3. **macOS:** `swift run LektorCoreTests` (8+ unit tests) + `swift build -c release`
+  3. **Browser Extension:** `node --test clients/browser/local_checker.test.mjs` (6+ tests) + Chrome & Firefox MV3 manifest validation
+  4. **macOS:** `swift run LektorCoreTests` (8+ unit tests) + Universal `swift build -c release --arch arm64 --arch x86_64`
 - **Release Artifacts (`make release-artifacts` + `make macos-dmg`):**
-  - `Lektor-macOS-arm64-vX.Y.Z.dmg` (drag-to-Applications installer)
-  - `Lektor-macOS-arm64-vX.Y.Z.zip`
-  - `lektor-browser-extension-vX.Y.Z.zip` (Chrome Web Store & Firefox AMO ready)
+  - `Lektor-macOS-Universal-vX.Y.Z.dmg` (drag-to-Applications Universal installer — Apple Silicon + Intel)
+  - `Lektor-macOS-Universal-vX.Y.Z.zip`
+  - `lektor-browser-extension-vX.Y.Z.zip` (Chrome Web Store) & `lektor-browser-extension-firefox-vX.Y.Z.zip` (Firefox AMO)
   - `SHA256SUMS.txt` (integrity checksums)
 
 ---

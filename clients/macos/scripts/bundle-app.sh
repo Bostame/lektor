@@ -10,18 +10,28 @@ REPO_ROOT="$(cd "${MACOS_DIR}/../.." && pwd)"
 DIST_DIR="${REPO_ROOT}/dist"
 APP_BUNDLE="${DIST_DIR}/Lektor.app"
 
-echo "==> Building LektorMac (release)..."
+echo "==> Building LektorMac Universal Binary (arm64 + x86_64, release)..."
 cd "${MACOS_DIR}"
-swift build -c release "$@"
+swift build -c release --arch arm64 --arch x86_64 "$@"
 
-BIN_PATH="${MACOS_DIR}/.build/release/LektorMac"
-if [[ ! -f "${BIN_PATH}" ]]; then
-  BIN_PATH="$(find "${MACOS_DIR}/.build" -path "*Release*/LektorMac" -type f | head -n 1)"
-fi
+BIN_DIR="$(swift build -c release --arch arm64 --arch x86_64 "$@" --show-bin-path 2>/dev/null || true)"
+BIN_PATH=""
+for candidate in \
+  "${BIN_DIR}/LektorMac" \
+  "${MACOS_DIR}/.build/out/Products/Release/LektorMac" \
+  "${MACOS_DIR}/.build/apple/Products/Release/LektorMac" \
+  "${MACOS_DIR}/.build/release/LektorMac"; do
+  if [[ -n "${candidate}" && -f "${candidate}" ]]; then
+    BIN_PATH="${candidate}"
+    break
+  fi
+done
 if [[ -z "${BIN_PATH}" || ! -f "${BIN_PATH}" ]]; then
   echo "ERROR: Could not locate compiled LektorMac binary." >&2
   exit 1
 fi
+echo "    Binary: ${BIN_PATH}"
+echo "    Architectures: $(lipo -archs "${BIN_PATH}")"
 
 echo "==> Packaging ${APP_BUNDLE}..."
 rm -rf "${APP_BUNDLE}"

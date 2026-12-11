@@ -9,9 +9,9 @@ enum ConnectionMode: String, CaseIterable, Identifiable, Codable {
 
     var label: String {
         switch self {
-        case .offline: return "Local Only (0 ms)"
-        case .direct: return "Direct AI Key (No Terminal)"
-        case .gateway: return "Lektor Gateway (Homelab)"
+        case .offline: return "Local Only (0 ms · Offline)"
+        case .direct: return "Direct AI / Local Ollama (No Server)"
+        case .gateway: return "Lektor Gateway (Optional Self-Hosted)"
         }
     }
 }
@@ -228,6 +228,7 @@ struct RewriteResponsePayload: Codable {
     let mode: String
     let language: String
     let provider: String
+    let fallbackFrom: String?
     let model: String
     let originalText: String
     let rewrittenText: String
@@ -239,6 +240,7 @@ struct RewriteResponsePayload: Codable {
     enum CodingKeys: String, CodingKey {
         case mode, language, provider, model, changed, diffs, explanations
         case requestId = "request_id"
+        case fallbackFrom = "fallback_from"
         case originalText = "original_text"
         case rewrittenText = "rewritten_text"
         case latencyMs = "latency_ms"

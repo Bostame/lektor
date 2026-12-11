@@ -33,6 +33,7 @@ class Settings(BaseSettings):
 
     # Common HTTP settings for all AI providers
     llm_timeout_seconds: float = Field(default=25.0, gt=0.5, le=120.0)
+    llm_connect_timeout_seconds: float = Field(default=2.0, gt=0.2, le=30.0)
     llm_max_retries: int = Field(default=2, ge=0, le=5)
 
     # 1. Homelab AI (Ollama / vLLM / llama.cpp — OpenAI-compatible)

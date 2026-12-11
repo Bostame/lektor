@@ -1,4 +1,4 @@
-.PHONY: help setup benchmark ios-setup gateway-install gateway-dev gateway-test gateway-lint gateway-service-install gateway-service-uninstall docker-up docker-down macos-build macos-test macos-bundle macos-dmg macos-run browser-package browser-package-firefox release-artifacts
+.PHONY: help setup benchmark ios-setup gateway-install gateway-dev gateway-test gateway-lint gateway-service-install gateway-service-uninstall docker-up docker-down macos-build macos-test macos-bundle macos-dmg macos-run browser-test browser-package browser-package-firefox release-artifacts
 
 help:
 	@echo "Lektor — Self-Hosted AI Writing Assistant"
@@ -24,6 +24,7 @@ help:
 	@echo "  make macos-bundle      Package standalone dist/Lektor.app (no Dock icon)"
 	@echo "  make macos-dmg         Package drag-to-Applications .dmg installer"
 	@echo "  make macos-run         Run native SwiftUI menu-bar app"
+	@echo "  make browser-test      Run Browser Extension 0 ms local_checker.js unit tests"
 	@echo "  make browser-package   Package Chrome Web Store dist/lektor-browser-extension.zip"
 	@echo "  make browser-package-firefox Package Firefox AMO dist/lektor-browser-extension-firefox.zip"
 	@echo "  make release-artifacts Build both macOS app & browser extension release zips"
@@ -76,6 +77,9 @@ macos-dmg: macos-bundle
 macos-run:
 	cd clients/macos && swift run LektorMac
 
+browser-test:
+	node --test clients/browser/local_checker.test.mjs
+
 browser-package:
 	mkdir -p dist
 	cd clients/browser && zip -r ../../dist/lektor-browser-extension.zip manifest.json background.js content.js local_checker.js popup.html popup.js icons/ -x "*.DS_Store"
@@ -87,5 +91,5 @@ browser-package-firefox:
 	@echo "✓ Created dist/lektor-browser-extension-firefox.zip"
 
 release-artifacts: macos-bundle browser-package browser-package-firefox
-	cd dist && zip -r Lektor-macOS-arm64.zip Lektor.app -x "*.DS_Store"
+	cd dist && zip -r Lektor-macOS-Universal.zip Lektor.app -x "*.DS_Store"
 	@echo "✓ Release artifacts ready in dist/"

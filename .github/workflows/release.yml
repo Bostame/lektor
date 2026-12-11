@@ -23,11 +23,11 @@ jobs:
         working-directory: clients/macos
         run: swift run LektorCoreTests
 
-      - name: Build Lektor.app and .dmg
+      - name: Build Lektor.app (Universal arm64 + x86_64) and .dmg
         run: |
           bash clients/macos/scripts/bundle-app.sh
           bash clients/macos/scripts/package-dmg.sh "${{ steps.meta.outputs.version }}"
-          (cd dist && zip -qr "Lektor-macOS-arm64-v${{ steps.meta.outputs.version }}.zip" Lektor.app -x "*.DS_Store")
+          (cd dist && zip -qr "Lektor-macOS-Universal-v${{ steps.meta.outputs.version }}.zip" Lektor.app -x "*.DS_Store")
 
       - name: Package Browser Extensions (Chromium + Firefox)
         run: |
@@ -40,8 +40,8 @@ jobs:
         working-directory: dist
         run: |
           shasum -a 256 \
-            "Lektor-macOS-arm64-v${{ steps.meta.outputs.version }}.dmg" \
-            "Lektor-macOS-arm64-v${{ steps.meta.outputs.version }}.zip" \
+            "Lektor-macOS-Universal-v${{ steps.meta.outputs.version }}.dmg" \
+            "Lektor-macOS-Universal-v${{ steps.meta.outputs.version }}.zip" \
             "lektor-browser-extension-v${{ steps.meta.outputs.version }}.zip" \
             "lektor-browser-extension-firefox-v${{ steps.meta.outputs.version }}.zip" > SHA256SUMS.txt
           cat SHA256SUMS.txt
@@ -53,8 +53,8 @@ jobs:
           TAG="${GITHUB_REF_NAME}"
           VER="${{ steps.meta.outputs.version }}"
           ASSETS=(
-            "dist/Lektor-macOS-arm64-v${VER}.dmg"
-            "dist/Lektor-macOS-arm64-v${VER}.zip"
+            "dist/Lektor-macOS-Universal-v${VER}.dmg"
+            "dist/Lektor-macOS-Universal-v${VER}.zip"
             "dist/lektor-browser-extension-v${VER}.zip"
             "dist/lektor-browser-extension-firefox-v${VER}.zip"
             "dist/SHA256SUMS.txt"

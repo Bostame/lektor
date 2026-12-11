@@ -188,5 +188,14 @@
     return out;
   }
 
-  window.__lektorLocal = { checkLocalText, applyAllLocalFixes };
+  const api = { checkLocalText, applyAllLocalFixes };
+  if (typeof window !== "undefined") {
+    window.__lektorLocal = api;
+  }
+  if (typeof globalThis !== "undefined") {
+    globalThis.__lektorLocal = api;
+  }
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = api;
+  }
 })();

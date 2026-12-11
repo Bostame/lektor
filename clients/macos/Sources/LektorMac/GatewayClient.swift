@@ -163,8 +163,114 @@ final class GatewayClient {
         )
     }
 
-    /// Zero-Terminal Direct Mode: calls an OpenAI-compatible AI endpoint directly
-    /// (Gemini, OpenAI, Mistral, or Local Ollama) and computes word diffs locally via LektorCore.
+    /// Zero-Terminal Direct Mode with live SSE streaming (Ollama, LM Studio, MLX, Gemini, OpenAI, Mistral).
+    /// Falls back cleanly to non-streaming if the upstream endpoint does not emit SSE chunks.
+    func rewriteDirectStream(
+        preset: DirectProviderPreset,
+        baseURL: String,
+        apiKey: String,
+        model: String,
+        text: String,
+        mode: RewriteMode,
+        language: LanguageCode,
+        formality: FormalityLevel,
+        explain: Bool = false,
+        onDelta: @escaping @MainActor (String) -> Void
+    ) async throws -> RewriteResponsePayload {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw GatewayError.emptyInput }
+
+        let resolvedBase = (baseURL.isEmpty ? preset.defaultBaseURL : baseURL)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        let resolvedModel = model.isEmpty ? preset.defaultModel : model
+
+        guard let url = URL(string: "\(resolvedBase)/chat/completions") else {
+            throw GatewayError.invalidURL
+        }
+
+        let start = Date()
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+        let token = apiKey.isEmpty ? "ollama" : apiKey
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+
+        let systemPrompt = Self.buildDirectPrompt(
+            mode: mode, language: language, formality: formality, explain: explain
+        )
+        let body: [String: Any] = [
+            "model": resolvedModel,
+            "temperature": mode == .fixGrammar ? 0.1 : 0.25,
+            "stream": true,
+            "messages": [
+                ["role": "system", "content": systemPrompt],
+                ["role": "user", "content": text]
+            ]
+        ]
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+
+        let (bytes, resp) = try await session.bytes(for: req)
+        if let http = resp as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+            throw GatewayError.httpError(http.statusCode, "Direct AI request failed")
+        }
+
+        struct StreamDelta: Decodable { let content: String? }
+        struct StreamChoice: Decodable { let delta: StreamDelta? }
+        struct StreamChunk: Decodable { let choices: [StreamChoice]? }
+
+        var accumulated = ""
+        for try await line in bytes.lines {
+            guard line.hasPrefix("data:") else { continue }
+            let raw = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
+            if raw.isEmpty || raw == "[DONE]" { break }
+            guard let jsonData = raw.data(using: .utf8),
+                  let chunk = try? JSONDecoder().decode(StreamChunk.self, from: jsonData),
+                  let delta = chunk.choices?.first?.delta?.content,
+                  !delta.isEmpty else {
+                continue
+            }
+            accumulated += delta
+            await onDelta(delta)
+        }
+
+        let rawContent = accumulated.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !rawContent.isEmpty else {
+            return try await rewriteDirect(
+                preset: preset,
+                baseURL: baseURL,
+                apiKey: apiKey,
+                model: model,
+                text: text,
+                mode: mode,
+                language: language,
+                formality: formality,
+                explain: explain
+            )
+        }
+
+        let (rewritten, explanations) = Self.splitExplanations(raw: rawContent, explain: explain)
+        let latencyMs = Int(Date().timeIntervalSince(start) * 1000)
+        let coreDiffs = WordDiff.compute(original: text, rewritten: rewritten)
+        let diffs = coreDiffs.map { DiffOp(op: $0.op, text: $0.text) }
+
+        return RewriteResponsePayload(
+            requestId: UUID().uuidString,
+            mode: mode.rawValue,
+            language: language.rawValue,
+            provider: preset.rawValue,
+            fallbackFrom: nil,
+            model: resolvedModel,
+            originalText: text,
+            rewrittenText: rewritten,
+            changed: rewritten != text,
+            diffs: diffs,
+            explanations: explanations,
+            latencyMs: latencyMs
+        )
+    }
+
+    /// Zero-Terminal Direct Mode (non-streaming fallback).
     func rewriteDirect(
         preset: DirectProviderPreset,
         baseURL: String,
@@ -230,6 +336,7 @@ final class GatewayClient {
             mode: mode.rawValue,
             language: language.rawValue,
             provider: preset.rawValue,
+            fallbackFrom: nil,
             model: resolvedModel,
             originalText: text,
             rewrittenText: rewritten,

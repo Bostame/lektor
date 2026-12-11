@@ -76,6 +76,7 @@ class RewriteResponse(BaseModel):
     mode: RewriteMode
     language: LanguageCode
     provider: str
+    fallback_from: str | None = None
     model: str
     original_text: str
     rewritten_text: str

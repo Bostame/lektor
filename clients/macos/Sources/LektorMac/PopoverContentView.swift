@@ -30,12 +30,8 @@ struct PopoverContentView: View {
                                 .transition(.opacity.combined(with: .move(edge: .top)))
                         }
                         if let error = state.errorMessage {
-                            Text(error)
-                                .font(.callout)
-                                .foregroundColor(.red)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .textSelection(.enabled)
-                                .transition(.opacity)
+                            errorBannerSection(error)
+                                .transition(.opacity.combined(with: .move(edge: .top)))
                         }
                         if state.isLoading && !state.streamingText.isEmpty {
                             streamingPreviewSection(state.streamingText)
@@ -475,19 +471,81 @@ struct PopoverContentView: View {
         }
     }
 
+    private func errorBannerSection(_ error: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.callout)
+                    .foregroundColor(.red.opacity(0.9))
+                Text(error)
+                    .font(.callout)
+                    .foregroundColor(.primary.opacity(0.92))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+                Spacer(minLength: 4)
+                Button {
+                    state.errorMessage = nil
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.caption2.bold())
+                        .foregroundColor(.secondary)
+                }
+                .buttonStyle(.plain)
+            }
+
+            HStack(spacing: 8) {
+                if let alt = state.alternateGatewayProvider {
+                    Button("Retry with \(alt.label)") {
+                        Task { await state.retryWithProvider(alt.id) }
+                    }
+                    .controlSize(.small)
+                    .buttonStyle(.borderedProminent)
+                }
+                Button("Open Settings") {
+                    state.showSettings = true
+                }
+                .controlSize(.small)
+                .buttonStyle(.bordered)
+            }
+        }
+        .padding(10)
+        .background(Color.red.opacity(0.11))
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .stroke(Color.red.opacity(0.28), lineWidth: 1)
+        )
+    }
+
     private func streamingPreviewSection(_ text: String) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let displayText: String = {
+            if let range = text.range(of: "---EXPLAIN---") {
+                return String(text[..<range.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            return text
+        }()
+        return VStack(alignment: .leading, spacing: 10) {
             Divider()
-            HStack {
+            HStack(spacing: 6) {
+                Image(systemName: "sparkles")
+                    .font(.caption)
+                    .foregroundColor(.accentColor)
                 Text("Streaming Suggestion…")
                     .font(.headline)
                 Spacer()
+                Text(state.connectionMode == .direct ? state.directPreset.shortLabel : activeProviderLabel)
+                    .font(.caption2.weight(.medium))
+                    .foregroundColor(.secondary)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2.5)
+                    .background(Color.primary.opacity(0.06))
+                    .clipShape(Capsule())
                 ProgressView()
                     .scaleEffect(0.65)
             }
 
             ScrollView(.vertical, showsIndicators: true) {
-                Text(text)
+                Text(displayText)
                     .font(.system(size: 14))
                     .lineSpacing(5)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -499,15 +557,20 @@ struct PopoverContentView: View {
             .cornerRadius(8)
             .overlay(
                 RoundedRectangle(cornerRadius: 8)
-                    .stroke(Color.secondary.opacity(0.25), lineWidth: 1)
+                    .stroke(Color.accentColor.opacity(0.35), lineWidth: 1)
             )
         }
     }
 
     private func diffResultSection(_ result: RewriteResponsePayload) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let isFallback = (result.fallbackFrom?.isEmpty == false)
+        let badgeText = isFallback
+            ? "\(result.provider) (fallback) • \(result.latencyMs) ms"
+            : "\(result.provider) • \(result.latencyMs) ms"
+
+        return VStack(alignment: .leading, spacing: 10) {
             Divider()
-            HStack {
+            HStack(spacing: 8) {
                 Text(result.changed ? "Suggested Changes" : "Looks great — no changes needed")
                     .font(.headline)
 
@@ -519,11 +582,16 @@ struct PopoverContentView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .frame(width: 120)
+                .frame(width: 112)
 
-                Text("\(result.provider) • \(result.latencyMs) ms")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
+                Text(badgeText)
+                    .font(.caption2.weight(.medium))
+                    .foregroundColor(isFallback ? .orange : .secondary)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(isFallback ? Color.orange.opacity(0.14) : Color.primary.opacity(0.06))
+                    .clipShape(Capsule())
+                    .help(isFallback ? "Automatically fell back from \(result.fallbackFrom ?? "primary")" : result.model)
             }
 
             ScrollView(.vertical, showsIndicators: true) {

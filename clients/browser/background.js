@@ -102,12 +102,45 @@ function buildDirectSystemPrompt(mode, language, formality) {
   return `${base} ${modeMap[mode] || modeMap.fix_grammar} ${langMap[language] || langMap.auto} ${formMap[formality] || formMap.auto}`;
 }
 
-function computeSimpleWordDiff(original, rewritten) {
+function computeWordDiff(original, rewritten) {
   if (original === rewritten) return [{ op: "equal", text: original }];
-  return [
-    { op: "delete", text: original },
-    { op: "insert", text: rewritten },
-  ];
+  const tokRe = /\s+|[^\s]+/g;
+  const a = original.match(tokRe) || [];
+  const b = rewritten.match(tokRe) || [];
+  if (a.length * b.length > 40000) {
+    return [
+      { op: "delete", text: original },
+      { op: "insert", text: rewritten },
+    ];
+  }
+  const dp = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1));
+  for (let i = a.length - 1; i >= 0; i--) {
+    for (let j = b.length - 1; j >= 0; j--) {
+      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    }
+  }
+  const ops = [];
+  const pushOp = (op, text) => {
+    if (!text) return;
+    if (ops.length && ops[ops.length - 1].op === op) ops[ops.length - 1].text += text;
+    else ops.push({ op, text });
+  };
+  let i = 0;
+  let j = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) {
+      pushOp("equal", a[i]);
+      i++;
+      j++;
+    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+      pushOp("delete", a[i++]);
+    } else {
+      pushOp("insert", b[j++]);
+    }
+  }
+  while (i < a.length) pushOp("delete", a[i++]);
+  while (j < b.length) pushOp("insert", b[j++]);
+  return ops;
 }
 
 async function callDirectRewrite(cfg, text, modeOverride = null) {
@@ -146,7 +179,7 @@ async function callDirectRewrite(cfg, text, modeOverride = null) {
     original_text: text,
     rewritten_text: rewritten,
     changed: rewritten !== text,
-    diffs: computeSimpleWordDiff(text, rewritten),
+    diffs: computeWordDiff(text, rewritten),
     latency_ms: Date.now() - start,
   };
 }

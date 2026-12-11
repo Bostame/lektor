@@ -1,0 +1,59 @@
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import test from "node:test";
+
+const require = createRequire(import.meta.url);
+const { checkLocalText, applyAllLocalFixes } = require("./local_checker.js");
+
+test("detects repeated words in English and German", () => {
+  const hints = checkLocalText("This is the the best tool.", "en");
+  assert.ok(hints.some((h) => h.original === "the the" && h.suggestion === "the"));
+
+  const deHints = checkLocalText("Das ist ein ein Test.", "de");
+  assert.ok(deHints.some((h) => h.original === "ein ein" && h.suggestion === "ein"));
+});
+
+test("detects double spaces including HTML non-breaking spaces", () => {
+  const ascii = "Hello  world";
+  const asciiFixed = applyAllLocalFixes(ascii, checkLocalText(ascii, "auto"));
+  assert.equal(asciiFixed, "Hello world");
+
+  const nbsp = "Hello \u00A0world";
+  const nbspFixed = applyAllLocalFixes(nbsp, checkLocalText(nbsp, "auto"));
+  assert.equal(nbspFixed, "Hello world");
+});
+
+test("fixes punctuation spacing and sentence capitalization without breaking domains or abbreviations", () => {
+  const input = "hello ,world.Next sentence!wow";
+  const fixed = applyAllLocalFixes(input, checkLocalText(input, "en"));
+  assert.equal(fixed, "Hello, world. Next sentence! wow");
+
+  const domain = "Visit github.com today.";
+  assert.equal(checkLocalText(domain, "en").length, 0);
+
+  const abbr = "Wir testen z.B. diese Regel und d.h. keine Großschreibung danach.";
+  const hints = checkLocalText(abbr, "de");
+  assert.ok(!hints.some((h) => h.reason === "Capitalize sentence start"));
+});
+
+test("applies German Duden spacing and Rechtschreibung rules", () => {
+  const input = "Wir brauchen z.B. ein bischen mehr Zeit, danke im vorraus.";
+  const fixed = applyAllLocalFixes(input, checkLocalText(input, "de"));
+  assert.equal(fixed, "Wir brauchen z. B. ein bisschen mehr Zeit, danke im Voraus.");
+});
+
+test("applies English a/an agreement with exceptions and skips when language=de", () => {
+  const input = "She waited a hour at an university for a apple.";
+  const fixed = applyAllLocalFixes(input, checkLocalText(input, "en"));
+  assert.equal(fixed, "She waited an hour at a university for an apple.");
+
+  const deInput = "Er hat an einem Abend a Auto gesehen.";
+  const deHints = checkLocalText(deInput, "de");
+  assert.ok(!deHints.some((h) => h.reason.startsWith("Use 'a")));
+});
+
+test("fixes common English grammar traps", () => {
+  const input = "We could of discuss about alot of topics in order to return back early.";
+  const fixed = applyAllLocalFixes(input, checkLocalText(input, "en"));
+  assert.equal(fixed, "We could have discuss a lot of topics to return early.");
+});

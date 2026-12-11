@@ -476,8 +476,11 @@
           return;
         }
         const data = resp.data;
+        const providerTag = data.fallback_from
+          ? `${data.provider} (fallback)`
+          : data.provider;
         renderPopover(target.rect, {
-          meta: `${data.provider} • ${data.latency_ms} ms`,
+          meta: `${providerTag} • ${data.latency_ms} ms`,
           diffHtml: data.changed
             ? formatDiffHtml(data.diffs)
             : escapeHtml(data.rewritten_text),

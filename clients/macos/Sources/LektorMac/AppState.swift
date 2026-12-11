@@ -270,7 +270,7 @@ final class AppState: ObservableObject {
         do {
             let res: RewriteResponsePayload
             if connectionMode == .direct {
-                res = try await client.rewriteDirect(
+                res = try await client.rewriteDirectStream(
                     preset: directPreset,
                     baseURL: directBaseURL,
                     apiKey: directAPIKey,
@@ -280,7 +280,10 @@ final class AppState: ObservableObject {
                     language: selectedLanguage,
                     formality: selectedFormality,
                     explain: explainChanges
-                )
+                ) { [weak self] delta in
+                    guard let self, self.inputText == snapshot else { return }
+                    self.streamingText += delta
+                }
             } else {
                 res = try await client.rewriteStream(
                     baseURL: gatewayURL,
@@ -312,6 +315,19 @@ final class AppState: ObservableObject {
             }
             errorMessage = error.localizedDescription
         }
+    }
+
+    var alternateGatewayProvider: ProviderInfo? {
+        guard connectionMode == .gateway else { return nil }
+        let activeId = selectedProvider.isEmpty
+            ? (providers.first(where: { $0.isDefault })?.id ?? "")
+            : selectedProvider
+        return providers.first { $0.id != activeId }
+    }
+
+    func retryWithProvider(_ providerId: String) async {
+        selectedProvider = providerId
+        await runRewrite()
     }
 
     func applyPreset(_ preset: StylePreset) {

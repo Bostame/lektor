@@ -39,8 +39,20 @@ jobs:
       - name: Build container image
         run: docker build -t lektor-gateway:ci ./gateway
 
+  browser:
+    name: Browser Extension (JS Tests + Manifest Validation)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run local_checker.js unit tests
+        run: node --test clients/browser/local_checker.test.mjs
+      - name: Validate Chrome & Firefox MV3 manifests
+        run: |
+          python3 -m json.tool clients/browser/manifest.json > /dev/null
+          python3 -m json.tool clients/browser/manifest.firefox.json > /dev/null
+
   macos:
-    name: macOS Client (Swift Core Tests + Build)
+    name: macOS Client (Swift Core Tests + Universal Build)
     runs-on: macos-15
     defaults:
       run:
@@ -49,5 +61,5 @@ jobs:
       - uses: actions/checkout@v7
       - name: Run LektorCore unit tests
         run: swift run LektorCoreTests
-      - name: Build LektorMac release binary
-        run: swift build -c release
+      - name: Build LektorMac Universal release binary (arm64 + x86_64)
+        run: swift build -c release --arch arm64 --arch x86_64

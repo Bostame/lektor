@@ -40,9 +40,12 @@ Lektor is a privacy-first, open-source, local-first writing assistant (instant `
 make gateway-test
 make gateway-lint
 
-# macOS native client tests & release build
+# Browser Extension 0 ms checker unit tests (Node.js built-in test runner)
+make browser-test
+
+# macOS native client tests & Universal release build (arm64 + x86_64)
 make macos-test
-make macos-build
+make macos-bundle
 ```
 
 ## 5. Secrets & Local Development
