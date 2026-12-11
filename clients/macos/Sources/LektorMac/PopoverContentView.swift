@@ -27,9 +27,6 @@ struct PopoverContentView: View {
                         if state.activePrimaryTab == .rewrite {
                             rewriteStyleStrip
                                 .transition(.opacity.combined(with: .move(edge: .top)))
-                        } else if state.activePrimaryTab == .translate {
-                            translateContextStrip
-                                .transition(.opacity.combined(with: .move(edge: .top)))
                         }
                         secondaryControlsRow
                         editorSection
@@ -146,7 +143,7 @@ struct PopoverContentView: View {
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6.5)
                     .frame(maxWidth: .infinity)
-                    .foregroundColor(isSelected ? .white : .primary.opacity(0.82))
+                    .foregroundColor(isSelected ? .white : .primary.opacity(0.84))
                     .background {
                         if isSelected {
                             RoundedRectangle(cornerRadius: 7.5, style: .continuous)
@@ -165,6 +162,7 @@ struct PopoverContentView: View {
                                 .matchedGeometryEffect(id: "primaryTabPill", in: primaryTabNamespace)
                         }
                     }
+                    .contentShape(RoundedRectangle(cornerRadius: 7.5, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .help("\(tab.label) (⌘\(idx + 1))")
@@ -200,7 +198,7 @@ struct PopoverContentView: View {
                     Text(mode.shortLabel)
                         .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
                         .padding(.horizontal, 7)
-                        .padding(.vertical, 4.5)
+                        .padding(.vertical, 5)
                         .frame(maxWidth: .infinity)
                         .foregroundColor(isSelected ? .primary : .secondary)
                         .background {
@@ -214,6 +212,7 @@ struct PopoverContentView: View {
                                     .matchedGeometryEffect(id: "rewriteStylePill", in: styleSubNamespace)
                             }
                         }
+                        .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .help(tooltip)
@@ -224,99 +223,94 @@ struct PopoverContentView: View {
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
-    /// Contextual Translate Strip — direction (Auto / → EN / → DE) + register (Auto / Sie / du).
-    private var translateContextStrip: some View {
-        HStack(spacing: 8) {
-            HStack(spacing: 2) {
-                translateDirectionPill(.auto, label: "Auto EN⇄DE")
-                translateDirectionPill(.en, label: "→ EN")
-                translateDirectionPill(.de, label: "→ DE")
-            }
-            .padding(2)
-            .background(Color.primary.opacity(0.05))
-            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-
-            Spacer()
-
-            HStack(spacing: 2) {
-                translateFormalityPill(.auto, label: "Auto", tip: "Match original tone")
-                translateFormalityPill(.formal, label: "Formal (Sie)", tip: "Formal register (German: Sie)")
-                translateFormalityPill(.informal, label: "Casual (du)", tip: "Casual register (German: du)")
-            }
-            .padding(2)
-            .background(Color.primary.opacity(0.05))
-            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+    private var compactToneLabel: String {
+        switch state.selectedFormality {
+        case .auto: return "Auto"
+        case .formal: return "Formal"
+        case .informal: return "Casual"
         }
     }
 
-    private func translateDirectionPill(_ lang: LanguageCode, label: String) -> some View {
-        let isSelected = state.selectedLanguage == lang
-        return Button {
-            withAnimation(.spring(response: 0.24, dampingFraction: 0.85)) {
-                state.selectedLanguage = lang
-            }
-        } label: {
-            Text(label)
-                .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .foregroundColor(isSelected ? .primary : .secondary)
-                .background(
-                    isSelected
-                        ? RoundedRectangle(cornerRadius: 5.5, style: .continuous).fill(Color.primary.opacity(0.12))
-                        : nil
-                )
+    private var translateLanguageChipLabel: String {
+        switch state.selectedLanguage {
+        case .auto: return "Auto"
+        case .en: return "EN"
+        case .de: return "DE"
         }
-        .buttonStyle(.plain)
     }
 
-    private func translateFormalityPill(_ level: FormalityLevel, label: String, tip: String) -> some View {
-        let isSelected = state.selectedFormality == level
-        return Button {
-            withAnimation(.spring(response: 0.24, dampingFraction: 0.85)) {
-                state.selectedFormality = level
-            }
-        } label: {
-            Text(label)
-                .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
-                .padding(.horizontal, 7)
-                .padding(.vertical, 4)
-                .foregroundColor(isSelected ? .primary : .secondary)
-                .background(
-                    isSelected
-                        ? RoundedRectangle(cornerRadius: 5.5, style: .continuous).fill(Color.primary.opacity(0.12))
-                        : nil
-                )
-        }
-        .buttonStyle(.plain)
-        .help(tip)
-    }
-
-    /// Minimal Utility Row: Language (on Fix/Rewrite) + Provider on left; quiet Styles & Explain icons on right.
+    /// Unified Utility Row — pixel-identical capsule chips across Fix, Rewrite, and Translate.
     private var secondaryControlsRow: some View {
         HStack(spacing: 6) {
-            if state.activePrimaryTab != .translate {
-                Menu {
-                    ForEach(LanguageCode.allCases) { lang in
-                        Button {
-                            state.selectedLanguage = lang
-                        } label: {
-                            HStack {
-                                Text(lang.label)
-                                if state.selectedLanguage == lang {
-                                    Image(systemName: "checkmark")
-                                }
+            // Language Dropdown (defaults to Auto; options: Auto, EN, DE)
+            Menu {
+                ForEach(LanguageCode.allCases) { lang in
+                    Button {
+                        state.selectedLanguage = lang
+                    } label: {
+                        HStack {
+                            Text(
+                                state.activePrimaryTab == .translate
+                                    ? (lang == .auto ? "Auto (EN ⇄ DE)" : (lang == .en ? "English (EN)" : "Deutsch (DE)"))
+                                    : lang.label
+                            )
+                            if state.selectedLanguage == lang {
+                                Image(systemName: "checkmark")
                             }
                         }
                     }
+                }
+            } label: {
+                chipContent(
+                    icon: "globe",
+                    text: state.activePrimaryTab == .translate ? translateLanguageChipLabel : state.compactLanguageLabel,
+                    showChevron: true
+                )
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .modifier(PillChipSurface())
+            .help(state.activePrimaryTab == .translate ? "Target language (Auto flips EN ⇄ DE)" : "Input language (Auto never translates)")
+
+            // Translate Tone Dropdown (defaults to Auto; options: Auto, Formal, Casual)
+            if state.activePrimaryTab == .translate {
+                Menu {
+                    Button {
+                        state.selectedFormality = .auto
+                    } label: {
+                        HStack {
+                            Text("Auto (Tone)")
+                            if state.selectedFormality == .auto { Image(systemName: "checkmark") }
+                        }
+                    }
+                    Button {
+                        state.selectedFormality = .formal
+                    } label: {
+                        HStack {
+                            Text("Formal (Sie)")
+                            if state.selectedFormality == .formal { Image(systemName: "checkmark") }
+                        }
+                    }
+                    Button {
+                        state.selectedFormality = .informal
+                    } label: {
+                        HStack {
+                            Text("Casual (du)")
+                            if state.selectedFormality == .informal { Image(systemName: "checkmark") }
+                        }
+                    }
                 } label: {
-                    chipLabel(icon: "globe", text: state.compactLanguageLabel)
+                    chipContent(icon: "slider.horizontal.3", text: compactToneLabel, showChevron: true)
                 }
                 .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
                 .fixedSize()
-                .help("Input language (Auto never translates)")
+                .modifier(PillChipSurface())
+                .help("Translation tone: Auto, Formal (Sie), or Casual (du)")
             }
 
+            // Provider Chip (matching capsule surface)
             if state.connectionMode == .gateway {
                 Menu {
                     Button("Default Provider") { state.selectedProvider = "" }
@@ -324,21 +318,24 @@ struct PopoverContentView: View {
                         Button("\(p.label) (\(p.model))") { state.selectedProvider = p.id }
                     }
                 } label: {
-                    providerChipLabel(text: activeProviderLabel, connected: !state.providers.isEmpty)
+                    providerChipContent(text: activeProviderLabel, connected: !state.providers.isEmpty, showChevron: true)
                 }
                 .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
                 .fixedSize()
+                .modifier(PillChipSurface())
             } else {
-                providerChipLabel(
+                providerChipContent(
                     text: state.connectionMode == .offline ? "Offline" : state.directPreset.shortLabel,
                     connected: state.connectionMode == .direct,
                     showChevron: false
                 )
+                .modifier(PillChipSurface())
             }
 
             Spacer()
 
-            // Quiet Icon-Only Saved Styles Menu (editorial presets + custom combos)
+            // Saved Styles Icon Chip (matching capsule surface)
             Menu {
                 Section("Quick Styles") {
                     ForEach(state.allPresets) { preset in
@@ -363,20 +360,22 @@ struct PopoverContentView: View {
                     }
                 }
             } label: {
-                Image(systemName: "bookmark")
-                    .font(.system(size: 10.5))
-                    .foregroundColor(.secondary)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4.5)
-                    .background(Color.primary.opacity(0.06))
-                    .clipShape(Capsule())
-                    .overlay(Capsule().stroke(Color.primary.opacity(0.08), lineWidth: 0.75))
+                HStack(spacing: 3) {
+                    Image(systemName: "bookmark")
+                        .font(.system(size: 10.5))
+                        .foregroundColor(.secondary)
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 8, weight: .semibold))
+                        .foregroundColor(.secondary.opacity(0.7))
+                }
             }
             .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
             .fixedSize()
+            .modifier(PillChipSurface())
             .help("Saved Styles")
 
-            // Compact Explain Toggle — quiet icon when off, gentle glow + 'Why' when active
+            // Compact Explain Toggle (matching capsule surface & height)
             Button {
                 withAnimation(.spring(response: 0.24, dampingFraction: 0.85)) {
                     state.explainChanges.toggle()
@@ -390,21 +389,9 @@ struct PopoverContentView: View {
                             .font(.system(size: 11, weight: .semibold))
                     }
                 }
-                .padding(.horizontal, state.explainChanges ? 9 : 8)
-                .padding(.vertical, 4.5)
-                .background(
-                    state.explainChanges
-                        ? Color.accentColor.opacity(0.22)
-                        : Color.primary.opacity(0.06)
-                )
                 .foregroundColor(state.explainChanges ? .accentColor : .secondary)
-                .clipShape(Capsule())
-                .overlay(
-                    Capsule().stroke(
-                        state.explainChanges ? Color.accentColor.opacity(0.45) : Color.primary.opacity(0.08),
-                        lineWidth: 0.75
-                    )
-                )
+                .modifier(PillChipSurface(isActive: state.explainChanges))
+                .contentShape(Capsule())
             }
             .buttonStyle(.plain)
             .help("Explain changes: include 1–3 brief 'Why' bullets after AI output (⌘E)")
@@ -427,7 +414,7 @@ struct PopoverContentView: View {
             .replacingOccurrences(of: " AI", with: "")
     }
 
-    private func providerChipLabel(text: String, connected: Bool, showChevron: Bool = true) -> some View {
+    private func providerChipContent(text: String, connected: Bool, showChevron: Bool) -> some View {
         HStack(spacing: 5) {
             Circle()
                 .fill(connected ? Color.green.opacity(0.85) : Color.secondary.opacity(0.45))
@@ -438,19 +425,14 @@ struct PopoverContentView: View {
                 .lineLimit(1)
             if showChevron {
                 Image(systemName: "chevron.down")
-                    .font(.system(size: 8.5, weight: .semibold))
+                    .font(.system(size: 8, weight: .semibold))
                     .foregroundColor(.secondary.opacity(0.7))
             }
         }
         .fixedSize()
-        .padding(.horizontal, 9)
-        .padding(.vertical, 4.5)
-        .background(Color.primary.opacity(0.06))
-        .clipShape(Capsule())
-        .overlay(Capsule().stroke(Color.primary.opacity(0.09), lineWidth: 0.75))
     }
 
-    private func chipLabel(icon: String, text: String) -> some View {
+    private func chipContent(icon: String, text: String, showChevron: Bool) -> some View {
         HStack(spacing: 4) {
             Image(systemName: icon)
                 .font(.system(size: 10.5))
@@ -459,16 +441,13 @@ struct PopoverContentView: View {
                 .font(.system(size: 11.5, weight: .medium))
                 .foregroundColor(.primary.opacity(0.9))
                 .lineLimit(1)
-            Image(systemName: "chevron.down")
-                .font(.system(size: 8.5, weight: .semibold))
-                .foregroundColor(.secondary.opacity(0.7))
+            if showChevron {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 8, weight: .semibold))
+                    .foregroundColor(.secondary.opacity(0.7))
+            }
         }
         .fixedSize()
-        .padding(.horizontal, 9)
-        .padding(.vertical, 4.5)
-        .background(Color.primary.opacity(0.06))
-        .clipShape(Capsule())
-        .overlay(Capsule().stroke(Color.primary.opacity(0.09), lineWidth: 0.75))
     }
 
     private var editorSection: some View {
@@ -489,8 +468,15 @@ struct PopoverContentView: View {
                 onSelectModeIndex: { idx in
                     let tabs = PrimaryTab.allCases
                     guard idx >= 0, idx < tabs.count else { return }
+                    let target = tabs[idx]
                     withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
-                        state.selectPrimaryTab(tabs[idx])
+                        if target == .rewrite && state.activePrimaryTab == .rewrite {
+                            let styles = RewriteMode.rewriteStyles
+                            let cur = styles.firstIndex(of: state.selectedMode) ?? 0
+                            state.selectedMode = styles[(cur + 1) % styles.count]
+                        } else {
+                            state.selectPrimaryTab(target)
+                        }
                     }
                 },
                 onToggleTranslate: {
@@ -949,9 +935,7 @@ struct PopoverContentView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Keyboard Shortcuts").font(.headline)
             shortcutRow("⌥⌘L", "Capture highlighted text from any Mac app")
-            shortcutRow("⌘1–⌘3", "Switch pillar: Fix · Rewrite · Translate")
-            shortcutRow("⌘[ / ⌘]", "Cycle Rewrite styles (or primary tabs)")
-            shortcutRow("⌘T", "Quick-toggle Translate (EN ⇄ DE)")
+            shortcutRow("⌘1–⌘3", "Switch Fix · Rewrite (tap again to cycle) · Translate")
             shortcutRow("⌘E", "Toggle Explain ('Why' bullets)")
             shortcutRow("Tab", "Accept the next instant local hint (0 ms)")
             shortcutRow("⇧⌘F", "Fix all instant local spelling & formatting hints")
@@ -1125,5 +1109,24 @@ struct PopoverContentView: View {
                 }
             }
         }
+    }
+}
+
+private struct PillChipSurface: ViewModifier {
+    var isActive: Bool = false
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.horizontal, 9)
+            .frame(height: 24)
+            .background(isActive ? Color.accentColor.opacity(0.22) : Color.primary.opacity(0.065))
+            .clipShape(Capsule())
+            .overlay(
+                Capsule().stroke(
+                    isActive ? Color.accentColor.opacity(0.45) : Color.primary.opacity(0.10),
+                    lineWidth: 0.75
+                )
+            )
+            .contentShape(Capsule())
     }
 }

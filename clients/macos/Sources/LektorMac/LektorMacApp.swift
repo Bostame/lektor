@@ -122,10 +122,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             })
         }
         panel.onEscape = dismissAction
-        panel.contentView = NSHostingView(
+        let hostingView = NSHostingView(
             rootView: PopoverContentView(state: state, onDismissPanel: dismissAction)
+                .padding(.top, 10)
                 .background(VisualEffectBackground(material: .hudWindow, blendingMode: .behindWindow))
         )
+        hostingView.sizingOptions = [.intrinsicContentSize]
+        panel.contentView = hostingView
+        panel.setContentSize(hostingView.fittingSize)
+        panel.center()
         panel.alphaValue = 0
         panel.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
