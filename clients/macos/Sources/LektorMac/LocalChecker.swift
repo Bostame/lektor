@@ -94,21 +94,39 @@ enum LocalChecker {
                             phraseRange = NSRange(location: absLoc, length: sub.length)
                         }
                     }
-                    var phrase = nsText.substring(with: phraseRange).trimmingCharacters(in: .whitespacesAndNewlines)
-                    if phrase.count > 28 {
-                        phrase = String(phrase.prefix(25)) + "…"
-                    }
-                    combined.append(
-                        LocalHint(
-                            id: "macgrammar:\(phraseRange.location):\(phrase):\(desc)",
-                            range: phraseRange,
-                            original: phrase,
-                            suggestion: desc,
-                            kind: .grammar,
-                            reason: desc,
-                            isAutoFixable: false
+                    let rawPhrase = nsText.substring(with: phraseRange)
+                    let corrections = (detail["NSGrammarCorrections"] as? [String])?
+                        .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                        .filter { !$0.isEmpty && $0 != rawPhrase }
+                    if let fix = corrections?.first {
+                        combined.append(
+                            LocalHint(
+                                id: "macgrammar-fix:\(phraseRange.location):\(rawPhrase):\(fix)",
+                                range: phraseRange,
+                                original: rawPhrase,
+                                suggestion: fix,
+                                kind: .grammar,
+                                reason: desc,
+                                isAutoFixable: true
+                            )
                         )
-                    )
+                    } else {
+                        var phrase = rawPhrase.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if phrase.count > 28 {
+                            phrase = String(phrase.prefix(25)) + "…"
+                        }
+                        combined.append(
+                            LocalHint(
+                                id: "macgrammar:\(phraseRange.location):\(phrase):\(desc)",
+                                range: phraseRange,
+                                original: phrase,
+                                suggestion: desc,
+                                kind: .grammar,
+                                reason: desc,
+                                isAutoFixable: false
+                            )
+                        )
+                    }
                 }
             }
         }

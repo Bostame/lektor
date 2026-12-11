@@ -142,6 +142,56 @@ struct LektorCoreTestsMain {
             )
         }
 
+        // 11. Auto-fixable Harper hint upgrades overlapping non-fixable macOS advisory so Fix All fixes everything
+        do {
+            let input = "Its a very unique idea and I waited since 3 hours."
+            let nonFixableAdvisory = LocalHint(
+                id: "macgrammar:0:Its",
+                range: NSRange(location: 0, length: 3),
+                original: "Its",
+                suggestion: "Consider using It's",
+                kind: .grammar,
+                reason: "Consider using It's",
+                isAutoFixable: false
+            )
+            let harperHints = [
+                LocalHint(
+                    id: "harper:its",
+                    range: NSRange(location: 0, length: 3),
+                    original: "Its",
+                    suggestion: "It's",
+                    kind: .grammar,
+                    reason: "Use it's",
+                    isAutoFixable: true
+                ),
+                LocalHint(
+                    id: "harper:unique",
+                    range: NSRange(location: 6, length: 11),
+                    original: "very unique",
+                    suggestion: "very special",
+                    kind: .grammar,
+                    reason: "Avoid very unique",
+                    isAutoFixable: true
+                ),
+                LocalHint(
+                    id: "harper:since",
+                    range: NSRange(location: 36, length: 13),
+                    original: "since 3 hours",
+                    suggestion: "for 3 hours",
+                    kind: .grammar,
+                    reason: "Use for",
+                    isAutoFixable: true
+                ),
+            ]
+            let merged = HarperOutputParser.mergeHints(base: [nonFixableAdvisory], deep: harperHints)
+            let fixed = StyleAndFormatChecker.applyAllAutoFixes(to: input, hints: merged)
+            assertEqual(
+                "testAutoFixableHarperUpgradesNonFixableAdvisory",
+                fixed,
+                "It's a very special idea and I waited for 3 hours."
+            )
+        }
+
         print("\nLektorCoreTests: \(passed) passed, \(failed) failed")
         if failed > 0 {
             exit(1)

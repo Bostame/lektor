@@ -363,6 +363,9 @@ public enum StyleAndFormatChecker {
             if $0.range.location != $1.range.location {
                 return $0.range.location < $1.range.location
             }
+            if $0.isAutoFixable != $1.isAutoFixable {
+                return $0.isAutoFixable && !$1.isAutoFixable
+            }
             return $0.range.length > $1.range.length
         }
         var kept: [LocalHint] = []
@@ -370,6 +373,10 @@ public enum StyleAndFormatChecker {
         for hint in sorted {
             if hint.range.location >= lastEnd {
                 kept.append(hint)
+                lastEnd = hint.range.location + hint.range.length
+            } else if hint.isAutoFixable, let prev = kept.last, !prev.isAutoFixable {
+                // Upgrade an overlapping non-fixable advisory to an auto-fixable hint
+                kept[kept.count - 1] = hint
                 lastEnd = hint.range.location + hint.range.length
             }
         }

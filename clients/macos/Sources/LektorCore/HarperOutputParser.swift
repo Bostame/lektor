@@ -113,29 +113,32 @@ public enum HarperOutputParser {
         return StyleAndFormatChecker.deduplicateNonOverlapping(results)
     }
 
-    /// Merges base `0ms` hints with deeper grammar hints (Harper / LanguageTool),
-    /// preferring base hints on overlapping ranges so the user never sees duplicate pills.
+    /// Merges base `0ms` hints with deeper grammar hints (Harper / LanguageTool).
+    /// Auto-fixable deep hints upgrade/replace overlapping non-fixable macOS advisory hints
+    /// so `Fix All` actually fixes every detectable error.
     public static func mergeHints(base: [LocalHint], deep: [LocalHint]) -> [LocalHint] {
         guard !deep.isEmpty else { return base }
+
+        func rangesOverlap(_ a: NSRange, _ b: NSRange) -> Bool {
+            let aStart = a.location
+            let aEnd = aStart + max(a.length, 1)
+            let bStart = b.location
+            let bEnd = bStart + max(b.length, 1)
+            return aStart < bEnd && bStart < aEnd
+        }
+
         var merged = base
         for candidate in deep {
-            let overlaps = base.contains { existing in
-                let aStart = existing.range.location
-                let aEnd = aStart + max(existing.range.length, 1)
-                let bStart = candidate.range.location
-                let bEnd = bStart + max(candidate.range.length, 1)
-                return aStart < bEnd && bStart < aEnd
-            }
-            if !overlaps {
+            let overlapping = merged.filter { rangesOverlap($0.range, candidate.range) }
+            if overlapping.isEmpty {
+                merged.append(candidate)
+            } else if candidate.isAutoFixable && overlapping.allSatisfy({ !$0.isAutoFixable }) {
+                // Upgrade non-fixable advisory hint(s) to this auto-fixable deep grammar hint
+                merged.removeAll { rangesOverlap($0.range, candidate.range) }
                 merged.append(candidate)
             }
         }
-        return merged.sorted {
-            if $0.range.location != $1.range.location {
-                return $0.range.location < $1.range.location
-            }
-            return $0.range.length > $1.range.length
-        }
+        return StyleAndFormatChecker.deduplicateNonOverlapping(merged)
     }
 
     private static func extractSuggestion(

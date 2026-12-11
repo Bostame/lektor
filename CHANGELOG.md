@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Browser Store Submission Kit (`clients/browser/STORE_LISTING.md`, `manifest.firefox.json`, `make browser-package-firefox`):** Ready-to-upload Chrome Web Store & Firefox AMO `.zip` packages, store listing copy, permission justifications, and privacy disclosures.
 
 ### Fixed
+- **`Fix All` Now Fixes Overlapping Deep Grammar Hints (`Lektor.app`):** Upgraded `HarperOutputParser.mergeHints` and `StyleAndFormatChecker.deduplicateNonOverlapping` so auto-fixable **Harper** / **LanguageTool** hints replace overlapping non-fixable macOS `NSSpellChecker` advisories, and extracted `NSGrammarCorrections` directly in `LocalChecker.swift` so `Fix All` (`⇧⌘F`) applies every fixable hint in one click.
 - **Tolerant `---EXPLAIN---` Delimiter Parsing (`Lektor.app` + Gateway):** Local 4B–7B models (such as `qwen2.5:7b-instruct`) occasionally insert a newline inside the explanation marker (`---\nEXPLAIN---`). Replaced exact string splitting with a whitespace-tolerant regex (`-{2,}\s*EXPLAIN(?:\s*-{2,}|:)`) in both `prompts.py` and `GatewayClient.swift` (plus streaming preview hiding in `PopoverContentView.swift`) so **Why** bullets always render cleanly in their dedicated card below Suggested Changes.
 
 ## [0.3.0] - 2026-12-11
