@@ -8,40 +8,56 @@
   <link rel="icon" type="image/svg+xml" href="./lektor-icon.svg" />
   <style>
     :root {
-      --paper: #faf9f6;
+      --paper: #faf9f5;
+      --paper-subtle: #f3f1ea;
       --surface: #ffffff;
-      --surface-muted: #f2f0ea;
-      --ink: #151513;
-      --ink-secondary: #585752;
-      --ink-tertiary: #7c7a72;
-      --rule: #e4e1d8;
+      --surface-muted: #f4f2ec;
+      --ink: #141412;
+      --ink-secondary: #54534d;
+      --ink-tertiary: #7b7971;
+      --rule: #e5e2d9;
+      --rule-strong: #d4d0c5;
       --del-fg: #b91c1c;
       --del-bg: #fef2f2;
-      --ins-fg: #166534;
+      --ins-fg: #15803d;
       --ins-bg: #f0fdf4;
-      --accent: #1d4ed8;
-      --shadow-card: 0 1px 2px rgba(20,20,18,0.04), 0 12px 32px rgba(20,20,18,0.06);
+      --accent: #0a84ff;
+      --indigo: #5e5ce6;
+      --amber: #d97706;
+      --green: #16a34a;
+      --hud-bg: rgba(24, 24, 26, 0.94);
+      --hud-surface: rgba(255, 255, 255, 0.065);
+      --hud-border: rgba(255, 255, 255, 0.12);
+      --hud-ink: #f5f5f7;
+      --hud-muted: #a1a1a6;
+      --shadow-hud: 0 24px 64px -16px rgba(15, 15, 13, 0.28), 0 4px 16px rgba(15, 15, 13, 0.12);
+      --shadow-card: 0 1px 2px rgba(20, 20, 18, 0.04), 0 10px 30px rgba(20, 20, 18, 0.05);
       --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
-      --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Helvetica, Arial, sans-serif;
-      --serif: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+      --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Helvetica, Arial, sans-serif;
+      --serif: "Iowan Old Style", "New York", "Palatino Linotype", Georgia, serif;
     }
 
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --paper: #111110;
-        --surface: #191917;
-        --surface-muted: #21211e;
-        --ink: #f3f2ed;
-        --ink-secondary: #a5a49e;
-        --ink-tertiary: #76756f;
-        --rule: #2c2c28;
-        --del-fg: #f87171;
-        --del-bg: rgba(248, 113, 113, 0.13);
-        --ins-fg: #4ade80;
-        --ins-bg: rgba(74, 222, 128, 0.13);
-        --accent: #60a5fa;
-        --shadow-card: 0 1px 2px rgba(0,0,0,0.35), 0 18px 42px rgba(0,0,0,0.45);
-      }
+    html[data-theme="dark"] {
+      --paper: #0f0f0e;
+      --paper-subtle: #161614;
+      --surface: #181816;
+      --surface-muted: #20201d;
+      --ink: #f4f3ee;
+      --ink-secondary: #a6a59e;
+      --ink-tertiary: #76756f;
+      --rule: #282824;
+      --rule-strong: #383833;
+      --del-fg: #f87171;
+      --del-bg: rgba(248, 113, 113, 0.14);
+      --ins-fg: #4ade80;
+      --ins-bg: rgba(74, 222, 128, 0.14);
+      --accent: #3898ff;
+      --indigo: #7c7aff;
+      --amber: #f59e0b;
+      --green: #30d158;
+      --hud-bg: rgba(28, 28, 30, 0.92);
+      --shadow-hud: 0 30px 80px -16px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.08);
+      --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 14px 36px rgba(0, 0, 0, 0.4);
     }
 
     * { box-sizing: border-box; }
@@ -55,24 +71,29 @@
       font-size: 16px;
       line-height: 1.65;
       -webkit-font-smoothing: antialiased;
+      background-image: radial-gradient(
+        ellipse 80% 45% at 50% -10%,
+        color-mix(in srgb, var(--accent) 8%, transparent),
+        transparent 70%
+      );
     }
 
     .container {
-      max-width: 900px;
+      max-width: 980px;
       margin: 0 auto;
       padding: 0 24px;
     }
 
-    /* Sticky translucent editorial nav */
+    /* Sticky frosted nav */
     header {
       position: sticky;
       top: 0;
-      z-index: 20;
-      background: color-mix(in srgb, var(--paper) 86%, transparent);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
+      z-index: 30;
+      background: color-mix(in srgb, var(--paper) 82%, transparent);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
       border-bottom: 1px solid var(--rule);
-      padding: 15px 0;
+      padding: 13px 0;
     }
     .nav {
       display: flex;
@@ -87,14 +108,24 @@
       text-decoration: none;
       color: var(--ink);
       font-weight: 650;
-      font-size: 16.5px;
-      letter-spacing: -0.015em;
+      font-size: 16px;
+      letter-spacing: -0.02em;
     }
-    .brand img { width: 26px; height: 26px; border-radius: 6px; }
+    .brand img { width: 26px; height: 26px; border-radius: 7px; }
+    .brand-tag {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 500;
+      color: var(--ink-tertiary);
+      padding: 2px 7px;
+      border: 1px solid var(--rule);
+      border-radius: 999px;
+      background: var(--surface);
+    }
     .nav-links {
       display: flex;
       align-items: center;
-      gap: 22px;
+      gap: 20px;
       font-size: 13.5px;
     }
     .nav-links a {
@@ -103,224 +134,488 @@
       transition: color 0.15s ease;
     }
     .nav-links a:hover { color: var(--ink); }
+    .theme-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      border: 1px solid var(--rule);
+      background: var(--surface);
+      color: var(--ink-secondary);
+      cursor: pointer;
+      font-size: 14px;
+      transition: all 0.15s ease;
+    }
+    .theme-btn:hover { color: var(--ink); border-color: var(--rule-strong); }
 
     /* Hero */
     .hero {
-      padding: 76px 0 60px;
+      padding: 72px 0 68px;
       border-bottom: 1px solid var(--rule);
     }
+    .hero-top {
+      max-width: 720px;
+      margin-bottom: 42px;
+    }
     .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
       font-family: var(--mono);
       font-size: 11.5px;
-      letter-spacing: 0.05em;
+      letter-spacing: 0.04em;
       text-transform: uppercase;
-      color: var(--ink-tertiary);
-      margin: 0 0 18px;
+      color: var(--ink-secondary);
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--rule);
+      background: var(--surface);
+      margin: 0 0 22px;
+    }
+    .eyebrow-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 22%, transparent);
     }
     h1 {
       font-family: var(--serif);
-      font-size: clamp(38px, 5.8vw, 56px);
+      font-size: clamp(40px, 6vw, 60px);
       font-weight: 500;
-      line-height: 1.09;
-      letter-spacing: -0.028em;
+      line-height: 1.06;
+      letter-spacing: -0.03em;
       margin: 0 0 20px;
-      max-width: 17ch;
+      max-width: 16ch;
     }
     .lede {
       font-size: 18px;
+      line-height: 1.62;
       color: var(--ink-secondary);
       max-width: 58ch;
-      margin: 0 0 32px;
+      margin: 0 0 30px;
     }
+    .lede strong { color: var(--ink); font-weight: 600; }
     .actions {
       display: flex;
       flex-wrap: wrap;
       gap: 12px;
       align-items: center;
-      margin-bottom: 24px;
+      margin-bottom: 20px;
     }
     .btn {
       display: inline-flex;
       align-items: center;
       gap: 8px;
       padding: 10px 18px;
-      border-radius: 8px;
+      border-radius: 9px;
       font-size: 14.5px;
       font-weight: 550;
       text-decoration: none;
       border: 1px solid var(--rule);
-      transition: transform 0.14s ease, opacity 0.14s ease, background 0.14s ease;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
     }
     .btn:hover { transform: translateY(-1px); }
     .btn-primary {
       background: var(--ink);
       color: var(--paper);
       border-color: var(--ink);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
     }
-    .btn-primary:hover { opacity: 0.9; }
+    .btn-primary:hover { opacity: 0.92; }
     .btn-ghost {
       background: var(--surface);
       color: var(--ink);
     }
-    .btn-ghost:hover { background: var(--surface-muted); }
-
-    /* Compatibility Strip */
+    .btn-ghost:hover { background: var(--surface-muted); border-color: var(--rule-strong); }
     .compat-strip {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px 14px;
+      gap: 6px 14px;
       font-family: var(--mono);
       font-size: 11.5px;
       color: var(--ink-tertiary);
-      margin-bottom: 42px;
     }
-    .compat-strip span::before {
-      content: "· ";
-      opacity: 0.55;
-    }
+    .compat-strip span::before { content: "· "; opacity: 0.5; }
     .compat-strip span:first-child::before { content: ""; }
 
-    /* Interactive Editorial Diff Demo */
-    .editor-frame {
-      background: var(--surface);
+    /* Interactive Authentic Lektor 3-Pillar HUD Showcase */
+    .hud-stage {
+      background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 12%, var(--surface-muted)), color-mix(in srgb, var(--indigo) 10%, var(--surface-muted)));
       border: 1px solid var(--rule);
-      border-radius: 14px;
-      overflow: hidden;
-      box-shadow: var(--shadow-card);
+      border-radius: 20px;
+      padding: 28px 20px;
+      display: flex;
+      justify-content: center;
     }
-    .editor-bar {
+    .hud-window {
+      width: 100%;
+      max-width: 640px;
+      background: var(--hud-bg);
+      color: var(--hud-ink);
+      border: 1px solid var(--hud-border);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: var(--shadow-hud);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+    }
+    .hud-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      font-size: 14px;
+      font-weight: 650;
+    }
+    .hud-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .hud-brand img { width: 18px; height: 18px; border-radius: 4px; }
+    .hud-badge {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--hud-muted);
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--hud-surface);
+      border: 1px solid var(--hud-border);
+    }
+
+    /* 3-Pillar Top Bar */
+    .hud-pillars {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      padding: 3px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      margin-bottom: 10px;
+    }
+    .hud-pillar {
+      border: none;
+      border-radius: 7.5px;
+      padding: 7px 10px;
+      font-family: var(--sans);
+      font-size: 12.5px;
+      font-weight: 550;
+      color: rgba(245, 245, 247, 0.8);
+      background: transparent;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .hud-pillar:hover { color: #fff; background: rgba(255, 255, 255, 0.05); }
+    .hud-pillar.active {
+      background: linear-gradient(135deg, #0a84ff, #0070e0);
+      color: #fff;
+      box-shadow: 0 2px 10px rgba(10, 132, 255, 0.35);
+    }
+    .hud-pillar.active.is-translate {
+      background: linear-gradient(135deg, #5e5ce6, #4b49c9);
+      box-shadow: 0 2px 10px rgba(94, 92, 230, 0.35);
+    }
+
+    /* Rewrite Sub-strip */
+    .hud-substrip {
+      display: none;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 3px;
+      padding: 3px;
+      background: rgba(255, 255, 255, 0.04);
+      border-radius: 8px;
+      margin-bottom: 10px;
+    }
+    .hud-substrip.visible { display: grid; animation: fadeIn 0.16s ease; }
+    .hud-style-btn {
+      border: 1px solid transparent;
+      border-radius: 6px;
+      padding: 5px 4px;
+      font-family: var(--sans);
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--hud-muted);
+      background: transparent;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .hud-style-btn:hover { color: #fff; }
+    .hud-style-btn.active {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(255, 255, 255, 0.16);
+    }
+
+    /* Utility Row */
+    .hud-util {
       display: flex;
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
-      gap: 10px;
-      padding: 10px 14px;
-      border-bottom: 1px solid var(--rule);
-      background: var(--surface-muted);
+      gap: 6px;
+      margin-bottom: 12px;
     }
-    .tone-tabs {
+    .hud-util-group {
       display: inline-flex;
-      gap: 4px;
+      align-items: center;
+      gap: 6px;
       flex-wrap: wrap;
     }
-    .tone-tab {
-      font-family: var(--sans);
-      font-size: 12.5px;
-      font-weight: 500;
-      padding: 5px 11px;
-      border-radius: 6px;
-      border: 1px solid transparent;
-      background: transparent;
-      color: var(--ink-secondary);
-      cursor: pointer;
-      transition: all 0.16s ease;
-    }
-    .tone-tab:hover { color: var(--ink); }
-    .tone-tab.active {
-      background: var(--surface);
-      color: var(--ink);
-      border-color: var(--rule);
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
-    }
-    .editor-meta {
-      font-family: var(--mono);
+    .hud-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 24px;
+      padding: 0 9px;
+      border-radius: 999px;
       font-size: 11.5px;
-      color: var(--ink-tertiary);
+      font-weight: 500;
+      color: rgba(245, 245, 247, 0.9);
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      cursor: pointer;
+      font-family: var(--sans);
+      transition: all 0.15s ease;
     }
-    .editor-body {
-      padding: 24px 24px 20px;
-      font-size: 17px;
-      line-height: 1.72;
-      transition: opacity 0.16s ease;
+    .hud-chip:hover { background: rgba(255, 255, 255, 0.12); }
+    .hud-chip.active {
+      background: rgba(10, 132, 255, 0.22);
+      border-color: rgba(10, 132, 255, 0.45);
+      color: #6cb4ff;
     }
-    .del {
-      color: var(--del-fg);
-      background: var(--del-bg);
+    .dot-green {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #30d158;
+    }
+    .hidden { display: none !important; }
+
+    /* HUD Result Box */
+    .hud-box {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      border-radius: 10px;
+      padding: 15px 16px;
+      font-size: 15px;
+      line-height: 1.68;
+      color: #f5f5f7;
+      transition: opacity 0.14s ease;
+    }
+    .hud-box .del {
+      color: #ff6961;
+      background: rgba(255, 105, 97, 0.15);
       text-decoration: line-through;
       padding: 1px 5px;
       border-radius: 4px;
       margin-right: 3px;
     }
-    .ins {
-      color: var(--ins-fg);
-      background: var(--ins-bg);
-      font-weight: 550;
+    .hud-box .ins {
+      color: #30d158;
+      background: rgba(48, 209, 88, 0.15);
+      font-weight: 600;
       padding: 1px 5px;
       border-radius: 4px;
     }
-    .editor-why {
-      margin-top: 16px;
-      padding-top: 13px;
-      border-top: 1px dashed var(--rule);
-      font-size: 13.5px;
-      color: var(--ink-secondary);
+    .hud-why {
+      margin-top: 12px;
+      padding: 9px 11px;
+      border-radius: 7px;
+      background: rgba(10, 132, 255, 0.11);
+      border: 1px solid rgba(10, 132, 255, 0.22);
+      font-size: 12.5px;
+      color: rgba(245, 245, 247, 0.85);
     }
-    .editor-footer {
+    .hud-footer {
       display: flex;
-      justify-content: space-between;
       align-items: center;
+      justify-content: space-between;
       flex-wrap: wrap;
       gap: 8px;
-      padding: 10px 16px;
-      border-top: 1px solid var(--rule);
-      background: var(--surface-muted);
-      font-size: 12.5px;
-      color: var(--ink-secondary);
-    }
-    kbd {
-      font-family: var(--mono);
+      margin-top: 12px;
       font-size: 11.5px;
-      padding: 2px 6px;
-      border: 1px solid var(--rule);
-      border-radius: 4px;
-      background: var(--surface);
-      color: var(--ink);
+      color: var(--hud-muted);
+    }
+    .hud-pill-seg {
+      display: inline-flex;
+      background: rgba(255, 255, 255, 0.07);
+      border-radius: 6px;
+      padding: 2px;
+    }
+    .hud-seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--hud-muted);
+      font-size: 11px;
+      font-weight: 550;
+      padding: 3px 9px;
+      border-radius: 4.5px;
+      cursor: pointer;
+    }
+    .hud-seg-btn.active {
+      background: rgba(255, 255, 255, 0.16);
+      color: #fff;
     }
 
     /* Sections */
     section.block {
-      padding: 60px 0;
+      padding: 68px 0;
       border-bottom: 1px solid var(--rule);
+    }
+    .section-kicker {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-tertiary);
+      margin: 0 0 10px;
     }
     h2 {
       font-family: var(--serif);
-      font-size: 30px;
+      font-size: clamp(28px, 3.8vw, 36px);
       font-weight: 500;
-      letter-spacing: -0.02em;
-      margin: 0 0 12px;
+      letter-spacing: -0.025em;
+      line-height: 1.15;
+      margin: 0 0 14px;
     }
     .section-intro {
       color: var(--ink-secondary);
       max-width: 62ch;
-      margin: 0 0 34px;
+      margin: 0 0 36px;
+      font-size: 16px;
     }
 
-    .two-col {
+    /* Bento / Feature Cards */
+    .grid-3 {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: 30px 44px;
+      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+      gap: 16px;
     }
-    .item h3 {
-      font-size: 15.5px;
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: 14px;
+      padding: 22px 22px 20px;
+      box-shadow: var(--shadow-card);
+      transition: border-color 0.16s ease, transform 0.16s ease;
+    }
+    .card:hover {
+      border-color: var(--rule-strong);
+      transform: translateY(-2px);
+    }
+    .card-kicker {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--accent);
+      margin: 0 0 8px;
+      letter-spacing: 0.03em;
+    }
+    .card h3 {
+      font-size: 16px;
       font-weight: 600;
-      margin: 0 0 6px;
-      letter-spacing: -0.01em;
+      margin: 0 0 8px;
+      letter-spacing: -0.015em;
     }
-    .item p {
+    .card p {
       margin: 0;
       font-size: 14.5px;
       color: var(--ink-secondary);
+      line-height: 1.6;
+    }
+    code {
+      font-family: var(--mono);
+      font-size: 0.88em;
+      padding: 1px 5px;
+      border-radius: 5px;
+      background: var(--surface-muted);
+      border: 1px solid var(--rule);
     }
 
-    /* Keyboard Table */
+    /* Verified Benchmarks */
+    .bench-card {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: var(--shadow-card);
+    }
+    .bench-row {
+      display: grid;
+      grid-template-columns: 230px 1fr 90px;
+      align-items: center;
+      gap: 16px;
+      padding: 11px 0;
+      border-bottom: 1px solid var(--rule);
+    }
+    .bench-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .bench-row:first-child { padding-top: 0; }
+    .bench-label { font-size: 14px; font-weight: 550; }
+    .bench-sub { display: block; font-size: 12px; color: var(--ink-tertiary); font-weight: 400; }
+    .bench-track {
+      height: 10px;
+      background: var(--surface-muted);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bench-fill {
+      height: 100%;
+      border-radius: 999px;
+    }
+    .bench-fill.instant { width: 4%; background: var(--green); }
+    .bench-fill.local { width: 64%; background: var(--accent); }
+    .bench-fill.cloud { width: 73%; background: var(--indigo); }
+    .bench-fill.gateway { width: 92%; background: var(--amber); }
+    .bench-val {
+      text-align: right;
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    /* Platform Matrix */
+    .platform-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+    }
+    .plat {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: 12px;
+      padding: 18px;
+    }
+    .plat-status {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+      background: color-mix(in srgb, var(--green) 14%, transparent);
+      color: var(--ins-fg);
+    }
+    .plat-status.planned {
+      background: var(--surface-muted);
+      color: var(--ink-tertiary);
+    }
+    .plat h3 { font-size: 15px; margin: 0 0 6px; }
+    .plat p { font-size: 13.5px; color: var(--ink-secondary); margin: 0; }
+
+    /* Shortcuts Table */
     .shortcut-table {
       width: 100%;
       border-collapse: collapse;
       font-size: 14.5px;
       background: var(--surface);
       border: 1px solid var(--rule);
-      border-radius: 10px;
+      border-radius: 12px;
       overflow: hidden;
+      box-shadow: var(--shadow-card);
     }
     .shortcut-table th, .shortcut-table td {
       text-align: left;
@@ -329,15 +624,24 @@
     }
     .shortcut-table tr:last-child td { border-bottom: none; }
     .shortcut-table th {
-      font-size: 11.5px;
+      font-size: 11px;
       text-transform: uppercase;
       letter-spacing: 0.05em;
       color: var(--ink-tertiary);
       background: var(--surface-muted);
       font-family: var(--mono);
     }
+    kbd {
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 2px 7px;
+      border: 1px solid var(--rule-strong);
+      border-radius: 5px;
+      background: var(--surface-muted);
+      color: var(--ink);
+    }
 
-    /* Deployment Tabs */
+    /* Deployment Tabs + Copy Button */
     .deploy-tabs {
       display: flex;
       gap: 8px;
@@ -356,7 +660,7 @@
       cursor: pointer;
       transition: all 0.15s ease;
     }
-    .deploy-tab:hover { color: var(--ink); }
+    .deploy-tab:hover { color: var(--ink); border-color: var(--rule-strong); }
     .deploy-tab.active {
       background: var(--ink);
       color: var(--paper);
@@ -365,29 +669,55 @@
     .deploy-panel { display: none; }
     .deploy-panel.active { display: block; animation: fadeIn 0.18s ease; }
     @keyframes fadeIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+    .code-wrap {
+      position: relative;
+      margin-top: 12px;
+    }
     pre {
-      margin: 12px 0 0;
-      padding: 16px 18px;
+      margin: 0;
+      padding: 18px 20px;
       background: var(--surface);
       border: 1px solid var(--rule);
-      border-radius: 10px;
+      border-radius: 12px;
       overflow-x: auto;
       font-family: var(--mono);
       font-size: 13px;
-      line-height: 1.62;
+      line-height: 1.65;
       color: var(--ink);
+      box-shadow: var(--shadow-card);
     }
+    pre code {
+      padding: 0;
+      border: none;
+      background: transparent;
+      font-size: inherit;
+    }
+    .copy-btn {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      border: 1px solid var(--rule);
+      background: var(--surface-muted);
+      color: var(--ink-secondary);
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 4px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .copy-btn:hover { color: var(--ink); border-color: var(--rule-strong); }
     .doc-links {
       display: flex;
       flex-wrap: wrap;
       gap: 12px 22px;
-      margin-top: 20px;
+      margin-top: 22px;
       font-size: 14px;
     }
     .doc-links a {
       color: var(--accent);
       text-decoration: none;
-      font-weight: 500;
+      font-weight: 550;
     }
     .doc-links a:hover { text-decoration: underline; }
 
@@ -395,16 +725,17 @@
     .community-box {
       background: var(--surface);
       border: 1px solid var(--rule);
-      border-radius: 12px;
-      padding: 26px 28px;
+      border-radius: 16px;
+      padding: 28px 30px;
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
       gap: 20px;
+      box-shadow: var(--shadow-card);
     }
-    .community-box h3 { margin: 0 0 6px; font-size: 18px; font-family: var(--serif); font-weight: 500; }
-    .community-box p { margin: 0; font-size: 14.5px; color: var(--ink-secondary); max-width: 52ch; }
+    .community-box h3 { margin: 0 0 6px; font-size: 20px; font-family: var(--serif); font-weight: 500; }
+    .community-box p { margin: 0; font-size: 14.5px; color: var(--ink-secondary); max-width: 54ch; }
 
     footer {
       padding: 36px 0 56px;
@@ -417,6 +748,13 @@
     }
     footer a { color: var(--ink-secondary); text-decoration: none; }
     footer a:hover { color: var(--ink); }
+
+    @media (max-width: 680px) {
+      .nav-links a.hide-sm { display: none; }
+      .hud-substrip { grid-template-columns: repeat(3, 1fr); }
+      .bench-row { grid-template-columns: 1fr; gap: 6px; }
+      .bench-val { text-align: left; }
+    }
   </style>
 </head>
 <body>
@@ -425,129 +763,240 @@
       <a class="brand" href="#">
         <img src="./lektor-icon.svg" alt="Lektor" />
         <span>Lektor</span>
+        <span class="brand-tag">MIT · Open Source</span>
       </a>
       <nav class="nav-links">
-        <a href="#how-it-works">How it works</a>
-        <a href="#shortcuts">Shortcuts</a>
+        <a href="#features" class="hide-sm">Features</a>
+        <a href="#benchmarks" class="hide-sm">Speed</a>
+        <a href="#platforms" class="hide-sm">Platforms</a>
         <a href="#setup">Run anywhere</a>
-        <a href="https://github.com/Bostame/lektor/blob/main/ROADMAP.md">Roadmap</a>
         <a href="https://github.com/Bostame/lektor">GitHub</a>
+        <button class="theme-btn" id="themeToggle" title="Toggle light / dark theme" aria-label="Toggle theme">◐</button>
       </nav>
     </div>
   </header>
 
   <main class="container">
     <section class="hero">
-      <p class="eyebrow">MIT Open Source · v0.3.0 · Zero Data Retention · English &amp; Deutsch</p>
-      <h1>A quiet editor for everyday writing.</h1>
-      <p class="lede">
-        Lektor catches spelling, punctuation, indentation, and common English &amp; German slips
-        locally in <strong>0 ms</strong>. When you want a rewrite, rephrase, or tone change, it
-        connects to <strong>any model you choose</strong> — a small model on your laptop, your own
-        server, or your own API key.
-      </p>
+      <div class="hero-top">
+        <p class="eyebrow"><span class="eyebrow-dot"></span> Zero Telemetry · Zero Data Retention · English &amp; Deutsch</p>
+        <h1>A quiet writing studio that belongs to you.</h1>
+        <p class="lede">
+          Lektor fixes spelling, punctuation, indentation, and English &amp; German slips locally in
+          <strong>0 ms</strong>. When you want to <strong>Rewrite</strong> or <strong>Translate</strong>,
+          it streams from <strong>any model you choose</strong> — a local model on your laptop, your own
+          server, or your own API key.
+        </p>
 
-      <div class="actions">
-        <a class="btn btn-primary" href="https://github.com/Bostame/lektor/releases/latest">Download v0.3.0 (.dmg &amp; Extension)</a>
-        <a class="btn btn-ghost" href="#setup">Connect Any Model</a>
+        <div class="actions">
+          <a class="btn btn-primary" href="https://github.com/Bostame/lektor/releases/latest">Download macOS (.dmg) &amp; Extension</a>
+          <a class="btn btn-ghost" href="#setup">Connect Any Model</a>
+          <a class="btn btn-ghost" href="https://github.com/Bostame/lektor">View Source</a>
+        </div>
+
+        <div class="compat-strip" aria-label="Supported backends and platforms">
+          <span>macOS Universal (Apple Silicon + Intel)</span>
+          <span>Chrome · Brave · Edge · Firefox</span>
+          <span>Ollama · LM Studio · Apple MLX</span>
+          <span>Gemini · OpenAI · Claude · Mistral</span>
+          <span>iOS Shortcuts · MCP</span>
+        </div>
       </div>
 
-      <div class="compat-strip" aria-label="Supported backends and platforms">
-        <span>Offline 0 ms</span>
-        <span>Ollama / LM Studio / Apple MLX</span>
-        <span>Any Custom OpenAI-Compatible Server</span>
-        <span>Gemini · OpenAI · Claude · Mistral</span>
-        <span>Optional Docker Gateway &amp; MCP</span>
-      </div>
+      <!-- Authentic Interactive 3-Pillar Lektor HUD Simulator -->
+      <div class="hud-stage" aria-label="Interactive Lektor 3-pillar HUD preview">
+        <div class="hud-window">
+          <div class="hud-header">
+            <span class="hud-brand">
+              <img src="./lektor-icon.svg" alt="" />
+              Lektor
+            </span>
+            <span class="hud-badge" id="hud-meta">LektorCore · 0 ms</span>
+          </div>
 
-      <!-- Interactive editorial diff demo -->
-      <div class="editor-frame" aria-label="Interactive Lektor diff preview">
-        <div class="editor-bar">
-          <div class="tone-tabs" role="tablist">
-            <button class="tone-tab active" data-demo="en-fix">Fix (EN)</button>
-            <button class="tone-tab" data-demo="en-rephrase">Rephrase (EN)</button>
-            <button class="tone-tab" data-demo="de-formal">Formal · Sie (DE)</button>
-            <button class="tone-tab" data-demo="local">Local 0 ms (DE)</button>
+          <!-- 3 Primary Pillars -->
+          <div class="hud-pillars" role="tablist">
+            <button class="hud-pillar active" data-pillar="fix">✓ Fix</button>
+            <button class="hud-pillar" data-pillar="rewrite">✦ Rewrite</button>
+            <button class="hud-pillar" data-pillar="translate">⇄ Translate</button>
           </div>
-          <span class="editor-meta" id="demo-meta">fix_grammar · English</span>
-        </div>
-        <div class="editor-body" id="demo-body">
-          <div id="demo-diff">
-            We should discuss <span class="del">about</span> <span class="del">alot</span><span class="ins">a lot</span> of topics <span class="del">in order to</span><span class="ins">to</span> finish before the deadline.
+
+          <!-- Contextual Rewrite Styles -->
+          <div class="hud-substrip" id="hud-substrip">
+            <button class="hud-style-btn active" data-style="rephrase">Rephrase</button>
+            <button class="hud-style-btn" data-style="clarity">Clarity</button>
+            <button class="hud-style-btn" data-style="concise">Concise</button>
+            <button class="hud-style-btn" data-style="formal">Formal</button>
+            <button class="hud-style-btn" data-style="casual">Casual</button>
+            <button class="hud-style-btn" data-style="academic">Academic</button>
           </div>
-          <div class="editor-why" id="demo-why">
-            <strong>Why:</strong> Removed redundant "about" after "discuss", fixed "alot", and tightened "in order to".
+
+          <!-- Unified Utility Row -->
+          <div class="hud-util">
+            <div class="hud-util-group">
+              <button class="hud-chip" id="hud-lang-btn" title="Click to toggle EN / DE demo">🌐 <span id="hud-lang-label">Auto</span> ▾</button>
+              <button class="hud-chip hidden" id="hud-tone-btn" title="Toggle Formal (Sie) vs Casual (du)">👥 <span id="hud-tone-label">Formal</span> ▾</button>
+              <span class="hud-chip" style="cursor:default;"><span class="dot-green"></span> <span id="hud-provider-label">Ollama · qwen2.5</span></span>
+            </div>
+            <div class="hud-util-group">
+              <button class="hud-chip active" id="hud-why-btn" title="Toggle Why explanation bullets">💡 Why</button>
+            </div>
           </div>
-        </div>
-        <div class="editor-footer">
-          <span>Capture: <kbd>⌥⌘L</kbd> · Local fix: <kbd>Tab</kbd> / <kbd>⇧⌘F</kbd> · AI: <kbd>⌘↩</kbd> · Apply: <kbd>⇧⌘↩</kbd></span>
-          <span>0 telemetry · 0 retention</span>
+
+          <!-- Live Diff / Clean Card -->
+          <div class="hud-box" id="hud-box">
+            <div id="hud-output"></div>
+            <div class="hud-why" id="hud-why"></div>
+          </div>
+
+          <div class="hud-footer">
+            <span>Capture <kbd style="background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.16);color:#f5f5f7;">⌥⌘L</kbd> · Apply <kbd style="background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.16);color:#f5f5f7;">⇧⌘↩</kbd> · Close <kbd style="background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.16);color:#f5f5f7;">Esc</kbd></span>
+            <div class="hud-pill-seg">
+              <button class="hud-seg-btn active" data-view="diff">Diff</button>
+              <button class="hud-seg-btn" data-view="clean">Clean</button>
+            </div>
+          </div>
         </div>
       </div>
     </section>
 
-    <section id="how-it-works" class="block">
-      <h2>Designed around real writing, not subscriptions.</h2>
+    <section id="features" class="block">
+      <p class="section-kicker">Architecture &amp; Craft</p>
+      <h2>Built for real writing — never upsells or surveillance.</h2>
       <p class="section-intro">
-        Built as a community open-source tool with zero vendor lock-in: no forced cloud account, no
-        forced server layout, and no background keystroke tracking.
+        Every design choice prioritizes speed, privacy, and zero vendor lock-in: no forced cloud account,
+        no forced server topology, and zero keystroke telemetry.
       </p>
-      <div class="two-col">
-        <div class="item">
-          <h3>0 ms local checking by default</h3>
+      <div class="grid-3">
+        <div class="card">
+          <p class="card-kicker">01 · LOCAL ENGINE</p>
+          <h3>0 ms offline checks by default</h3>
           <p>
-            Spelling, stray indentation, trailing whitespace, punctuation spacing, repeated words,
-            English articles, and German Duden spacing (<code>z. B.</code>, <code>d. h.</code>) run
-            offline inside <code>LektorCore</code> and the browser extension.
+            Spelling, stray indentation, double spaces (including HTML non-breaking spaces), punctuation
+            spacing, English articles, and German Duden rules (<code>z. B.</code>, <code>d. h.</code>,
+            <code>im Voraus</code>) run completely offline inside <code>LektorCore</code> and the browser extension.
           </p>
         </div>
-        <div class="item">
-          <h3>Choose your tone before spending tokens</h3>
+        <div class="card">
+          <p class="card-kicker">02 · THREE PILLARS</p>
+          <h3>Fix, Rewrite, or Translate on demand</h3>
           <p>
-            Pick <strong>Fix</strong>, <strong>Rephrase</strong>, <strong>Clarity</strong>,
-            <strong>Concise</strong>, <strong>Formal</strong>, <strong>Casual</strong>, or
-            <strong>Academic</strong> up front — stream the rewrite, inspect red/green diffs, and
-            toggle optional <em>Why</em> bullets only when you want them.
+            Pick <strong>Fix</strong>, <strong>Rewrite</strong> (Rephrase, Clarity, Concise, Formal,
+            Casual, Academic), or explicit <strong>Translate (EN ⇄ DE)</strong> before spending a single
+            token. Writing modes stay strictly same-language locked.
           </p>
         </div>
-        <div class="item">
-          <h3>Built for your laptop's local AI</h3>
+        <div class="card">
+          <p class="card-kicker">03 · BILINGUAL CARE</p>
+          <h3>Smart German Sie / du control</h3>
           <p>
-            Modern laptops run 4B–8B models effortlessly. Point Lektor directly at
-            <strong>Ollama</strong>, <strong>LM Studio</strong>, or <strong>Apple MLX</strong> for
-            100% offline rewrites with zero cloud dependency.
+            <strong>Formal</strong> maps naturally to German <code>Sie / Ihr</code> and
+            <strong>Casual</strong> maps to <code>du / ihr</code> — with full <em>Neue deutsche
+            Rechtschreibung</em> support across both Rewrite and Translate.
           </p>
         </div>
-        <div class="item">
-          <h3>Your server, your architecture</h3>
+        <div class="card">
+          <p class="card-kicker">04 · ZERO LOCK-IN</p>
+          <h3>Local laptop AI or any server</h3>
           <p>
-            Already have vLLM, LiteLLM, Open WebUI, or a custom reverse proxy? Paste your OpenAI-compatible
-            URL directly in Settings. Our hardened Docker Gateway is completely optional.
+            Stream live directly from <strong>Ollama</strong>, <strong>LM Studio</strong>,
+            <strong>Apple MLX</strong>, <strong>vLLM</strong>, <strong>LiteLLM</strong>, or direct
+            Gemini / OpenAI / Mistral keys — with zero terminal required.
           </p>
         </div>
-        <div class="item">
-          <h3>Native English &amp; German care</h3>
+        <div class="card">
+          <p class="card-kicker">05 · RESILIENT HOMELAB</p>
+          <h3>2-second automatic failover</h3>
           <p>
-            Auto-detect locks output to the input language so German is never accidentally translated.
-            Explicit <code>Sie</code> / <code>du</code> formality controls keep business emails and
-            casual messages idiomatic.
+            Running the optional 40 MB Docker Gateway on a low-power CT? Prefer your local GPU server
+            and configure <code>LEKTOR_FALLBACK_PROVIDER=gemini</code> so sleeping GPU hosts fail over
+            cleanly in ≤ 2 s without interrupting iOS or macOS.
           </p>
         </div>
-        <div class="item">
-          <h3>Zero data retention &amp; MCP ready</h3>
+        <div class="card">
+          <p class="card-kicker">06 · SECURITY FIRST</p>
+          <h3>Encrypted Keychain &amp; 0 retention</h3>
           <p>
-            Zero user text in logs; RAM-only undo history clears when you quit; plus a decoupled MCP
-            server (<code>/mcp</code> &amp; <code>stdio</code>) so your IDEs and agents can share the
-            same writing engine.
+            API keys live encrypted in <strong>macOS Keychain</strong> and isolated Manifest V3
+            background workers. Zero user text in logs, RAM-only undo history, anti-chat prompt guards,
+            and an 8,000-character input guardrail.
           </p>
+        </div>
+      </div>
+    </section>
+
+    <section id="benchmarks" class="block">
+      <p class="section-kicker">Verified Latency · EN + DE</p>
+      <h2>Local laptop AI that keeps up with the cloud.</h2>
+      <p class="section-intro">
+        Measured with the included <code>make benchmark</code> suite across 4 bilingual cases (EN Fix,
+        EN Rephrase, DE Formal <code>Sie</code>, DE Casual <code>du</code>) on an 18 GB Apple Silicon laptop.
+      </p>
+      <div class="bench-card">
+        <div class="bench-row">
+          <div class="bench-label">Local Rules (LektorCore / JS)<span class="bench-sub">Offline spelling, formatting &amp; Duden</span></div>
+          <div class="bench-track"><div class="bench-fill instant"></div></div>
+          <div class="bench-val" style="color:var(--ins-fg);">0 ms</div>
+        </div>
+        <div class="bench-row">
+          <div class="bench-label">Local qwen2.5:7b-instruct<span class="bench-sub">Direct Ollama · warm · 100% offline</span></div>
+          <div class="bench-track"><div class="bench-fill local"></div></div>
+          <div class="bench-val">734 ms</div>
+        </div>
+        <div class="bench-row">
+          <div class="bench-label">Cloud gemini-3.5-flash-lite<span class="bench-sub">Via Lektor Gateway · streaming SSE</span></div>
+          <div class="bench-track"><div class="bench-fill cloud"></div></div>
+          <div class="bench-val">839 ms</div>
+        </div>
+        <div class="bench-row">
+          <div class="bench-label">Local qwen2.5:7b via Gateway<span class="bench-sub">Full bilingual prompts + MCP / iOS ready</span></div>
+          <div class="bench-track"><div class="bench-fill gateway"></div></div>
+          <div class="bench-val">1,144 ms</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="platforms" class="block">
+      <p class="section-kicker">Ecosystem</p>
+      <h2>One protocol across desktop, browser, mobile, and agents.</h2>
+      <p class="section-intro">
+        Use any client standalone in Direct Mode, or connect them all through one optional Gateway.
+      </p>
+      <div class="platform-grid">
+        <div class="plat">
+          <span class="plat-status">Ready · Universal</span>
+          <h3>macOS HUD App</h3>
+          <p>Native SwiftUI/AppKit borderless frosted HUD. Universal binary for Apple Silicon &amp; Intel Macs with Keychain storage.</p>
+        </div>
+        <div class="plat">
+          <span class="plat-status">Ready · MV3</span>
+          <h3>Chrome &amp; Firefox</h3>
+          <p>Zero-dependency Manifest V3 extension with 0 ms corner pill, Shadow DOM diff popover, and in-place replacement.</p>
+        </div>
+        <div class="plat">
+          <span class="plat-status">Ready · 3 Actions</span>
+          <h3>iOS &amp; iPadOS</h3>
+          <p>Zero-JSON Apple Shortcuts powered by <code>POST /v1/rewrite/plain</code> + <code>make ios-setup</code> over LAN or WireGuard.</p>
+        </div>
+        <div class="plat">
+          <span class="plat-status">Ready · JSON-RPC 2.0</span>
+          <h3>AI Agents (MCP)</h3>
+          <p>Decoupled Model Context Protocol server over HTTP (<code>/mcp</code>) and <code>stdio</code> for IDEs and local agents.</p>
+        </div>
+        <div class="plat">
+          <span class="plat-status planned">Roadmap · v0.4.0+</span>
+          <h3>Windows &amp; Linux</h3>
+          <p>Planned lightweight Tauri v2 companion tray app with embedded <code>harper-core</code> and OS keyring integration.</p>
         </div>
       </div>
     </section>
 
     <section id="shortcuts" class="block">
-      <h2>Keyboard-first, zero friction.</h2>
+      <p class="section-kicker">Ergonomics</p>
+      <h2>Simple shortcuts, effortless mouse control.</h2>
       <p class="section-intro">
-        Polish text inside Mail, Slack, Notes, VS Code, or any browser tab without reaching for the mouse.
+        Click anywhere on a pill with the pointer, or keep your hands on the keyboard inside Mail,
+        Slack, Notes, VS Code, or any browser tab.
       </p>
       <table class="shortcut-table">
         <thead>
@@ -564,24 +1013,24 @@
             <td>Capture highlighted text into Lektor (preserves your clipboard)</td>
           </tr>
           <tr>
-            <td><kbd>Tab</kbd></td>
+            <td><kbd>⌘1</kbd> <kbd>⌘2</kbd> <kbd>⌘3</kbd></td>
             <td>Lektor.app</td>
-            <td>Accept the next instant 0 ms local hint</td>
+            <td>Switch Fix · Rewrite (tap <kbd>⌘2</kbd> again to cycle styles) · Translate</td>
           </tr>
           <tr>
-            <td><kbd>⇧⌘F</kbd></td>
+            <td><kbd>Tab</kbd> / <kbd>⇧⌘F</kbd></td>
             <td>Lektor.app</td>
-            <td>Apply all instant local spelling, grammar &amp; formatting fixes</td>
+            <td>Accept next / fix all instant 0 ms local spelling &amp; formatting hints</td>
           </tr>
           <tr>
-            <td><kbd>⌘↩</kbd></td>
+            <td><kbd>⌘↩</kbd> / <kbd>⇧⌘↩</kbd></td>
             <td>Lektor.app</td>
-            <td>Run streaming AI Rewrite in the chosen tone</td>
+            <td>Run streaming AI Fix/Rewrite/Translate · Apply result back into calling app</td>
           </tr>
           <tr>
-            <td><kbd>⇧⌘↩</kbd></td>
+            <td><kbd>⌘E</kbd> / <kbd>Esc</kbd></td>
             <td>Lektor.app</td>
-            <td>Replace the original selection back in the calling app and close</td>
+            <td>Toggle Explain ("Why" bullets) · Smoothly close the HUD</td>
           </tr>
           <tr>
             <td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd></td>
@@ -593,79 +1042,95 @@
     </section>
 
     <section id="setup" class="block">
-      <h2>Run it your way — no forced architecture.</h2>
+      <p class="section-kicker">Zero Forced Architecture</p>
+      <h2>Run it your way in under two minutes.</h2>
       <p class="section-intro">
-        Start completely offline, connect a local model on your laptop, point at your own custom
-        server, or deploy our optional Docker Gateway.
+        Stay 100% offline on your laptop, point at any existing server, paste your own API key, or
+        deploy the optional Docker Gateway on a low-power CT.
       </p>
 
       <div class="deploy-tabs" role="tablist">
         <button class="deploy-tab active" data-deploy="laptop">Laptop Local AI</button>
         <button class="deploy-tab" data-deploy="custom">Any Custom Server</button>
         <button class="deploy-tab" data-deploy="direct">Cloud API Key</button>
-        <button class="deploy-tab" data-deploy="gateway">Optional Docker Gateway</button>
+        <button class="deploy-tab" data-deploy="gateway">Optional Homelab CT</button>
       </div>
 
       <div class="deploy-panel active" id="deploy-laptop">
-        <p class="item">
-          Run a fast 4B–8B model directly on your laptop via <strong>Ollama</strong>, <strong>LM Studio</strong>,
-          or <strong>Apple MLX</strong> — zero terminal or gateway required inside Lektor.
+        <p style="color:var(--ink-secondary);margin:0;">
+          Run <code>qwen2.5:7b-instruct</code> directly on your laptop via <strong>Ollama</strong>,
+          <strong>LM Studio</strong>, or <strong>Apple MLX</strong> — zero terminal or gateway required inside Lektor.
         </p>
-        <pre><code># 1. Pull a fast bilingual model on your laptop
+        <div class="code-wrap">
+          <button class="copy-btn" data-copy>Copy</button>
+          <pre><code># 1. Install Ollama &amp; pull a fast EN + DE model
 ollama pull qwen2.5:7b-instruct
 
-# 2. Open Lektor.app (or Browser Extension) → Settings → "Direct AI Key (No Terminal)"
-#    Provider: Local Ollama (Laptop)  |  URL: http://127.0.0.1:11434/v1</code></pre>
+# 2. In Lektor.app or Browser Extension → Settings:
+#    Connection Mode: Direct AI / Local Ollama (No Server)
+#    Provider: Local Ollama  |  URL: http://127.0.0.1:11434/v1</code></pre>
+        </div>
       </div>
 
       <div class="deploy-panel" id="deploy-custom">
-        <p class="item">
-          Use whatever server stack you already run (vLLM, LiteLLM, Open WebUI, LocalAI, Tailscale,
-          WireGuard, or HTTPS proxy) — no Lektor gateway required.
+        <p style="color:var(--ink-secondary);margin:0;">
+          Already running <strong>vLLM</strong>, <strong>LiteLLM</strong>, <strong>Open WebUI</strong>,
+          <strong>LocalAI</strong>, or your own reverse-proxied endpoint? Connect directly — no Gateway required.
         </p>
-        <pre><code># In Lektor.app or Browser Extension → Settings → "Direct AI Key (No Terminal)":
+        <div class="code-wrap">
+          <button class="copy-btn" data-copy>Copy</button>
+          <pre><code># In Lektor.app or Browser Extension → Settings:
+#   Connection Mode: Direct AI / Local Ollama (No Server)
 #   Provider: Custom Server / API
-#   Base URL: https://your-server.example/v1   (any OpenAI-compatible endpoint)
-#   Model:    your-model-name
-#   API Key:  optional</code></pre>
+#   Base URL: https://your-server.example/v1
+#   Model:    your-model-name   |   API Key: optional</code></pre>
+        </div>
       </div>
 
       <div class="deploy-panel" id="deploy-direct">
-        <p class="item">
-          Zero Terminal, zero Python, zero Docker. Download <code>Lektor.dmg</code> or the browser
-          extension, pick Gemini, OpenAI, or Mistral, paste your key — or stay in <strong>Local Only (0 ms)</strong> mode forever.
+        <p style="color:var(--ink-secondary);margin:0;">
+          Download the Universal macOS <code>.dmg</code> or Browser Extension, pick Gemini, OpenAI, or
+          Mistral, paste your key into macOS Keychain — or stay in <strong>Local Only (0 ms)</strong> mode forever.
         </p>
-        <pre><code># Or run the guided interactive installer from source:
+        <div class="code-wrap">
+          <button class="copy-btn" data-copy>Copy</button>
+          <pre><code># Optional: guided interactive setup from source
 git clone https://github.com/Bostame/lektor.git &amp;&amp; cd lektor
 make setup</code></pre>
+        </div>
       </div>
 
       <div class="deploy-panel" id="deploy-gateway">
-        <p class="item">
-          Optional self-hosted FastAPI container (~40 MB RAM, non-root) if you want centralized
-          multi-provider switching, iOS Shortcuts plain-text, and a decoupled MCP endpoint.
+        <p style="color:var(--ink-secondary);margin:0;">
+          Optional ~40 MB non-root Docker container for an always-on CT / Raspberry Pi: serves macOS,
+          Browsers, iOS Shortcuts, and MCP 24/7 with automatic 2-second failover when your GPU host sleeps.
         </p>
-        <pre><code>git clone https://github.com/Bostame/lektor.git &amp;&amp; cd lektor
+        <div class="code-wrap">
+          <button class="copy-btn" data-copy>Copy</button>
+          <pre><code>git clone https://github.com/Bostame/lektor.git &amp;&amp; cd lektor
 cp .env.example .env &amp;&amp; chmod 600 .env
-docker compose up -d --build</code></pre>
+# Set LEKTOR_DEFAULT_PROVIDER=homelab &amp; LEKTOR_FALLBACK_PROVIDER=gemini
+docker compose up -d --build
+make ios-setup   # prints ready-to-paste iPhone Shortcut URLs</code></pre>
+        </div>
       </div>
 
       <div class="doc-links">
         <a href="https://github.com/Bostame/lektor/blob/main/docs/LOCAL_MODELS.md">Laptop Local Models →</a>
-        <a href="https://github.com/Bostame/lektor/blob/main/docs/HOMELAB_DEPLOYMENT.md">Custom Server &amp; Optional Gateway →</a>
+        <a href="https://github.com/Bostame/lektor/blob/main/docs/HOMELAB_DEPLOYMENT.md">Custom Server &amp; Homelab CT →</a>
         <a href="https://github.com/Bostame/lektor/blob/main/docs/APP_BLUEPRINT.md">App Blueprint →</a>
         <a href="https://github.com/Bostame/lektor/blob/main/docs/INFRASTRUCTURE_BLUEPRINT.md">Infrastructure Blueprint →</a>
+        <a href="https://github.com/Bostame/lektor/blob/main/clients/browser/STORE_LISTING.md">Browser Store Kit →</a>
       </div>
     </section>
 
     <section class="block" style="border-bottom: none; padding-bottom: 16px;">
       <div class="community-box">
         <div>
-          <h3>Built for the open-source community.</h3>
+          <h3>Open source, openly architected.</h3>
           <p>
-            Lektor is MIT-licensed and openly documented with Architecture Decision Records, clear
-            blueprints, and automated CI. Contributions for Windows/Linux clients, new languages, and
-            local grammar rules are warmly welcome.
+            Lektor is MIT-licensed with Architecture Decision Records, living blueprints, and
+            automated Python, JavaScript, and Universal Swift CI on every commit.
           </p>
         </div>
         <div style="display:flex; gap:10px; flex-wrap:wrap;">
@@ -687,51 +1152,197 @@ docker compose up -d --build</code></pre>
   </footer>
 
   <script>
-    const DEMOS = {
-      "en-fix": {
-        meta: "fix_grammar · English",
+    // Theme persistence (respects OS preference by default)
+    const root = document.documentElement;
+    const savedTheme = localStorage.getItem("lektor-theme");
+    if (savedTheme) {
+      root.setAttribute("data-theme", savedTheme);
+    } else if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
+      root.setAttribute("data-theme", "dark");
+    }
+    document.getElementById("themeToggle").addEventListener("click", () => {
+      const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      root.setAttribute("data-theme", next);
+      localStorage.setItem("lektor-theme", next);
+    });
+
+    // Interactive 3-Pillar HUD Simulator
+    const state = {
+      pillar: "fix",
+      style: "rephrase",
+      lang: "auto",   // auto | de
+      tone: "formal", // formal | casual
+      view: "diff",
+      showWhy: true,
+    };
+
+    const SCENARIOS = {
+      "fix:auto": {
+        meta: "LektorCore · 0 ms offline",
+        provider: "Local · 0 ms",
         diff: 'We should discuss <span class="del">about</span> <span class="del">alot</span><span class="ins">a lot</span> of topics <span class="del">in order to</span><span class="ins">to</span> finish before the deadline.',
-        why: '<strong>Why:</strong> Removed redundant "about" after "discuss", fixed "alot", and tightened "in order to".'
+        clean: "We should discuss a lot of topics to finish before the deadline.",
+        why: "<strong>Why:</strong> Removed redundant 'about' after 'discuss', fixed 'alot', and tightened 'in order to' — 100% locally in 0 ms."
       },
-      "en-rephrase": {
-        meta: "rephrase · English",
-        diff: '<span class="del">I think that at this point we basically need to make the setup simpler.</span><span class="ins">We should simplify the setup now so new users can start immediately.</span>',
-        why: '<strong>Why:</strong> Replaced filler phrasing with direct, natural wording while keeping the exact intent.'
+      "fix:de": {
+        meta: "LektorCore · 0 ms offline",
+        provider: "Local · 0 ms",
+        diff: 'Wir brauchen <span class="del">z.B.</span><span class="ins">z. B.</span> <span class="del">ein bischen</span><span class="ins">ein bisschen</span> mehr Zeit, <span class="del">d.h.</span><span class="ins">d. h.</span> danke <span class="del">im vorraus</span><span class="ins">im Voraus</span>.',
+        clean: "Wir brauchen z. B. ein bisschen mehr Zeit, d. h. danke im Voraus.",
+        why: "<strong>Why:</strong> Applied Duden spacing (z. B., d. h.) and corrected Rechtschreibung (ein bisschen, im Voraus) with zero API calls."
       },
-      "de-formal": {
-        meta: "professional · Deutsch · Sie",
-        diff: '<span class="del">hallo, kannst du mir die datei fuer morgen schicken?</span><span class="ins">Guten Tag, könnten Sie mir bitte die Datei für das morgige Meeting zusenden?</span>',
-        why: '<strong>Why:</strong> Converted informal "du" to formal "Sie", fixed umlauts (für), and applied business German register.'
+      "rewrite:rephrase": {
+        meta: "ollama · 648 ms",
+        provider: "Ollama · qwen2.5",
+        diff: '<span class="del">In my opinion we basically need to make the app simpler so normal people can use it.</span><span class="ins">We should simplify the app so everyday users can navigate it effortlessly.</span>',
+        clean: "We should simplify the app so everyday users can navigate it effortlessly.",
+        why: "<strong>Why:</strong> Replaced filler ('In my opinion', 'basically') with crisp, idiomatic phrasing preserving exact intent."
       },
-      "local": {
-        meta: "LektorCore · 0 ms offline · 0 tokens",
-        diff: 'Wir brauchen <span class="del">z.B.</span><span class="ins">z. B.</span> <span class="del">ein bischen</span><span class="ins">ein bisschen</span> Zeit, <span class="del">d.h.</span><span class="ins">d. h.</span> danke <span class="del">im vorraus</span><span class="ins">im Voraus</span>.',
-        why: '<strong>Local engine (0 ms):</strong> Fixed entirely offline via Duden spacing &amp; spelling rules — no AI called.'
+      "rewrite:clarity": {
+        meta: "ollama · 680 ms",
+        provider: "Ollama · qwen2.5",
+        diff: '<span class="del">The thing that caused the delay was the server not being reachable when we tried.</span><span class="ins">The delay happened because the server was unreachable during our attempt.</span>',
+        clean: "The delay happened because the server was unreachable during our attempt.",
+        why: "<strong>Why:</strong> Turned nested passive wording into a direct, scannable cause-and-effect sentence."
+      },
+      "rewrite:concise": {
+        meta: "ollama · 540 ms",
+        provider: "Ollama · qwen2.5",
+        diff: 'Please <span class="del">be advised that we will be deploying</span><span class="ins">note we are deploying</span> the update <span class="del">at this point in time</span><span class="ins">today</span>.',
+        clean: "Please note we are deploying the update today.",
+        why: "<strong>Why:</strong> Cut bureaucratic filler by 45% while preserving the announcement."
+      },
+      "rewrite:formal": {
+        meta: "ollama · 820 ms · Sie",
+        provider: "Ollama · qwen2.5",
+        diff: '<span class="del">hallo, kannst du mir bis morgen die neuen zahlen schicken? danke im vorraus.</span><span class="ins">Guten Tag, könnten Sie mir bitte bis morgen die aktuellen Zahlen zusenden? Vielen Dank im Voraus.</span>',
+        clean: "Guten Tag, könnten Sie mir bitte bis morgen die aktuellen Zahlen zusenden? Vielen Dank im Voraus.",
+        why: "<strong>Why:</strong> Formal mode automatically applies German Sie/Ihr register, noun capitalization (Zahlen), and business phrasing."
+      },
+      "rewrite:casual": {
+        meta: "ollama · 760 ms · du",
+        provider: "Ollama · qwen2.5",
+        diff: '<span class="del">Sehr geehrte Kollegen, ich werde heute leider verspätet eintreffen.</span><span class="ins">Hey zusammen, ich bin heute leider etwas später dran!</span>',
+        clean: "Hey zusammen, ich bin heute leider etwas später dran!",
+        why: "<strong>Why:</strong> Casual mode switches naturally to warm team chat tone (German: du/ihr)."
+      },
+      "rewrite:academic": {
+        meta: "gemini · 790 ms",
+        provider: "Gemini · fallback",
+        diff: '<span class="del">A lot of studies show that local models are getting way faster on laptops now.</span><span class="ins">Recent empirical studies demonstrate substantial latency reductions for quantized models running locally on consumer hardware.</span>',
+        clean: "Recent empirical studies demonstrate substantial latency reductions for quantized models running locally on consumer hardware.",
+        why: "<strong>Why:</strong> Replaced colloquialisms ('a lot of', 'way faster') with precise scholarly terminology."
+      },
+      "translate:formal": {
+        meta: "ollama · 780 ms · EN → DE (Sie)",
+        provider: "Ollama · qwen2.5",
+        diff: 'Könnten Sie mir bitte die aktualisierte Präsentation vor dem morgigen Meeting zusenden? Vielen Dank im Voraus.',
+        clean: "Könnten Sie mir bitte die aktualisierte Präsentation vor dem morgigen Meeting zusenden? Vielen Dank im Voraus.",
+        why: "<strong>Source (EN):</strong> &ldquo;Could you please send me the updated deck before tomorrow's meeting? Thanks in advance.&rdquo; → Translated in formal German (Sie)."
+      },
+      "translate:casual": {
+        meta: "ollama · 710 ms · EN → DE (du)",
+        provider: "Ollama · qwen2.5",
+        diff: 'Kannst du mir bitte noch die neue Präsentation vor dem Meeting morgen schicken? Danke dir vorab!',
+        clean: "Kannst du mir bitte noch die neue Präsentation vor dem Meeting morgen schicken? Danke dir vorab!",
+        why: "<strong>Source (EN):</strong> &ldquo;Could you please send me the updated deck before tomorrow's meeting? Thanks in advance.&rdquo; → Translated in casual German (du)."
       }
     };
 
-    const bodyEl = document.getElementById("demo-body");
-    document.querySelectorAll(".tone-tab").forEach((btn) => {
+    function renderHUD() {
+      const box = document.getElementById("hud-box");
+      const substrip = document.getElementById("hud-substrip");
+      const toneBtn = document.getElementById("hud-tone-btn");
+      const langLabel = document.getElementById("hud-lang-label");
+      const toneLabel = document.getElementById("hud-tone-label");
+
+      substrip.classList.toggle("visible", state.pillar === "rewrite");
+      toneBtn.classList.toggle("hidden", state.pillar !== "translate");
+      langLabel.textContent = state.lang === "auto" ? "Auto" : "DE";
+      toneLabel.textContent = state.tone === "formal" ? "Formal" : "Casual";
+
+      let key = "fix:auto";
+      if (state.pillar === "fix") key = state.lang === "de" ? "fix:de" : "fix:auto";
+      else if (state.pillar === "rewrite") key = "rewrite:" + state.style;
+      else if (state.pillar === "translate") key = "translate:" + state.tone;
+
+      const d = SCENARIOS[key];
+      box.style.opacity = "0.45";
+      setTimeout(() => {
+        document.getElementById("hud-meta").textContent = d.meta;
+        document.getElementById("hud-provider-label").textContent = d.provider;
+        document.getElementById("hud-output").innerHTML = state.view === "diff" ? d.diff : d.clean;
+        const whyEl = document.getElementById("hud-why");
+        whyEl.innerHTML = d.why;
+        whyEl.classList.toggle("hidden", !state.showWhy);
+        box.style.opacity = "1";
+      }, 80);
+    }
+
+    document.querySelectorAll(".hud-pillar").forEach((btn) => {
       btn.addEventListener("click", () => {
-        document.querySelectorAll(".tone-tab").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".hud-pillar").forEach((b) => b.classList.remove("active", "is-translate"));
         btn.classList.add("active");
-        const d = DEMOS[btn.dataset.demo];
-        bodyEl.style.opacity = "0.4";
-        setTimeout(() => {
-          document.getElementById("demo-meta").textContent = d.meta;
-          document.getElementById("demo-diff").innerHTML = d.diff;
-          document.getElementById("demo-why").innerHTML = d.why;
-          bodyEl.style.opacity = "1";
-        }, 90);
+        if (btn.dataset.pillar === "translate") btn.classList.add("is-translate");
+        state.pillar = btn.dataset.pillar;
+        renderHUD();
       });
     });
 
+    document.querySelectorAll(".hud-style-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".hud-style-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.style = btn.dataset.style;
+        renderHUD();
+      });
+    });
+
+    document.getElementById("hud-lang-btn").addEventListener("click", () => {
+      state.lang = state.lang === "auto" ? "de" : "auto";
+      renderHUD();
+    });
+
+    document.getElementById("hud-tone-btn").addEventListener("click", () => {
+      state.tone = state.tone === "formal" ? "casual" : "formal";
+      renderHUD();
+    });
+
+    document.getElementById("hud-why-btn").addEventListener("click", (e) => {
+      state.showWhy = !state.showWhy;
+      e.currentTarget.classList.toggle("active", state.showWhy);
+      renderHUD();
+    });
+
+    document.querySelectorAll(".hud-seg-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".hud-seg-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.view = btn.dataset.view;
+        renderHUD();
+      });
+    });
+
+    renderHUD();
+
+    // Deployment tabs
     document.querySelectorAll(".deploy-tab").forEach((btn) => {
       btn.addEventListener("click", () => {
         document.querySelectorAll(".deploy-tab").forEach((b) => b.classList.remove("active"));
         document.querySelectorAll(".deploy-panel").forEach((p) => p.classList.remove("active"));
         btn.classList.add("active");
         document.getElementById("deploy-" + btn.dataset.deploy).classList.add("active");
+      });
+    });
+
+    // Copy buttons
+    document.querySelectorAll("[data-copy]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const code = btn.parentElement.querySelector("code").textContent;
+        await navigator.clipboard.writeText(code);
+        const orig = btn.textContent;
+        btn.textContent = "Copied!";
+        setTimeout(() => { btn.textContent = orig; }, 1400);
       });
     });
   </script>

@@ -48,8 +48,8 @@
 
   <label for="connectionMode">Connection Mode</label>
   <select id="connectionMode">
-    <option value="gateway">Self-Hosted Lektor Gateway (Homelab)</option>
-    <option value="direct">Direct AI Key (No Terminal / No Gateway)</option>
+    <option value="direct">Direct AI / Local Ollama (No Server)</option>
+    <option value="gateway">Lektor Gateway (Optional Self-Hosted)</option>
   </select>
 
   <div id="gatewayFields">
@@ -96,6 +96,7 @@
         <option value="professional">Formal</option>
         <option value="casual">Casual</option>
         <option value="academic">Academic</option>
+        <option value="translate">Translate (EN ⇄ DE)</option>
       </select>
     </div>
     <div>
@@ -131,7 +132,7 @@
   </div>
   <div id="status"></div>
   <div class="hint">
-    Zero telemetry. Select text and press <b>Alt+Shift+L</b> to pick a tone before spending any tokens.
+    Zero telemetry · 8,000-char safety guard. Click the <b>✨</b> pill in any text box or press <b>Alt+Shift+L</b> to choose Fix, Rewrite, or Translate before spending tokens.
   </div>
 
   <script src="popup.js"></script>
