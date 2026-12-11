@@ -51,7 +51,7 @@ curl http://127.0.0.1:11434/v1/models
 2. **In the Browser Extension (Chrome / Brave / Edge / Arc / Firefox):**
    - Click the **Lektor** icon → **Connection Mode:** `Direct AI Key`.
    - **AI Provider:** `Local Ollama` → **Model:** `qwen2.5:7b-instruct` → **Save**.
-   - *(Note for Ollama + Browser Extension: if Ollama blocks extension origins, set `OLLAMA_ORIGINS="*"` in your Ollama environment.)*
+   - *(Note for Ollama + Browser Extension: Ollama blocks `chrome-extension://` and `moz-extension://` origins with HTTP 403 by default. Start Ollama with `OLLAMA_ORIGINS="chrome-extension://*,moz-extension://*,http://localhost*,http://127.0.0.1*" ollama serve`, or on macOS run `launchctl setenv OLLAMA_ORIGINS "chrome-extension://*,moz-extension://*"` — or connect via Lektor Gateway which needs no CORS changes.)*
 
 ### Option B — Via Lektor Gateway (Recommended if Using iOS Shortcuts or MCP)
 Edit `.env` in the repository root:

@@ -26,6 +26,7 @@ enum DirectProviderPreset: String, CaseIterable, Identifiable, Codable {
     case ollama = "ollama"
     case custom = "custom"
     case gemini = "gemini"
+    case claude = "claude"
     case openai = "openai"
     case mistral = "mistral"
 
@@ -36,6 +37,7 @@ enum DirectProviderPreset: String, CaseIterable, Identifiable, Codable {
         case .ollama: return "Local Ollama (Laptop)"
         case .custom: return "Custom Server / API"
         case .gemini: return "Google Gemini"
+        case .claude: return "Anthropic Claude"
         case .openai: return "OpenAI"
         case .mistral: return "Mistral AI"
         }
@@ -46,6 +48,7 @@ enum DirectProviderPreset: String, CaseIterable, Identifiable, Codable {
         case .ollama: return "Ollama"
         case .custom: return "Custom API"
         case .gemini: return "Gemini"
+        case .claude: return "Claude"
         case .openai: return "OpenAI"
         case .mistral: return "Mistral"
         }
@@ -56,6 +59,7 @@ enum DirectProviderPreset: String, CaseIterable, Identifiable, Codable {
         case .ollama: return "http://127.0.0.1:11434/v1"
         case .custom: return "http://127.0.0.1:1234/v1"
         case .gemini: return "https://generativelanguage.googleapis.com/v1beta/openai"
+        case .claude: return "https://api.anthropic.com"
         case .openai: return "https://api.openai.com/v1"
         case .mistral: return "https://api.mistral.ai/v1"
         }
@@ -66,6 +70,7 @@ enum DirectProviderPreset: String, CaseIterable, Identifiable, Codable {
         case .ollama: return "qwen2.5:7b-instruct"
         case .custom: return "local-model"
         case .gemini: return "gemini-3.5-flash-lite"
+        case .claude: return "claude-3-5-haiku-latest"
         case .openai: return "gpt-4o-mini"
         case .mistral: return "mistral-small-latest"
         }

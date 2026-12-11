@@ -23,6 +23,17 @@
       justify-content: space-between;
       letter-spacing: -0.01em;
     }
+    .brand-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .brand-icon {
+      width: 18px;
+      height: 18px;
+      border-radius: 4px;
+      display: block;
+    }
     .ver {
       font-size: 10.5px;
       color: #a1a1a6;
@@ -74,7 +85,7 @@
   </style>
 </head>
 <body>
-  <h1><span>✦ Lektor</span><span class="ver">v0.3.0 · 0 Telemetry</span></h1>
+  <h1><span class="brand-row"><img class="brand-icon" src="icons/icon-48.png" alt="Lektor" />Lektor</span><span class="ver">v0.3.0 · 0 Telemetry</span></h1>
 
   <label for="connectionMode">Connection Mode</label>
   <select id="connectionMode">
@@ -98,6 +109,7 @@
           <option value="ollama">Local Ollama (Laptop)</option>
           <option value="custom">Custom Server / API</option>
           <option value="gemini">Google Gemini</option>
+          <option value="claude">Anthropic Claude</option>
           <option value="openai">OpenAI</option>
           <option value="mistral">Mistral AI</option>
         </select>

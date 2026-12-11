@@ -52,6 +52,12 @@
       "run_at": "document_idle"
     }
   ],
+  "web_accessible_resources": [
+    {
+      "resources": ["icons/*"],
+      "matches": ["<all_urls>"]
+    }
+  ],
   "commands": {
     "lektor-rewrite": {
       "suggested_key": {

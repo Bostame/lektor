@@ -184,6 +184,20 @@ final class GatewayClient {
             .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         let resolvedModel = model.isEmpty ? preset.defaultModel : model
 
+        if preset == .claude {
+            return try await rewriteClaudeDirectStream(
+                baseURL: resolvedBase,
+                apiKey: apiKey,
+                model: resolvedModel,
+                text: text,
+                mode: mode,
+                language: language,
+                formality: formality,
+                explain: explain,
+                onDelta: onDelta
+            )
+        }
+
         guard let url = URL(string: "\(resolvedBase)/chat/completions") else {
             throw GatewayError.invalidURL
         }
@@ -290,6 +304,20 @@ final class GatewayClient {
             .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         let resolvedModel = model.isEmpty ? preset.defaultModel : model
 
+        if preset == .claude {
+            return try await rewriteClaudeDirectStream(
+                baseURL: resolvedBase,
+                apiKey: apiKey,
+                model: resolvedModel,
+                text: text,
+                mode: mode,
+                language: language,
+                formality: formality,
+                explain: explain,
+                onDelta: { _ in }
+            )
+        }
+
         guard let url = URL(string: "\(resolvedBase)/chat/completions") else {
             throw GatewayError.invalidURL
         }
@@ -340,6 +368,93 @@ final class GatewayClient {
             provider: preset.rawValue,
             fallbackFrom: nil,
             model: resolvedModel,
+            originalText: text,
+            rewrittenText: rewritten,
+            changed: rewritten != text,
+            diffs: diffs,
+            explanations: explanations,
+            latencyMs: latencyMs
+        )
+    }
+
+    /// Native Anthropic Claude Direct Mode (/v1/messages with SSE streaming).
+    private func rewriteClaudeDirectStream(
+        baseURL: String,
+        apiKey: String,
+        model: String,
+        text: String,
+        mode: RewriteMode,
+        language: LanguageCode,
+        formality: FormalityLevel,
+        explain: Bool,
+        onDelta: @escaping @MainActor (String) -> Void
+    ) async throws -> RewriteResponsePayload {
+        guard let url = URL(string: "\(baseURL)/v1/messages") else {
+            throw GatewayError.invalidURL
+        }
+
+        let start = Date()
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+        req.setValue(apiKey, forHTTPHeaderField: "x-api-key")
+        req.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
+
+        let systemPrompt = Self.buildDirectPrompt(
+            mode: mode, language: language, formality: formality, explain: explain
+        )
+        let wrappedUser = Self.wrapUserText(text, mode: mode)
+        let body: [String: Any] = [
+            "model": model,
+            "max_tokens": 4096,
+            "temperature": mode == .fixGrammar ? 0.1 : 0.25,
+            "stream": true,
+            "system": systemPrompt,
+            "messages": [["role": "user", "content": wrappedUser]]
+        ]
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+
+        let (bytes, resp) = try await session.bytes(for: req)
+        if let http = resp as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+            throw GatewayError.httpError(http.statusCode, "Claude API request failed")
+        }
+
+        struct ClaudeDelta: Decodable { let text: String? }
+        struct ClaudeEvent: Decodable {
+            let type: String?
+            let delta: ClaudeDelta?
+        }
+
+        var accumulated = ""
+        for try await line in bytes.lines {
+            guard line.hasPrefix("data:") else { continue }
+            let raw = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
+            guard !raw.isEmpty,
+                  let jsonData = raw.data(using: .utf8),
+                  let event = try? JSONDecoder().decode(ClaudeEvent.self, from: jsonData),
+                  event.type == "content_block_delta",
+                  let deltaText = event.delta?.text,
+                  !deltaText.isEmpty else {
+                continue
+            }
+            accumulated += deltaText
+            await onDelta(deltaText)
+        }
+
+        let rawContent = accumulated.trimmingCharacters(in: .whitespacesAndNewlines)
+        let (rewritten, explanations) = Self.splitExplanations(raw: rawContent.isEmpty ? text : rawContent, explain: explain)
+        let latencyMs = Int(Date().timeIntervalSince(start) * 1000)
+        let coreDiffs = WordDiff.compute(original: text, rewritten: rewritten)
+        let diffs = coreDiffs.map { DiffOp(op: $0.op, text: $0.text) }
+
+        return RewriteResponsePayload(
+            requestId: UUID().uuidString,
+            mode: mode.rawValue,
+            language: language.rawValue,
+            provider: DirectProviderPreset.claude.rawValue,
+            fallbackFrom: nil,
+            model: model,
             originalText: text,
             rewrittenText: rewritten,
             changed: rewritten != text,

@@ -239,6 +239,7 @@
     const isTranslate = uiPillar === "translate";
     const showingClean = uiViewMode === "clean" || state.isTranslation;
     const bodyHtml = showingClean ? state.cleanHtml : state.diffHtml;
+    const iconUrl = chrome.runtime.getURL("icons/icon-48.png");
 
     shadow.innerHTML = `
       <style>
@@ -284,7 +285,13 @@
           letter-spacing: -0.01em;
           display: inline-flex;
           align-items: center;
-          gap: 6px;
+          gap: 7px;
+        }
+        .brand-icon {
+          width: 17px;
+          height: 17px;
+          border-radius: 4px;
+          display: block;
         }
         .header-right {
           display: inline-flex;
@@ -504,7 +511,7 @@
       </style>
       <div class="card">
         <div class="header">
-          <span class="brand">✦ Lektor</span>
+          <span class="brand"><img class="brand-icon" src="${iconUrl}" alt="" />Lektor</span>
           <div class="header-right">
             ${state.meta ? `<span class="meta ${state.isFallback ? "fallback" : ""}">${escapeHtml(state.meta)}</span>` : ""}
             <button class="close" id="lektor-close" title="Close (Esc)">✕</button>
@@ -669,9 +676,10 @@
       document.documentElement.appendChild(badgeHost);
     }
 
-    const top = Math.min(window.innerHeight - 34, rect.bottom - 30);
-    const pillWidth = hints.length > 0 ? 128 : 42;
+    const top = Math.min(window.innerHeight - 36, rect.bottom - 32);
+    const pillWidth = hints.length > 0 ? 116 : 34;
     const left = Math.min(window.innerWidth - (pillWidth + 10), rect.right - (pillWidth + 8));
+    const iconUrl = chrome.runtime.getURL("icons/icon-48.png");
 
     badgeHost.shadowRoot.innerHTML = `
       <style>
@@ -682,17 +690,17 @@
           display: inline-flex;
           align-items: center;
           gap: 6px;
-          background: rgba(24, 24, 28, 0.9);
-          backdrop-filter: blur(12px);
-          -webkit-backdrop-filter: blur(12px);
+          background: rgba(24, 24, 28, 0.92);
+          backdrop-filter: blur(14px);
+          -webkit-backdrop-filter: blur(14px);
           color: #f5f5f7;
-          border: 1px solid rgba(255,255,255,0.18);
+          border: 1px solid rgba(255,255,255,0.16);
           border-radius: 999px;
-          padding: 3px 9px;
+          padding: ${hints.length > 0 ? "3px 8px 3px 9px" : "4px"};
           font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
           font-size: 11.5px;
           font-weight: 600;
-          box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+          box-shadow: 0 4px 14px rgba(0,0,0,0.38);
           z-index: 2147483646;
         }
         .fix {
@@ -707,15 +715,22 @@
         .ai {
           background: transparent;
           border: none;
-          color: #409cff;
-          font-size: 12px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
           cursor: pointer;
-          padding: 0 2px;
+          padding: 0;
+        }
+        .badge-icon {
+          width: 18px;
+          height: 18px;
+          border-radius: 4px;
+          display: block;
         }
       </style>
-      <div class="pill" title="Lektor: ${hints.length > 0 ? `${hints.length} instant local fix(es) · ` : ""}Click ✨ to pick tone & rewrite">
+      <div class="pill" title="Lektor: ${hints.length > 0 ? `${hints.length} instant local fix(es) · ` : ""}Click icon to Fix, Rewrite, or Translate">
         ${hints.length > 0 ? `<button class="fix" id="lektor-fix-local">Fix (${hints.length})</button>` : ""}
-        <button class="ai" id="lektor-ai-btn" title="Pick tone & AI Rewrite (Option+Shift+L)">✨</button>
+        <button class="ai" id="lektor-ai-btn" title="Open Lektor (Option+Shift+L)"><img class="badge-icon" src="${iconUrl}" alt="Lektor" /></button>
       </div>
     `;
 

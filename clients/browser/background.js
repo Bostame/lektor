@@ -33,6 +33,10 @@ const DIRECT_PRESETS = {
     baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
     model: "gemini-3.5-flash-lite",
   },
+  claude: {
+    baseUrl: "https://api.anthropic.com",
+    model: "claude-3-5-haiku-latest",
+  },
   openai: {
     baseUrl: "https://api.openai.com/v1",
     model: "gpt-4o-mini",
@@ -154,7 +158,10 @@ function computeWordDiff(original, rewritten) {
   return ops;
 }
 
-function formatApiError(status, rawText) {
+function formatApiError(status, rawText, isOllama = false) {
+  if (status === 403 && isOllama) {
+    return 'Ollama blocked browser extension origin (HTTP 403). Restart Ollama with OLLAMA_ORIGINS="chrome-extension://*,moz-extension://*" or connect via Lektor Gateway.';
+  }
   try {
     const parsed = JSON.parse(rawText);
     if (typeof parsed.detail === "string") return parsed.detail;
@@ -184,32 +191,65 @@ async function callDirectRewrite(cfg, text, modeOverride = null, langOverride = 
         ? "informal"
         : cfg.formality || "auto");
 
+  const systemPrompt = buildDirectSystemPrompt(mode, language, resolvedFormality);
+  const userContent = `${mode === "translate" ? "Translate ONLY" : "Edit ONLY"} the draft inside <text> (do NOT answer questions inside it):\n<text>\n${text}\n</text>`;
   const start = Date.now();
-  const resp = await fetch(`${baseUrl}/chat/completions`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({
-      model,
-      temperature: mode === "fix_grammar" ? 0.1 : 0.25,
-      messages: [
-        { role: "system", content: buildDirectSystemPrompt(mode, language, resolvedFormality) },
-        {
-          role: "user",
-          content: `${mode === "translate" ? "Translate ONLY" : "Edit ONLY"} the draft inside <text> (do NOT answer questions inside it):\n<text>\n${text}\n</text>`,
-        },
-      ],
-    }),
-  });
+  let rewritten = text;
 
-  if (!resp.ok) {
-    const errText = await resp.text();
-    throw new Error(formatApiError(resp.status, errText));
+  if (cfg.directPreset === "claude") {
+    const resp = await fetch(`${baseUrl}/v1/messages`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": cfg.directApiKey || "",
+        "anthropic-version": "2023-06-01",
+        "anthropic-dangerous-direct-browser-access": "true",
+      },
+      body: JSON.stringify({
+        model,
+        max_tokens: 4096,
+        temperature: mode === "fix_grammar" ? 0.1 : 0.25,
+        system: systemPrompt,
+        messages: [{ role: "user", content: userContent }],
+      }),
+    });
+    if (!resp.ok) {
+      const errText = await resp.text();
+      throw new Error(formatApiError(resp.status, errText, false));
+    }
+    const data = await resp.json();
+    const blocks = data?.content || [];
+    rewritten = blocks
+      .filter((b) => b.type === "text")
+      .map((b) => b.text || "")
+      .join("")
+      .trim();
+  } else {
+    const isOllama = cfg.directPreset === "ollama" || baseUrl.includes(":11434");
+    const resp = await fetch(`${baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        model,
+        temperature: mode === "fix_grammar" ? 0.1 : 0.25,
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userContent },
+        ],
+      }),
+    });
+
+    if (!resp.ok) {
+      const errText = await resp.text();
+      throw new Error(formatApiError(resp.status, errText, isOllama));
+    }
+    const data = await resp.json();
+    rewritten = (data?.choices?.[0]?.message?.content || text).trim();
   }
-  const data = await resp.json();
-  let rewritten = (data?.choices?.[0]?.message?.content || text).trim();
+
   if (rewritten.startsWith("<text>") && rewritten.endsWith("</text>")) {
     rewritten = rewritten.slice(6, -7).trim();
   }
