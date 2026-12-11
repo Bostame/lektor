@@ -4,9 +4,7 @@ import SwiftUI
 
 struct PopoverContentView: View {
     @ObservedObject var state: AppState
-    var isFloatingPanel: Bool = false
     var onDismissPanel: (() -> Void)? = nil
-    var onMeasuredHeight: ((CGFloat) -> Void)? = nil
     @Namespace private var primaryTabNamespace
     @Namespace private var styleSubNamespace
 
@@ -54,7 +52,7 @@ struct PopoverContentView: View {
             }
         }
         .padding(.horizontal, 16)
-        .padding(.top, isFloatingPanel ? 34 : 16)
+        .padding(.top, 34)
         .padding(.bottom, 20)
         .frame(width: 572, alignment: .top)
         .fixedSize(horizontal: false, vertical: true)
@@ -66,7 +64,6 @@ struct PopoverContentView: View {
         .onPreferenceChange(MeasuredHeightKey.self) { height in
             guard height > 120, abs(state.measuredContentHeight - height) > 1.0 else { return }
             state.measuredContentHeight = height
-            onMeasuredHeight?(height)
         }
         .background(AutoSizingWindowBridge(targetHeight: state.measuredContentHeight))
         .animation(.spring(response: 0.26, dampingFraction: 0.85), value: state.showOnboarding)

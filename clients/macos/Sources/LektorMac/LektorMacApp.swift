@@ -3,46 +3,27 @@ import SwiftUI
 
 @main
 struct LektorMacApp: App {
-    @StateObject private var state: AppState
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
-    init() {
-        let appState = AppState()
-        _state = StateObject(wrappedValue: appState)
-        AppDelegate.sharedState = appState
-    }
-
     var body: some Scene {
-        MenuBarExtra {
-            PopoverContentView(state: state)
-        } label: {
-            if let img = Self.loadMenuBarIcon() {
-                Image(nsImage: img)
-            } else {
-                Image(systemName: "pencil.and.outline")
-            }
+        // Pure LSUIElement menu-bar app managed by AppDelegate's single unified
+        // NSStatusItem + LektorFloatingPanel (zero MenuBarExtra sizing quirks).
+        Settings {
+            EmptyView()
         }
-        .menuBarExtraStyle(.window)
-    }
-
-    private static func loadMenuBarIcon() -> NSImage? {
-        guard let url = Bundle.main.url(forResource: "MenuBarIcon", withExtension: "png"),
-              let img = NSImage(contentsOf: url) else {
-            return nil
-        }
-        img.size = NSSize(width: 18, height: 18)
-        img.isTemplate = true
-        return img
     }
 }
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    static var sharedState: AppState?
+    let state = AppState()
+    private var statusItem: NSStatusItem?
     private var hotkeyManager: GlobalHotkeyManager?
-    private var floatingWindow: NSPanel?
+    private var floatingWindow: LektorFloatingPanel?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        setupStatusItem()
+
         let manager = GlobalHotkeyManager { [weak self] in
             Task { @MainActor in
                 await self?.handleGlobalHotkey()
@@ -51,22 +32,82 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         manager.register()
         self.hotkeyManager = manager
 
-        // For first-time users (or when launched cleanly from /Applications), show the
-        // floating panel smoothly so the user immediately sees Lektor is running.
-        if let state = AppDelegate.sharedState, state.showOnboarding {
-            showFloatingPanel(state: state)
+        // For first-time users, show the unified floating panel immediately.
+        if state.showOnboarding {
+            showFloatingPanel()
         }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if let state = AppDelegate.sharedState {
-            showFloatingPanel(state: state)
-        }
+        showFloatingPanel()
         return true
     }
 
+    private func setupStatusItem() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        if let button = item.button {
+            if let img = Self.loadMenuBarIcon() {
+                button.image = img
+            } else {
+                button.image = NSImage(systemSymbolName: "pencil.and.outline", accessibilityDescription: "Lektor")
+            }
+            button.target = self
+            button.action = #selector(handleStatusItemClick(_:))
+            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+            button.toolTip = "Lektor (⌥⌘L) — Click to toggle, Right-click for menu"
+        }
+        self.statusItem = item
+    }
+
+    @objc private func handleStatusItemClick(_ sender: NSStatusBarButton) {
+        guard let event = NSApp.currentEvent else {
+            toggleFloatingPanel()
+            return
+        }
+        if event.type == .rightMouseUp {
+            let menu = NSMenu()
+            menu.addItem(withTitle: "Show Lektor (⌥⌘L)", action: #selector(menuShowLektor), keyEquivalent: "")
+            menu.addItem(withTitle: "Settings…", action: #selector(menuOpenSettings), keyEquivalent: ",")
+            menu.addItem(.separator())
+            menu.addItem(withTitle: "Quit Lektor", action: #selector(menuQuit), keyEquivalent: "q")
+            for item in menu.items {
+                item.target = self
+            }
+            statusItem?.menu = menu
+            statusItem?.button?.performClick(nil)
+            statusItem?.menu = nil
+        } else {
+            toggleFloatingPanel()
+        }
+    }
+
+    @objc private func menuShowLektor() {
+        showFloatingPanel()
+    }
+
+    @objc private func menuOpenSettings() {
+        state.showShortcutGuide = false
+        state.showSettings = true
+        showFloatingPanel()
+    }
+
+    @objc private func menuQuit() {
+        NSApp.terminate(nil)
+    }
+
+    private func toggleFloatingPanel() {
+        if let panel = floatingWindow, panel.isVisible {
+            dismissFloatingPanel()
+        } else {
+            if let front = NSWorkspace.shared.frontmostApplication,
+               front.bundleIdentifier != Bundle.main.bundleIdentifier {
+                state.sourceApp = front
+            }
+            showFloatingPanel()
+        }
+    }
+
     private func handleGlobalHotkey() async {
-        guard let state = AppDelegate.sharedState else { return }
         let (captured, sourceApp) = await GlobalHotkeyManager.captureSelectionFromFrontmostApp()
         state.sourceApp = sourceApp
         if let captured, !captured.isEmpty,
@@ -77,10 +118,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             state.inputText = captured
             state.handleInputChanged()
         }
-        showFloatingPanel(state: state)
+        showFloatingPanel()
     }
 
-    private func showFloatingPanel(state: AppState) {
+    private func dismissFloatingPanel() {
+        guard let panel = floatingWindow, panel.isVisible else { return }
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = 0.14
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeIn)
+            panel.animator().alphaValue = 0
+        }, completionHandler: {
+            panel.orderOut(nil)
+            panel.alphaValue = 1
+        })
+    }
+
+    private func showFloatingPanel() {
         if let existing = floatingWindow {
             existing.alphaValue = 0
             existing.makeKeyAndOrderFront(nil)
@@ -94,7 +147,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         let panel = LektorFloatingPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 572, height: 420),
+            contentRect: NSRect(x: 0, y: 0, width: 572, height: 360),
             styleMask: [.titled, .closable, .fullSizeContentView, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -108,44 +161,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.hasShadow = true
         panel.isFloatingPanel = true
         panel.level = .floating
-        panel.center()
 
-        let dismissAction: () -> Void = { [weak panel] in
-            guard let panel else { return }
-            NSAnimationContext.runAnimationGroup({ ctx in
-                ctx.duration = 0.14
-                ctx.timingFunction = CAMediaTimingFunction(name: .easeIn)
-                panel.animator().alphaValue = 0
-            }, completionHandler: {
-                panel.orderOut(nil)
-                panel.alphaValue = 1
-            })
+        let dismissAction: () -> Void = { [weak self] in
+            self?.dismissFloatingPanel()
         }
         panel.onEscape = dismissAction
-        let resizePanel: (CGFloat) -> Void = { [weak panel] measuredHeight in
-            guard let panel else { return }
-            let screenHeight = panel.screen?.visibleFrame.height ?? 800
-            let targetHeight = min(max(ceil(measuredHeight), 280), screenHeight - 60)
-            guard abs(panel.frame.height - targetHeight) > 1.5 else { return }
-            var frame = panel.frame
-            let topY = frame.maxY
-            frame.size.height = targetHeight
-            frame.origin.y = max(
-                (panel.screen?.visibleFrame.minY ?? 20) + 12,
-                topY - targetHeight
-            )
-            panel.setFrame(frame, display: true, animate: false)
-        }
 
         let hostingView = NSHostingView(
-            rootView: PopoverContentView(
-                state: state,
-                isFloatingPanel: true,
-                onDismissPanel: dismissAction,
-                onMeasuredHeight: resizePanel
-            )
-            .ignoresSafeArea(.all, edges: .top)
-            .background(VisualEffectBackground(material: .hudWindow, blendingMode: .behindWindow))
+            rootView: PopoverContentView(state: state, onDismissPanel: dismissAction)
+                .ignoresSafeArea(.all, edges: .top)
+                .background(VisualEffectBackground(material: .hudWindow, blendingMode: .behindWindow))
         )
         panel.contentView = hostingView
         let initialSize = hostingView.fittingSize
@@ -160,6 +185,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             panel.animator().alphaValue = 1
         }
         self.floatingWindow = panel
+    }
+
+    private static func loadMenuBarIcon() -> NSImage? {
+        guard let url = Bundle.main.url(forResource: "MenuBarIcon", withExtension: "png"),
+              let img = NSImage(contentsOf: url) else {
+            return nil
+        }
+        img.size = NSSize(width: 18, height: 18)
+        img.isTemplate = true
+        return img
     }
 }
 
