@@ -4,7 +4,8 @@ import SwiftUI
 struct PopoverContentView: View {
     @ObservedObject var state: AppState
     var onDismissPanel: (() -> Void)? = nil
-    @Namespace private var toneNamespace
+    @Namespace private var primaryTabNamespace
+    @Namespace private var styleSubNamespace
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -21,8 +22,15 @@ struct PopoverContentView: View {
                     shortcutGuideSection
                         .transition(.opacity.combined(with: .move(edge: .top)))
                 } else {
-                    VStack(alignment: .leading, spacing: 12) {
-                        tonePillBar
+                    VStack(alignment: .leading, spacing: 11) {
+                        primaryTabBar
+                        if state.activePrimaryTab == .rewrite {
+                            rewriteStyleStrip
+                                .transition(.opacity.combined(with: .move(edge: .top)))
+                        } else if state.activePrimaryTab == .translate {
+                            translateContextStrip
+                                .transition(.opacity.combined(with: .move(edge: .top)))
+                        }
                         secondaryControlsRow
                         editorSection
                         if !state.localHints.isEmpty {
@@ -116,39 +124,50 @@ struct PopoverContentView: View {
         }
     }
 
-    /// Gliding 1-click Tone Pill Bar (Raycast / Apple Dynamic-Island style matchedGeometryEffect).
-    private var tonePillBar: some View {
-        HStack(spacing: 3) {
-            ForEach(RewriteMode.writingTones) { mode in
-                let isSelected = state.selectedMode == mode
+    /// 3-Pillar Primary Bar: Fix (⌘1) · Rewrite (⌘2) · Translate (⌘3).
+    private var primaryTabBar: some View {
+        HStack(spacing: 4) {
+            ForEach(Array(PrimaryTab.allCases.enumerated()), id: \.element.id) { idx, tab in
+                let isSelected = state.activePrimaryTab == tab
+                let activeColors: [Color] = tab == .translate
+                    ? [Color.indigo, Color.indigo.opacity(0.84)]
+                    : [Color.accentColor, Color.accentColor.opacity(0.86)]
                 Button {
                     withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
-                        state.selectedMode = mode
+                        state.selectPrimaryTab(tab)
                     }
                 } label: {
-                    Text(mode.shortLabel)
-                        .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 6)
-                        .frame(maxWidth: .infinity)
-                        .foregroundColor(isSelected ? .white : .primary.opacity(0.8))
-                        .background {
-                            if isSelected {
-                                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                    .fill(
-                                        LinearGradient(
-                                            colors: [Color.accentColor, Color.accentColor.opacity(0.86)],
-                                            startPoint: .topLeading,
-                                            endPoint: .bottomTrailing
-                                        )
+                    HStack(spacing: 5) {
+                        Image(systemName: tab.icon)
+                            .font(.system(size: 11, weight: .semibold))
+                        Text(tab.label)
+                            .font(.system(size: 12.5, weight: isSelected ? .semibold : .medium))
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6.5)
+                    .frame(maxWidth: .infinity)
+                    .foregroundColor(isSelected ? .white : .primary.opacity(0.82))
+                    .background {
+                        if isSelected {
+                            RoundedRectangle(cornerRadius: 7.5, style: .continuous)
+                                .fill(
+                                    LinearGradient(
+                                        colors: activeColors,
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
                                     )
-                                    .shadow(color: Color.accentColor.opacity(0.32), radius: 4, y: 1)
-                                    .matchedGeometryEffect(id: "activeTonePill", in: toneNamespace)
-                            }
+                                )
+                                .shadow(
+                                    color: (tab == .translate ? Color.indigo : Color.accentColor).opacity(0.30),
+                                    radius: 4,
+                                    y: 1
+                                )
+                                .matchedGeometryEffect(id: "primaryTabPill", in: primaryTabNamespace)
                         }
+                    }
                 }
                 .buttonStyle(.plain)
-                .help("\(mode.label) (⌘\((RewriteMode.writingTones.firstIndex(of: mode) ?? 0) + 1))")
+                .help("\(tab.label) (⌘\(idx + 1))")
             }
         }
         .padding(3)
@@ -160,41 +179,124 @@ struct PopoverContentView: View {
         )
     }
 
-    /// De-cluttered Secondary Row: 3 calm left controls (Presets, Unified EN/DE + Register, Provider)
-    /// + 2 sleek right toggles (EN ⇄ DE Translate, compact Explain lightbulb).
-    private var secondaryControlsRow: some View {
-        let isTranslating = state.selectedMode == .translate
-        return HStack(spacing: 6) {
-            Menu {
-                ForEach(state.allPresets) { preset in
-                    Button(preset.name) {
-                        withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
-                            state.applyPreset(preset)
-                        }
+    /// Contextual Rewrite Style Strip — glides in only when Rewrite (⌘2) is active.
+    /// Formal automatically maps to German 'Sie'; Casual maps to German 'du'.
+    private var rewriteStyleStrip: some View {
+        HStack(spacing: 3) {
+            ForEach(RewriteMode.rewriteStyles) { mode in
+                let isSelected = state.selectedMode == mode
+                let tooltip: String = {
+                    switch mode {
+                    case .professional: return "Formal tone (German: Sie / Ihr)"
+                    case .casual: return "Casual tone (German: du / ihr)"
+                    default: return mode.label
                     }
-                }
-                Divider()
-                Button("Save Current Combo") {
-                    state.saveCurrentAsPreset()
-                }
-                if !state.customPresets.isEmpty {
-                    Menu("Remove Custom") {
-                        ForEach(state.customPresets) { p in
-                            Button("Delete \(p.name)", role: .destructive) {
-                                state.deleteCustomPreset(id: p.id)
+                }()
+                Button {
+                    withAnimation(.spring(response: 0.25, dampingFraction: 0.84)) {
+                        state.selectedMode = mode
+                    }
+                } label: {
+                    Text(mode.shortLabel)
+                        .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 4.5)
+                        .frame(maxWidth: .infinity)
+                        .foregroundColor(isSelected ? .primary : .secondary)
+                        .background {
+                            if isSelected {
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .fill(Color.primary.opacity(0.12))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                            .stroke(Color.primary.opacity(0.14), lineWidth: 0.75)
+                                    )
+                                    .matchedGeometryEffect(id: "rewriteStylePill", in: styleSubNamespace)
                             }
                         }
-                    }
                 }
-            } label: {
-                chipLabel(icon: "bookmark", text: "Presets")
+                .buttonStyle(.plain)
+                .help(tooltip)
             }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
+        }
+        .padding(2.5)
+        .background(Color.primary.opacity(0.04))
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
 
-            // Unified Language + Register (Sie / du) Menu — eliminates an entire extra pill
-            Menu {
-                Section("Language") {
+    /// Contextual Translate Strip — direction (Auto / → EN / → DE) + register (Auto / Sie / du).
+    private var translateContextStrip: some View {
+        HStack(spacing: 8) {
+            HStack(spacing: 2) {
+                translateDirectionPill(.auto, label: "Auto EN⇄DE")
+                translateDirectionPill(.en, label: "→ EN")
+                translateDirectionPill(.de, label: "→ DE")
+            }
+            .padding(2)
+            .background(Color.primary.opacity(0.05))
+            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+
+            Spacer()
+
+            HStack(spacing: 2) {
+                translateFormalityPill(.auto, label: "Auto", tip: "Match original tone")
+                translateFormalityPill(.formal, label: "Formal (Sie)", tip: "Formal register (German: Sie)")
+                translateFormalityPill(.informal, label: "Casual (du)", tip: "Casual register (German: du)")
+            }
+            .padding(2)
+            .background(Color.primary.opacity(0.05))
+            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        }
+    }
+
+    private func translateDirectionPill(_ lang: LanguageCode, label: String) -> some View {
+        let isSelected = state.selectedLanguage == lang
+        return Button {
+            withAnimation(.spring(response: 0.24, dampingFraction: 0.85)) {
+                state.selectedLanguage = lang
+            }
+        } label: {
+            Text(label)
+                .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .foregroundColor(isSelected ? .primary : .secondary)
+                .background(
+                    isSelected
+                        ? RoundedRectangle(cornerRadius: 5.5, style: .continuous).fill(Color.primary.opacity(0.12))
+                        : nil
+                )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func translateFormalityPill(_ level: FormalityLevel, label: String, tip: String) -> some View {
+        let isSelected = state.selectedFormality == level
+        return Button {
+            withAnimation(.spring(response: 0.24, dampingFraction: 0.85)) {
+                state.selectedFormality = level
+            }
+        } label: {
+            Text(label)
+                .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
+                .padding(.horizontal, 7)
+                .padding(.vertical, 4)
+                .foregroundColor(isSelected ? .primary : .secondary)
+                .background(
+                    isSelected
+                        ? RoundedRectangle(cornerRadius: 5.5, style: .continuous).fill(Color.primary.opacity(0.12))
+                        : nil
+                )
+        }
+        .buttonStyle(.plain)
+        .help(tip)
+    }
+
+    /// Minimal Utility Row: Language (on Fix/Rewrite) + Provider on left; quiet Styles & Explain icons on right.
+    private var secondaryControlsRow: some View {
+        HStack(spacing: 6) {
+            if state.activePrimaryTab != .translate {
+                Menu {
                     ForEach(LanguageCode.allCases) { lang in
                         Button {
                             state.selectedLanguage = lang
@@ -207,28 +309,13 @@ struct PopoverContentView: View {
                             }
                         }
                     }
+                } label: {
+                    chipLabel(icon: "globe", text: state.compactLanguageLabel)
                 }
-                Divider()
-                Section("Register (German Sie / du)") {
-                    ForEach(FormalityLevel.allCases) { f in
-                        Button {
-                            state.selectedFormality = f
-                        } label: {
-                            HStack {
-                                Text(f.label)
-                                if state.selectedFormality == f {
-                                    Image(systemName: "checkmark")
-                                }
-                            }
-                        }
-                    }
-                }
-            } label: {
-                chipLabel(icon: "globe", text: state.compactLanguageRegisterLabel)
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .help("Input language (Auto never translates)")
             }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
-            .help("Language & Formality Register (German Sie / du)")
 
             if state.connectionMode == .gateway {
                 Menu {
@@ -251,36 +338,43 @@ struct PopoverContentView: View {
 
             Spacer()
 
-            // Explicit EN ⇄ DE Translate Toggle (keeps writing modes 100% same-language locked)
-            Button {
-                withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
-                    state.selectedMode = isTranslating ? .fixGrammar : .translate
+            // Quiet Icon-Only Saved Styles Menu (editorial presets + custom combos)
+            Menu {
+                Section("Quick Styles") {
+                    ForEach(state.allPresets) { preset in
+                        Button(preset.name) {
+                            withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
+                                state.applyPreset(preset)
+                            }
+                        }
+                    }
+                }
+                Divider()
+                Button("Save Current Style") {
+                    state.saveCurrentAsPreset()
+                }
+                if !state.customPresets.isEmpty {
+                    Menu("Remove Custom") {
+                        ForEach(state.customPresets) { p in
+                            Button("Delete \(p.name)", role: .destructive) {
+                                state.deleteCustomPreset(id: p.id)
+                            }
+                        }
+                    }
                 }
             } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "arrow.left.arrow.right")
-                        .font(.system(size: 10, weight: .semibold))
-                    Text("Translate")
-                        .font(.system(size: 11.5, weight: isTranslating ? .semibold : .medium))
-                }
-                .padding(.horizontal, 9)
-                .padding(.vertical, 4.5)
-                .background(
-                    isTranslating
-                        ? Color.indigo.opacity(0.88)
-                        : Color.primary.opacity(0.06)
-                )
-                .foregroundColor(isTranslating ? .white : .primary.opacity(0.82))
-                .clipShape(Capsule())
-                .overlay(
-                    Capsule().stroke(
-                        isTranslating ? Color.indigo.opacity(0.95) : Color.primary.opacity(0.09),
-                        lineWidth: 0.75
-                    )
-                )
+                Image(systemName: "bookmark")
+                    .font(.system(size: 10.5))
+                    .foregroundColor(.secondary)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4.5)
+                    .background(Color.primary.opacity(0.06))
+                    .clipShape(Capsule())
+                    .overlay(Capsule().stroke(Color.primary.opacity(0.08), lineWidth: 0.75))
             }
-            .buttonStyle(.plain)
-            .help("Translate between English and German (⌘T — respects Sie / du register)")
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .help("Saved Styles")
 
             // Compact Explain Toggle — quiet icon when off, gentle glow + 'Why' when active
             Button {
@@ -296,7 +390,7 @@ struct PopoverContentView: View {
                             .font(.system(size: 11, weight: .semibold))
                     }
                 }
-                .padding(.horizontal, state.explainChanges ? 9 : 7)
+                .padding(.horizontal, state.explainChanges ? 9 : 8)
                 .padding(.vertical, 4.5)
                 .background(
                     state.explainChanges
@@ -393,15 +487,15 @@ struct PopoverContentView: View {
                 },
                 onSubmit: { Task { await state.runRewrite() } },
                 onSelectModeIndex: { idx in
-                    let tones = RewriteMode.writingTones
-                    guard idx >= 0, idx < tones.count else { return }
+                    let tabs = PrimaryTab.allCases
+                    guard idx >= 0, idx < tabs.count else { return }
                     withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
-                        state.selectedMode = tones[idx]
+                        state.selectPrimaryTab(tabs[idx])
                     }
                 },
                 onToggleTranslate: {
                     withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
-                        state.selectedMode = (state.selectedMode == .translate) ? .fixGrammar : .translate
+                        state.selectPrimaryTab(state.activePrimaryTab == .translate ? .fix : .translate)
                     }
                 },
                 onToggleExplain: {
@@ -410,11 +504,16 @@ struct PopoverContentView: View {
                     }
                 },
                 onCycleMode: { delta in
-                    let all = RewriteMode.allCases
-                    let cur = all.firstIndex(of: state.selectedMode) ?? 0
-                    let next = (cur + delta + all.count) % all.count
-                    withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
-                        state.selectedMode = all[next]
+                    withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
+                        if state.activePrimaryTab == .rewrite {
+                            let styles = RewriteMode.rewriteStyles
+                            let cur = styles.firstIndex(of: state.selectedMode) ?? 0
+                            state.selectedMode = styles[(cur + delta + styles.count) % styles.count]
+                        } else {
+                            let tabs = PrimaryTab.allCases
+                            let cur = tabs.firstIndex(of: state.activePrimaryTab) ?? 0
+                            state.selectPrimaryTab(tabs[(cur + delta + tabs.count) % tabs.count])
+                        }
                     }
                 }
             )
@@ -850,17 +949,17 @@ struct PopoverContentView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Keyboard Shortcuts").font(.headline)
             shortcutRow("⌥⌘L", "Capture highlighted text from any Mac app")
-            shortcutRow("⌘1–⌘7", "Switch writing tone (Fix → Academic)")
-            shortcutRow("⌘[ / ⌘]", "Cycle modes left or right")
-            shortcutRow("⌘T", "Toggle Translate (EN ⇄ DE)")
+            shortcutRow("⌘1–⌘3", "Switch pillar: Fix · Rewrite · Translate")
+            shortcutRow("⌘[ / ⌘]", "Cycle Rewrite styles (or primary tabs)")
+            shortcutRow("⌘T", "Quick-toggle Translate (EN ⇄ DE)")
             shortcutRow("⌘E", "Toggle Explain ('Why' bullets)")
             shortcutRow("Tab", "Accept the next instant local hint (0 ms)")
             shortcutRow("⇧⌘F", "Fix all instant local spelling & formatting hints")
-            shortcutRow("⌘↩", "Run AI Rewrite or Translate")
+            shortcutRow("⌘↩", "Run AI Fix, Rewrite, or Translate")
             shortcutRow("⇧⌘↩", "Apply result directly back into the calling app")
             shortcutRow("Esc", "Dismiss floating panel")
             Divider()
-            Text("Zero Data Retention: Local checks never leave your Mac. AI Rewrite sends text only to the provider you select.")
+            Text("Zero Data Retention: Local checks never leave your Mac. AI sends text only to the provider you select.")
                 .font(.caption)
                 .foregroundColor(.secondary)
         }

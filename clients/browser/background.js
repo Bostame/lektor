@@ -161,6 +161,13 @@ async function callDirectRewrite(cfg, text, modeOverride = null) {
   const mode = modeOverride || cfg.mode || "fix_grammar";
   const token = cfg.directApiKey || "ollama";
 
+  const resolvedFormality =
+    mode === "professional"
+      ? "formal"
+      : mode === "casual"
+        ? "informal"
+        : cfg.formality || "auto";
+
   const start = Date.now();
   const resp = await fetch(`${baseUrl}/chat/completions`, {
     method: "POST",
@@ -172,7 +179,7 @@ async function callDirectRewrite(cfg, text, modeOverride = null) {
       model,
       temperature: mode === "fix_grammar" ? 0.1 : 0.25,
       messages: [
-        { role: "system", content: buildDirectSystemPrompt(mode, cfg.language, cfg.formality) },
+        { role: "system", content: buildDirectSystemPrompt(mode, cfg.language, resolvedFormality) },
         { role: "user", content: text },
       ],
     }),

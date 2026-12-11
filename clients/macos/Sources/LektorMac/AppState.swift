@@ -43,10 +43,43 @@ final class AppState: ObservableObject {
         didSet { UserDefaults.standard.set(liveAIEnabled, forKey: "lektor.liveAIEnabled") }
     }
 
-    @Published var selectedMode: RewriteMode = .fixGrammar
+    @Published var selectedMode: RewriteMode = .fixGrammar {
+        didSet {
+            if RewriteMode.rewriteStyles.contains(selectedMode) {
+                lastRewriteStyle = selectedMode
+            }
+        }
+    }
+    @Published var lastRewriteStyle: RewriteMode = .rephrase
     @Published var selectedLanguage: LanguageCode = .auto
     @Published var selectedFormality: FormalityLevel = .auto
     @Published var selectedProvider: String = ""
+
+    var activePrimaryTab: PrimaryTab {
+        selectedMode.primaryTab
+    }
+
+    /// Maps Formal -> German Sie and Casual -> German du automatically during Rewrite,
+    /// eliminating contradictory controls while keeping explicit register control in Translate.
+    var effectiveFormality: FormalityLevel {
+        switch selectedMode {
+        case .professional: return .formal
+        case .casual: return .informal
+        case .translate: return selectedFormality
+        default: return .auto
+        }
+    }
+
+    func selectPrimaryTab(_ tab: PrimaryTab) {
+        switch tab {
+        case .fix:
+            selectedMode = .fixGrammar
+        case .rewrite:
+            selectedMode = lastRewriteStyle
+        case .translate:
+            selectedMode = .translate
+        }
+    }
 
     @Published var providers: [ProviderInfo] = []
     @Published var inputText: String = ""
@@ -89,18 +122,11 @@ final class AppState: ObservableObject {
         charCount > LektorLimits.maxLocalCheckChars
     }
 
-    var compactLanguageRegisterLabel: String {
-        let langPart: String = {
-            switch selectedLanguage {
-            case .auto: return "Auto"
-            case .en: return "EN"
-            case .de: return "DE"
-            }
-        }()
-        switch selectedFormality {
-        case .auto: return langPart
-        case .formal: return "\(langPart) · Sie"
-        case .informal: return "\(langPart) · du"
+    var compactLanguageLabel: String {
+        switch selectedLanguage {
+        case .auto: return "Auto"
+        case .en: return "English"
+        case .de: return "Deutsch"
         }
     }
 
@@ -315,7 +341,7 @@ final class AppState: ObservableObject {
                     text: snapshot,
                     mode: selectedMode,
                     language: selectedLanguage,
-                    formality: selectedFormality,
+                    formality: effectiveFormality,
                     explain: explainChanges
                 ) { [weak self] delta in
                     guard let self, self.inputText == snapshot else { return }
@@ -328,7 +354,7 @@ final class AppState: ObservableObject {
                     text: snapshot,
                     mode: selectedMode,
                     language: selectedLanguage,
-                    formality: selectedFormality,
+                    formality: effectiveFormality,
                     provider: selectedProvider.isEmpty ? nil : selectedProvider,
                     explain: explainChanges
                 ) { [weak self] delta in

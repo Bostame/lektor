@@ -80,6 +80,30 @@ enum DirectProviderPreset: String, CaseIterable, Identifiable, Codable {
     }
 }
 
+enum PrimaryTab: String, CaseIterable, Identifiable {
+    case fix = "fix"
+    case rewrite = "rewrite"
+    case translate = "translate"
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .fix: return "Fix"
+        case .rewrite: return "Rewrite"
+        case .translate: return "Translate"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .fix: return "checkmark.circle"
+        case .rewrite: return "wand.and.stars"
+        case .translate: return "arrow.left.arrow.right"
+        }
+    }
+}
+
 enum RewriteMode: String, CaseIterable, Identifiable, Codable {
     case fixGrammar = "fix_grammar"
     case rephrase = "rephrase"
@@ -90,9 +114,17 @@ enum RewriteMode: String, CaseIterable, Identifiable, Codable {
     case academic = "academic"
     case translate = "translate"
 
-    static let writingTones: [RewriteMode] = [
-        .fixGrammar, .rephrase, .improveClarity, .concise, .professional, .casual, .academic,
+    static let rewriteStyles: [RewriteMode] = [
+        .rephrase, .improveClarity, .concise, .professional, .casual, .academic,
     ]
+
+    var primaryTab: PrimaryTab {
+        switch self {
+        case .fixGrammar: return .fix
+        case .translate: return .translate
+        default: return .rewrite
+        }
+    }
 
     var id: String { rawValue }
 
@@ -165,59 +197,35 @@ struct StylePreset: Identifiable, Codable, Equatable {
 
     static let builtInDefaults: [StylePreset] = [
         StylePreset(
-            id: "builtin-de-email",
-            name: "German Email (Sie)",
+            id: "builtin-executive",
+            name: "Executive Polish",
             mode: .professional,
-            language: .de,
-            formality: .formal,
-            isBuiltIn: true
-        ),
-        StylePreset(
-            id: "builtin-de-chat",
-            name: "German Chat (du)",
-            mode: .casual,
-            language: .de,
-            formality: .informal,
-            isBuiltIn: true
-        ),
-        StylePreset(
-            id: "builtin-en-concise",
-            name: "Concise Update (EN)",
-            mode: .concise,
-            language: .en,
-            formality: .auto,
-            isBuiltIn: true
-        ),
-        StylePreset(
-            id: "builtin-academic",
-            name: "Academic Paper",
-            mode: .academic,
             language: .auto,
             formality: .formal,
             isBuiltIn: true
         ),
         StylePreset(
-            id: "builtin-translate-de-formal",
-            name: "Translate → Deutsch (Sie)",
-            mode: .translate,
-            language: .de,
-            formality: .formal,
-            isBuiltIn: true
-        ),
-        StylePreset(
-            id: "builtin-translate-de-informal",
-            name: "Translate → Deutsch (du)",
-            mode: .translate,
-            language: .de,
+            id: "builtin-message",
+            name: "Quick Message",
+            mode: .casual,
+            language: .auto,
             formality: .informal,
             isBuiltIn: true
         ),
         StylePreset(
-            id: "builtin-translate-en",
-            name: "Translate → English",
-            mode: .translate,
-            language: .en,
+            id: "builtin-brief",
+            name: "Brief & Direct",
+            mode: .concise,
+            language: .auto,
             formality: .auto,
+            isBuiltIn: true
+        ),
+        StylePreset(
+            id: "builtin-academic",
+            name: "Academic Prose",
+            mode: .academic,
+            language: .auto,
+            formality: .formal,
             isBuiltIn: true
         ),
     ]

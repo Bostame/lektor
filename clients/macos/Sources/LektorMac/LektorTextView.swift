@@ -132,8 +132,8 @@ final class SubmitAwareTextView: NSTextView {
             return
         }
 
-        // ⌘1..⌘7 -> Switch writing tone instantly
-        if flags == .command, let digit = Int(ch), (1...7).contains(digit) {
+        // ⌘1..⌘3 -> Switch primary pillar (Fix / Rewrite / Translate)
+        if flags == .command, let digit = Int(ch), (1...3).contains(digit) {
             onSelectModeIndex?(digit - 1)
             return
         }

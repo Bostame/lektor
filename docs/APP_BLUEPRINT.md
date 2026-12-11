@@ -9,7 +9,7 @@ This document defines the product design system, client architecture, interactio
 2. **Local-First (`0 ms`):** Spelling, indentation, punctuation spacing, repeated words, capitalization, and EN/DE deterministic grammar rules run offline in `< 10 ms` with zero network calls.
 3. **On-Demand AI (Token-Conscious):** Users always pick their **Tone Pill** (`Fix`, `Rephrase`, `Clarity`, `Concise`, `Formal`, `Casual`, `Academic`) *before* calling AI. `Explain` mode is opt-in.
 4. **Zero Data Retention:** Local checks never leave the device; in-memory undo history (last 5 rewrites) lives strictly in RAM and vanishes on quit; no analytics or telemetry ever.
-5. **Keyboard-First Ergonomics:** Every core action works without touching the mouse (`⌥⌘L` capture → `⌘1`–`⌘7` tone / `⌘[` `⌘]` cycle / `⌘T` Translate / `⌘E` Explain → `Tab` / `⇧⌘F` local fixes → `⌘↩` AI → `⇧⌘↩` apply, `Esc` dismiss).
+5. **Keyboard-First Ergonomics:** Every core action works without touching the mouse (`⌥⌘L` capture → `⌘1`/`⌘2`/`⌘3` Fix · Rewrite · Translate → `⌘[` `⌘]` cycle styles → `Tab` / `⇧⌘F` local fixes → `⌘↩` AI → `⇧⌘↩` apply, `Esc` dismiss).
 
 ---
 
@@ -18,8 +18,8 @@ This document defines the product design system, client architecture, interactio
 | Element | Standard |
 | --- | --- |
 | **Window Surface** | True macOS vibrancy (`NSVisualEffectView`, `.hudWindow` material) on macOS; `backdrop-filter: blur(18px)` frosted glass in Browser Extension. |
-| **Tone Selector** | Gliding accent pill (`@Namespace` + `matchedGeometryEffect`, spring `response: 0.28, dampingFraction: 0.82`) — never snapping abruptly. |
-| **Secondary Controls** | De-cluttered 3-pill left bar (`bookmark` Style Presets, unified `globe` Language + German `Sie`/`du` Register, green-dot Provider) + 2 quiet right toggles (`⇄ Translate` and compact `💡` Explain that expands to `Why` when active). |
+| **Primary Bar (3 Pillars)** | Gliding 3-tab selector (`Fix` · `Rewrite` · `Translate`, `@Namespace` + `matchedGeometryEffect`, spring `response: 0.28, dampingFraction: 0.82`) with progressive sub-strips that appear only when `Rewrite` (`Rephrase` · `Clarity` · `Concise` · `Formal` · `Casual` · `Academic`, auto-mapping `Formal` → German `Sie` and `Casual` → German `du`) or `Translate` (direction + `Sie`/`du`) is active. |
+| **Utility Row** | Minimal 2-pill left bar (`globe` Language on Fix/Rewrite + live-dot Provider) and 2 quiet right icon controls (`🔖` editorial Saved Styles + `💡` Explain that expands to `Why` when active). |
 | **Diff Highlighting** | Semantic red strikethrough (deletions) + crisp spacing + emerald green bold (insertions); instant **Diff / Clean** segmented toggle. |
 | **Loading & Streaming** | Sleek animated shimmer bar + live token-by-token SSE streaming in both Direct Mode (Ollama / Cloud) and Gateway Mode (cleanly hiding `---EXPLAIN---`). |
 | **Error Recovery & Status** | Transparent provider/fallback pill (`gemini (fallback) • 640 ms`) and actionable translucent error banner with 1-click **Retry with <Provider>** and **Open Settings**. |
