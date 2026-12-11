@@ -28,9 +28,9 @@ Lektor is a privacy-first, open-source, local-first writing assistant (instant `
 - `gateway/` — FastAPI AI Gateway (`REST`, `SSE`, `plain`, `MCP`) + isolated `.venv` + macOS `LaunchAgent` scripts + Docker
 - `clients/macos/Sources/LektorCore/` — Pure deterministic `0 ms` EN+DE rule engine & `WordDiff` (unit-tested)
 - `clients/macos/Sources/LektorMac/` — Native macOS menu-bar & frosted-glass floating app (`Lektor.app` + `.dmg`)
-- `clients/browser/` — Zero-dependency Manifest V3 browser extension (background-isolated auth, `0 ms` pill, frosted-glass popover)
-- `clients/ios-shortcuts/` — Hassle-free iOS / iPadOS Apple Shortcuts guide & connectivity test script
-- `scripts/setup.sh` — Guided interactive installer (`make setup`) with upfront privacy disclosure
+- `clients/browser/` — Zero-dependency Manifest V3 browser extension (background-isolated auth, `0 ms` pill, frosted-glass popover, Firefox `manifest.firefox.json`, and `STORE_LISTING.md` submission kit)
+- `clients/ios-shortcuts/` — Hassle-free iOS / iPadOS Apple Shortcuts guide, `print-setup.sh` (`make ios-setup`), and connectivity test script
+- `scripts/` — Guided interactive installer (`setup.sh` / `make setup`) and EN+DE latency benchmark suite (`benchmark.py` / `make benchmark`)
 - `site/` — Self-contained GitHub Pages website (`https://bostame.github.io/lektor/`)
 - `.github/workflows/` — Automated CI (`ci.yml`), GitHub Pages (`pages.yml`), and Tag Releases (`release.yml`)
 

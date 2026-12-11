@@ -5,6 +5,13 @@ All notable changes to **Lektor** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **EN + DE Benchmark Suite (`scripts/benchmark.py`, `make benchmark`):** Measure rewrite latency and inspect EN/DE output across Lektor Gateway or `--direct` local OpenAI-compatible runtimes (Ollama, LM Studio, Apple MLX).
+- **1-Command iOS Shortcut Helper (`clients/ios-shortcuts/print-setup.sh`, `make ios-setup`):** Auto-detects host LAN IP (or accepts a WireGuard IP) and prints ready-to-paste `/v1/rewrite/plain` URLs and headers for Apple Shortcuts.
+- **Browser Store Submission Kit (`clients/browser/STORE_LISTING.md`, `manifest.firefox.json`, `make browser-package-firefox`):** Ready-to-upload Chrome Web Store & Firefox AMO `.zip` packages, store listing copy, permission justifications, and privacy disclosures.
+
 ## [0.3.0] - 2026-12-11
 
 ### Added

@@ -62,3 +62,15 @@ LEKTOR_LLM_API_KEY=ollama
 LEKTOR_LLM_MODEL=qwen2.5:7b-instruct
 ```
 Start the gateway (`make gateway-dev` or `make gateway-service-install`), and all clients (`Lektor.app`, Browser, iOS Shortcuts, and MCP agents) share your local model automatically.
+
+---
+
+## 4. Benchmark Your Local Model (EN + DE Latency)
+Compare your local laptop model against Gemini or your homelab using the built-in benchmark:
+```bash
+# Benchmark via Lektor Gateway:
+make benchmark
+
+# Benchmark directly against local Ollama / LM Studio / MLX:
+gateway/.venv/bin/python scripts/benchmark.py --direct --url http://127.0.0.1:11434/v1 --model qwen2.5:7b-instruct
+```

@@ -30,12 +30,14 @@ This document is the single source of truth for where **Lektor** stands today an
 - [x] **Community-First Editorial Website & Deployment Guides:** Clear paths for Offline (`0 ms`), Laptop Local AI, Any Custom Server, or Optional Self-Hosted Gateway.
 - [x] **macOS Keychain Storage:** Migrated Direct & Gateway API keys from `UserDefaults` to encrypted Apple Keychain (`KeychainStore.swift`, automatic legacy purge).
 - [x] **Style Presets:** Built-in bilingual 1-click presets (*German Email (Sie)*, *German Chat (du)*, *Concise Update (EN)*, *Academic Paper*) + save/remove custom combos.
-- [ ] **Live Test with Laptop Local AI:** Benchmark 4B–8B models (Ollama / MLX) locally on Apple Silicon.
+- [x] **Cross-Provider Benchmark Suite (`scripts/benchmark.py` / `make benchmark`):** Reproducible EN + DE latency & output benchmark supporting both Lektor Gateway and `--direct` local Ollama / LM Studio / Apple MLX endpoints.
+- [x] **1-Command iOS Shortcut Helper (`make ios-setup`):** Prints ready-to-paste LAN / WireGuard `/v1/rewrite/plain` URLs and headers for 3-action Apple Shortcuts.
+- [ ] **Live Test with Laptop Local AI:** Run `make benchmark` with `--direct` against a local 4B–8B model (Ollama / MLX) on Apple Silicon.
 
 ---
 
 ## Upcoming — v0.4.0+ (Ecosystem & Distribution)
-- [ ] **Browser Store Publishing:** Submit `lektor-browser-extension` to Firefox AMO (free) and Chrome Web Store (eliminates Developer Mode requirement).
+- [ ] **Browser Store Publishing (Listing Kit & Firefox MV3 Package Ready):** Upload `dist/lektor-browser-extension-firefox.zip` to Firefox AMO (free) and `dist/lektor-browser-extension.zip` to Chrome Web Store using `clients/browser/STORE_LISTING.md` (eliminates Developer Mode requirement).
 - [ ] **macOS Code Signing & Notarization / Homebrew Cask:** `brew install --cask lektor`.
 - [ ] **Cross-Platform Desktop Clients:** Community-contributed lightweight Windows & Linux tray clients sharing the same Gateway / Direct API contract.
 - [ ] **Deeper Offline Grammar:** Seamless one-click Harper integration (EN) and optional self-hosted LanguageTool integration (DE + 30 languages).
