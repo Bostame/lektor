@@ -49,7 +49,8 @@ final class GatewayClient {
         mode: RewriteMode,
         language: LanguageCode,
         formality: FormalityLevel,
-        provider: String?
+        provider: String?,
+        explain: Bool = false
     ) async throws -> RewriteResponsePayload {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw GatewayError.emptyInput }
@@ -71,7 +72,8 @@ final class GatewayClient {
             language: language.rawValue,
             formality: formality.rawValue,
             provider: (provider?.isEmpty == false) ? provider : nil,
-            preserveFormatting: true
+            preserveFormatting: true,
+            explain: explain
         )
         req.httpBody = try JSONEncoder().encode(payload)
 
@@ -90,6 +92,7 @@ final class GatewayClient {
         language: LanguageCode,
         formality: FormalityLevel,
         provider: String?,
+        explain: Bool = false,
         onDelta: @escaping @MainActor (String) -> Void
     ) async throws -> RewriteResponsePayload {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -113,7 +116,8 @@ final class GatewayClient {
             language: language.rawValue,
             formality: formality.rawValue,
             provider: (provider?.isEmpty == false) ? provider : nil,
-            preserveFormatting: true
+            preserveFormatting: true,
+            explain: explain
         )
         req.httpBody = try JSONEncoder().encode(payload)
 
@@ -154,7 +158,8 @@ final class GatewayClient {
             mode: mode,
             language: language,
             formality: formality,
-            provider: provider
+            provider: provider,
+            explain: explain
         )
     }
 
@@ -168,7 +173,8 @@ final class GatewayClient {
         text: String,
         mode: RewriteMode,
         language: LanguageCode,
-        formality: FormalityLevel
+        formality: FormalityLevel,
+        explain: Bool = false
     ) async throws -> RewriteResponsePayload {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw GatewayError.emptyInput }
@@ -188,7 +194,9 @@ final class GatewayClient {
         let token = apiKey.isEmpty ? "ollama" : apiKey
         req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
 
-        let systemPrompt = Self.buildDirectPrompt(mode: mode, language: language, formality: formality)
+        let systemPrompt = Self.buildDirectPrompt(
+            mode: mode, language: language, formality: formality, explain: explain
+        )
         let body: [String: Any] = [
             "model": resolvedModel,
             "temperature": mode == .fixGrammar ? 0.1 : 0.25,
@@ -209,8 +217,9 @@ final class GatewayClient {
         struct OpenAIResponse: Decodable { let choices: [OpenAIChoice] }
 
         let decoded = try JSONDecoder().decode(OpenAIResponse.self, from: data)
-        let rewritten = (decoded.choices.first?.message.content ?? text)
+        let rawContent = (decoded.choices.first?.message.content ?? text)
             .trimmingCharacters(in: .whitespacesAndNewlines)
+        let (rewritten, explanations) = Self.splitExplanations(raw: rawContent, explain: explain)
         let latencyMs = Int(Date().timeIntervalSince(start) * 1000)
 
         let coreDiffs = WordDiff.compute(original: text, rewritten: rewritten)
@@ -226,14 +235,31 @@ final class GatewayClient {
             rewrittenText: rewritten,
             changed: rewritten != text,
             diffs: diffs,
+            explanations: explanations,
             latencyMs: latencyMs
         )
+    }
+
+    private static func splitExplanations(raw: String, explain: Bool) -> (String, [String]) {
+        let sep = "---EXPLAIN---"
+        guard explain, let range = raw.range(of: sep) else {
+            return (raw, [])
+        }
+        let main = String(raw[..<range.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+        let tail = String(raw[range.upperBound...])
+        let bullets = tail
+            .components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty && $0 != sep }
+            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "-*• ")) }
+        return (main, Array(bullets.prefix(3)))
     }
 
     private static func buildDirectPrompt(
         mode: RewriteMode,
         language: LanguageCode,
-        formality: FormalityLevel
+        formality: FormalityLevel,
+        explain: Bool
     ) -> String {
         let base = "You are Lektor, an expert copy editor fluent in English and German. Return ONLY the rewritten text—no preamble, no explanations, no surrounding quotes."
         let modeRule: String = {
@@ -260,7 +286,10 @@ final class GatewayClient {
             case .auto: return "If German, preserve existing Sie/du."
             }
         }()
-        return "\(base) \(modeRule) \(langRule) \(formRule)"
+        let explainRule = explain
+            ? " After the rewritten text, output a new line with '---EXPLAIN---' followed by 1 to 3 short bullet points starting with '- ' explaining key improvements in the same language."
+            : ""
+        return "\(base) \(modeRule) \(langRule) \(formRule)\(explainRule)"
     }
 
     private func validate(resp: URLResponse, data: Data) throws {

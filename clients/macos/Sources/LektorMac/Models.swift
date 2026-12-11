@@ -146,9 +146,10 @@ struct RewriteRequestPayload: Codable {
     let formality: String
     let provider: String?
     let preserveFormatting: Bool
+    let explain: Bool
 
     enum CodingKeys: String, CodingKey {
-        case text, mode, language, formality, provider
+        case text, mode, language, formality, provider, explain
         case preserveFormatting = "preserve_formatting"
     }
 }
@@ -163,10 +164,11 @@ struct RewriteResponsePayload: Codable {
     let rewrittenText: String
     let changed: Bool
     let diffs: [DiffOp]
+    let explanations: [String]?
     let latencyMs: Int
 
     enum CodingKeys: String, CodingKey {
-        case mode, language, provider, model, changed, diffs
+        case mode, language, provider, model, changed, diffs, explanations
         case requestId = "request_id"
         case originalText = "original_text"
         case rewrittenText = "rewritten_text"

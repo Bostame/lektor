@@ -128,11 +128,15 @@ def _language_rule(language: LanguageCode, formality: FormalityLevel, mode: Rewr
     return " ".join(parts)
 
 
+EXPLAIN_DELIMITER = "---EXPLAIN---"
+
+
 def build_system_prompt(
     mode: RewriteMode,
     preserve_formatting: bool,
     language: LanguageCode = LanguageCode.AUTO,
     formality: FormalityLevel = FormalityLevel.AUTO,
+    explain: bool = False,
 ) -> tuple[str, float]:
     spec = PROMPT_SPECS[mode]
     lang_rule = _language_rule(language, formality, mode)
@@ -141,8 +145,30 @@ def build_system_prompt(
         if preserve_formatting
         else ""
     )
-    prompt = " ".join(part for part in [_BASE_RULES, spec.instruction, lang_rule, fmt_rule] if part)
+    explain_rule = (
+        f"After the rewritten text, output a new line with '{EXPLAIN_DELIMITER}' followed by "
+        "1 to 3 short bullet points (each starting with '- ') explaining the key grammar or "
+        "style improvements in the same language as the text."
+        if explain
+        else ""
+    )
+    prompt = " ".join(
+        part for part in [_BASE_RULES, spec.instruction, lang_rule, fmt_rule, explain_rule] if part
+    )
     return prompt, spec.temperature
+
+
+def split_rewritten_and_explanations(raw: str, explain: bool) -> tuple[str, list[str]]:
+    """Split rewritten text from optional ---EXPLAIN--- bullet explanations."""
+    if not explain or EXPLAIN_DELIMITER not in raw:
+        return raw.strip(), []
+    text_part, exp_part = raw.split(EXPLAIN_DELIMITER, 1)
+    bullets = [
+        line.lstrip("-*• ").strip()
+        for line in exp_part.splitlines()
+        if line.strip() and line.strip() != EXPLAIN_DELIMITER
+    ]
+    return text_part.strip(), bullets[:3]
 
 
 def list_mode_info() -> list[ModeInfo]:

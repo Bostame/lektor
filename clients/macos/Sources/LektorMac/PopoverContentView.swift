@@ -151,6 +151,12 @@ struct PopoverContentView: View {
             }
             .labelsHidden()
             .controlSize(.small)
+
+            Toggle("Explain", isOn: $state.explainChanges)
+                .toggleStyle(.checkbox)
+                .controlSize(.small)
+                .font(.caption)
+                .help("Include 1–3 brief bullets explaining grammar/style edits (uses a few extra tokens)")
         }
     }
 
@@ -402,6 +408,24 @@ struct PopoverContentView: View {
                     .stroke(Color.secondary.opacity(0.25), lineWidth: 1)
             )
 
+            if let bullets = result.explanations, !bullets.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Why:")
+                        .font(.caption.bold())
+                        .foregroundColor(.secondary)
+                    ForEach(bullets, id: \.self) { bullet in
+                        Text("• \(bullet)")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.accentColor.opacity(0.08))
+                .cornerRadius(6)
+            }
+
             HStack(spacing: 10) {
                 if let app = state.sourceApp, let name = app.localizedName {
                     Button("Apply to \(name)") {
@@ -422,6 +446,15 @@ struct PopoverContentView: View {
 
                 Button("Use as Input") {
                     state.inputText = result.rewrittenText
+                }
+
+                if !state.history.isEmpty {
+                    Button("← Prev") {
+                        state.restorePreviousFromHistory()
+                    }
+                    .buttonStyle(.borderless)
+                    .font(.caption)
+                    .help("Restore previous rewrite from local in-memory history")
                 }
                 Spacer()
                 Text("⇧⌘↩ apply · ⌘↩ AI")

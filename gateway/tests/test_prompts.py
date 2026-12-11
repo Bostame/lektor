@@ -1,5 +1,9 @@
 from lektor_gateway.domain.models import FormalityLevel, LanguageCode, RewriteMode
-from lektor_gateway.domain.prompts import build_system_prompt
+from lektor_gateway.domain.prompts import (
+    EXPLAIN_DELIMITER,
+    build_system_prompt,
+    split_rewritten_and_explanations,
+)
 
 
 def test_auto_language_prevents_translation() -> None:
@@ -44,3 +48,22 @@ def test_academic_mode_prompt() -> None:
     )
     assert temp == 0.2
     assert "academic register" in prompt
+    assert EXPLAIN_DELIMITER not in prompt
+
+
+def test_explain_delimiter_and_parser() -> None:
+    prompt, _ = build_system_prompt(
+        mode=RewriteMode.FIX_GRAMMAR,
+        preserve_formatting=True,
+        explain=True,
+    )
+    assert EXPLAIN_DELIMITER in prompt
+
+    raw = (
+        f"I went to the store.\n{EXPLAIN_DELIMITER}\n"
+        "- Fixed verb tense ('has went' -> 'went').\n- Fixed spelling."
+    )
+    text, bullets = split_rewritten_and_explanations(raw, explain=True)
+    assert text == "I went to the store."
+    assert len(bullets) == 2
+    assert "verb tense" in bullets[0]

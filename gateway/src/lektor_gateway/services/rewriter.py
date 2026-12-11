@@ -7,7 +7,10 @@ from lektor_gateway.config import Settings
 from lektor_gateway.core.errors import InputTooLongError
 from lektor_gateway.core.logging import request_id_ctx
 from lektor_gateway.domain.models import RewriteRequest, RewriteResponse
-from lektor_gateway.domain.prompts import build_system_prompt
+from lektor_gateway.domain.prompts import (
+    build_system_prompt,
+    split_rewritten_and_explanations,
+)
 from lektor_gateway.services.diff_engine import compute_word_diff
 from lektor_gateway.services.llm_client import ProviderRegistry
 
@@ -31,15 +34,17 @@ class RewriteService:
             preserve_formatting=req.preserve_formatting,
             language=req.language,
             formality=req.formality,
+            explain=req.explain,
         )
         start = time.perf_counter()
-        rewritten = await provider.complete(
+        raw_output = await provider.complete(
             system_prompt=system_prompt,
             user_text=req.text,
             temperature=temperature,
         )
         latency_ms = int((time.perf_counter() - start) * 1000)
 
+        rewritten, explanations = split_rewritten_and_explanations(raw_output, req.explain)
         diffs = compute_word_diff(req.text, rewritten)
         changed = rewritten != req.text
 
@@ -55,6 +60,7 @@ class RewriteService:
                     "input_chars": len(req.text),
                     "output_chars": len(rewritten),
                     "changed": changed,
+                    "explain": req.explain,
                     "latency_ms": latency_ms,
                 }
             },
@@ -70,6 +76,7 @@ class RewriteService:
             rewritten_text=rewritten,
             changed=changed,
             diffs=diffs,
+            explanations=explanations,
             latency_ms=latency_ms,
         )
 
@@ -84,6 +91,7 @@ class RewriteService:
             preserve_formatting=req.preserve_formatting,
             language=req.language,
             formality=req.formality,
+            explain=req.explain,
         )
         start = time.perf_counter()
         chunks: list[str] = []
@@ -96,7 +104,7 @@ class RewriteService:
             chunks.append(delta)
             yield f"event: delta\ndata: {json.dumps({'delta': delta}, ensure_ascii=False)}\n\n"
 
-        rewritten = "".join(chunks).strip()
+        rewritten, explanations = split_rewritten_and_explanations("".join(chunks), req.explain)
         latency_ms = int((time.perf_counter() - start) * 1000)
         diffs = compute_word_diff(req.text, rewritten)
         changed = rewritten != req.text
@@ -112,6 +120,7 @@ class RewriteService:
                     "input_chars": len(req.text),
                     "output_chars": len(rewritten),
                     "changed": changed,
+                    "explain": req.explain,
                     "latency_ms": latency_ms,
                 }
             },
@@ -127,6 +136,7 @@ class RewriteService:
             rewritten_text=rewritten,
             changed=changed,
             diffs=diffs,
+            explanations=explanations,
             latency_ms=latency_ms,
         )
         yield f"event: done\ndata: {final_payload.model_dump_json()}\n\n"

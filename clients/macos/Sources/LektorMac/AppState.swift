@@ -42,6 +42,9 @@ final class AppState: ObservableObject {
     @Published var localHints: [LocalHint] = []
     @Published var streamingText: String = ""
     @Published var lastResult: RewriteResponsePayload?
+    @Published var explainChanges: Bool = false
+    /// In-memory only (zero disk retention, cleared on quit). Stores last 5 rewrites.
+    @Published var history: [RewriteResponsePayload] = []
     @Published var isLoading: Bool = false
     @Published var errorMessage: String?
     @Published var showSettings: Bool = false
@@ -244,7 +247,8 @@ final class AppState: ObservableObject {
                     text: snapshot,
                     mode: selectedMode,
                     language: selectedLanguage,
-                    formality: selectedFormality
+                    formality: selectedFormality,
+                    explain: explainChanges
                 )
             } else {
                 res = try await client.rewriteStream(
@@ -254,13 +258,18 @@ final class AppState: ObservableObject {
                     mode: selectedMode,
                     language: selectedLanguage,
                     formality: selectedFormality,
-                    provider: selectedProvider.isEmpty ? nil : selectedProvider
+                    provider: selectedProvider.isEmpty ? nil : selectedProvider,
+                    explain: explainChanges
                 ) { [weak self] delta in
                     guard let self, self.inputText == snapshot else { return }
                     self.streamingText += delta
                 }
             }
             if inputText == snapshot {
+                if let prev = lastResult {
+                    history.insert(prev, at: 0)
+                    if history.count > 5 { history = Array(history.prefix(5)) }
+                }
                 lastResult = res
                 lastRewrittenInput = trimmed
             }
@@ -272,6 +281,12 @@ final class AppState: ObservableObject {
             }
             errorMessage = error.localizedDescription
         }
+    }
+
+    func restorePreviousFromHistory() {
+        guard let prev = history.first else { return }
+        history.removeFirst()
+        lastResult = prev
     }
 
     func copyRewrittenToClipboard() {

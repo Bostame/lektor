@@ -64,6 +64,10 @@ class RewriteRequest(BaseModel):
         default=True,
         description="Keep original line breaks, markdown, and list structure.",
     )
+    explain: bool = Field(
+        default=False,
+        description="When true, include 1-3 brief bullets explaining key grammar/style edits.",
+    )
 
 
 class RewriteResponse(BaseModel):
@@ -76,6 +80,7 @@ class RewriteResponse(BaseModel):
     rewritten_text: str
     changed: bool
     diffs: list[DiffOp]
+    explanations: list[str] = Field(default_factory=list)
     latency_ms: int
 
 
