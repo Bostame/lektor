@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Keyboard-First Mode Switching & Built-In `du` Preset (`Lektor.app`):** Switch tones instantly while typing via `⌘1`–`⌘7`, cycle via `⌘[` / `⌘]`, toggle Translate (`⌘T`) and Explain (`⌘E`), plus added built-in *Translate → Deutsch (du)* preset.
+- **macOS Bundle Code-Signing & Non-Nagging Accessibility Handling:** `bundle-app.sh` now code-signs `Lektor.app` (`--identifier dev.lektor.mac`, supporting `LEKTOR_SIGN_IDENTITY`) so macOS TCC properly persists Accessibility permission, prompts at most once per session, and offers a 1-click **Open Accessibility Settings** deep link.
 - **Explicit `Translate (EN ⇄ DE)` Mode (Formality-Aware):** End-to-end support across Gateway (`mode=translate`), `Lektor.app` (`⇄ Translate` toggle + built-in presets), Browser Extension (Pre-AI Tone Strip + right-click menu), iOS Shortcuts, and MCP — respects German `Sie`/`du` register and works 100% offline with local Ollama / Homelab AI while keeping all 7 writing modes strictly same-language locked.
 - **Client-Side Input Guardrails (`8,000`-Char AI Limit + `12,000`-Char Freeze Guard):** Live amber/red counter, friendly inline notice, and disabled AI trigger above `8,000` chars across `Lektor.app` and the Browser Extension (matching Gateway `413`), plus safe live-scan pause above `12,000` chars so massive pastes never lag.
 - **De-Cluttered Premium macOS Secondary Bar:** Merged Language and German `Sie`/`du` Register into one compact `globe` menu (`Auto`, `EN`, `DE · Sie`, `DE · du`), added a live status dot to the Provider chip, and made `Explain` a quiet `💡` icon that expands gently to `Why` when active.

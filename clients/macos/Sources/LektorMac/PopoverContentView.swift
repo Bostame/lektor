@@ -148,7 +148,7 @@ struct PopoverContentView: View {
                         }
                 }
                 .buttonStyle(.plain)
-                .help(mode.label)
+                .help("\(mode.label) (⌘\((RewriteMode.writingTones.firstIndex(of: mode) ?? 0) + 1))")
             }
         }
         .padding(3)
@@ -280,7 +280,7 @@ struct PopoverContentView: View {
                 )
             }
             .buttonStyle(.plain)
-            .help("Translate between English and German (respects Sie / du register)")
+            .help("Translate between English and German (⌘T — respects Sie / du register)")
 
             // Compact Explain Toggle — quiet icon when off, gentle glow + 'Why' when active
             Button {
@@ -313,7 +313,7 @@ struct PopoverContentView: View {
                 )
             }
             .buttonStyle(.plain)
-            .help("Explain changes: include 1–3 brief 'Why' bullets after AI output")
+            .help("Explain changes: include 1–3 brief 'Why' bullets after AI output (⌘E)")
         }
     }
 
@@ -391,7 +391,32 @@ struct PopoverContentView: View {
                     onDismissPanel?()
                     _ = state.applyToSourceApp(text: targetText)
                 },
-                onSubmit: { Task { await state.runRewrite() } }
+                onSubmit: { Task { await state.runRewrite() } },
+                onSelectModeIndex: { idx in
+                    let tones = RewriteMode.writingTones
+                    guard idx >= 0, idx < tones.count else { return }
+                    withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                        state.selectedMode = tones[idx]
+                    }
+                },
+                onToggleTranslate: {
+                    withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
+                        state.selectedMode = (state.selectedMode == .translate) ? .fixGrammar : .translate
+                    }
+                },
+                onToggleExplain: {
+                    withAnimation(.spring(response: 0.24, dampingFraction: 0.85)) {
+                        state.explainChanges.toggle()
+                    }
+                },
+                onCycleMode: { delta in
+                    let all = RewriteMode.allCases
+                    let cur = all.firstIndex(of: state.selectedMode) ?? 0
+                    let next = (cur + delta + all.count) % all.count
+                    withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                        state.selectedMode = all[next]
+                    }
+                }
             )
             .frame(height: 114)
             .background(Color(nsColor: .textBackgroundColor).opacity(0.44))
@@ -611,7 +636,13 @@ struct PopoverContentView: View {
             }
 
             HStack(spacing: 8) {
-                if let alt = state.alternateGatewayProvider {
+                if error.contains("Accessibility") {
+                    Button("Open Accessibility Settings") {
+                        GlobalHotkeyManager.openAccessibilitySettings()
+                    }
+                    .controlSize(.small)
+                    .buttonStyle(.borderedProminent)
+                } else if let alt = state.alternateGatewayProvider {
                     Button("Retry with \(alt.label)") {
                         Task { await state.retryWithProvider(alt.id) }
                     }
@@ -816,13 +847,18 @@ struct PopoverContentView: View {
     }
 
     private var shortcutGuideSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             Text("Keyboard Shortcuts").font(.headline)
             shortcutRow("⌥⌘L", "Capture highlighted text from any Mac app")
+            shortcutRow("⌘1–⌘7", "Switch writing tone (Fix → Academic)")
+            shortcutRow("⌘[ / ⌘]", "Cycle modes left or right")
+            shortcutRow("⌘T", "Toggle Translate (EN ⇄ DE)")
+            shortcutRow("⌘E", "Toggle Explain ('Why' bullets)")
             shortcutRow("Tab", "Accept the next instant local hint (0 ms)")
             shortcutRow("⇧⌘F", "Fix all instant local spelling & formatting hints")
-            shortcutRow("⌘↩", "Run AI Rewrite in the selected tone")
+            shortcutRow("⌘↩", "Run AI Rewrite or Translate")
             shortcutRow("⇧⌘↩", "Apply result directly back into the calling app")
+            shortcutRow("Esc", "Dismiss floating panel")
             Divider()
             Text("Zero Data Retention: Local checks never leave your Mac. AI Rewrite sends text only to the provider you select.")
                 .font(.caption)

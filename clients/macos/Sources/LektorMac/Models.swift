@@ -205,6 +205,14 @@ struct StylePreset: Identifiable, Codable, Equatable {
             isBuiltIn: true
         ),
         StylePreset(
+            id: "builtin-translate-de-informal",
+            name: "Translate → Deutsch (du)",
+            mode: .translate,
+            language: .de,
+            formality: .informal,
+            isBuiltIn: true
+        ),
+        StylePreset(
             id: "builtin-translate-en",
             name: "Translate → English",
             mode: .translate,

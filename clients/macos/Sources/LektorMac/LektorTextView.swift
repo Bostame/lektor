@@ -3,9 +3,11 @@ import SwiftUI
 
 /// Native AppKit NSTextView wrapped for SwiftUI with 0ms continuous red/green
 /// spelling & grammar underlines, right-click suggestions, and keyboard-first shortcuts:
+/// - ⌘1..⌘7: switch writing tone
+/// - ⌘T: toggle Translate (EN ⇄ DE) · ⌘E: toggle Explain · ⌘[/⌘]: cycle modes
 /// - Tab: accept next instant hint (when available)
 /// - ⇧⌘F: fix all local hints
-/// - ⌘↩: trigger AI Rewrite
+/// - ⌘↩: trigger AI Rewrite · ⇧⌘↩: apply back to calling app
 struct LektorTextView: NSViewRepresentable {
     @Binding var text: String
     var hasAutoFixableHint: Bool
@@ -13,6 +15,10 @@ struct LektorTextView: NSViewRepresentable {
     var onFixAllLocal: () -> Void
     var onApplyToSource: () -> Void
     var onSubmit: () -> Void
+    var onSelectModeIndex: (Int) -> Void = { _ in }
+    var onToggleTranslate: () -> Void = {}
+    var onToggleExplain: () -> Void = {}
+    var onCycleMode: (Int) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator {
         Coordinator(self)
@@ -31,6 +37,10 @@ struct LektorTextView: NSViewRepresentable {
         textView.onFixAllLocal = onFixAllLocal
         textView.onApplyToSource = onApplyToSource
         textView.onSubmit = onSubmit
+        textView.onSelectModeIndex = onSelectModeIndex
+        textView.onToggleTranslate = onToggleTranslate
+        textView.onToggleExplain = onToggleExplain
+        textView.onCycleMode = onCycleMode
         textView.isEditable = true
         textView.isSelectable = true
         textView.isRichText = false
@@ -64,6 +74,10 @@ struct LektorTextView: NSViewRepresentable {
         textView.onFixAllLocal = onFixAllLocal
         textView.onApplyToSource = onApplyToSource
         textView.onSubmit = onSubmit
+        textView.onSelectModeIndex = onSelectModeIndex
+        textView.onToggleTranslate = onToggleTranslate
+        textView.onToggleExplain = onToggleExplain
+        textView.onCycleMode = onCycleMode
         if textView.string != text {
             let selectedRanges = textView.selectedRanges
             textView.string = text
@@ -97,9 +111,14 @@ final class SubmitAwareTextView: NSTextView {
     var onFixAllLocal: (() -> Void)?
     var onApplyToSource: (() -> Void)?
     var onSubmit: (() -> Void)?
+    var onSelectModeIndex: ((Int) -> Void)?
+    var onToggleTranslate: (() -> Void)?
+    var onToggleExplain: (() -> Void)?
+    var onCycleMode: ((Int) -> Void)?
 
     override func keyDown(with event: NSEvent) {
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        let ch = event.charactersIgnoringModifiers?.lowercased() ?? ""
 
         // ⇧⌘↩ -> Apply back to original app
         if flags == [.command, .shift], event.keyCode == 36 {
@@ -107,14 +126,42 @@ final class SubmitAwareTextView: NSTextView {
             return
         }
 
-        // ⌘↩ -> AI Rewrite
+        // ⌘↩ -> AI Rewrite / Translate
         if flags == .command, event.keyCode == 36 {
             onSubmit?()
             return
         }
 
+        // ⌘1..⌘7 -> Switch writing tone instantly
+        if flags == .command, let digit = Int(ch), (1...7).contains(digit) {
+            onSelectModeIndex?(digit - 1)
+            return
+        }
+
+        // ⌘T -> Toggle EN ⇄ DE Translate
+        if flags == .command, ch == "t" {
+            onToggleTranslate?()
+            return
+        }
+
+        // ⌘E -> Toggle Explain ('Why')
+        if flags == .command, ch == "e" {
+            onToggleExplain?()
+            return
+        }
+
+        // ⌘[ / ⌘] -> Cycle modes left/right
+        if flags == .command, ch == "[" {
+            onCycleMode?(-1)
+            return
+        }
+        if flags == .command, ch == "]" {
+            onCycleMode?(1)
+            return
+        }
+
         // ⇧⌘F -> Fix All Local Hints
-        if flags == [.command, .shift], event.charactersIgnoringModifiers?.lowercased() == "f" {
+        if flags == [.command, .shift], ch == "f" {
             if hasAutoFixableHint {
                 onFixAllLocal?()
                 return

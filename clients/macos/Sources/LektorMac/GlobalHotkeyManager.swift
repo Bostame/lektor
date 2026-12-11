@@ -49,10 +49,26 @@ final class GlobalHotkeyManager {
         if let handler = handlerRef { RemoveEventHandler(handler) }
     }
 
+    private static var hasPromptedAccessibilityThisSession = false
+
     static func hasAccessibilityPermission(prompt: Bool = false) -> Bool {
+        if prompt {
+            hasPromptedAccessibilityThisSession = true
+        }
         let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
         let opts = [key: prompt] as CFDictionary
         return AXIsProcessTrustedWithOptions(opts)
+    }
+
+    static func checkAccessibilityPromptingOnce() -> Bool {
+        let shouldPrompt = !hasPromptedAccessibilityThisSession
+        return hasAccessibilityPermission(prompt: shouldPrompt)
+    }
+
+    static func openAccessibilitySettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(url)
+        }
     }
 
     static func sendKeyCombo(keyCode: CGKeyCode, flags: CGEventFlags) {
@@ -74,7 +90,7 @@ final class GlobalHotkeyManager {
         let savedString = pb.string(forType: .string)
         let initialChangeCount = pb.changeCount
 
-        if hasAccessibilityPermission(prompt: true) {
+        if checkAccessibilityPromptingOnce() {
             sendKeyCombo(keyCode: 8, flags: .maskCommand) // ⌘C
             try? await Task.sleep(nanoseconds: 140_000_000)
             if pb.changeCount != initialChangeCount,
@@ -101,7 +117,7 @@ final class GlobalHotkeyManager {
         pb.clearContents()
         pb.setString(text, forType: .string)
 
-        guard hasAccessibilityPermission(prompt: true) else {
+        guard checkAccessibilityPromptingOnce() else {
             // Keep rewritten text on clipboard so user can immediately ⌘V
             app?.activate(options: [.activateIgnoringOtherApps])
             return false

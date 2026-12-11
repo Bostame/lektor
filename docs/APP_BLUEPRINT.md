@@ -9,7 +9,7 @@ This document defines the product design system, client architecture, interactio
 2. **Local-First (`0 ms`):** Spelling, indentation, punctuation spacing, repeated words, capitalization, and EN/DE deterministic grammar rules run offline in `< 10 ms` with zero network calls.
 3. **On-Demand AI (Token-Conscious):** Users always pick their **Tone Pill** (`Fix`, `Rephrase`, `Clarity`, `Concise`, `Formal`, `Casual`, `Academic`) *before* calling AI. `Explain` mode is opt-in.
 4. **Zero Data Retention:** Local checks never leave the device; in-memory undo history (last 5 rewrites) lives strictly in RAM and vanishes on quit; no analytics or telemetry ever.
-5. **Keyboard-First Ergonomics:** Every core action works without touching the mouse (`⌥⌘L` → `Tab` / `⇧⌘F` → `⌘↩` → `⇧⌘↩`, `Esc` to dismiss).
+5. **Keyboard-First Ergonomics:** Every core action works without touching the mouse (`⌥⌘L` capture → `⌘1`–`⌘7` tone / `⌘[` `⌘]` cycle / `⌘T` Translate / `⌘E` Explain → `Tab` / `⇧⌘F` local fixes → `⌘↩` AI → `⇧⌘↩` apply, `Esc` dismiss).
 
 ---
 

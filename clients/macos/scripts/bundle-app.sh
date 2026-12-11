@@ -76,6 +76,10 @@ cat > "${APP_BUNDLE}/Contents/Info.plist" << 'EOF'
 </plist>
 EOF
 
+SIGN_IDENTITY="${LEKTOR_SIGN_IDENTITY:--}"
+echo "==> Code-signing ${APP_BUNDLE} (identity: ${SIGN_IDENTITY})..."
+codesign --force --deep --sign "${SIGN_IDENTITY}" --identifier dev.lektor.mac "${APP_BUNDLE}"
+
 echo "==> Done! Launch with:"
 echo "    open \"${APP_BUNDLE}\""
 echo "    (Or drag ${APP_BUNDLE} into /Applications)"
