@@ -9,11 +9,10 @@ MACOS_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 REPO_ROOT="$(cd "${MACOS_DIR}/../.." && pwd)"
 DIST_DIR="${REPO_ROOT}/dist"
 APP_BUNDLE="${DIST_DIR}/Lektor.app"
-BUILD_FLAGS=("$@")
 
 echo "==> Building LektorMac (release)..."
 cd "${MACOS_DIR}"
-swift build -c release "${BUILD_FLAGS[@]}"
+swift build -c release "$@"
 
 BIN_PATH="${MACOS_DIR}/.build/release/LektorMac"
 if [[ ! -f "${BIN_PATH}" ]]; then
