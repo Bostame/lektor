@@ -172,14 +172,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         let panel = LektorFloatingPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 572, height: 360),
-            styleMask: [.titled, .closable, .fullSizeContentView, .nonactivatingPanel],
+            contentRect: NSRect(x: 0, y: 0, width: 572, height: 340),
+            styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
         )
-        panel.title = ""
-        panel.titleVisibility = .hidden
-        panel.titlebarAppearsTransparent = true
         panel.isMovableByWindowBackground = true
         panel.backgroundColor = .clear
         panel.isOpaque = false
@@ -194,13 +191,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let hostingView = NSHostingView(
             rootView: PopoverContentView(state: state, onDismissPanel: dismissAction)
-                .ignoresSafeArea(.all, edges: .top)
                 .background(VisualEffectBackground(material: .hudWindow, blendingMode: .behindWindow))
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .stroke(Color.primary.opacity(0.14), lineWidth: 0.75)
+                )
         )
         panel.contentView = hostingView
         let initialSize = hostingView.fittingSize
-        panel.setContentSize(NSSize(width: 572, height: max(initialSize.height, 340)))
-        panel.center()
+        panel.setContentSize(NSSize(width: 572, height: max(initialSize.height, 320)))
+        positionBelowStatusItem(panel)
         panel.alphaValue = 0
         panel.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -210,6 +211,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             panel.animator().alphaValue = 1
         }
         self.floatingWindow = panel
+    }
+
+    /// Anchors the unified HUD cleanly underneath the menu-bar icon (matching macOS popover ergonomics)
+    /// while staying clamped inside the visible screen frame.
+    private func positionBelowStatusItem(_ panel: NSPanel) {
+        let screen = statusItem?.button?.window?.screen ?? NSScreen.main
+        let visible = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 800)
+        let panelSize = panel.frame.size
+
+        if let btnWindow = statusItem?.button?.window {
+            let anchor = btnWindow.frame
+            let idealX = anchor.midX - (panelSize.width / 2)
+            let clampedX = min(max(idealX, visible.minX + 10), visible.maxX - panelSize.width - 10)
+            let topY = min(anchor.minY - 6, visible.maxY - 6)
+            let originY = max(visible.minY + 12, topY - panelSize.height)
+            panel.setFrameOrigin(NSPoint(x: round(clampedX), y: round(originY)))
+        } else {
+            let x = visible.maxX - panelSize.width - 14
+            let y = visible.maxY - panelSize.height - 10
+            panel.setFrameOrigin(NSPoint(x: round(x), y: round(y)))
+        }
     }
 
     private static func loadMenuBarIcon() -> NSImage? {
@@ -225,6 +247,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 final class LektorFloatingPanel: NSPanel {
     var onEscape: (() -> Void)?
+
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { true }
 
     override func cancelOperation(_ sender: Any?) {
         onEscape?()

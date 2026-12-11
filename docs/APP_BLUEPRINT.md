@@ -17,7 +17,7 @@ This document defines the product design system, client architecture, interactio
 
 | Element | Standard |
 | --- | --- |
-| **Window Surface** | True macOS vibrancy (`NSVisualEffectView`, `.hudWindow` material) on macOS; `backdrop-filter: blur(18px)` frosted glass in Browser Extension. |
+| **Window Surface** | Borderless 14 pt rounded frosted-glass HUD (`NSVisualEffectView`, `.hudWindow` material) anchored cleanly below the menu-bar icon (`NSStatusItem` left-click toggle / right-click menu + `⌥⌘L` hotkey, draggable, `Esc` to dismiss) on macOS; `backdrop-filter: blur(18px)` frosted glass in Browser Extension. |
 | **Primary Bar (3 Pillars)** | Gliding 3-tab selector (`Fix` · `Rewrite` · `Translate`, `@Namespace` + `matchedGeometryEffect`, full-pill `.contentShape` click hit targets, spring `response: 0.28, dampingFraction: 0.82`) with a progressive Rewrite sub-strip (`Rephrase` · `Clarity` · `Concise` · `Formal` · `Casual` · `Academic`, auto-mapping `Formal` → German `Sie` and `Casual` → German `du`). |
 | **Utility Row** | Pixel-identical 24 pt capsule chips (`PillChipSurface` with dropdown chevrons): `globe` Language (`Auto`, `EN`, `DE`), `person.2` Translate Tone (`Auto`, `Formal`, `Casual` — `Sie` / `du` in menu), live-dot Provider, quiet `🔖` Saved Styles, and `💡` Explain — inside a single unified `LektorFloatingPanel` (`NSStatusItem` left-click toggle / right-click menu + `⌥⌘L` hotkey) with top-anchored dynamic sizing (`AutoSizingWindowBridge`). |
 | **Diff Highlighting** | Semantic red strikethrough (deletions) + crisp spacing + emerald green bold (insertions); instant **Diff / Clean** segmented toggle. |

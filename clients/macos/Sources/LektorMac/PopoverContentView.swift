@@ -52,8 +52,7 @@ struct PopoverContentView: View {
             }
         }
         .padding(.horizontal, 16)
-        .padding(.top, 34)
-        .padding(.bottom, 20)
+        .padding(.vertical, 16)
         .frame(width: 572, alignment: .top)
         .fixedSize(horizontal: false, vertical: true)
         .background(
