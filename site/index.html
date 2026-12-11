@@ -111,8 +111,8 @@
         AI rewriting — powered by your Homelab AI, Gemini, OpenAI, Claude, or Mistral.
       </p>
       <div class="cta">
-        <a class="btn btn-primary" href="https://github.com/Bostame/lektor">View on GitHub</a>
-        <a class="btn btn-secondary" href="#quickstart">Get Started in 60s</a>
+        <a class="btn btn-primary" href="https://github.com/Bostame/lektor/releases/latest">Download v0.2.0 (.dmg &amp; Extension)</a>
+        <a class="btn btn-secondary" href="https://github.com/Bostame/lektor">View on GitHub</a>
       </div>
     </section>
 
@@ -144,11 +144,21 @@
     </section>
 
     <section id="quickstart">
+      <h2>Keyboard-First Workflow (Zero Hassle)</h2>
+      <div class="grid">
+        <div class="card"><h3><code>⌥⌘L</code> Capture Anywhere</h3><p>Highlight text in any Mac app and pop open Lektor without losing your clipboard.</p></div>
+        <div class="card"><h3><code>Tab</code> / <code>⇧⌘F</code> Fix Locally (0 ms)</h3><p>Accept spelling, indentation, punctuation &amp; EN/DE grammar fixes offline with zero AI tokens.</p></div>
+        <div class="card"><h3><code>⌘↩</code> AI → <code>⇧⌘↩</code> Apply</h3><p>Pick your tone pill first, stream the rewrite, and apply straight back into the original app.</p></div>
+      </div>
+
       <h2>Quick Start</h2>
-      <pre><code>git clone https://github.com/Bostame/lektor.git
+      <pre><code># Option A — Normal Users (Zero Terminal):
+# Download Lektor-macOS-arm64-v0.2.0.dmg from GitHub Releases, drag to Applications, and open!
+
+# Option B — Self-Hosted / Homelab Guided Setup:
+git clone https://github.com/Bostame/lektor.git
 cd lektor
-cp .env.example .env   # Add your Homelab URL or Gemini/OpenAI/Claude/Mistral key
-docker compose up -d --build</code></pre>
+make setup</code></pre>
     </section>
 
     <footer>

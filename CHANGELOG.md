@@ -5,6 +5,16 @@ All notable changes to **Lektor** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-11
+
+### Added
+- **1-Click Pre-AI Tone Pills & Academic Mode:** Pick `Fix`, `Clarity`, `Concise`, `Formal`, `Casual`, or `Academic` *before* spending any AI tokens in both `Lektor.app` and the Browser Extension (`Alt+Shift+L` Pre-AI Tone Strip).
+- **Zero-Terminal Direct Mode & 2-Step In-App Onboarding:** Non-technical users can run **Local-Only (`0 ms`)** or connect directly to **Gemini, OpenAI, Mistral, or Local Ollama** without running Python, Docker, or Terminal — while keeping full **Lektor Gateway** support for Homelab, WireGuard, iOS, and MCP.
+- **Personal Dictionary & Local Stats:** One-click `+` ignore word on spelling pills, `0 ms` word/char counter, and built-in `?` Keyboard Shortcut Guide (`⌥⌘L`, `Tab`, `⇧⌘F`, `⌘↩`, `⇧⌘↩`).
+- **Optional `Explain` Learning Toggle & In-Memory Undo History:** Opt-in *"Why:"* bullets explaining grammar/style edits (zero extra tokens when off) + RAM-only last-5 rewrites (`← Prev`, zero disk retention).
+- **Expanded `0 ms` EN + DE Grammar Rules & Optional Harper Bridge:** Native Duden/DIN 5008 German rules (`z. B.`, `d. h.`, `u. a.`, `ein bisschen`, `im Voraus`) and English rules (`could have`, `a lot`, `discuss`, `return`, `to`) with full unit tests + optional auto-detected `harper-cli` bridge.
+- **Guided Installer & Drag-to-Applications `.dmg`:** Added `make setup`, `PRIVACY.md`, and `make macos-dmg`.
+
 ## [0.1.0] - 2026-12-11
 
 ### Added

@@ -1,4 +1,4 @@
-.PHONY: help setup gateway-install gateway-dev gateway-test gateway-lint gateway-service-install gateway-service-uninstall docker-up docker-down macos-build macos-test macos-bundle macos-run browser-package release-artifacts
+.PHONY: help setup gateway-install gateway-dev gateway-test gateway-lint gateway-service-install gateway-service-uninstall docker-up docker-down macos-build macos-test macos-bundle macos-dmg macos-run browser-package release-artifacts
 
 help:
 	@echo "Lektor — Self-Hosted AI Writing Assistant"
@@ -20,6 +20,7 @@ help:
 	@echo "  make macos-test        Run LektorCore Swift unit tests"
 	@echo "  make macos-build       Build native SwiftUI menu-bar app"
 	@echo "  make macos-bundle      Package standalone dist/Lektor.app (no Dock icon)"
+	@echo "  make macos-dmg         Package drag-to-Applications .dmg installer"
 	@echo "  make macos-run         Run native SwiftUI menu-bar app"
 	@echo "  make browser-package   Package store-ready dist/lektor-browser-extension.zip"
 	@echo "  make release-artifacts Build both macOS app & browser extension release zips"
@@ -59,6 +60,9 @@ macos-build:
 
 macos-bundle:
 	bash clients/macos/scripts/bundle-app.sh
+
+macos-dmg: macos-bundle
+	bash clients/macos/scripts/package-dmg.sh 0.2.0
 
 macos-run:
 	cd clients/macos && swift run LektorMac
