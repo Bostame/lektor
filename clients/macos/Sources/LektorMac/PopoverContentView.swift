@@ -242,22 +242,15 @@ struct PopoverContentView: View {
 
     private var compactToneLabel: String {
         switch state.selectedFormality {
-        case .auto: return "Tone: Auto"
-        case .formal: return "Formal (Sie)"
-        case .informal: return "Casual (du)"
+        case .auto: return "Auto"
+        case .formal: return "Formal"
+        case .informal: return "Casual"
         }
     }
 
     private var languageChipLabel: String {
-        if state.activePrimaryTab == .translate {
-            switch state.selectedLanguage {
-            case .auto: return "EN ⇄ DE"
-            case .en: return "→ EN"
-            case .de: return "→ DE"
-            }
-        }
         switch state.selectedLanguage {
-        case .auto: return "EN / DE"
+        case .auto: return "Auto"
         case .en: return "EN"
         case .de: return "DE"
         }
