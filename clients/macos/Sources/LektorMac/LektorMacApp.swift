@@ -144,6 +144,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 onDismissPanel: dismissAction,
                 onMeasuredHeight: resizePanel
             )
+            .ignoresSafeArea(.all, edges: .top)
             .background(VisualEffectBackground(material: .hudWindow, blendingMode: .behindWindow))
         )
         panel.contentView = hostingView

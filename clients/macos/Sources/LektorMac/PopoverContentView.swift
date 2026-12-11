@@ -54,8 +54,8 @@ struct PopoverContentView: View {
             }
         }
         .padding(.horizontal, 16)
-        .padding(.top, isFloatingPanel ? 28 : 16)
-        .padding(.bottom, 16)
+        .padding(.top, isFloatingPanel ? 34 : 16)
+        .padding(.bottom, 20)
         .frame(width: 572, alignment: .top)
         .fixedSize(horizontal: false, vertical: true)
         .background(
@@ -1129,7 +1129,7 @@ private struct AutoSizingWindowBridge: NSViewRepresentable {
     private func resize(window: NSWindow?) {
         guard let window, targetHeight > 120 else { return }
         let visibleFrame = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1200, height: 800)
-        let clampedContentHeight = min(ceil(targetHeight), visibleFrame.height - 60)
+        let clampedContentHeight = min(ceil(targetHeight) + 6, visibleFrame.height - 60)
         let neededFrame = window.frameRect(
             forContentRect: NSRect(x: 0, y: 0, width: 572, height: clampedContentHeight)
         )
