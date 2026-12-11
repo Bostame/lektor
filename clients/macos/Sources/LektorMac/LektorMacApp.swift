@@ -50,6 +50,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         manager.register()
         self.hotkeyManager = manager
+
+        // For first-time users (or when launched cleanly from /Applications), show the
+        // floating panel smoothly so the user immediately sees Lektor is running.
+        if let state = AppDelegate.sharedState, state.showOnboarding {
+            showFloatingPanel(state: state)
+        }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if let state = AppDelegate.sharedState {
+            showFloatingPanel(state: state)
+        }
+        return true
     }
 
     private func handleGlobalHotkey() async {
@@ -87,8 +100,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 panel?.close()
             })
         )
+        panel.alphaValue = 0
         panel.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.18
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            panel.animator().alphaValue = 1
+        }
         self.floatingWindow = panel
     }
 }

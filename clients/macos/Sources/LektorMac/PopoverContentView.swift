@@ -9,35 +9,54 @@ struct PopoverContentView: View {
         VStack(alignment: .leading, spacing: 12) {
             headerBar
 
-            if state.showOnboarding {
-                onboardingSection
-            } else if state.showSettings {
-                settingsSection
-            } else if state.showShortcutGuide {
-                shortcutGuideSection
-            } else {
-                tonePillBar
-                secondaryControlsRow
-                editorSection
-                if !state.localHints.isEmpty {
-                    localHintsBar
-                }
-                if let error = state.errorMessage {
-                    Text(error)
-                        .font(.callout)
-                        .foregroundColor(.red)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .textSelection(.enabled)
-                }
-                if state.isLoading && !state.streamingText.isEmpty {
-                    streamingPreviewSection(state.streamingText)
-                } else if let result = state.lastResult {
-                    diffResultSection(result)
+            Group {
+                if state.showOnboarding {
+                    onboardingSection
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                } else if state.showSettings {
+                    settingsSection
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                } else if state.showShortcutGuide {
+                    shortcutGuideSection
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                } else {
+                    VStack(alignment: .leading, spacing: 12) {
+                        tonePillBar
+                        secondaryControlsRow
+                        editorSection
+                        if !state.localHints.isEmpty {
+                            localHintsBar
+                                .transition(.opacity.combined(with: .move(edge: .top)))
+                        }
+                        if let error = state.errorMessage {
+                            Text(error)
+                                .font(.callout)
+                                .foregroundColor(.red)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .textSelection(.enabled)
+                                .transition(.opacity)
+                        }
+                        if state.isLoading && !state.streamingText.isEmpty {
+                            streamingPreviewSection(state.streamingText)
+                                .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
+                        } else if let result = state.lastResult {
+                            diffResultSection(result)
+                                .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
+                        }
+                    }
+                    .transition(.opacity)
                 }
             }
         }
         .padding(16)
         .frame(width: 550, alignment: .top)
+        .animation(.spring(response: 0.26, dampingFraction: 0.85), value: state.showOnboarding)
+        .animation(.spring(response: 0.26, dampingFraction: 0.85), value: state.showSettings)
+        .animation(.spring(response: 0.26, dampingFraction: 0.85), value: state.showShortcutGuide)
+        .animation(.spring(response: 0.24, dampingFraction: 0.86), value: state.selectedMode)
+        .animation(.spring(response: 0.26, dampingFraction: 0.86), value: state.localHints.count)
+        .animation(.spring(response: 0.28, dampingFraction: 0.86), value: state.lastResult?.requestId)
+        .animation(.easeOut(duration: 0.18), value: state.isLoading)
         .task {
             await state.refreshProviders()
         }

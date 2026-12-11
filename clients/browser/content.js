@@ -218,22 +218,29 @@
 
     shadow.innerHTML = `
       <style>
+        @keyframes lektorPopIn {
+          from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+          to   { opacity: 1; transform: translateY(0) scale(1); }
+        }
         .card {
           position: fixed;
           top: ${top}px;
           left: ${left}px;
-          width: 420px;
+          width: 430px;
           max-width: calc(100vw - 24px);
-          background: #1c1c1e;
+          background: rgba(24, 24, 28, 0.92);
+          backdrop-filter: blur(18px);
+          -webkit-backdrop-filter: blur(18px);
           color: #f5f5f7;
           border: 1px solid rgba(255,255,255,0.16);
-          border-radius: 12px;
-          box-shadow: 0 14px 40px rgba(0,0,0,0.45);
+          border-radius: 14px;
+          box-shadow: 0 18px 48px rgba(0,0,0,0.48);
           font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
           font-size: 13.5px;
           line-height: 1.5;
-          padding: 12px 14px;
+          padding: 13px 15px;
           z-index: 2147483647;
+          animation: lektorPopIn 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
         .header {
           display: flex;
@@ -518,8 +525,18 @@
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && popoverHost) {
       removePopover();
+      return;
     }
-  });
+    // Reliable in-page fallback for Alt+Shift+L (even if Chrome didn't bind chrome.commands)
+    if (e.altKey && e.shiftKey && (e.code === "KeyL" || e.key.toLowerCase() === "l")) {
+      const sel = captureSelection();
+      if (sel) {
+        e.preventDefault();
+        e.stopPropagation();
+        triggerAIRewrite(null);
+      }
+    }
+  }, true);
 
   chrome.runtime.onMessage.addListener((msg) => {
     if (msg.type === "LEKTOR_TRIGGER_SELECTION") {
