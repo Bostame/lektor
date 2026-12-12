@@ -44,6 +44,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
 
+    func applicationDidResignActive(_ notification: Notification) {
+        // Auto-hide smoothly when clicking into another app (unless pinned, actively streaming, or onboarding)
+        guard !state.isPinned, !state.isLoading, !state.showOnboarding else { return }
+        dismissFloatingPanel()
+    }
+
     private func setupEditMenu() {
         let mainMenu = NSMenu()
         let appMenuItem = NSMenuItem()

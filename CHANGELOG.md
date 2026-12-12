@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.4.1] - 2026-12-12
 
 ### Added
+- **Auto-Hide on Click-Away + Header Pin Toggle (`Lektor.app`):** Switching focus to another app now smoothly fades out the floating HUD (guarded while AI is actively streaming or during onboarding), with a 1-click **`📌` Pin** icon in the header bar when you want to keep Lektor floating side-by-side.
 - **Direct Global Shortcuts for Rewrite & Translate (`macOS`):** Kept `⌥⌘L` as the instant Fix / toggle hotkey (pressing again while active closes the HUD) and added conflict-free **`⌃⌥R`** (capture & immediately Rewrite → Rephrase) and **`⌃⌥T`** (capture & immediately Translate EN ⇄ DE).
 - **Native macOS Right-Click Services Menu (`NSServices`):** Right-click selected text in Mail, Notes, Safari, Pages, or Slack → *Services → Lektor: Fix / Rewrite / Translate (EN ⇄ DE)* for zero-shortcut mouse ergonomics.
 - **Standardized Plain-Language Errors & "AI Required" Notice (`Lektor.app`, Browser, `/app` PWA):** Added `ErrorPresenter.swift` and unified `formatApiError` / `formatNetworkError` across all clients so offline/key/rate-limit errors are calm and actionable, plus an inline **AI Required** card with 1-click **Open Settings** when viewing Rewrite or Translate in Local-Only mode.

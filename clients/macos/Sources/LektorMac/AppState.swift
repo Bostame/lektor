@@ -42,6 +42,11 @@ final class AppState: ObservableObject {
     @Published var liveAIEnabled: Bool {
         didSet { UserDefaults.standard.set(liveAIEnabled, forKey: "lektor.liveAIEnabled") }
     }
+    /// When false (default), clicking outside Lektor smoothly auto-hides the HUD (Spotlight/Raycast style).
+    /// Click the header pin icon to keep Lektor floating on top while switching apps.
+    @Published var isPinned: Bool {
+        didSet { UserDefaults.standard.set(isPinned, forKey: "lektor.isPinned") }
+    }
 
     @Published var selectedMode: RewriteMode = .fixGrammar {
         didSet {
@@ -203,6 +208,7 @@ final class AppState: ObservableObject {
         } else {
             self.liveAIEnabled = UserDefaults.standard.bool(forKey: "lektor.liveAIEnabled")
         }
+        self.isPinned = UserDefaults.standard.bool(forKey: "lektor.isPinned")
         let savedIgnored = UserDefaults.standard.stringArray(forKey: "lektor.ignoredWords") ?? []
         self.ignoredWords = Set(savedIgnored.map { $0.lowercased() })
     }

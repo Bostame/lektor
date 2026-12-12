@@ -115,6 +115,20 @@ struct PopoverContentView: View {
             .help("Automatically fetch AI suggestions ~0.45s after you pause typing")
 
             Button {
+                state.isPinned.toggle()
+            } label: {
+                Image(systemName: state.isPinned ? "pin.fill" : "pin")
+                    .font(.system(size: 13))
+                    .foregroundColor(state.isPinned ? .accentColor : .secondary)
+            }
+            .buttonStyle(.borderless)
+            .help(
+                state.isPinned
+                    ? "Pinned on top — click to auto-hide when clicking another app"
+                    : "Auto-hides when clicking away — click to pin window on top"
+            )
+
+            Button {
                 state.showSettings = false
                 state.showShortcutGuide.toggle()
             } label: {

@@ -32,7 +32,7 @@ This document defines the product design system, client architecture, interactio
 | **Error Recovery & Status** | Standardized plain-language error presenter (`ErrorPresenter` / `formatApiError`) across macOS, Browser, and `/app` PWA; calm inline **AI Required** notice card when viewing Rewrite/Translate in Local-Only mode or without an API key; transparent provider/fallback pill (`gemini (fallback) • 640 ms`); 1-click **Retry with <Provider>** and **Open Settings**. |
 | **Performance & Warm Cache** | Adaptive pasteboard/activation polling (zero hardcoded 140–220 ms sleeps), Harper skipped during direct Translate, and `keep_alive: "15m"` on local Ollama requests to prevent model cold reloads. |
 | **Brand Icon Parity** | Unified **Lektor Fountain Pen Nib + Editorial Underline** icon across macOS Dock/Finder, menu bar, HUD header, Browser toolbar/popup/HUD/pill, Mobile `/app` PWA, and Website. |
-| **Dismissal** | Smooth `NSAnimationContext` fade-in (`0.18s`) and `Esc` fade-out (`0.14s`) returning focus to the calling app. |
+| **Dismissal** | Smooth `NSAnimationContext` fade-in (`0.18s`) and fade-out (`0.14s`) on `Esc` or click-away (`applicationDidResignActive`, guarded while streaming/onboarding), plus a header `📌` **Pin** toggle to keep Lektor floating on top when comparing side-by-side. |
 
 ---
 

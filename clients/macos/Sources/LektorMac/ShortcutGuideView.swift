@@ -13,7 +13,7 @@ struct ShortcutGuideView: View {
             shortcutRow("⇧⌘F", "Fix all instant local & Harper grammar hints")
             shortcutRow("⌘↩", "Run AI Fix, Rewrite, or Translate")
             shortcutRow("⇧⌘↩", "Apply result directly back into the calling app")
-            shortcutRow("Esc", "Dismiss floating panel")
+            shortcutRow("Esc", "Dismiss floating panel (also auto-hides on click-away unless pinned)")
             Divider()
             Text("Tip: Right-click selected text in Mail, Notes, Safari, or Pages → Services → Lektor: Fix / Rewrite / Translate.")
                 .font(.caption)
