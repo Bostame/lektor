@@ -310,7 +310,16 @@ final class AppState: ObservableObject {
             return
         }
 
-        let shouldAutoRun = liveAIEnabled || activePrimaryTab != .fix || lastResult != nil
+        // Fix tab is strictly local-first (0 ms + Harper) and NEVER auto-runs AI unless Live AI is ON.
+        // Rewrite & Translate are AI-driven, so switching style/language/tone refreshes automatically.
+        if activePrimaryTab == .fix && !liveAIEnabled {
+            if let prev = lastResult, prev.mode != RewriteMode.fixGrammar.rawValue {
+                archiveAndClearLastResult()
+            }
+            return
+        }
+
+        let shouldAutoRun = liveAIEnabled || activePrimaryTab != .fix
         guard shouldAutoRun else { return }
 
         debounceTask?.cancel()
