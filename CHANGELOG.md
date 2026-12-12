@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **Dedicated `/app` Mobile PWA Settings View (`gateway/src/lektor_gateway/web/app.html`):** Opening Settings (`⚙`) now hides the main editor completely to show only the focused Gateway Bearer API Key screen with live **`Connected` / `Not connected`** status, verified **`Save & Connect`** (which validates `/v1/providers` before returning to the main interface), and a **`Disconnect`** button to clear the stored key cleanly.
 - **Unified Inline `Auto | EN | DE` & `Auto | Formal | Casual` Pills + Diagonal Pencil Rewrite Icon (`Lektor.app`, `/app` PWA, Website):** Replaced the language and tone dropdown menus in `Lektor.app`, `/app` Mobile PWA, and the website HUD with the 1-click inline segmented pill groups from the Browser Extension, and unified the `Rewrite` tab icon across all 4 surfaces to the same clean diagonal pencil icon.
 
 ### Fixed

@@ -19,6 +19,9 @@ def test_mobile_pwa_routes_served() -> None:
         assert 'data-pillar="fix"' in html.text
         assert 'data-pillar="rewrite"' in html.text
         assert 'data-pillar="translate"' in html.text
+        assert 'id="mainView"' in html.text
+        assert 'id="disconnectBtn"' in html.text
+        assert 'id="connStatusPill"' in html.text
 
         manifest = client.get("/app/manifest.webmanifest")
         assert manifest.status_code == 200

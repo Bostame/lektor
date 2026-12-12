@@ -460,26 +460,81 @@
       justify-content: space-between;
       gap: 8px;
     }
+    .view-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
     .settings-panel {
       display: flex;
       flex-direction: column;
+      gap: 11px;
+      padding: 4px 0 2px;
+    }
+    .settings-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
       gap: 8px;
-      background: var(--surface-soft);
+    }
+    .settings-title {
+      font-size: 13.5px;
+      font-weight: 650;
+      color: var(--text);
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 22px;
+      padding: 0 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 11px;
+      background: var(--surface-soft);
+      color: var(--muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .status-pill.connected {
+      color: var(--green);
+      background: var(--green-bg);
+      border-color: rgba(48, 209, 88, 0.35);
+    }
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+      flex-shrink: 0;
     }
     .settings-panel input {
       width: 100%;
       border: 1px solid var(--border);
       background: var(--surface-solid);
       color: var(--text);
-      border-radius: 8px;
-      padding: 8px 10px;
+      border-radius: 9px;
+      padding: 9px 11px;
       font: inherit;
-      font-size: 13.5px;
+      font-size: 14px;
+      outline: none;
     }
-    .tiny { font-size: 11.5px; color: var(--muted); }
+    .settings-panel input:focus { border-color: var(--accent); }
+    .settings-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .btn.danger {
+      color: var(--red);
+      background: var(--red-bg);
+      border-color: rgba(255, 69, 58, 0.28);
+    }
+    .btn.danger:hover { filter: brightness(1.08); }
+    .tiny { font-size: 11.5px; color: var(--muted); line-height: 1.45; }
     .shimmer {
       height: 4px;
       border-radius: 999px;
@@ -507,14 +562,23 @@
       </div>
 
       <div id="settingsPanel" class="settings-panel hidden">
-        <label class="tiny" for="apiKeyInput"><strong>Gateway Bearer API Key</strong> (stored only in this browser's local storage; leave blank if auth is disabled)</label>
+        <div class="settings-head">
+          <span class="settings-title">Gateway Bearer API Key</span>
+          <span id="connStatusPill" class="status-pill"><span class="status-dot"></span><span id="connStatusText">Not connected</span></span>
+        </div>
         <input id="apiKeyInput" type="password" autocomplete="off" placeholder="Paste LEKTOR_API_KEY…" />
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-          <span class="tiny">Zero telemetry · Zero data retention</span>
+        <div id="settingsError" class="banner hidden">
+          <span id="settingsErrorText"></span>
+        </div>
+        <div class="settings-actions">
+          <button id="disconnectBtn" class="btn danger hidden" type="button">Disconnect</button>
+          <span class="spacer"></span>
           <button id="saveKeyBtn" class="btn primary" type="button">Save &amp; Connect</button>
         </div>
+        <span class="tiny">Stored only in this browser's local storage · Zero telemetry · Zero data retention</span>
       </div>
 
+      <div id="mainView" class="view-stack">
       <div class="pillars" role="tablist">
         <button class="pillar active" data-pillar="fix" type="button">
           <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.2"/><path d="M5.4 8.2l1.8 1.8 3.5-3.8"/></svg>
@@ -603,6 +667,7 @@
         </div>
         <div id="hintsRow" class="hints-row"></div>
       </div>
+      </div>
     </section>
 
     <section id="resultCard" class="card hidden">
@@ -638,6 +703,8 @@
 
       const ICON_SPARKLES = `<svg class="ic-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2l1.4 3.6L13 7l-3.6 1.4L8 12l-1.4-3.6L3 7l3.6-1.4L8 2z"/></svg>`;
       const ICON_TRANSLATE = `<svg class="ic-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5h10M10.5 3L13 5.5 10.5 8M13 10.5H3M5.5 8L3 10.5 5.5 13"/></svg>`;
+      const ICON_GEAR = `<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="2.3"/><path d="M13.2 8a5.2 5.2 0 0 0-.08-.9l1.38-1.08-1.3-2.25-1.66.66a5.1 5.1 0 0 0-1.56-.9L9.72 1.8h-2.6l-.26 1.73a5.1 5.1 0 0 0-1.56.9l-1.66-.66-1.3 2.25L3.72 7.1a5.2 5.2 0 0 0 0 1.8L2.34 9.98l1.3 2.25 1.66-.66c.47.38 1 .68 1.56.9l.26 1.73h2.6l.26-1.73c.56-.22 1.09-.52 1.56-.9l1.66.66 1.3-2.25-1.38-1.08c.05-.3.08-.6.08-.9z"/></svg>`;
+      const ICON_BACK = `<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 3.2L5.7 8l4.8 4.8"/></svg>`;
 
       const state = {
         pillar: "fix",
@@ -647,6 +714,8 @@
         explain: false,
         viewMode: "diff",
         apiKey: localStorage.getItem(STORAGE_KEY) || "",
+        connected: false,
+        showSettings: false,
         hints: [],
         lastResult: null,
         checkTimer: null,
@@ -740,14 +809,63 @@
         $("errorBanner").classList.remove("hidden");
       }
 
-      async function loadProviders() {
+      function showSettingsError(msg) {
+        if (!msg) {
+          $("settingsError").classList.add("hidden");
+          return;
+        }
+        $("settingsErrorText").textContent = msg;
+        $("settingsError").classList.remove("hidden");
+      }
+
+      function syncSettingsView() {
+        $("settingsPanel").classList.toggle("hidden", !state.showSettings);
+        $("mainView").classList.toggle("hidden", state.showSettings);
+        $("resultCard").classList.toggle("hidden", state.showSettings || !state.lastResult);
+
+        const btn = $("settingsBtn");
+        btn.innerHTML = state.showSettings ? ICON_BACK : ICON_GEAR;
+        btn.title = state.showSettings ? "Back to Lektor" : "Gateway Settings";
+
+        const pill = $("connStatusPill");
+        pill.classList.toggle("connected", state.connected);
+        $("connStatusText").textContent = state.connected ? "Connected" : "Not connected";
+        $("disconnectBtn").classList.toggle("hidden", !state.connected && !state.apiKey);
+      }
+
+      function setSettingsOpen(open, errorMsg = "") {
+        state.showSettings = open;
+        if (open) {
+          $("apiKeyInput").value = state.apiKey;
+          showSettingsError(errorMsg);
+        } else {
+          showSettingsError("");
+        }
+        syncSettingsView();
+      }
+
+      async function loadProviders({ openSettingsOnAuthError = true } = {}) {
         try {
           const resp = await fetch("/v1/providers", { headers: headers() });
           if (resp.status === 401) {
-            $("settingsPanel").classList.remove("hidden");
-            return;
+            state.connected = false;
+            if (openSettingsOnAuthError) {
+              setSettingsOpen(
+                true,
+                state.apiKey
+                  ? "Gateway rejected this API key. Check LEKTOR_API_KEY and try again."
+                  : "Enter your Gateway Bearer API key to connect."
+              );
+            } else {
+              syncSettingsView();
+            }
+            return { ok: false, status: 401 };
           }
-          if (!resp.ok) return;
+          if (!resp.ok) {
+            state.connected = false;
+            syncSettingsView();
+            return { ok: false, status: resp.status };
+          }
           const items = await resp.json();
           const sel = $("providerSelect");
           const current = sel.value;
@@ -755,7 +873,14 @@
             .map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.label)}</option>`)
             .join("");
           if ([...sel.options].some((o) => o.value === current)) sel.value = current;
-        } catch {}
+          state.connected = true;
+          syncSettingsView();
+          return { ok: true, status: 200 };
+        } catch {
+          state.connected = false;
+          syncSettingsView();
+          return { ok: false, status: 0 };
+        }
       }
 
       function renderHints(engine, hints) {
@@ -845,7 +970,7 @@
 
       function renderResult() {
         const res = state.lastResult;
-        if (!res) {
+        if (!res || state.showSettings) {
           $("resultCard").classList.add("hidden");
           return;
         }
@@ -907,8 +1032,9 @@
             body: JSON.stringify(payload),
           });
           if (resp.status === 401) {
-            $("settingsPanel").classList.remove("hidden");
-            throw new Error("Gateway rejected your API key. Open Settings (gear icon) to enter LEKTOR_API_KEY.");
+            state.connected = false;
+            setSettingsOpen(true, "Gateway rejected your API key. Enter LEKTOR_API_KEY and tap Save & Connect.");
+            return;
           }
           if (resp.status === 413) {
             throw new Error("Text is over the 8,000-character AI limit. Shorten the selection and retry.");
@@ -955,14 +1081,56 @@
         })
       );
       $("whyBtn").addEventListener("click", () => { state.explain = !state.explain; syncUI(); });
-      $("settingsBtn").addEventListener("click", () => $("settingsPanel").classList.toggle("hidden"));
-      $("openKeyFromErr").addEventListener("click", () => $("settingsPanel").classList.remove("hidden"));
-      $("saveKeyBtn").addEventListener("click", () => {
-        state.apiKey = $("apiKeyInput").value.trim();
-        localStorage.setItem(STORAGE_KEY, state.apiKey);
-        $("settingsPanel").classList.add("hidden");
+      $("settingsBtn").addEventListener("click", () => setSettingsOpen(!state.showSettings));
+      $("openKeyFromErr").addEventListener("click", () => setSettingsOpen(true));
+
+      async function saveAndConnect() {
+        const btn = $("saveKeyBtn");
+        const prevText = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = "Connecting…";
+        showSettingsError("");
+
+        const nextKey = $("apiKeyInput").value.trim();
+        state.apiKey = nextKey;
+        const result = await loadProviders({ openSettingsOnAuthError: false });
+
+        btn.disabled = false;
+        btn.textContent = prevText;
+
+        if (result.ok) {
+          if (nextKey) {
+            localStorage.setItem(STORAGE_KEY, nextKey);
+          } else {
+            localStorage.removeItem(STORAGE_KEY);
+          }
+          showError("");
+          setSettingsOpen(false);
+          scheduleCheck();
+        } else if (result.status === 401) {
+          showSettingsError("Gateway rejected this API key. Check LEKTOR_API_KEY and try again.");
+        } else {
+          showSettingsError("Could not reach Lektor Gateway. Check that it is running and try again.");
+        }
+      }
+
+      $("saveKeyBtn").addEventListener("click", saveAndConnect);
+      $("apiKeyInput").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          saveAndConnect();
+        }
+      });
+      $("disconnectBtn").addEventListener("click", () => {
+        state.apiKey = "";
+        state.connected = false;
+        state.lastResult = null;
+        localStorage.removeItem(STORAGE_KEY);
+        $("apiKeyInput").value = "";
+        $("providerSelect").innerHTML = `<option value="">Auto</option>`;
         showError("");
-        loadProviders();
+        showSettingsError("");
+        syncSettingsView();
       });
       $("inputText").addEventListener("input", onInputChanged);
       document.querySelectorAll("[data-lang]").forEach((b) =>
@@ -1013,6 +1181,7 @@
 
       $("apiKeyInput").value = state.apiKey;
       syncUI();
+      syncSettingsView();
       loadProviders();
     })();
   </script>
