@@ -103,7 +103,7 @@ enum PrimaryTab: String, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .fix: return "checkmark.circle"
-        case .rewrite: return "wand.and.stars"
+        case .rewrite: return "pencil"
         case .translate: return "arrow.left.arrow.right"
         }
     }

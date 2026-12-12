@@ -198,8 +198,10 @@
         const orig = m[1];
         const fix = enSpelling[orig.toLowerCase()];
         if (fix) {
+          const isSentenceStart =
+            m.index === 0 || /(?:^\s*|[A-Za-zÄÖÜäöüß]{2,}[.!?]\s+)$/.test(text.slice(0, m.index));
           const rep =
-            orig[0] === orig[0].toUpperCase() && fix[0] !== "I"
+            (orig[0] === orig[0].toUpperCase() || isSentenceStart) && fix[0] !== "I"
               ? fix[0].toUpperCase() + fix.slice(1)
               : fix;
           hints.push({
@@ -228,8 +230,10 @@
       const orig = m[1];
       const fix = deSpelling[orig.toLowerCase()];
       if (fix) {
+        const isSentenceStart =
+          m.index === 0 || /(?:^\s*|[A-Za-zÄÖÜäöüß]{2,}[.!?]\s+)$/.test(text.slice(0, m.index));
         const rep =
-          orig[0] === orig[0].toUpperCase()
+          orig[0] === orig[0].toUpperCase() || isSentenceStart
             ? fix[0].toUpperCase() + fix.slice(1)
             : fix;
         hints.push({

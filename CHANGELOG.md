@@ -7,7 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Unified Inline `Auto | EN | DE` & `Auto | Formal | Casual` Pills + Diagonal Pencil Rewrite Icon (`Lektor.app`, `/app` PWA, Website):** Replaced the language and tone dropdown menus in `Lektor.app`, `/app` Mobile PWA, and the website HUD with the 1-click inline segmented pill groups from the Browser Extension, and unified the `Rewrite` tab icon across all 4 surfaces to the same clean diagonal pencil icon.
+
 ### Fixed
+- **Single-Line Buttons Across All Interfaces (`clients/browser/content.js`, `PopoverContentView.swift`, `app.html`, `site/index.html`):** Prevented buttons (including **`AI Fix`** in the Browser Extension) from wrapping onto two lines (`white-space: nowrap; flex-shrink: 0` / SwiftUI `.lineLimit(1)` + `.fixedSize`), tightened the clean-state Fix row label, and capitalized sentence-initial offline spelling fixes (e.g. `teh` → `The`) in a single click.
 - **Browser Extension Zero-Clutter Floating Corner Badge (`clients/browser/content.js`):** Only shows the corner pill while a text box is actively focused and has actionable fixes; after fixing (via corner **Fix (N)**, popover **Fix All**, or **Accept (Replace)**), briefly flashes a green `✓ Fixed` confirmation (~1.1 s) and fades away automatically; hides immediately when leaving the field (`focusout`), clicking outside, scrolling out of view, resizing, or switching tabs.
 
 ## [0.4.1] - 2026-12-12

@@ -192,6 +192,43 @@
       align-items: center;
       gap: 7px;
     }
+    .pill-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px;
+      height: 26px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+    .mini-pill {
+      border: none;
+      border-radius: 999px;
+      height: 20px;
+      padding: 0 8px;
+      font-size: 11.5px;
+      font-weight: 550;
+      color: var(--muted);
+      background: transparent;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+    .mini-pill:hover { color: var(--text); }
+    .mini-pill.active {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.16);
+    }
+    @media (prefers-color-scheme: light) {
+      .mini-pill.active { background: #ffffff; box-shadow: 0 1px 3px rgba(0,0,0,0.10); }
+    }
     .chip-wrap {
       position: relative;
       display: inline-flex;
@@ -205,6 +242,8 @@
       color: var(--text);
       font-size: 12px;
       font-weight: 550;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
     .chip-wrap select {
       appearance: none;
@@ -290,7 +329,10 @@
       cursor: pointer;
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 5px;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
     .btn.primary {
       background: var(--accent);
@@ -479,7 +521,7 @@
           Fix
         </button>
         <button class="pillar" data-pillar="rewrite" type="button">
-          <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2.5l4 4L6 14H2v-4L9.5 2.5z"/><path d="M3.5 3.5v2M2.5 4.5h2"/></svg>
+          <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11.2 2.4l2.4 2.4-7.4 7.4-3 .6.6-3 7.4-7.4z"/><path d="M9.6 4l2.4 2.4"/></svg>
           Rewrite
         </button>
         <button class="pillar" data-pillar="translate" type="button">
@@ -498,25 +540,23 @@
       </div>
 
       <div class="utility">
-        <span class="chip-wrap" title="Language">
-          <svg class="ic-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="8" cy="8" r="6.2"/><path d="M1.8 8h12.4M8 1.8c1.9 1.9 1.9 10.5 0 12.4M8 1.8c-1.9 1.9-1.9 10.5 0 12.4"/></svg>
-          <select id="langSelect" aria-label="Language">
-            <option value="auto">Auto</option>
-            <option value="en">EN</option>
-            <option value="de">DE</option>
-          </select>
-          <svg class="chev" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 4.5l3 3 3-3"/></svg>
-        </span>
+        <div id="langGroup" class="pill-group" role="group" aria-label="Language" title="Language">
+          <button class="mini-pill active" data-lang="auto" type="button">
+            <svg class="ic-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="8" cy="8" r="6.2"/><path d="M1.8 8h12.4M8 1.8c1.9 1.9 1.9 10.5 0 12.4M8 1.8c-1.9 1.9-1.9 10.5 0 12.4"/></svg>
+            Auto
+          </button>
+          <button class="mini-pill" data-lang="en" type="button">EN</button>
+          <button class="mini-pill" data-lang="de" type="button">DE</button>
+        </div>
 
-        <span id="toneWrap" class="chip-wrap hidden" title="Translation tone (German Sie / du)">
-          <svg class="ic-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="6" cy="5.5" r="2.2"/><path d="M2.2 13c.4-2.1 1.9-3.2 3.8-3.2s3.4 1.1 3.8 3.2"/><circle cx="11.2" cy="6.2" r="1.7"/><path d="M10.8 9.8c1.4.2 2.5 1.1 2.9 2.7"/></svg>
-          <select id="toneSelect" aria-label="Translation tone">
-            <option value="auto">Auto</option>
-            <option value="formal">Formal (Sie)</option>
-            <option value="informal">Casual (du)</option>
-          </select>
-          <svg class="chev" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 4.5l3 3 3-3"/></svg>
-        </span>
+        <div id="toneWrap" class="pill-group hidden" role="group" aria-label="Translation tone" title="Translation tone (German Sie / du)">
+          <button class="mini-pill active" data-tone="auto" type="button">
+            <svg class="ic-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="6" cy="5.5" r="2.2"/><path d="M2.2 13c.4-2.1 1.9-3.2 3.8-3.2s3.4 1.1 3.8 3.2"/><circle cx="11.2" cy="6.2" r="1.7"/><path d="M10.8 9.8c1.4.2 2.5 1.1 2.9 2.7"/></svg>
+            Auto
+          </button>
+          <button class="mini-pill" data-tone="formal" type="button">Formal</button>
+          <button class="mini-pill" data-tone="informal" type="button">Casual</button>
+        </div>
 
         <span class="chip-wrap" title="AI Provider">
           <span class="dot-live"></span>
@@ -602,6 +642,8 @@
       const state = {
         pillar: "fix",
         rewriteStyle: "rephrase",
+        language: "auto",
+        formality: "auto",
         explain: false,
         viewMode: "diff",
         apiKey: localStorage.getItem(STORAGE_KEY) || "",
@@ -632,7 +674,7 @@
         const mode = activeMode();
         if (mode === "professional") return "formal";
         if (mode === "casual") return "informal";
-        if (mode === "translate") return $("toneSelect").value;
+        if (mode === "translate") return state.formality;
         return "auto";
       }
 
@@ -666,6 +708,12 @@
         $("toneWrap").classList.toggle("hidden", state.pillar !== "translate");
         document.querySelectorAll(".subpill").forEach((b) =>
           b.classList.toggle("active", b.dataset.style === state.rewriteStyle)
+        );
+        document.querySelectorAll("[data-lang]").forEach((b) =>
+          b.classList.toggle("active", b.dataset.lang === state.language)
+        );
+        document.querySelectorAll("[data-tone]").forEach((b) =>
+          b.classList.toggle("active", b.dataset.tone === state.formality)
         );
         $("whyBtn").classList.toggle("active", state.explain);
 
@@ -767,7 +815,7 @@
             const resp = await fetch("/v1/check", {
               method: "POST",
               headers: headers(),
-              body: JSON.stringify({ text, language: $("langSelect").value }),
+              body: JSON.stringify({ text, language: state.language }),
             });
             if (!resp.ok) return;
             const data = await resp.json();
@@ -845,7 +893,7 @@
           const payload = {
             text,
             mode: activeMode(),
-            language: $("langSelect").value,
+            language: state.language,
             formality: effectiveFormality(),
             explain: state.explain,
             preserve_formatting: true,
@@ -917,8 +965,21 @@
         loadProviders();
       });
       $("inputText").addEventListener("input", onInputChanged);
-      $("langSelect").addEventListener("change", () => { scheduleCheck(); scheduleAutoRunOnControlChange(); });
-      $("toneSelect").addEventListener("change", scheduleAutoRunOnControlChange);
+      document.querySelectorAll("[data-lang]").forEach((b) =>
+        b.addEventListener("click", () => {
+          state.language = b.dataset.lang;
+          syncUI();
+          scheduleCheck();
+          scheduleAutoRunOnControlChange();
+        })
+      );
+      document.querySelectorAll("[data-tone]").forEach((b) =>
+        b.addEventListener("click", () => {
+          state.formality = b.dataset.tone;
+          syncUI();
+          scheduleAutoRunOnControlChange();
+        })
+      );
       $("runBtn").addEventListener("click", runAI);
       $("fixAllBtn").addEventListener("click", applyAllHints);
       $("pasteBtn").addEventListener("click", async () => {

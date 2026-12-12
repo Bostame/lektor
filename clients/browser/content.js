@@ -584,6 +584,10 @@
           height: 13px;
           flex-shrink: 0;
         }
+        .pillar, .btn, .mini-pill, .sub-btn, .seg-btn {
+          white-space: nowrap;
+          flex-shrink: 0;
+        }
         .pillar, .btn, .mini-pill {
           display: inline-flex;
           align-items: center;
@@ -594,9 +598,10 @@
           background: rgba(255, 255, 255, 0.045);
           border: 1px solid rgba(255, 255, 255, 0.09);
           border-radius: 9px;
-          padding: 9px 10px;
+          padding: 9px 11px;
           margin-bottom: 10px;
         }
+        .local-panel:last-child { margin-bottom: 0; }
         .local-head {
           display: flex;
           align-items: center;
@@ -610,7 +615,15 @@
         .local-head-left {
           display: inline-flex;
           align-items: center;
-          gap: 5px;
+          gap: 6px;
+          min-width: 0;
+          flex: 1;
+          line-height: 1.35;
+        }
+        .local-head .btn, .local-clean .btn {
+          padding: 5.5px 11px;
+          font-size: 12px;
+          line-height: 1.2;
         }
         .hints-wrap {
           display: flex;
@@ -1157,13 +1170,16 @@
     const label = engineName
       ? `Instant Hints (Local + ${engineName})`
       : "Instant Hints (Local • 0 ms)";
+    const cleanLabel = engineName
+      ? `Local + ${engineName} · No local issues`
+      : "Local · No local issues";
     const boltIcon = `<svg style="width:12px;height:12px;color:#ff9f0a;flex-shrink:0" viewBox="0 0 16 16" fill="currentColor"><path d="M9.2 1.4L3.4 9.1h4.2l-.8 5.5 5.8-7.7H8.4l.8-5.5z"/></svg>`;
-    const aiBtn = `<button class="btn btn-primary" id="lektor-run-ai-fix"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2l1.4 3.6L13 7l-3.6 1.4L8 12l-1.4-3.6L3 7l3.6-1.4L8 2z"/></svg> AI Fix</button>`;
+    const aiBtn = `<button class="btn btn-primary" id="lektor-run-ai-fix"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2l1.4 3.6L13 7l-3.6 1.4L8 12l-1.4-3.6L3 7l3.6-1.4L8 2z"/></svg><span>AI Fix</span></button>`;
     if (!hints || !hints.length) {
       return `
         <div class="local-panel">
           <div class="local-clean">
-            <span class="local-head-left">${boltIcon} ${escapeHtml(label)} — no local issues found</span>
+            <span class="local-head-left">${boltIcon}<span>${escapeHtml(cleanLabel)}</span></span>
             ${aiBtn}
           </div>
         </div>
@@ -1184,9 +1200,9 @@
     return `
       <div class="local-panel">
         <div class="local-head">
-          <span class="local-head-left">${boltIcon} ${escapeHtml(label)}</span>
+          <span class="local-head-left">${boltIcon}<span>${escapeHtml(label)}</span></span>
           <div class="action-left">
-            <button class="btn btn-secondary" id="lektor-popover-fix-all" style="padding:4px 9px;font-size:11.5px;">Fix All (${hints.length})</button>
+            <button class="btn btn-secondary" id="lektor-popover-fix-all">Fix All (${hints.length})</button>
             ${aiBtn}
           </div>
         </div>

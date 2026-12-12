@@ -173,10 +173,16 @@ struct PopoverContentView: View {
                     }
                 } label: {
                     HStack(spacing: 5) {
-                        Image(systemName: tab.icon)
-                            .font(.system(size: 11, weight: .semibold))
+                        if tab == .rewrite {
+                            RewritePencilIcon()
+                                .frame(width: 12.5, height: 12.5)
+                        } else {
+                            Image(systemName: tab.icon)
+                                .font(.system(size: 11, weight: .semibold))
+                        }
                         Text(tab.label)
                             .font(.system(size: 12.5, weight: isSelected ? .semibold : .medium))
+                            .lineLimit(1)
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6.5)
@@ -261,91 +267,102 @@ struct PopoverContentView: View {
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
-    private var compactToneLabel: String {
-        switch state.selectedFormality {
-        case .auto: return "Auto"
-        case .formal: return "Formal"
-        case .informal: return "Casual"
-        }
-    }
-
-    private var languageChipLabel: String {
-        switch state.selectedLanguage {
-        case .auto: return "Auto"
-        case .en: return "EN"
-        case .de: return "DE"
-        }
-    }
-
-    /// Unified Utility Row — pixel-identical 24 pt capsule chips with clear icons & dropdown chevrons.
-    private var secondaryControlsRow: some View {
-        HStack(spacing: 6) {
-            // Language Dropdown (defaults to Auto; options: Auto, EN, DE)
-            Menu {
-                ForEach(LanguageCode.allCases) { lang in
-                    Button {
+    /// Inline Segmented Pill Group for Language: [🌐 Auto | EN | DE] (1-click, matching Browser Extension & PWA).
+    private var languagePillGroup: some View {
+        HStack(spacing: 2) {
+            ForEach(LanguageCode.allCases) { lang in
+                let isSelected = state.selectedLanguage == lang
+                let label: String = {
+                    switch lang {
+                    case .auto: return "Auto"
+                    case .en: return "EN"
+                    case .de: return "DE"
+                    }
+                }()
+                Button {
+                    withAnimation(.spring(response: 0.22, dampingFraction: 0.86)) {
                         state.selectedLanguage = lang
-                    } label: {
-                        HStack {
-                            Text(
-                                state.activePrimaryTab == .translate
-                                    ? (lang == .auto ? "Auto (EN ⇄ DE)" : (lang == .en ? "English (EN)" : "Deutsch (DE)"))
-                                    : lang.label
-                            )
-                            if state.selectedLanguage == lang {
-                                Image(systemName: "checkmark")
-                            }
-                        }
-                    }
-                }
-            } label: {
-                Label(languageChipLabel, systemImage: "globe")
-                    .font(.system(size: 11.5, weight: .medium))
-                    .foregroundColor(.primary.opacity(0.92))
-            }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .modifier(PillChipSurface(showChevron: true))
-            .help(state.activePrimaryTab == .translate ? "Target language (Auto flips EN ⇄ DE)" : "Input language (Auto never translates)")
-
-            // Translate Tone Dropdown (defaults to Auto; options: Auto, Formal, Casual)
-            if state.activePrimaryTab == .translate {
-                Menu {
-                    Button {
-                        state.selectedFormality = .auto
-                    } label: {
-                        HStack {
-                            Text("Auto (Tone)")
-                            if state.selectedFormality == .auto { Image(systemName: "checkmark") }
-                        }
-                    }
-                    Button {
-                        state.selectedFormality = .formal
-                    } label: {
-                        HStack {
-                            Text("Formal (Sie)")
-                            if state.selectedFormality == .formal { Image(systemName: "checkmark") }
-                        }
-                    }
-                    Button {
-                        state.selectedFormality = .informal
-                    } label: {
-                        HStack {
-                            Text("Casual (du)")
-                            if state.selectedFormality == .informal { Image(systemName: "checkmark") }
-                        }
                     }
                 } label: {
-                    Label(compactToneLabel, systemImage: "person.2")
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundColor(.primary.opacity(0.92))
+                    HStack(spacing: 4) {
+                        if lang == .auto {
+                            Image(systemName: "globe")
+                                .font(.system(size: 10.5, weight: .medium))
+                        }
+                        Text(label)
+                            .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
+                            .lineLimit(1)
+                    }
+                    .padding(.horizontal, lang == .auto ? 8 : 7.5)
+                    .frame(height: 20)
+                    .foregroundColor(isSelected ? .primary : .secondary)
+                    .background(isSelected ? Color.primary.opacity(0.16) : Color.clear)
+                    .clipShape(Capsule())
+                    .contentShape(Capsule())
                 }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .fixedSize()
-                .modifier(PillChipSurface(showChevron: true))
-                .help("Translation tone: Auto, Formal (Sie), or Casual (du)")
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(2)
+        .frame(height: 24)
+        .background(Color.primary.opacity(0.065))
+        .clipShape(Capsule())
+        .overlay(Capsule().stroke(Color.primary.opacity(0.10), lineWidth: 0.75))
+        .fixedSize()
+        .help(
+            state.activePrimaryTab == .translate
+                ? "Target language (Auto flips EN ⇄ DE)"
+                : "Input language (Auto never translates)"
+        )
+    }
+
+    /// Inline Segmented Pill Group for Translation Tone: [👥 Auto | Formal | Casual] (German Sie / du).
+    private var tonePillGroup: some View {
+        let items: [(FormalityLevel, String)] = [(.auto, "Auto"), (.formal, "Formal"), (.informal, "Casual")]
+        return HStack(spacing: 2) {
+            ForEach(items, id: \.0) { formality, title in
+                let isSelected = state.selectedFormality == formality
+                Button {
+                    withAnimation(.spring(response: 0.22, dampingFraction: 0.86)) {
+                        state.selectedFormality = formality
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        if formality == .auto {
+                            Image(systemName: "person.2")
+                                .font(.system(size: 10, weight: .medium))
+                        }
+                        Text(title)
+                            .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
+                            .lineLimit(1)
+                    }
+                    .padding(.horizontal, 7.5)
+                    .frame(height: 20)
+                    .foregroundColor(isSelected ? .primary : .secondary)
+                    .background(isSelected ? Color.primary.opacity(0.16) : Color.clear)
+                    .clipShape(Capsule())
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(2)
+        .frame(height: 24)
+        .background(Color.primary.opacity(0.065))
+        .clipShape(Capsule())
+        .overlay(Capsule().stroke(Color.primary.opacity(0.10), lineWidth: 0.75))
+        .fixedSize()
+        .help("Translation tone: Auto, Formal (Sie), or Casual (du)")
+    }
+
+    /// Unified Utility Row — 1-click inline Auto/EN/DE & Tone pills matching Browser Extension & PWA.
+    private var secondaryControlsRow: some View {
+        HStack(spacing: 6) {
+            languagePillGroup
+
+            if state.activePrimaryTab == .translate {
+                tonePillGroup
+                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .leading)))
             }
 
             // Provider Chip (matching capsule surface)
@@ -596,11 +613,14 @@ struct PopoverContentView: View {
                 } label: {
                     if state.selectedMode == .translate {
                         Label("Translate", systemImage: "arrow.left.arrow.right")
+                            .lineLimit(1)
                     } else {
                         Label("AI \(state.selectedMode.shortLabel)", systemImage: "sparkles")
+                            .lineLimit(1)
                     }
                 }
                 .buttonStyle(.borderedProminent)
+                .fixedSize(horizontal: true, vertical: false)
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(
                     state.isLoading
@@ -1025,6 +1045,29 @@ private struct AutoSizingWindowBridge: NSViewRepresentable {
         frame.size = neededFrame.size
         frame.origin.y = max(visibleFrame.minY + 12, topY - neededFrame.height)
         window.setFrame(frame, display: true, animate: false)
+    }
+}
+
+/// Pixel-identical diagonal pencil icon for the Rewrite tab (matches Browser Extension, /app PWA, and Website).
+private struct RewritePencilIcon: View {
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width / 16.0
+            let h = geo.size.height / 16.0
+            Path { p in
+                // Pencil body: M11.2 2.4 L13.6 4.8 L6.2 12.2 L3.2 12.8 L3.8 9.8 Z
+                p.move(to: CGPoint(x: 11.2 * w, y: 2.4 * h))
+                p.addLine(to: CGPoint(x: 13.6 * w, y: 4.8 * h))
+                p.addLine(to: CGPoint(x: 6.2 * w, y: 12.2 * h))
+                p.addLine(to: CGPoint(x: 3.2 * w, y: 12.8 * h))
+                p.addLine(to: CGPoint(x: 3.8 * w, y: 9.8 * h))
+                p.closeSubpath()
+                // Collar line: M9.6 4 L12 6.4
+                p.move(to: CGPoint(x: 9.6 * w, y: 4.0 * h))
+                p.addLine(to: CGPoint(x: 12.0 * w, y: 6.4 * h))
+            }
+            .stroke(style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round))
+        }
     }
 }
 
