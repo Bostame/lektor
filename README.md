@@ -12,7 +12,7 @@ Website: **https://bostame.github.io/lektor/** · Latest Release: **https://gith
 flowchart LR
     subgraph Clients["Clients (All Platforms)"]
         Mac["macOS (Lektor.app)\n• 0 ms LektorCore + Harper\n• ⌥⌘L Fix · ⌃⌥R Rewrite · ⌃⌥T Translate\n• Right-click Services menu + Apply"]
-        Browser["Browser Extension (MV3)\n• Chrome, Brave, Edge, Arc, Firefox\n• 0 ms pill + Alt+Shift+L popover"]
+        Browser["Browser Extension (MV3)\n• Chrome, Brave, Edge, Arc, Firefox\n• Hover fix preview + Alt+Shift+L HUD"]
         iOS["iOS, iPadOS & Android\n• Built-in /app PWA + 3-action Shortcuts"]
         Agents["AI Agents / IDEs\n• MCP (/mcp & stdio)"]
     end

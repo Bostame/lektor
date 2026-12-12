@@ -569,13 +569,14 @@ struct PopoverContentView: View {
                         onDismissPanel?()
                         _ = state.applyToSourceApp(text: state.inputText)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(LektorActionButtonStyle(variant: .primary))
                     .disabled(state.inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .help("Replace original selection in \(name) (⇧⌘↩)")
                 } else {
                     Button("Rewrite Clipboard") {
                         Task { await state.loadFromClipboardAndRewrite() }
                     }
+                    .buttonStyle(LektorActionButtonStyle(variant: .secondary))
                     .disabled(state.isLoading)
                 }
 
@@ -619,8 +620,7 @@ struct PopoverContentView: View {
                             .lineLimit(1)
                     }
                 }
-                .buttonStyle(.borderedProminent)
-                .fixedSize(horizontal: true, vertical: false)
+                .buttonStyle(LektorActionButtonStyle(variant: state.selectedMode == .translate ? .indigo : .primary))
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(
                     state.isLoading
@@ -653,8 +653,7 @@ struct PopoverContentView: View {
                     Button("Fix All (\(fixableCount))") {
                         state.fixAllLocal()
                     }
-                    .font(.caption.bold())
-                    .controlSize(.small)
+                    .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
                 }
             }
 
@@ -946,13 +945,13 @@ struct PopoverContentView: View {
                 .cornerRadius(6)
             }
 
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 if let app = state.sourceApp, let name = app.localizedName {
                     Button("Apply to \(name)") {
                         onDismissPanel?()
                         _ = state.applyToSourceApp(text: result.rewrittenText)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(LektorActionButtonStyle(variant: isTranslation ? .indigo : .primary))
                     .keyboardShortcut(.return, modifiers: [.command, .shift])
                 }
 
@@ -963,11 +962,12 @@ struct PopoverContentView: View {
                         state.copiedFeedback = false
                     }
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(LektorActionButtonStyle(variant: .secondary))
 
                 Button("Use as Input") {
                     state.inputText = result.rewrittenText
                 }
+                .buttonStyle(LektorActionButtonStyle(variant: .secondary))
 
                 if !state.history.isEmpty {
                     Button("← Prev") {
@@ -1068,6 +1068,45 @@ private struct RewritePencilIcon: View {
             }
             .stroke(style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round))
         }
+    }
+}
+
+/// Unified action button style matching Browser Extension, /app PWA, and Website
+/// (8 pt continuous radius, single-line, Primary Blue / Translate Indigo / Neutral Glass).
+private struct LektorActionButtonStyle: ButtonStyle {
+    enum Variant { case primary, indigo, secondary }
+    var variant: Variant = .secondary
+    var compact: Bool = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        let bg: Color = {
+            switch variant {
+            case .primary: return Color.accentColor
+            case .indigo: return Color.indigo
+            case .secondary: return Color.primary.opacity(0.09)
+            }
+        }()
+        let fg: Color = variant == .secondary ? .primary.opacity(0.92) : .white
+        let stroke: Color = variant == .secondary ? Color.primary.opacity(0.14) : Color.clear
+
+        configuration.label
+            .font(.system(size: compact ? 11.5 : 12.5, weight: variant == .secondary ? .medium : .semibold))
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
+            .padding(.horizontal, compact ? 9 : 12)
+            .frame(height: compact ? 24 : 28)
+            .foregroundColor(fg)
+            .background(
+                RoundedRectangle(cornerRadius: compact ? 7 : 8, style: .continuous)
+                    .fill(bg.opacity(configuration.isPressed ? 0.80 : 1.0))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: compact ? 7 : 8, style: .continuous)
+                    .stroke(stroke, lineWidth: 0.75)
+            )
+            .opacity(isEnabled ? 1.0 : 0.45)
+            .contentShape(RoundedRectangle(cornerRadius: compact ? 7 : 8, style: .continuous))
     }
 }
 

@@ -7,8 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Browser Extension Hover Fix Preview (`clients/browser/content.js`):** Hovering over the floating corner `Fix (N)` pill (~170 ms hover-intent delay) opens a compact preview card above the pill listing each fix (`teh → The`, `␣␣ → ␣`, clickable to cherry-pick individual fixes) with **`Fix All (N)`** and **`Open Lektor`** actions.
+
 ### Changed
-- **Dedicated `/app` Mobile PWA Settings View (`gateway/src/lektor_gateway/web/app.html`):** Opening Settings (`⚙`) now hides the main editor completely to show only the focused Gateway Bearer API Key screen with live **`Connected` / `Not connected`** status, verified **`Save & Connect`** (which validates `/v1/providers` before returning to the main interface), and a **`Disconnect`** button to clear the stored key cleanly.
+- **Unified Button Design System Across All 4 Surfaces (`Lektor.app`, Browser Extension, `/app` PWA, Website):** Standardized Primary Blue (`#0A84FF`), Translate Indigo (`#5E5CE6` — including macOS `Translate` CTA & result Apply button), Secondary Neutral Glass (`1 px` border), and Destructive Soft Red (`#FF453A`) single-line buttons with uniform `8 px` radius and heights (`LektorActionButtonStyle` on macOS, `.btn` on Browser & `/app`), documented in `docs/APP_BLUEPRINT.md`.
+- **`/app` Mobile PWA Top-Bar `Why` Placement & Dedicated Settings View (`gateway/src/lektor_gateway/web/app.html`):** Moved the **`Why`** toggle cleanly into the top-right header next to Settings (`⚙`, hidden while Settings is open) so the utility row stays balanced on narrow phone screens; opening Settings hides the main editor completely to show only the focused Gateway Bearer API Key view with live **`Connected` / `Not connected`** status, verified **`Save & Connect`**, and **`Disconnect`**.
 - **Unified Inline `Auto | EN | DE` & `Auto | Formal | Casual` Pills + Diagonal Pencil Rewrite Icon (`Lektor.app`, `/app` PWA, Website):** Replaced the language and tone dropdown menus in `Lektor.app`, `/app` Mobile PWA, and the website HUD with the 1-click inline segmented pill groups from the Browser Extension, and unified the `Rewrite` tab icon across all 4 surfaces to the same clean diagonal pencil icon.
 
 ### Fixed

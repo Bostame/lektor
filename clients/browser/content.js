@@ -17,6 +17,8 @@
   let badgeShowingConfirmation = false;
   let badgeFadeTimer = null;
   let badgeRemoveTimer = null;
+  let badgeHoverOpenTimer = null;
+  let badgeHoverCloseTimer = null;
   let focusOutTimer = null;
   let activeTarget = null;
   let focusedEditable = null;
@@ -47,6 +49,14 @@
     if (badgeRemoveTimer) {
       clearTimeout(badgeRemoveTimer);
       badgeRemoveTimer = null;
+    }
+    if (badgeHoverOpenTimer) {
+      clearTimeout(badgeHoverOpenTimer);
+      badgeHoverOpenTimer = null;
+    }
+    if (badgeHoverCloseTimer) {
+      clearTimeout(badgeHoverCloseTimer);
+      badgeHoverCloseTimer = null;
     }
   }
 
@@ -87,11 +97,11 @@
       removeBadge();
       return;
     }
-    const pill = badgeHost.shadowRoot?.querySelector(".pill");
-    if (!pill) return;
+    const anchor = badgeHost.shadowRoot?.querySelector(".badge-wrap, .pill");
+    if (!anchor) return;
     const pos = computeBadgePosition(rect, badgePillWidth);
-    pill.style.top = `${pos.top}px`;
-    pill.style.left = `${pos.left}px`;
+    anchor.style.top = `${pos.top}px`;
+    anchor.style.left = `${pos.left}px`;
   }
 
   function resolveEditableRoot(node) {
@@ -548,20 +558,29 @@
         }
         .action-left { display: inline-flex; gap: 7px; align-items: center; }
         .btn {
-          border: none;
-          border-radius: 7px;
-          padding: 6px 12px;
-          font-size: 12px;
-          font-weight: 550;
+          border: 1px solid transparent;
+          border-radius: 8px;
+          height: 30px;
+          padding: 0 12px;
+          font-size: 12.5px;
+          font-weight: 580;
+          line-height: 1;
           cursor: pointer;
-          transition: opacity 0.14s ease, background 0.14s ease;
+          transition: opacity 0.14s ease, background 0.14s ease, border-color 0.14s ease;
         }
-        .btn-primary { background: #0a84ff; color: #fff; }
-        .btn-primary:hover { background: #3098ff; }
-        .btn-indigo { background: #5e5ce6; color: #fff; }
-        .btn-indigo:hover { background: #7472f2; }
-        .btn-secondary { background: rgba(255, 255, 255, 0.11); color: #f5f5f7; }
-        .btn-secondary:hover { background: rgba(255, 255, 255, 0.18); }
+        .btn-primary { background: #0a84ff; border-color: #0a84ff; color: #fff; }
+        .btn-primary:hover { background: #2693ff; border-color: #2693ff; }
+        .btn-indigo { background: #5e5ce6; border-color: #5e5ce6; color: #fff; }
+        .btn-indigo:hover { background: #7472f2; border-color: #7472f2; }
+        .btn-secondary {
+          background: rgba(255, 255, 255, 0.09);
+          border-color: rgba(255, 255, 255, 0.13);
+          color: #f5f5f7;
+        }
+        .btn-secondary:hover {
+          background: rgba(255, 255, 255, 0.15);
+          border-color: rgba(255, 255, 255, 0.20);
+        }
         .seg {
           display: inline-flex;
           padding: 2px;
@@ -621,9 +640,9 @@
           line-height: 1.35;
         }
         .local-head .btn, .local-clean .btn {
-          padding: 5.5px 11px;
+          height: 28px;
+          padding: 0 10px;
           font-size: 12px;
-          line-height: 1.2;
         }
         .hints-wrap {
           display: flex;
@@ -725,7 +744,7 @@
           state.rewrittenText !== undefined
             ? `<div class="actions">
                 <div class="action-left">
-                  ${state.canReplace ? `<button class="btn btn-primary" id="lektor-accept">Accept (Replace)</button>` : ""}
+                  ${state.canReplace ? `<button class="btn ${state.isTranslation ? "btn-indigo" : "btn-primary"}" id="lektor-accept">Accept (Replace)</button>` : ""}
                   <button class="btn btn-secondary" id="lektor-copy">Copy</button>
                 </div>
                 ${
@@ -1022,13 +1041,36 @@
     badgePillWidth = 116;
     const { top, left } = computeBadgePosition(rect, badgePillWidth);
     const iconUrl = chrome.runtime.getURL("icons/icon-48.png");
+    const openBelow = top < 220;
+    const alignLeft = left + badgePillWidth < 308;
+    const maxPreviewItems = 6;
+    const previewSlice = hints.slice(0, maxPreviewItems);
+    const overflowCount = Math.max(0, hints.length - previewSlice.length);
+    const boltIcon = `<svg class="bolt" viewBox="0 0 16 16" fill="currentColor"><path d="M9.2 1.4L3.4 9.1h4.2l-.8 5.5 5.8-7.7H8.4l.8-5.5z"/></svg>`;
+    const previewChipsHtml = previewSlice
+      .map((h, i) => {
+        const orig = escapeHtml(displayHintToken(h.original));
+        const sugg = escapeHtml(displayHintToken(h.suggestion));
+        const kindCls = h.kind === "format" ? "format" : h.kind === "spelling" ? "spelling" : "";
+        return `<button class="pv-chip" data-pv-idx="${i}" title="${escapeHtml(h.reason || "Click to apply this fix")}">
+          <span class="pv-orig ${kindCls}">${orig}</span>
+          <span class="pv-arr">→</span>
+          <span class="pv-sugg">${sugg || "✕"}</span>
+        </button>`;
+      })
+      .join("");
 
     badgeHost.shadowRoot.innerHTML = `
       <style>
-        .pill {
+        * { box-sizing: border-box; }
+        .badge-wrap {
           position: fixed;
           top: ${top}px;
           left: ${left}px;
+          z-index: 2147483646;
+          font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+        }
+        .pill {
           display: inline-flex;
           align-items: center;
           gap: 6px;
@@ -1039,11 +1081,9 @@
           border: 1px solid rgba(255,255,255,0.16);
           border-radius: 999px;
           padding: 3px 8px 3px 9px;
-          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
           font-size: 11.5px;
           font-weight: 600;
           box-shadow: 0 4px 14px rgba(0,0,0,0.38);
-          z-index: 2147483646;
         }
         .fix {
           background: transparent;
@@ -1053,6 +1093,7 @@
           font-size: 11.5px;
           cursor: pointer;
           padding: 0;
+          white-space: nowrap;
         }
         .ai {
           background: transparent;
@@ -1069,10 +1110,138 @@
           border-radius: 4px;
           display: block;
         }
+        .preview {
+          position: absolute;
+          ${openBelow ? "top: calc(100% + 8px);" : "bottom: calc(100% + 8px);"}
+          ${alignLeft ? "left: 0;" : "right: 0;"}
+          width: 296px;
+          max-width: calc(100vw - 24px);
+          background: rgba(24, 24, 27, 0.95);
+          backdrop-filter: blur(20px);
+          -webkit-backdrop-filter: blur(20px);
+          color: #f5f5f7;
+          border: 1px solid rgba(255, 255, 255, 0.14);
+          border-radius: 12px;
+          padding: 10px 11px;
+          box-shadow: 0 16px 40px rgba(0, 0, 0, 0.52);
+          opacity: 0;
+          pointer-events: none;
+          transform: translateY(${openBelow ? "-4px" : "4px"}) scale(0.98);
+          transition: opacity 0.15s ease, transform 0.15s ease;
+        }
+        .preview::after {
+          content: "";
+          position: absolute;
+          left: 0;
+          right: 0;
+          height: 12px;
+          ${openBelow ? "top: -12px;" : "bottom: -12px;"}
+        }
+        .preview.open {
+          opacity: 1;
+          pointer-events: auto;
+          transform: translateY(0) scale(1);
+        }
+        .pv-head {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 6px;
+          font-size: 11px;
+          font-weight: 600;
+          color: #c7c7cc;
+          margin-bottom: 8px;
+        }
+        .pv-head-left {
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+        }
+        .bolt { width: 11.5px; height: 11.5px; color: #ff9f0a; flex-shrink: 0; }
+        .pv-list {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 5px;
+          margin-bottom: 9px;
+        }
+        .pv-chip {
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          border: 1px solid rgba(255, 255, 255, 0.12);
+          background: rgba(255, 255, 255, 0.065);
+          color: #f5f5f7;
+          border-radius: 999px;
+          padding: 3px 8px;
+          font-size: 11.5px;
+          cursor: pointer;
+          max-width: 100%;
+          transition: background 0.12s ease;
+        }
+        .pv-chip:hover { background: rgba(255, 255, 255, 0.14); }
+        .pv-orig { color: #ff9f0a; text-decoration: line-through; }
+        .pv-orig.spelling { color: #ff6961; }
+        .pv-orig.format { color: #64d2ff; }
+        .pv-arr { color: #8e8e93; }
+        .pv-sugg { color: #30d158; font-weight: 650; }
+        .pv-more {
+          font-size: 11px;
+          color: #8e8e93;
+          align-self: center;
+          padding: 0 3px;
+        }
+        .pv-actions {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 7px;
+        }
+        .pv-btn {
+          border: 1px solid transparent;
+          border-radius: 8px;
+          height: 28px;
+          padding: 0 11px;
+          font-size: 11.5px;
+          font-weight: 580;
+          cursor: pointer;
+          white-space: nowrap;
+          flex-shrink: 0;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 5px;
+          transition: background 0.14s ease, border-color 0.14s ease;
+        }
+        .pv-btn-primary { background: #0a84ff; border-color: #0a84ff; color: #fff; }
+        .pv-btn-primary:hover { background: #2693ff; border-color: #2693ff; }
+        .pv-btn-secondary {
+          background: rgba(255, 255, 255, 0.09);
+          border-color: rgba(255, 255, 255, 0.13);
+          color: #f5f5f7;
+        }
+        .pv-btn-secondary:hover {
+          background: rgba(255, 255, 255, 0.15);
+          border-color: rgba(255, 255, 255, 0.20);
+        }
       </style>
-      <div class="pill" title="Lektor (Local${engineSuffix}): ${hints.length} instant fix(es) · Click icon to Fix, Rewrite, or Translate">
-        <button class="fix" id="lektor-fix-local">Fix (${hints.length})</button>
-        <button class="ai" id="lektor-ai-btn" title="Open Lektor (Option+Shift+L)"><img class="badge-icon" src="${iconUrl}" alt="Lektor" /></button>
+      <div class="badge-wrap" id="lektor-badge-wrap">
+        <div class="preview" id="lektor-badge-preview" role="dialog" aria-label="Lektor fix preview">
+          <div class="pv-head">
+            <span class="pv-head-left">${boltIcon}<span>${hints.length} instant fix${hints.length === 1 ? "" : "es"} · Local${engineSuffix}</span></span>
+          </div>
+          <div class="pv-list">
+            ${previewChipsHtml}
+            ${overflowCount > 0 ? `<span class="pv-more">+${overflowCount} more</span>` : ""}
+          </div>
+          <div class="pv-actions">
+            <button class="pv-btn pv-btn-primary" id="lektor-pv-fix-all">Fix All (${hints.length})</button>
+            <button class="pv-btn pv-btn-secondary" id="lektor-pv-open">Open Lektor</button>
+          </div>
+        </div>
+        <div class="pill">
+          <button class="fix" id="lektor-fix-local">Fix (${hints.length})</button>
+          <button class="ai" id="lektor-ai-btn" title="Open Lektor (Option+Shift+L)"><img class="badge-icon" src="${iconUrl}" alt="Lektor" /></button>
+        </div>
       </div>
     `;
 
@@ -1080,7 +1249,39 @@
       b.addEventListener("mousedown", (e) => e.preventDefault());
     });
 
-    badgeHost.shadowRoot.getElementById("lektor-fix-local")?.addEventListener("click", () => {
+    const wrap = badgeHost.shadowRoot.getElementById("lektor-badge-wrap");
+    const preview = badgeHost.shadowRoot.getElementById("lektor-badge-preview");
+
+    const scheduleOpenPreview = () => {
+      if (badgeHoverCloseTimer) {
+        clearTimeout(badgeHoverCloseTimer);
+        badgeHoverCloseTimer = null;
+      }
+      if (popoverHost || !preview || preview.classList.contains("open")) return;
+      if (badgeHoverOpenTimer) clearTimeout(badgeHoverOpenTimer);
+      badgeHoverOpenTimer = setTimeout(() => {
+        badgeHoverOpenTimer = null;
+        if (!popoverHost) preview.classList.add("open");
+      }, 170);
+    };
+
+    const scheduleClosePreview = () => {
+      if (badgeHoverOpenTimer) {
+        clearTimeout(badgeHoverOpenTimer);
+        badgeHoverOpenTimer = null;
+      }
+      if (!preview) return;
+      if (badgeHoverCloseTimer) clearTimeout(badgeHoverCloseTimer);
+      badgeHoverCloseTimer = setTimeout(() => {
+        badgeHoverCloseTimer = null;
+        preview.classList.remove("open");
+      }, 180);
+    };
+
+    wrap?.addEventListener("mouseenter", scheduleOpenPreview);
+    wrap?.addEventListener("mouseleave", scheduleClosePreview);
+
+    const applyAllCornerFixes = () => {
       const currentText = getElementText(el);
       const latestBase = window.__lektorLocal.checkLocalText(currentText, "auto");
       const latestDeep = cachedDeepCheck.text === currentText ? cachedDeepCheck.hints : [];
@@ -1097,11 +1298,44 @@
       applyReplacement(target, fixed);
       cachedDeepCheck = { text: "", engine: "none", hints: [] };
       showFixedConfirmation(el);
+    };
+
+    badgeHost.shadowRoot.getElementById("lektor-fix-local")?.addEventListener("click", applyAllCornerFixes);
+    badgeHost.shadowRoot.getElementById("lektor-pv-fix-all")?.addEventListener("click", applyAllCornerFixes);
+
+    badgeHost.shadowRoot.querySelectorAll("[data-pv-idx]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.getAttribute("data-pv-idx"));
+        const hint = previewSlice[idx];
+        if (!hint) return;
+        const currentText = getElementText(el);
+        const fixed = window.__lektorLocal.applyAllLocalFixes(currentText, [hint]);
+        const target = {
+          kind: el.tagName === "TEXTAREA" || el.tagName === "INPUT" ? "input" : "contenteditable",
+          element: el,
+          editable: el,
+          start: 0,
+          end: currentText.length,
+          replaceAll: true,
+        };
+        applyReplacement(target, fixed);
+        cachedDeepCheck = { text: "", engine: "none", hints: [] };
+        const nextBase = window.__lektorLocal.checkLocalText(getElementText(el), "auto");
+        if (nextBase.length === 0) {
+          showFixedConfirmation(el);
+        } else {
+          updateCornerBadge(el);
+        }
+      });
     });
 
-    badgeHost.shadowRoot.getElementById("lektor-ai-btn")?.addEventListener("click", () => {
+    const openFullHud = () => {
+      preview?.classList.remove("open");
       triggerAIRewrite(null);
-    });
+    };
+
+    badgeHost.shadowRoot.getElementById("lektor-ai-btn")?.addEventListener("click", openFullHud);
+    badgeHost.shadowRoot.getElementById("lektor-pv-open")?.addEventListener("click", openFullHud);
   }
 
   function runAIRewriteForActiveTarget(mode, language = null, formality = null) {

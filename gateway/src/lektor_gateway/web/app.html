@@ -275,17 +275,21 @@
     .why-chip {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-      height: 26px;
-      padding: 0 9px;
+      gap: 4.5px;
+      height: 28px;
+      padding: 0 10px;
       border-radius: 999px;
       border: 1px solid var(--border);
       background: var(--surface-soft);
       color: var(--muted);
       font-size: 12px;
-      font-weight: 550;
+      font-weight: 560;
+      white-space: nowrap;
+      flex-shrink: 0;
       cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
     }
+    .why-chip:hover { color: var(--text); }
     .why-chip.active {
       background: var(--accent-soft);
       border-color: rgba(10,132,255,0.45);
@@ -323,9 +327,11 @@
       background: var(--surface-soft);
       color: var(--text);
       border-radius: 8px;
-      padding: 6.5px 12px;
-      font-size: 13px;
+      height: 30px;
+      padding: 0 12px;
+      font-size: 12.5px;
       font-weight: 580;
+      line-height: 1;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
@@ -333,6 +339,13 @@
       gap: 5px;
       white-space: nowrap;
       flex-shrink: 0;
+      transition: background 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+    }
+    .btn.compact {
+      height: 26px;
+      padding: 0 10px;
+      font-size: 11.5px;
+      border-radius: 7px;
     }
     .btn.primary {
       background: var(--accent);
@@ -555,6 +568,10 @@
           <span>Lektor</span>
         </div>
         <div class="topbar-right">
+          <button id="whyBtn" class="why-chip" type="button" title="Explain changes">
+            <svg class="ic-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M5.7 11.4c0-1.1-.6-1.8-1.2-2.6a4.5 4.5 0 1 1 7 0c-.6.8-1.2 1.5-1.2 2.6"/><path d="M6 13.4h4M6.6 11.4h2.8"/></svg>
+            <span id="whyLabel">Why</span>
+          </button>
           <button id="settingsBtn" class="icon-btn" type="button" title="Gateway Settings">
             <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="2.3"/><path d="M13.2 8a5.2 5.2 0 0 0-.08-.9l1.38-1.08-1.3-2.25-1.66.66a5.1 5.1 0 0 0-1.56-.9L9.72 1.8h-2.6l-.26 1.73a5.1 5.1 0 0 0-1.56.9l-1.66-.66-1.3 2.25L3.72 7.1a5.2 5.2 0 0 0 0 1.8L2.34 9.98l1.3 2.25 1.66-.66c.47.38 1 .68 1.56.9l.26 1.73h2.6l.26-1.73c.56-.22 1.09-.52 1.56-.9l1.66.66 1.3-2.25-1.38-1.08c.05-.3.08-.6.08-.9z"/></svg>
           </button>
@@ -629,13 +646,6 @@
           </select>
           <svg class="chev" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 4.5l3 3 3-3"/></svg>
         </span>
-
-        <span class="spacer"></span>
-
-        <button id="whyBtn" class="why-chip" type="button" title="Explain changes">
-          <svg class="ic-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M5.7 11.4c0-1.1-.6-1.8-1.2-2.6a4.5 4.5 0 1 1 7 0c-.6.8-1.2 1.5-1.2 2.6"/><path d="M6 13.4h4M6.6 11.4h2.8"/></svg>
-          <span id="whyLabel">Why</span>
-        </button>
       </div>
 
       <textarea id="inputText" placeholder="Paste or type English or German text…"></textarea>
@@ -663,7 +673,7 @@
             <svg class="ic-sm" style="color:var(--amber)" viewBox="0 0 16 16" fill="currentColor"><path d="M9.2 1.4L3.4 9.1h4.2l-.8 5.5 5.8-7.7H8.4l.8-5.5z"/></svg>
             <span id="hintsTitle">Instant Hints (Local • 0 ms)</span>
           </span>
-          <button id="fixAllBtn" class="btn" style="padding:3.5px 9px;font-size:11.5px;" type="button">Fix All</button>
+          <button id="fixAllBtn" class="btn compact" type="button">Fix All</button>
         </div>
         <div id="hintsRow" class="hints-row"></div>
       </div>
@@ -821,6 +831,7 @@
       function syncSettingsView() {
         $("settingsPanel").classList.toggle("hidden", !state.showSettings);
         $("mainView").classList.toggle("hidden", state.showSettings);
+        $("whyBtn").classList.toggle("hidden", state.showSettings);
         $("resultCard").classList.toggle("hidden", state.showSettings || !state.lastResult);
 
         const btn = $("settingsBtn");
@@ -979,6 +990,7 @@
           res.mode === "translate"
             ? "Translation (EN ⇄ DE)"
             : (res.changed ? "Suggested Changes" : "Looks great — no changes needed");
+        $("copyBtn").className = "btn " + (res.mode === "translate" ? "indigo" : "primary");
         $("diffTab").classList.toggle("active", state.viewMode === "diff");
         $("cleanTab").classList.toggle("active", state.viewMode === "clean");
         const meta = $("metaPill");
