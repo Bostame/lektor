@@ -508,6 +508,70 @@
           cursor: pointer;
         }
         .seg-btn.active { background: rgba(255, 255, 255, 0.16); color: #fff; }
+        .pillar svg, .btn svg, .mini-pill svg {
+          width: 13px;
+          height: 13px;
+          flex-shrink: 0;
+        }
+        .pillar, .btn, .mini-pill {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 5px;
+        }
+        .local-panel {
+          background: rgba(255, 255, 255, 0.045);
+          border: 1px solid rgba(255, 255, 255, 0.09);
+          border-radius: 9px;
+          padding: 9px 10px;
+          margin-bottom: 10px;
+        }
+        .local-head {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          margin-bottom: 7px;
+          font-size: 11.5px;
+          font-weight: 600;
+          color: #c7c7cc;
+        }
+        .local-head-left {
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+        }
+        .hints-wrap {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 6px;
+        }
+        .hint-chip {
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          border: 1px solid rgba(255, 255, 255, 0.13);
+          background: rgba(255, 255, 255, 0.07);
+          color: #f5f5f7;
+          border-radius: 999px;
+          padding: 3.5px 9px;
+          font-size: 11.5px;
+          cursor: pointer;
+          transition: background 0.12s ease;
+        }
+        .hint-chip:hover { background: rgba(255, 255, 255, 0.14); }
+        .hint-orig { color: #ff9f0a; text-decoration: line-through; }
+        .hint-orig.format { color: #64d2ff; }
+        .hint-orig.spelling { color: #ff6961; }
+        .hint-sugg { color: #30d158; font-weight: 650; }
+        .local-clean {
+          font-size: 12px;
+          color: #a1a1a6;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+        }
       </style>
       <div class="card">
         <div class="header">
@@ -519,9 +583,18 @@
         </div>
 
         <div class="pillars">
-          <button class="pillar ${uiPillar === "fix" ? "active" : ""}" data-pillar="fix">✓ Fix</button>
-          <button class="pillar ${uiPillar === "rewrite" ? "active" : ""}" data-pillar="rewrite">✦ Rewrite</button>
-          <button class="pillar ${isTranslate ? "active is-translate" : ""}" data-pillar="translate">⇄ Translate</button>
+          <button class="pillar ${uiPillar === "fix" ? "active" : ""}" data-pillar="fix">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.2"/><path d="M5.4 8.2l1.8 1.8 3.5-3.8"/></svg>
+            Fix
+          </button>
+          <button class="pillar ${uiPillar === "rewrite" ? "active" : ""}" data-pillar="rewrite">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2.5l4 4L6 14H2v-4L9.5 2.5z"/><path d="M3.5 3.5v2M2.5 4.5h2"/></svg>
+            Rewrite
+          </button>
+          <button class="pillar ${isTranslate ? "active is-translate" : ""}" data-pillar="translate">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5h10M10.5 3L13 5.5 10.5 8M13 10.5H3M5.5 8L3 10.5 5.5 13"/></svg>
+            Translate
+          </button>
         </div>
 
         ${
@@ -541,17 +614,22 @@
           isTranslate
             ? `<div class="translate-row">
                  <div class="pill-group" title="Target language">
-                   <button class="mini-pill ${uiTranslateLang === "auto" ? "active" : ""}" data-tlang="auto">🌐 Auto</button>
+                   <button class="mini-pill ${uiTranslateLang === "auto" ? "active" : ""}" data-tlang="auto">Auto</button>
                    <button class="mini-pill ${uiTranslateLang === "en" ? "active" : ""}" data-tlang="en">EN</button>
                    <button class="mini-pill ${uiTranslateLang === "de" ? "active" : ""}" data-tlang="de">DE</button>
                  </div>
                  <div class="pill-group" title="Tone (German Sie / du)">
-                   <button class="mini-pill ${uiTranslateTone === "auto" ? "active" : ""}" data-ttone="auto">👥 Auto</button>
+                   <button class="mini-pill ${uiTranslateTone === "auto" ? "active" : ""}" data-ttone="auto">Auto</button>
                    <button class="mini-pill ${uiTranslateTone === "formal" ? "active" : ""}" data-ttone="formal">Formal</button>
                    <button class="mini-pill ${uiTranslateTone === "informal" ? "active" : ""}" data-ttone="informal">Casual</button>
                  </div>
-                 <button class="btn btn-indigo" id="lektor-run-translate">Translate</button>
                </div>`
+            : ""
+        }
+
+        ${
+          uiPillar === "fix" && !state.loading && state.rewrittenText === undefined && !state.error
+            ? renderLocalFixPanelHtml(state.localHints || [], state.localEngine || "")
             : ""
         }
 
@@ -592,11 +670,13 @@
         const nextPillar = btn.getAttribute("data-pillar");
         uiPillar = nextPillar;
         if (nextPillar === "fix") {
-          runAIRewriteForActiveTarget("fix_grammar");
+          openLocalFixInPopover();
         } else if (nextPillar === "rewrite") {
-          renderPopover(rect, { meta: "Pick style (0 tokens yet)" });
+          // Matches Lektor.app: switching to Rewrite immediately runs Rephrase (or active style)!
+          runAIRewriteForActiveTarget(uiRewriteStyle || "rephrase");
         } else {
-          renderPopover(rect, { meta: "Pick language & tone" });
+          // Matches Lektor.app: switching to Translate immediately runs Auto EN ⇄ DE translation!
+          runAIRewriteForActiveTarget("translate", uiTranslateLang, uiTranslateTone);
         }
       });
     });
@@ -611,19 +691,51 @@
     shadow.querySelectorAll("[data-tlang]").forEach((btn) => {
       btn.addEventListener("click", () => {
         uiTranslateLang = btn.getAttribute("data-tlang");
-        renderPopover(rect, lastPopoverState.state);
+        runAIRewriteForActiveTarget("translate", uiTranslateLang, uiTranslateTone);
       });
     });
 
     shadow.querySelectorAll("[data-ttone]").forEach((btn) => {
       btn.addEventListener("click", () => {
         uiTranslateTone = btn.getAttribute("data-ttone");
-        renderPopover(rect, lastPopoverState.state);
+        runAIRewriteForActiveTarget("translate", uiTranslateLang, uiTranslateTone);
       });
     });
 
-    shadow.getElementById("lektor-run-translate")?.addEventListener("click", () => {
-      runAIRewriteForActiveTarget("translate", uiTranslateLang, uiTranslateTone);
+    shadow.getElementById("lektor-run-ai-fix")?.addEventListener("click", () => {
+      runAIRewriteForActiveTarget("fix_grammar");
+    });
+
+    shadow.getElementById("lektor-popover-fix-all")?.addEventListener("click", () => {
+      if (!activeTarget || !window.__lektorLocal) return;
+      const hints = state.localHints || [];
+      if (!hints.length) return;
+      const fixed = window.__lektorLocal.applyAllLocalFixes(activeTarget.text, hints);
+      applyReplacement(activeTarget, fixed);
+      cachedDeepCheck = { text: "", engine: "none", hints: [] };
+      if (focusedEditable) updateCornerBadge(focusedEditable);
+      removePopover();
+    });
+
+    shadow.querySelectorAll("[data-hint-idx]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (!activeTarget || !window.__lektorLocal) return;
+        const idx = Number(btn.getAttribute("data-hint-idx"));
+        const hint = (state.localHints || [])[idx];
+        if (!hint) return;
+        const fixed = window.__lektorLocal.applyAllLocalFixes(activeTarget.text, [hint]);
+        applyReplacement(activeTarget, fixed);
+        cachedDeepCheck = { text: "", engine: "none", hints: [] };
+        if (focusedEditable) updateCornerBadge(focusedEditable);
+        // Re-capture and refresh local Fix hints immediately
+        const refreshed = captureSelection();
+        if (refreshed) {
+          activeTarget = refreshed;
+          openLocalFixInPopover();
+        } else {
+          removePopover();
+        }
+      });
     });
 
     shadow.querySelectorAll(".seg-btn").forEach((btn) => {
@@ -875,16 +987,120 @@
     );
   }
 
+  function displayHintToken(s) {
+    if (!s) return "";
+    if (!s.trim()) {
+      if (s.includes("\n")) return "↵";
+      if (s.includes("\t")) return "↹";
+      return s.length >= 2 ? "␣␣" : "␣";
+    }
+    return s;
+  }
+
+  function renderLocalFixPanelHtml(hints, engineName) {
+    const label = engineName
+      ? `Instant Hints (Local + ${engineName})`
+      : "Instant Hints (Local • 0 ms)";
+    const aiBtn = `<button class="btn btn-primary" id="lektor-run-ai-fix"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2l1.4 3.6L13 7l-3.6 1.4L8 12l-1.4-3.6L3 7l3.6-1.4L8 2z"/></svg> AI Fix</button>`;
+    if (!hints || !hints.length) {
+      return `
+        <div class="local-panel">
+          <div class="local-clean">
+            <span>⚡ ${escapeHtml(label)} — no local issues found</span>
+            ${aiBtn}
+          </div>
+        </div>
+      `;
+    }
+    const chips = hints
+      .map((h, i) => {
+        const orig = escapeHtml(displayHintToken(h.original));
+        const sugg = escapeHtml(displayHintToken(h.suggestion));
+        const kindCls = h.kind === "format" ? "format" : h.kind === "spelling" ? "spelling" : "";
+        return `<button class="hint-chip" data-hint-idx="${i}" title="${escapeHtml(h.reason || "")}">
+          <span class="hint-orig ${kindCls}">${orig}</span>
+          <span>→</span>
+          <span class="hint-sugg">${sugg || "✕"}</span>
+        </button>`;
+      })
+      .join("");
+    return `
+      <div class="local-panel">
+        <div class="local-head">
+          <span class="local-head-left">⚡ ${escapeHtml(label)}</span>
+          <div class="action-left">
+            <button class="btn btn-secondary" id="lektor-popover-fix-all" style="padding:4px 9px;font-size:11.5px;">Fix All (${hints.length})</button>
+            ${aiBtn}
+          </div>
+        </div>
+        <div class="hints-wrap">${chips}</div>
+      </div>
+    `;
+  }
+
+  function openLocalFixInPopover() {
+    const target = activeTarget;
+    if (!target) return;
+    uiPillar = "fix";
+    const text = target.text || "";
+    const baseHints = window.__lektorLocal ? window.__lektorLocal.checkLocalText(text, "auto") : [];
+    const cachedDeep = cachedDeepCheck.text === text ? cachedDeepCheck.hints : [];
+    const merged = mergeDeepHints(baseHints, cachedDeep);
+    const cachedEngine =
+      cachedDeepCheck.text === text && cachedDeepCheck.engine && cachedDeepCheck.engine !== "none"
+        ? cachedDeepCheck.engine === "languagetool" ? "LanguageTool" : "Harper"
+        : "";
+
+    renderPopover(target.rect, {
+      meta: cachedEngine ? `Local + ${cachedEngine} · 0 AI tokens` : "Local · 0 ms",
+      localHints: merged,
+      localEngine: cachedEngine,
+    });
+
+    // Asynchronously enrich with Gateway /v1/check (Harper / LanguageTool) if not cached yet
+    if (text.trim().length >= 8 && text.length <= 8000 && cachedDeepCheck.text !== text) {
+      try {
+        chrome.runtime.sendMessage(
+          { type: "LEKTOR_DEEP_CHECK", text, language: "auto" },
+          (resp) => {
+            if (chrome.runtime.lastError || !resp || !resp.ok || !resp.data) return;
+            const data = resp.data;
+            const mapped = (data.hints || [])
+              .filter((h) => h.is_auto_fixable && typeof h.utf16_offset === "number" && h.utf16_length > 0)
+              .map((h) => ({
+                start: h.utf16_offset,
+                end: h.utf16_offset + h.utf16_length,
+                original: h.original,
+                suggestion: h.suggestion,
+                kind: h.kind === "formatting" || h.rule === "Spaces" ? "format" : (h.kind || "grammar"),
+                reason: h.message || "",
+              }));
+            cachedDeepCheck = { text, engine: data.engine || "none", hints: mapped };
+            if (popoverHost && uiPillar === "fix" && activeTarget?.text === text && data.engine !== "none") {
+              const engLabel = data.engine === "languagetool" ? "LanguageTool" : "Harper";
+              const nextMerged = mergeDeepHints(baseHints, mapped);
+              renderPopover(target.rect, {
+                meta: `Local + ${engLabel} · 0 AI tokens`,
+                localHints: nextMerged,
+                localEngine: engLabel,
+              });
+            }
+          }
+        );
+      } catch {
+        // Ignore invalidated extension context
+      }
+    }
+  }
+
   function triggerAIRewrite(mode) {
     const target = captureSelection();
     if (!target) return;
 
     activeTarget = target;
     if (!mode) {
-      uiPillar = "rewrite";
-      renderPopover(target.rect, {
-        meta: "Pick Fix, Rewrite, or Translate",
-      });
+      // Matches Lektor.app: default to local-first Fix (0 ms + Harper, 0 AI tokens!)
+      openLocalFixInPopover();
       return;
     }
     runAIRewriteForActiveTarget(mode);
@@ -908,6 +1124,18 @@
         focusedEditable = e.target;
         updateCornerBadge(focusedEditable);
       }
+    },
+    true
+  );
+
+  // Click-away auto-hide matching Lektor.app (closes popover when clicking outside it on the page)
+  document.addEventListener(
+    "mousedown",
+    (e) => {
+      if (!popoverHost) return;
+      const path = typeof e.composedPath === "function" ? e.composedPath() : [];
+      if (path.includes(popoverHost) || (badgeHost && path.includes(badgeHost))) return;
+      removePopover();
     },
     true
   );
