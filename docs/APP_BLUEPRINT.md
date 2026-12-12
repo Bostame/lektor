@@ -9,10 +9,14 @@ This document defines the product design system, client architecture, interactio
 2. **Local-First (`0 ms`):** Spelling, indentation, punctuation spacing, repeated words, capitalization, and EN/DE deterministic grammar rules run offline in `< 10 ms` with zero network calls.
 3. **On-Demand AI (Token-Conscious):** Users choose their intent across 3 primary pillars (**Fix**, **Rewrite** [6 styles: *Rephrase*, *Clarity*, *Concise*, *Formal*, *Casual*, *Academic*], or **Translate** [*EN ⇄ DE*]) *before* spending any AI tokens. `Why` (`Explain`) mode is opt-in and parsed cleanly into its dedicated card below Suggested Changes.
 4. **Zero Data Retention:** Local checks never leave the device; in-memory undo history (last 5 rewrites) lives strictly in RAM and vanishes on quit; no analytics or telemetry ever.
-5. **Keyboard-First & Mouse-Friendly Ergonomics:**
-   - **Global Hotkeys (macOS, adaptive polling ~30–45 ms capture / ~60–90 ms paste):** `⌥⌘L` capture & open **Fix** (press again to close) · `⌃⌥R` capture & immediately **Rewrite** (defaults to *Rephrase*) · `⌃⌥T` capture & immediately **Translate** (`EN ⇄ DE`).
-   - **Native macOS Right-Click Menu (`NSServices`):** *Services → Lektor: Fix / Rewrite / Translate (EN ⇄ DE)* in every macOS app for mouse-first users.
-   - **In-App Shortcuts:** `⌘1`/`⌘2`/`⌘3` switch pillars (`⌘2` cycles styles) · `Tab` / `⇧⌘F` local fixes · `⌘↩` AI · `⇧⌘↩` apply back · `⌘E` Why · `Esc` dismiss.
+5. **Cross-Platform Keyboard-First & Mouse-Friendly Ergonomics (Unified Base Standard):**
+   - **Unified Modifier Rule:** macOS `⌘` ⇄ Windows/Linux `Ctrl` · macOS `⌥` ⇄ Windows/Linux `Alt` · macOS `⌃⌥` ⇄ Windows/Linux `Ctrl+Alt`.
+   - **Global Hotkeys (adaptive ~30–45 ms capture / ~60–90 ms paste — works in *every* desktop app including Electron apps like eM Client, Slack, VS Code, Notion, Teams):**
+     - **Open / Fix:** `⌥⌘L` (macOS) · `Ctrl+Alt+L` (Windows / Linux) · `Alt+Shift+L` (Browser)
+     - **Rewrite (defaults to Rephrase):** `⌃⌥R` (macOS) · `Ctrl+Alt+R` (Windows / Linux)
+     - **Translate (`EN ⇄ DE`):** `⌃⌥T` (macOS) · `Ctrl+Alt+T` (Windows / Linux)
+   - **Native Right-Click Menu (`NSServices` on macOS):** *Services → Lektor: Fix / Rewrite / Translate (EN ⇄ DE)* in native Cocoa apps (Apple Mail, Notes, Safari, Pages, TextEdit).
+   - **In-App Shortcuts:** `⌘1–3` / `Ctrl+1–3` pillars · `Tab` / `⇧⌘F` (`Ctrl+Shift+F`) local fixes · `⌘↩` / `Ctrl+Enter` AI · `⇧⌘↩` / `Ctrl+Shift+Enter` apply back · `⌘E` / `Ctrl+E` Why · `Esc` dismiss.
 
 ---
 

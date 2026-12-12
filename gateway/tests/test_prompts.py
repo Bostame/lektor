@@ -3,6 +3,7 @@ from lektor_gateway.domain.prompts import (
     EXPLAIN_DELIMITER,
     build_system_prompt,
     split_rewritten_and_explanations,
+    wrap_user_text,
 )
 
 
@@ -110,3 +111,21 @@ def test_anti_chat_guard_and_wrapper_tag_stripping() -> None:
     main_text, why = split_rewritten_and_explanations(newline_raw, explain=True)
     assert main_text == "Updated text."
     assert why == ["Fixed wording.", "Improved flow."]
+
+
+def test_translate_auto_resolves_mixed_german_to_english() -> None:
+    german_with_loanwords = "Hier ein aktualisierter Link zur Testing Plattform:"
+    prompt, _ = build_system_prompt(
+        mode=RewriteMode.TRANSLATE,
+        preserve_formatting=True,
+        language=LanguageCode.AUTO,
+        source_text=german_with_loanwords,
+    )
+    assert "natural, idiomatic English" in prompt
+    assert "Example DE->EN" in prompt
+    wrapped = wrap_user_text(
+        german_with_loanwords,
+        mode=RewriteMode.TRANSLATE,
+        language=LanguageCode.AUTO,
+    )
+    assert "into natural English" in wrapped

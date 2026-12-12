@@ -633,13 +633,13 @@ struct PopoverContentView: View {
                                     state.applyLocalHint(hint)
                                 } label: {
                                     HStack(spacing: 4) {
-                                        Text(hint.original)
+                                        Text(displayHintToken(hint.original))
                                             .strikethrough()
                                             .foregroundColor(hintColor(hint.kind))
                                         if !hint.suggestion.isEmpty {
                                             Text("→")
                                                 .foregroundColor(.secondary)
-                                            Text(hint.suggestion)
+                                            Text(displayHintToken(hint.suggestion))
                                                 .bold()
                                                 .foregroundColor(.green)
                                         } else {
@@ -687,6 +687,16 @@ struct PopoverContentView: View {
                 }
             }
         }
+    }
+
+    private func displayHintToken(_ raw: String) -> String {
+        guard !raw.isEmpty else { return raw }
+        if raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            if raw.contains("\n") { return "↵" }
+            if raw.contains("\t") { return "↹" }
+            return raw.count >= 2 ? "␣␣" : "␣"
+        }
+        return raw
     }
 
     private func hintColor(_ kind: LocalHintKind) -> Color {

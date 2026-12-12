@@ -43,9 +43,11 @@ public enum HarperOutputParser {
         guard !tokens.isEmpty else { return false }
         let germanMarkers: Set<String> = [
             "ich", "und", "nicht", "bitte", "danke", "wir", "sie", "haben",
-            "kann", "werden", "sehr", "auch", "noch", "schon", "oder", "aber",
-            "mit", "auf", "aus", "bei", "nach", "von", "zum", "zur", "ist", "sind",
-            "der", "die", "das", "dass", "ein", "eine", "es",
+            "kann", "können", "werden", "würde", "sehr", "auch", "noch", "schon",
+            "oder", "aber", "mit", "auf", "aus", "bei", "nach", "von", "zum", "zur",
+            "ist", "sind", "der", "die", "das", "dass", "den", "dem", "des",
+            "ein", "eine", "einen", "einem", "einer", "es", "hier", "im", "am", "zu",
+            "für", "über", "diese", "dieser", "dieses", "mein", "meine", "unser", "unsere",
         ]
         let hits = tokens.filter { germanMarkers.contains($0) }.count
         return hits >= 2 && Double(hits) / Double(tokens.count) >= 0.18
@@ -91,7 +93,12 @@ public enum HarperOutputParser {
                 let lowered = original.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
                 if ignoredWords.contains(lowered) { continue }
 
-                let kind: LocalHintKind = (lint.kind?.lowercased() == "spelling") ? .spelling : .grammar
+                let rawKind = lint.kind?.lowercased() ?? ""
+                let kind: LocalHintKind = {
+                    if rawKind == "spelling" { return .spelling }
+                    if rawKind == "formatting" || lint.rule?.lowercased() == "spaces" { return .format }
+                    return .grammar
+                }()
                 let extracted = extractSuggestion(
                     from: lint.suggestions ?? [],
                     matchedText: original

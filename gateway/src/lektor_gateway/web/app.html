@@ -581,6 +581,16 @@
         } catch {}
       }
 
+      function displayToken(s) {
+        if (!s) return "";
+        if (!s.trim()) {
+          if (s.includes("\n")) return "↵";
+          if (s.includes("\t")) return "↹";
+          return s.length >= 2 ? "␣␣" : "␣";
+        }
+        return s;
+      }
+
       function renderHints(engine, hints) {
         state.hints = hints.filter((h) => h.is_auto_fixable && h.utf16_length > 0);
         if (!state.hints.length) {
@@ -593,9 +603,9 @@
         $("hintsRow").innerHTML = state.hints
           .map((h, i) => `
             <button class="hint-pill" data-idx="${i}" type="button" title="${escapeHtml(h.message)}">
-              <span class="del">${escapeHtml(h.original)}</span>
+              <span class="del">${escapeHtml(displayToken(h.original))}</span>
               <span>→</span>
-              <span class="add">${escapeHtml(h.suggestion || "✕")}</span>
+              <span class="add">${escapeHtml(displayToken(h.suggestion) || "✕")}</span>
             </button>
           `)
           .join("");

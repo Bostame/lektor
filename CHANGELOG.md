@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Faster Adaptive Workflow (`~150–220 ms` shaved per trigger) & Smart Auto-Rerun:** Replaced hardcoded `140 ms` capture and `220 ms` paste sleeps in `GlobalHotkeyManager.swift` with adaptive 15 ms polling, skipped spawning `harper-cli` during direct Translate, added `keep_alive: "15m"` on local Ollama requests, and added smart coalesced auto-rerun (with stale-request cancellation) whenever switching `EN`/`DE`, `Formal`/`Casual`, or Rewrite/Translate options while text is loaded.
 - **Codebase Cleanup & Modular SwiftUI Views:** Extracted `OnboardingView.swift`, `SettingsView.swift`, and `ShortcutGuideView.swift` out of `PopoverContentView.swift`, unified the Fountain Pen Nib brand icon across `Lektor.app` header and `/app` PWA, and cleaned up stale comments.
 
+### Fixed
+- **German → English `Auto` Translation on Local 7B Models:** Replaced the shared same-language editing 1-shot prompt during Translate with a dedicated bilingual `DE ⇄ EN` translation prompt + deterministic `looksLikelyGerman` direction resolver (`prompts.py`, `GatewayClient.swift`, `background.js`), fixing mixed German/English sentences (e.g., `"Hier ein aktualisierter Link zur Testing Plattform:"`) staying in German on local Ollama.
+- **Blank `[ → ]` Whitespace Hint Pills (`Lektor.app` + `/app` PWA):** Mapped Harper's `Formatting`/`Spaces` rules to `.format` and rendered visible space/tab/newline glyphs (`␣␣ → ␣`, `↵`, `↹`) instead of invisible whitespace characters.
+
 ## [0.4.0] - 2026-12-11
 
 ### Added

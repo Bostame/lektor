@@ -46,8 +46,9 @@ class RewriteService:
             language=req.language,
             formality=req.formality,
             explain=req.explain,
+            source_text=req.text,
         )
-        wrapped_text = wrap_user_text(req.text)
+        wrapped_text = wrap_user_text(req.text, mode=req.mode, language=req.language)
         start = time.perf_counter()
         fallback_from: str | None = None
         try:
@@ -119,8 +120,9 @@ class RewriteService:
             language=req.language,
             formality=req.formality,
             explain=req.explain,
+            source_text=req.text,
         )
-        wrapped_text = wrap_user_text(req.text)
+        wrapped_text = wrap_user_text(req.text, mode=req.mode, language=req.language)
         start = time.perf_counter()
         chunks: list[str] = []
         fallback_from: str | None = None
