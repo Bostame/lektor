@@ -524,7 +524,7 @@ struct PopoverContentView: View {
                     }
                 }
             )
-            .frame(height: 114)
+            .frame(height: 94)
             .background(Color(nsColor: .textBackgroundColor).opacity(0.38))
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(
@@ -559,20 +559,22 @@ struct PopoverContentView: View {
             }
 
             HStack(spacing: 8) {
-                if let app = state.sourceApp, let name = app.localizedName {
-                    Button("Apply to \(name)") {
-                        onDismissPanel?()
-                        _ = state.applyToSourceApp(text: state.inputText)
+                if state.lastResult == nil {
+                    if let app = state.sourceApp, let name = app.localizedName {
+                        Button("Apply to \(name)") {
+                            onDismissPanel?()
+                            _ = state.applyToSourceApp(text: state.inputText)
+                        }
+                        .buttonStyle(LektorActionButtonStyle(variant: .secondary))
+                        .disabled(state.inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .help("Replace original selection in \(name) (⇧⌘↩)")
+                    } else {
+                        Button("Rewrite Clipboard") {
+                            Task { await state.loadFromClipboardAndRewrite() }
+                        }
+                        .buttonStyle(LektorActionButtonStyle(variant: .secondary))
+                        .disabled(state.isLoading)
                     }
-                    .buttonStyle(LektorActionButtonStyle(variant: .secondary))
-                    .disabled(state.inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .help("Replace original selection in \(name) (⇧⌘↩)")
-                } else {
-                    Button("Rewrite Clipboard") {
-                        Task { await state.loadFromClipboardAndRewrite() }
-                    }
-                    .buttonStyle(LektorActionButtonStyle(variant: .secondary))
-                    .disabled(state.isLoading)
                 }
 
                 if !state.inputText.isEmpty {
@@ -595,7 +597,7 @@ struct PopoverContentView: View {
                     Text(countText)
                         .font(.caption2.monospacedDigit())
                         .foregroundColor(
-                            state.isOverAILimit ? .red : (state.isNearAILimit ? .orange : .secondary)
+                            state.isOverAILimit ? LektorTheme.spelling : (state.isNearAILimit ? LektorTheme.grammar : .secondary)
                         )
                 }
 
@@ -615,7 +617,7 @@ struct PopoverContentView: View {
                             .lineLimit(1)
                     }
                 }
-                .buttonStyle(LektorActionButtonStyle(variant: .primary))
+                .buttonStyle(LektorActionButtonStyle(variant: state.lastResult == nil ? .primary : .secondary))
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(
                     state.isLoading
@@ -854,7 +856,7 @@ struct PopoverContentView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(12)
             }
-            .frame(height: 140)
+            .frame(minHeight: 54, maxHeight: 140)
             .background(Color(nsColor: .textBackgroundColor).opacity(0.45))
             .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
             .overlay(
@@ -883,23 +885,61 @@ struct PopoverContentView: View {
 
                 Spacer()
 
-                Picker("View", selection: $state.showCleanResult) {
-                    Text("Diff").tag(false)
-                    Text("Clean").tag(true)
+                // Unified capsule Diff / Clean toggle (matches Auto/EN/DE pill group, Browser & PWA)
+                HStack(spacing: 2) {
+                    ForEach([(false, "Diff"), (true, "Clean")], id: \.0) { isClean, title in
+                        let isSelected = state.showCleanResult == isClean
+                        Button {
+                            withAnimation(.easeOut(duration: 0.14)) {
+                                state.showCleanResult = isClean
+                            }
+                        } label: {
+                            Text(title)
+                                .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
+                                .padding(.horizontal, 9)
+                                .frame(height: 20)
+                                .foregroundColor(isSelected ? .primary : .secondary)
+                                .background(isSelected ? Color.primary.opacity(0.16) : Color.clear)
+                                .clipShape(Capsule())
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(width: 112)
+                .padding(2)
+                .frame(height: 24)
+                .background(LektorTheme.surfaceQuiet)
+                .clipShape(Capsule())
+                .overlay(Capsule().stroke(LektorTheme.borderSubtle, lineWidth: 0.75))
 
                 Text(badgeText)
                     .font(.caption2.weight(.medium))
-                    .foregroundColor(isFallback ? .orange : .secondary)
+                    .foregroundColor(isFallback ? LektorTheme.grammar : .secondary)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
-                    .background(isFallback ? Color.orange.opacity(0.14) : Color.primary.opacity(0.06))
+                    .background(isFallback ? LektorTheme.grammar.opacity(0.14) : LektorTheme.surfaceQuiet)
                     .clipShape(Capsule())
                     .help(isFallback ? "Automatically fell back from \(result.fallbackFrom ?? "primary")" : result.model)
+
+                Button {
+                    withAnimation(.easeOut(duration: 0.16)) {
+                        state.lastResult = nil
+                    }
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundColor(.secondary.opacity(0.8))
+                        .frame(width: 20, height: 20)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Dismiss suggestion and return to local draft")
             }
+
+            let estimatedResultHeight: CGFloat = {
+                let lineEstimate = max(1, Int(ceil(Double(result.rewrittenText.count) / 62.0)) + result.rewrittenText.filter { $0 == "\n" }.count)
+                return min(156, max(54, CGFloat(lineEstimate) * 23.0 + 26.0))
+            }()
 
             ScrollView(.vertical, showsIndicators: true) {
                 Group {
@@ -918,7 +958,7 @@ struct PopoverContentView: View {
                 .textSelection(.enabled)
                 .padding(12)
             }
-            .frame(height: 140)
+            .frame(height: estimatedResultHeight)
             .background(Color(nsColor: .textBackgroundColor).opacity(0.45))
             .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
             .overlay(

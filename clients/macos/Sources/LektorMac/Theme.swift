@@ -27,22 +27,49 @@ enum LektorTheme {
 }
 
 /// Unified action button style matching Browser Extension, /app PWA, and Website
-/// (8 pt continuous radius, single-line, Lektor Editorial Teal Primary / Neutral Glass Secondary).
+/// (8 pt continuous radius, single-line, Lektor Editorial Teal Primary / Neutral Glass Secondary
+/// with subtle tactile pointer hover feedback).
 struct LektorActionButtonStyle: ButtonStyle {
     enum Variant { case primary, secondary }
     var variant: Variant = .secondary
     var compact: Bool = false
-    @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
+        LektorActionButtonBody(
+            configuration: configuration,
+            variant: variant,
+            compact: compact
+        )
+    }
+}
+
+private final class HoverStateBox: ObservableObject {
+    @Published var isHovered = false
+}
+
+private struct LektorActionButtonBody: View {
+    let configuration: ButtonStyle.Configuration
+    let variant: LektorActionButtonStyle.Variant
+    let compact: Bool
+    @Environment(\.isEnabled) private var isEnabled
+    @StateObject private var hover = HoverStateBox()
+
+    var body: some View {
         let isPrimary = variant == .primary
-        let bg: Color = isPrimary
-            ? (configuration.isPressed ? LektorTheme.accentPressed : LektorTheme.accent)
-            : Color.primary.opacity(configuration.isPressed ? 0.14 : 0.08)
-        let fg: Color = isPrimary ? .white : .primary.opacity(0.90)
+        let bg: Color = {
+            if isPrimary {
+                if configuration.isPressed { return LektorTheme.accentPressed }
+                return hover.isHovered
+                    ? Color(red: 0.059, green: 0.624, blue: 0.576) // #0F9F93 subtle hover lift
+                    : LektorTheme.accent
+            }
+            if configuration.isPressed { return Color.primary.opacity(0.15) }
+            return Color.primary.opacity(hover.isHovered ? 0.12 : 0.08)
+        }()
+        let fg: Color = isPrimary ? .white : .primary.opacity(0.92)
         let stroke: Color = isPrimary
-            ? Color.white.opacity(0.14)
-            : LektorTheme.borderControl
+            ? Color.white.opacity(hover.isHovered ? 0.22 : 0.14)
+            : Color.primary.opacity(hover.isHovered ? 0.18 : 0.12)
         let radius: CGFloat = compact ? 7 : 8
 
         configuration.label
@@ -62,5 +89,10 @@ struct LektorActionButtonStyle: ButtonStyle {
             )
             .opacity(isEnabled ? 1.0 : 0.45)
             .contentShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .onHover { hovering in
+                withAnimation(.easeOut(duration: 0.12)) {
+                    hover.isHovered = hovering
+                }
+            }
     }
 }

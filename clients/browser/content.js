@@ -608,9 +608,13 @@
         }
         .seg {
           display: inline-flex;
+          gap: 2px;
           padding: 2px;
-          border-radius: 6px;
-          background: rgba(255, 255, 255, 0.07);
+          height: 24px;
+          align-items: center;
+          border-radius: 999px;
+          background: rgba(255, 255, 255, 0.055);
+          border: 1px solid rgba(255, 255, 255, 0.085);
         }
         .seg-btn {
           border: none;
@@ -618,11 +622,13 @@
           color: #a1a1a6;
           font-size: 11px;
           font-weight: 550;
-          padding: 3px 8px;
-          border-radius: 4.5px;
+          height: 18px;
+          padding: 0 8.5px;
+          border-radius: 999px;
           cursor: pointer;
+          transition: background 0.14s ease, color 0.14s ease;
         }
-        .seg-btn.active { background: rgba(255, 255, 255, 0.16); color: #fff; }
+        .seg-btn.active { background: rgba(255, 255, 255, 0.16); color: #fff; font-weight: 600; }
         .pillar svg, .btn svg, .mini-pill svg {
           width: 13px;
           height: 13px;

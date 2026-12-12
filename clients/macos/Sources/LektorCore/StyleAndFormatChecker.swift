@@ -259,10 +259,10 @@ public enum StyleAndFormatChecker {
             let replacement = needsAn ? (isCapitalized ? "An" : "an") : (isCapitalized ? "A" : "a")
 
             return LocalHint(
-                id: "article:\(articleRange.location):\(article)->\(replacement)",
-                range: articleRange,
+                id: "article:\(match.range.location):\(article)->\(replacement)",
+                range: match.range,
                 original: "\(article) \(nextWord)",
-                suggestion: replacement,
+                suggestion: "\(replacement) \(nextWord)",
                 kind: .grammar,
                 reason: "Use '\(replacement)' before '\(nextWord)'"
             )
