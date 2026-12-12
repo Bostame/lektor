@@ -216,14 +216,15 @@ final class GlobalHotkeyManager {
         app?.activate(options: [.activateIgnoringOtherApps])
 
         Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 45_000_000)
-            for _ in 0..<10 {
+            for _ in 0..<12 {
                 if app?.isActive == true { break }
                 try? await Task.sleep(nanoseconds: 15_000_000)
             }
+            // Brief settle after target app activates so rich editors like Apple Notes restore text focus.
+            try? await Task.sleep(nanoseconds: 90_000_000)
             sendKeyCombo(keyCode: 9, flags: .maskCommand) // isolated ⌘V
             if let savedString {
-                try? await Task.sleep(nanoseconds: 240_000_000)
+                try? await Task.sleep(nanoseconds: 260_000_000)
                 pb.clearContents()
                 pb.setString(savedString, forType: .string)
             }

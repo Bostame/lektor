@@ -933,6 +933,7 @@ struct PopoverContentView: View {
                         _ = state.applyToSourceApp(text: result.rewrittenText)
                     }
                     .buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.return, modifiers: [.command, .shift])
                 }
 
                 Button(state.copiedFeedback ? "Copied!" : "Copy Result") {

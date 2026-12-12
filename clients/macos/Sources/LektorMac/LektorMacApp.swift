@@ -21,12 +21,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var floatingWindow: LektorFloatingPanel?
     private var outsideClickMonitor: Any?
     private var isDismissing: Bool = false
+    private var lastExternalApp: NSRunningApplication?
+    private var workspaceObserver: NSObjectProtocol?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         setupEditMenu()
         setupStatusItem()
         NSApp.servicesProvider = self
         NSUpdateDynamicServices()
+
+        // Track the last active external app so Right-Click -> Services knows which app
+        // to paste back into even though macOS activates Lektor before invoking the service.
+        if let front = NSWorkspace.shared.frontmostApplication,
+           front.bundleIdentifier != Bundle.main.bundleIdentifier {
+            lastExternalApp = front
+        }
+        workspaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] note in
+            guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                  app.bundleIdentifier != Bundle.main.bundleIdentifier else {
+                return
+            }
+            Task { @MainActor in
+                self?.lastExternalApp = app
+            }
+        }
 
         let manager = GlobalHotkeyManager { [weak self] action in
             Task { @MainActor in
@@ -198,6 +220,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if let front = NSWorkspace.shared.frontmostApplication,
            front.bundleIdentifier != Bundle.main.bundleIdentifier {
             state.sourceApp = front
+        } else if let prev = lastExternalApp {
+            state.sourceApp = prev
         }
         applyCapturedAction(action, text: text)
     }
@@ -274,9 +298,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
-    private func dismissFloatingPanel() {
+    private func dismissFloatingPanel(immediate: Bool = false) {
         removeOutsideClickMonitor()
-        guard let panel = floatingWindow, panel.isVisible, !isDismissing else { return }
+        guard let panel = floatingWindow, panel.isVisible else { return }
+        if immediate {
+            isDismissing = false
+            panel.orderOut(nil)
+            panel.alphaValue = 1
+            return
+        }
+        guard !isDismissing else { return }
         isDismissing = true
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = 0.14
@@ -323,12 +354,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         panel.level = .floating
 
         let dismissAction: () -> Void = { [weak self] in
-            self?.dismissFloatingPanel()
+            self?.dismissFloatingPanel(immediate: false)
+        }
+        let immediateDismissAction: () -> Void = { [weak self] in
+            self?.dismissFloatingPanel(immediate: true)
         }
         panel.onEscape = dismissAction
 
         let hostingView = NSHostingView(
-            rootView: PopoverContentView(state: state, onDismissPanel: dismissAction)
+            rootView: PopoverContentView(state: state, onDismissPanel: immediateDismissAction)
                 .background(VisualEffectBackground(material: .hudWindow, blendingMode: .behindWindow))
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .overlay(
