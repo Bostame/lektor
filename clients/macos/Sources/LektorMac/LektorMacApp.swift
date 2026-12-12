@@ -228,9 +228,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if action == .rewrite || action == .translate {
             let trimmed = state.inputText.trimmingCharacters(in: .whitespacesAndNewlines)
             if !trimmed.isEmpty {
-                Task { @MainActor in
-                    await state.runRewrite()
-                }
+                state.triggerImmediateAI()
             }
         }
     }

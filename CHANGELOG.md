@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Standardized Plain-Language Errors & "AI Required" Notice (`Lektor.app`, Browser, `/app` PWA):** Added `ErrorPresenter.swift` and unified `formatApiError` / `formatNetworkError` across all clients so offline/key/rate-limit errors are calm and actionable, plus an inline **AI Required** card with 1-click **Open Settings** when viewing Rewrite or Translate in Local-Only mode.
 
 ### Changed
-- **Faster Adaptive Workflow (`~150–220 ms` shaved per trigger):** Replaced hardcoded `140 ms` capture and `220 ms` paste sleeps in `GlobalHotkeyManager.swift` with adaptive 15 ms polling, skipped spawning `harper-cli` during direct Translate, and added `keep_alive: "15m"` on local Ollama requests to prevent model cold reloads.
+- **Faster Adaptive Workflow (`~150–220 ms` shaved per trigger) & Smart Auto-Rerun:** Replaced hardcoded `140 ms` capture and `220 ms` paste sleeps in `GlobalHotkeyManager.swift` with adaptive 15 ms polling, skipped spawning `harper-cli` during direct Translate, added `keep_alive: "15m"` on local Ollama requests, and added smart coalesced auto-rerun (with stale-request cancellation) whenever switching `EN`/`DE`, `Formal`/`Casual`, or Rewrite/Translate options while text is loaded.
 - **Codebase Cleanup & Modular SwiftUI Views:** Extracted `OnboardingView.swift`, `SettingsView.swift`, and `ShortcutGuideView.swift` out of `PopoverContentView.swift`, unified the Fountain Pen Nib brand icon across `Lektor.app` header and `/app` PWA, and cleaned up stale comments.
 
 ## [0.4.0] - 2026-12-11

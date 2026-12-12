@@ -155,6 +155,7 @@ final class AppState: ObservableObject {
     private let client = GatewayClient()
     private var debounceTask: Task<Void, Never>?
     private var deepCheckTask: Task<Void, Never>?
+    private var activeRewriteTask: Task<Void, Never>?
     private var lastRewrittenInput: String = ""
 
     init() {
@@ -284,6 +285,46 @@ final class AppState: ObservableObject {
                 return // Cancelled because user kept typing
             }
             guard !Task.isCancelled, let self else { return }
+            await self.runRewrite()
+        }
+    }
+
+    /// Triggered when the user explicitly switches Mode (Rewrite/Translate/Style),
+    /// Language (Auto/EN/DE), or Tone (Formal/Casual). Coalesces rapid clicks (140ms)
+    /// and auto-runs AI seamlessly on Rewrite/Translate or when a result is already shown,
+    /// while keeping typing in Fix mode 100% token-free unless Live AI is enabled.
+    func handleControlChanged() {
+        handleInputChanged(forceAI: true)
+
+        let trimmed = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              !isOverAILimit,
+              !needsAIConnectionNotice,
+              connectionMode != .offline else {
+            return
+        }
+
+        let shouldAutoRun = liveAIEnabled || activePrimaryTab != .fix || lastResult != nil
+        guard shouldAutoRun else { return }
+
+        debounceTask?.cancel()
+        debounceTask = Task { [weak self] in
+            do {
+                try await Task.sleep(nanoseconds: 140_000_000)
+            } catch {
+                return
+            }
+            guard !Task.isCancelled, let self else { return }
+            self.triggerImmediateAI()
+        }
+    }
+
+    /// Cancels any stale in-flight AI request and starts a fresh one immediately (zero duplicate calls).
+    func triggerImmediateAI() {
+        debounceTask?.cancel()
+        activeRewriteTask?.cancel()
+        activeRewriteTask = Task { [weak self] in
+            guard let self else { return }
             await self.runRewrite()
         }
     }

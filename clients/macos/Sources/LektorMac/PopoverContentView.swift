@@ -83,13 +83,13 @@ struct PopoverContentView: View {
             state.handleInputChanged()
         }
         .onChange(of: state.selectedMode) { _ in
-            state.handleInputChanged(forceAI: true)
+            state.handleControlChanged()
         }
         .onChange(of: state.selectedLanguage) { _ in
-            state.handleInputChanged(forceAI: true)
+            state.handleControlChanged()
         }
         .onChange(of: state.selectedFormality) { _ in
-            state.handleInputChanged(forceAI: true)
+            state.handleControlChanged()
         }
     }
 
