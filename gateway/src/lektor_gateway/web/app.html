@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#18181b" media="(prefers-color-scheme: dark)" />
-  <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#16181c" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#f4f3ef" media="(prefers-color-scheme: light)" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Lektor" />
@@ -14,46 +14,52 @@
   <link rel="apple-touch-icon" href="/app/icon.svg" />
   <style>
     :root {
-      --bg: #f2f2f7;
-      --surface: rgba(255, 255, 255, 0.90);
-      --surface-solid: #ffffff;
-      --surface-soft: rgba(0, 0, 0, 0.05);
-      --border: rgba(0, 0, 0, 0.11);
-      --text: #111114;
-      --muted: #63636a;
-      --accent: #007aff;
-      --indigo: #5856d6;
-      --accent-soft: rgba(0, 122, 255, 0.14);
-      --green: #1e8e3e;
-      --green-bg: rgba(48, 209, 88, 0.15);
-      --red: #d93025;
-      --red-bg: rgba(255, 69, 58, 0.14);
-      --amber: #b26a00;
-      --amber-bg: rgba(255, 159, 10, 0.16);
-      --cyan: #0077b6;
+      --bg: #f4f3ef;
+      --surface: rgba(255, 255, 255, 0.94);
+      --surface-solid: #fafaf8;
+      --surface-soft: rgba(15, 23, 42, 0.045);
+      --surface-elevated: #ffffff;
+      --border: rgba(15, 23, 42, 0.09);
+      --border-strong: rgba(15, 23, 42, 0.14);
+      --text: #14161a;
+      --muted: #626773;
+      --accent: #0d9488;
+      --accent-hover: #0f766e;
+      --accent-ink: #0f766e;
+      --accent-soft: rgba(13, 148, 136, 0.12);
+      --green: #047857;
+      --green-bg: rgba(52, 211, 153, 0.14);
+      --red: #b91c1c;
+      --red-bg: rgba(248, 113, 113, 0.13);
+      --amber: #b45309;
+      --amber-bg: rgba(251, 191, 36, 0.15);
+      --cyan: #0369a1;
       --radius: 14px;
-      --shadow: 0 14px 36px rgba(0, 0, 0, 0.09);
+      --shadow: 0 12px 32px rgba(15, 23, 42, 0.07), 0 1px 2px rgba(15, 23, 42, 0.04);
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg: #0f0f12;
-        --surface: rgba(24, 24, 27, 0.94);
-        --surface-solid: rgba(255, 255, 255, 0.045);
-        --surface-soft: rgba(255, 255, 255, 0.065);
-        --border: rgba(255, 255, 255, 0.12);
-        --text: #f5f5f7;
-        --muted: #a1a1a6;
-        --accent: #0a84ff;
-        --indigo: #5e5ce6;
-        --accent-soft: rgba(10, 132, 255, 0.22);
-        --green: #30d158;
-        --green-bg: rgba(48, 209, 88, 0.16);
-        --red: #ff6961;
-        --red-bg: rgba(255, 69, 58, 0.16);
-        --amber: #ff9f0a;
-        --amber-bg: rgba(255, 159, 10, 0.18);
-        --cyan: #64d2ff;
-        --shadow: 0 22px 54px rgba(0, 0, 0, 0.55);
+        --bg: #0f1115;
+        --surface: rgba(22, 24, 28, 0.94);
+        --surface-solid: rgba(255, 255, 255, 0.035);
+        --surface-soft: rgba(255, 255, 255, 0.05);
+        --surface-elevated: rgba(255, 255, 255, 0.12);
+        --border: rgba(255, 255, 255, 0.085);
+        --border-strong: rgba(255, 255, 255, 0.13);
+        --text: #f4f5f7;
+        --muted: #9ca3af;
+        --accent: #0d9488;
+        --accent-hover: #0f9f93;
+        --accent-ink: #2dd4bf;
+        --accent-soft: rgba(13, 148, 136, 0.18);
+        --green: #34d399;
+        --green-bg: rgba(52, 211, 153, 0.13);
+        --red: #fca5a5;
+        --red-bg: rgba(248, 113, 113, 0.13);
+        --amber: #fbbf24;
+        --amber-bg: rgba(251, 191, 36, 0.15);
+        --cyan: #38bdf8;
+        --shadow: 0 22px 54px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.06);
       }
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -126,34 +132,40 @@
       transition: background 0.14s, color 0.14s;
     }
     .icon-btn:hover { background: var(--surface-soft); color: var(--text); }
-    .icon-btn.active { background: var(--accent-soft); border-color: rgba(10,132,255,0.45); color: var(--accent); }
+    .icon-btn.active { background: var(--accent-soft); border-color: rgba(13,148,136,0.38); color: var(--accent-ink); }
     .pillars {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 4px;
+      gap: 3px;
       background: var(--surface-soft);
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 3px;
     }
     .pillar {
-      border: none;
+      border: 1px solid transparent;
       background: transparent;
       color: var(--muted);
-      font-weight: 600;
+      font-weight: 560;
       font-size: 13px;
-      padding: 7.5px 6px;
+      padding: 7px 6px;
       border-radius: 7.5px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 6px;
-      transition: background 0.16s, color 0.16s;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
     }
     .pillar:hover { color: var(--text); }
-    .pillar.active { background: var(--accent); color: #ffffff; }
-    .pillar.active.is-translate { background: var(--indigo); color: #ffffff; }
+    .pillar.active {
+      background: var(--surface-elevated);
+      border-color: var(--border-strong);
+      color: var(--text);
+      font-weight: 620;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+    }
+    .pillar.active svg { color: var(--accent-ink); }
     .substrip {
       display: grid;
       grid-template-columns: repeat(6, 1fr);
@@ -292,8 +304,8 @@
     .why-chip:hover { color: var(--text); }
     .why-chip.active {
       background: var(--accent-soft);
-      border-color: rgba(10,132,255,0.45);
-      color: var(--accent);
+      border-color: rgba(13,148,136,0.38);
+      color: var(--accent-ink);
     }
     .spacer { flex: 1; }
     textarea {
@@ -349,14 +361,11 @@
     }
     .btn.primary {
       background: var(--accent);
-      border-color: var(--accent);
+      border-color: rgba(255, 255, 255, 0.14);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
       color: #ffffff;
     }
-    .btn.indigo {
-      background: var(--indigo);
-      border-color: var(--indigo);
-      color: #ffffff;
-    }
+    .btn.primary:hover { background: var(--accent-hover); }
     .btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .counter { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
     .counter.warn { color: var(--amber); font-weight: 600; }
@@ -382,13 +391,18 @@
       border: 1px solid var(--border);
       background: var(--surface-soft);
       color: var(--text);
-      border-radius: 999px;
-      padding: 3.5px 9px;
+      border-radius: 7px;
+      padding: 3.5px 8.5px;
       font-size: 12px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       gap: 4px;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+    .hint-pill:hover {
+      background: var(--accent-soft);
+      border-color: rgba(13, 148, 136, 0.32);
     }
     .hint-pill .del { color: var(--amber); text-decoration: line-through; }
     .hint-pill .del.spelling { color: var(--red); }
@@ -798,7 +812,7 @@
 
         const mode = activeMode();
         const runBtn = $("runBtn");
-        runBtn.className = "btn " + (mode === "translate" ? "indigo" : "primary");
+        runBtn.className = "btn primary";
         runBtn.innerHTML = `${mode === "translate" ? ICON_TRANSLATE : ICON_SPARKLES} ${styleLabels[mode] || "AI Fix"}`;
 
         const text = $("inputText").value;
@@ -990,7 +1004,7 @@
           res.mode === "translate"
             ? "Translation (EN ⇄ DE)"
             : (res.changed ? "Suggested Changes" : "Looks great — no changes needed");
-        $("copyBtn").className = "btn " + (res.mode === "translate" ? "indigo" : "primary");
+        $("copyBtn").className = "btn primary";
         $("diffTab").classList.toggle("active", state.viewMode === "diff");
         $("cleanTab").classList.toggle("active", state.viewMode === "clean");
         const meta = $("metaPill");

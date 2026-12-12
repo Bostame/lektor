@@ -19,17 +19,17 @@
       --rule-strong: #d4d0c5;
       --del-fg: #b91c1c;
       --del-bg: #fef2f2;
-      --ins-fg: #15803d;
-      --ins-bg: #f0fdf4;
-      --accent: #0a84ff;
-      --indigo: #5e5ce6;
+      --ins-fg: #047857;
+      --ins-bg: #ecfdf5;
+      --accent: #0d9488;
+      --accent-ink: #0f766e;
       --amber: #d97706;
-      --green: #16a34a;
-      --hud-bg: rgba(24, 24, 26, 0.94);
-      --hud-surface: rgba(255, 255, 255, 0.065);
-      --hud-border: rgba(255, 255, 255, 0.12);
-      --hud-ink: #f5f5f7;
-      --hud-muted: #a1a1a6;
+      --green: #059669;
+      --hud-bg: rgba(22, 24, 28, 0.94);
+      --hud-surface: rgba(255, 255, 255, 0.05);
+      --hud-border: rgba(255, 255, 255, 0.10);
+      --hud-ink: #f4f5f7;
+      --hud-muted: #9ca3af;
       --shadow-hud: 0 24px 64px -16px rgba(15, 15, 13, 0.28), 0 4px 16px rgba(15, 15, 13, 0.12);
       --shadow-card: 0 1px 2px rgba(20, 20, 18, 0.04), 0 10px 30px rgba(20, 20, 18, 0.05);
       --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
@@ -47,15 +47,15 @@
       --ink-tertiary: #76756f;
       --rule: #282824;
       --rule-strong: #383833;
-      --del-fg: #f87171;
-      --del-bg: rgba(248, 113, 113, 0.14);
-      --ins-fg: #4ade80;
-      --ins-bg: rgba(74, 222, 128, 0.14);
-      --accent: #3898ff;
-      --indigo: #7c7aff;
-      --amber: #f59e0b;
-      --green: #30d158;
-      --hud-bg: rgba(28, 28, 30, 0.92);
+      --del-fg: #fca5a5;
+      --del-bg: rgba(248, 113, 113, 0.13);
+      --ins-fg: #6ee7b7;
+      --ins-bg: rgba(52, 211, 153, 0.13);
+      --accent: #0d9488;
+      --accent-ink: #2dd4bf;
+      --amber: #fbbf24;
+      --green: #34d399;
+      --hud-bg: rgba(22, 24, 28, 0.94);
       --shadow-hud: 0 30px 80px -16px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.08);
       --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 14px 36px rgba(0, 0, 0, 0.4);
     }
@@ -220,12 +220,12 @@
     }
     .btn:hover { transform: translateY(-1px); }
     .btn-primary {
-      background: var(--ink);
-      color: var(--paper);
-      border-color: var(--ink);
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+      background: #0d9488;
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.14);
+      box-shadow: 0 2px 10px rgba(13, 148, 136, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.14);
     }
-    .btn-primary:hover { opacity: 0.92; }
+    .btn-primary:hover { background: #0f766e; }
     .btn-ghost {
       background: var(--surface);
       color: var(--ink);
@@ -244,7 +244,7 @@
 
     /* Interactive Authentic Lektor 3-Pillar HUD Showcase */
     .hud-stage {
-      background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 12%, var(--surface-muted)), color-mix(in srgb, var(--indigo) 10%, var(--surface-muted)));
+      background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 9%, var(--surface-muted)), color-mix(in srgb, #38bdf8 6%, var(--surface-muted)));
       border: 1px solid var(--rule);
       border-radius: 20px;
       padding: 28px 20px;
@@ -292,35 +292,34 @@
     .hud-pillars {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 4px;
+      gap: 3px;
       padding: 3px;
-      background: rgba(255, 255, 255, 0.06);
+      background: rgba(255, 255, 255, 0.045);
       border: 1px solid rgba(255, 255, 255, 0.08);
       border-radius: 10px;
       margin-bottom: 10px;
     }
     .hud-pillar {
-      border: none;
+      border: 1px solid transparent;
       border-radius: 7.5px;
       padding: 7px 10px;
       font-family: var(--sans);
       font-size: 12.5px;
       font-weight: 550;
-      color: rgba(245, 245, 247, 0.8);
+      color: #a1a7b3;
       background: transparent;
       cursor: pointer;
-      transition: all 0.18s ease;
+      white-space: nowrap;
+      transition: all 0.16s ease;
     }
-    .hud-pillar:hover { color: #fff; background: rgba(255, 255, 255, 0.05); }
+    .hud-pillar:hover { color: #f4f5f7; background: rgba(255, 255, 255, 0.045); }
     .hud-pillar.active {
-      background: linear-gradient(135deg, #0a84ff, #0070e0);
-      color: #fff;
-      box-shadow: 0 2px 10px rgba(10, 132, 255, 0.35);
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(255, 255, 255, 0.13);
+      color: #f8fafc;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
     }
-    .hud-pillar.active.is-translate {
-      background: linear-gradient(135deg, #5e5ce6, #4b49c9);
-      box-shadow: 0 2px 10px rgba(94, 92, 230, 0.35);
-    }
+    .hud-pillar.active svg { color: #2dd4bf; }
 
     /* Rewrite Sub-strip */
     .hud-substrip {
@@ -420,41 +419,41 @@
     }
     .hud-chip:hover { background: rgba(255, 255, 255, 0.12); }
     .hud-chip.active {
-      background: rgba(10, 132, 255, 0.22);
-      border-color: rgba(10, 132, 255, 0.45);
-      color: #6cb4ff;
+      background: rgba(13, 148, 136, 0.18);
+      border-color: rgba(13, 148, 136, 0.42);
+      color: #2dd4bf;
     }
     .dot-green {
       width: 6px;
       height: 6px;
       border-radius: 50%;
-      background: #30d158;
+      background: #34d399;
     }
     .hidden { display: none !important; }
 
     /* HUD Result Box */
     .hud-box {
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(255, 255, 255, 0.10);
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.08);
       border-radius: 10px;
       padding: 15px 16px;
       font-size: 15px;
       line-height: 1.68;
-      color: #f5f5f7;
+      color: #f4f5f7;
       transition: opacity 0.14s ease;
     }
     .hud-box .del {
-      color: #ff6961;
-      background: rgba(255, 105, 97, 0.15);
+      color: #fca5a5;
+      background: rgba(248, 113, 113, 0.13);
       text-decoration: line-through;
       padding: 1px 5px;
       border-radius: 4px;
       margin-right: 3px;
     }
     .hud-box .ins {
-      color: #30d158;
-      background: rgba(48, 209, 88, 0.15);
-      font-weight: 600;
+      color: #6ee7b7;
+      background: rgba(52, 211, 153, 0.13);
+      font-weight: 560;
       padding: 1px 5px;
       border-radius: 4px;
     }
@@ -462,10 +461,10 @@
       margin-top: 12px;
       padding: 9px 11px;
       border-radius: 7px;
-      background: rgba(10, 132, 255, 0.11);
-      border: 1px solid rgba(10, 132, 255, 0.22);
+      background: rgba(13, 148, 136, 0.11);
+      border: 1px solid rgba(13, 148, 136, 0.22);
       font-size: 12.5px;
-      color: rgba(245, 245, 247, 0.85);
+      color: rgba(244, 245, 247, 0.86);
     }
     .hud-footer {
       display: flex;
@@ -604,7 +603,7 @@
     }
     .bench-fill.instant { width: 4%; background: var(--green); }
     .bench-fill.local { width: 64%; background: var(--accent); }
-    .bench-fill.cloud { width: 73%; background: var(--indigo); }
+    .bench-fill.cloud { width: 73%; background: #38bdf8; }
     .bench-fill.gateway { width: 92%; background: var(--amber); }
     .bench-val {
       text-align: right;

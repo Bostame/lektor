@@ -1,0 +1,66 @@
+import SwiftUI
+
+/// Shared Lektor "Editorial Ink & Teal" design tokens.
+/// Derived directly from the Lektor fountain-pen icon (#38BDF8 → #34D399 editorial underline)
+/// and mirrored 1:1 across Lektor.app, Browser Extension, /app Mobile PWA, and Website.
+enum LektorTheme {
+    /// Primary Brand Accent (#0D9488) — calm, executive Editorial Teal for Primary CTAs.
+    static let accent = Color(red: 0.051, green: 0.580, blue: 0.533)
+    /// Pressed / subtle dark shift (#0F766E).
+    static let accentPressed = Color(red: 0.059, green: 0.463, blue: 0.431)
+    /// Crisp Editorial Teal ink (#2DD4BF) for active tab icons, focus accents & shimmer highlights.
+    static let accentInk = Color(red: 0.176, green: 0.831, blue: 0.749)
+    /// Editorial Emerald (#34D399) for suggestions, insertions & connected status (matches logo).
+    static let suggestion = Color(red: 0.204, green: 0.827, blue: 0.600)
+    /// Muted Editorial Coral (#F87171) for spelling hints & diff deletions.
+    static let spelling = Color(red: 0.973, green: 0.443, blue: 0.443)
+    /// Warm Editorial Ochre (#FBBF24) for grammar hints & fallback indicators.
+    static let grammar = Color(red: 0.984, green: 0.749, blue: 0.141)
+    /// Calm Editorial Sky (#38BDF8) for whitespace/formatting hints (matches logo).
+    static let format = Color(red: 0.220, green: 0.741, blue: 0.973)
+
+    /// Natural hairline borders (quiet containers vs tactile interactive elements).
+    static let borderSubtle = Color.primary.opacity(0.08)
+    static let borderControl = Color.primary.opacity(0.12)
+    static let surfaceQuiet = Color.primary.opacity(0.045)
+    static let surfaceElevated = Color.primary.opacity(0.125)
+}
+
+/// Unified action button style matching Browser Extension, /app PWA, and Website
+/// (8 pt continuous radius, single-line, Lektor Editorial Teal Primary / Neutral Glass Secondary).
+struct LektorActionButtonStyle: ButtonStyle {
+    enum Variant { case primary, secondary }
+    var variant: Variant = .secondary
+    var compact: Bool = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        let isPrimary = variant == .primary
+        let bg: Color = isPrimary
+            ? (configuration.isPressed ? LektorTheme.accentPressed : LektorTheme.accent)
+            : Color.primary.opacity(configuration.isPressed ? 0.14 : 0.08)
+        let fg: Color = isPrimary ? .white : .primary.opacity(0.90)
+        let stroke: Color = isPrimary
+            ? Color.white.opacity(0.14)
+            : LektorTheme.borderControl
+        let radius: CGFloat = compact ? 7 : 8
+
+        configuration.label
+            .font(.system(size: compact ? 11.5 : 12.5, weight: isPrimary ? .semibold : .medium))
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
+            .padding(.horizontal, compact ? 9 : 12)
+            .frame(height: compact ? 24 : 28)
+            .foregroundColor(fg)
+            .background(
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .fill(bg)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .stroke(stroke, lineWidth: 0.75)
+            )
+            .opacity(isEnabled ? 1.0 : 0.45)
+            .contentShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+    }
+}

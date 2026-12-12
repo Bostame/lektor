@@ -23,6 +23,7 @@ struct SettingsView: View {
                     Button("Test & Refresh Providers") {
                         Task { await state.refreshProviders() }
                     }
+                    .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
                     Spacer()
                     Text("\(state.providers.count) provider(s)")
                         .font(.caption)
@@ -57,7 +58,7 @@ struct SettingsView: View {
             HStack {
                 Image(systemName: "lock.shield")
                     .font(.caption2)
-                    .foregroundColor(.green)
+                    .foregroundColor(LektorTheme.suggestion)
                 Text("API keys stored encrypted in macOS Keychain")
                     .font(.caption2)
                     .foregroundColor(.secondary)
@@ -85,14 +86,12 @@ struct SettingsView: View {
                     state.showSettings = false
                     state.showOnboarding = true
                 }
-                .font(.caption)
-                .controlSize(.small)
+                .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
                 if !state.ignoredWords.isEmpty {
                     Button("Reset Dictionary") {
                         state.clearIgnoredWords()
                     }
-                    .font(.caption)
-                    .controlSize(.small)
+                    .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
                 }
             }
         }

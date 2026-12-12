@@ -46,13 +46,13 @@ struct OnboardingView: View {
                 Button("Enable Shortcut Permission") {
                     _ = GlobalHotkeyManager.hasAccessibilityPermission(prompt: true)
                 }
-                .controlSize(.small)
+                .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
                 Spacer()
                 Button("Start Writing") {
                     state.showOnboarding = false
                     Task { await state.refreshProviders() }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(LektorActionButtonStyle(variant: .primary))
             }
         }
     }

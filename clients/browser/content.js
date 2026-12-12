@@ -339,13 +339,13 @@
           left: ${left}px;
           width: ${cardWidth}px;
           max-width: calc(100vw - 24px);
-          background: rgba(24, 24, 27, 0.94);
+          background: rgba(22, 24, 28, 0.94);
           backdrop-filter: blur(22px);
           -webkit-backdrop-filter: blur(22px);
-          color: #f5f5f7;
-          border: 1px solid rgba(255, 255, 255, 0.14);
+          color: #f4f5f7;
+          border: 1px solid rgba(255, 255, 255, 0.10);
           border-radius: 14px;
-          box-shadow: 0 22px 56px rgba(0, 0, 0, 0.54), 0 0 0 0.5px rgba(255, 255, 255, 0.06);
+          box-shadow: 0 22px 54px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.06);
           font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
           font-size: 13.5px;
           line-height: 1.5;
@@ -408,38 +408,36 @@
         }
         .close:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
 
-        /* 3-Pillar Top Bar (1:1 macOS HUD parity) */
+        /* 3-Pillar Top Bar (1:1 macOS HUD parity — calm elevated pill + Editorial Teal icon) */
         .pillars {
           display: grid;
           grid-template-columns: repeat(3, 1fr);
           gap: 3px;
           padding: 3px;
-          background: rgba(255, 255, 255, 0.065);
+          background: rgba(255, 255, 255, 0.045);
           border: 1px solid rgba(255, 255, 255, 0.08);
           border-radius: 10px;
           margin-bottom: 9px;
         }
         .pillar {
-          border: none;
-          border-radius: 7px;
+          border: 1px solid transparent;
+          border-radius: 7.5px;
           padding: 6px 8px;
           font-size: 12px;
           font-weight: 550;
-          color: rgba(245, 245, 247, 0.82);
+          color: #a1a7b3;
           background: transparent;
           cursor: pointer;
           transition: all 0.15s ease;
         }
-        .pillar:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
+        .pillar:hover { color: #f4f5f7; background: rgba(255, 255, 255, 0.045); }
         .pillar.active {
-          color: #fff;
-          background: linear-gradient(135deg, #0a84ff, #0070e0);
-          box-shadow: 0 2px 8px rgba(10, 132, 255, 0.32);
+          color: #f8fafc;
+          background: rgba(255, 255, 255, 0.12);
+          border-color: rgba(255, 255, 255, 0.13);
+          box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
         }
-        .pillar.active.is-translate {
-          background: linear-gradient(135deg, #5e5ce6, #4b49c9);
-          box-shadow: 0 2px 8px rgba(94, 92, 230, 0.34);
-        }
+        .pillar.active svg { color: #2dd4bf; }
 
         /* Rewrite 6-style Sub-strip */
         .substrip {
@@ -504,9 +502,9 @@
 
         /* Shimmer Loader */
         .shimmer {
-          height: 5px;
+          height: 3.5px;
           border-radius: 999px;
-          background: linear-gradient(90deg, rgba(10,132,255,0.18) 0%, rgba(10,132,255,0.85) 50%, rgba(10,132,255,0.18) 100%);
+          background: linear-gradient(90deg, rgba(13,148,136,0.16) 0%, rgba(45,212,191,0.90) 50%, rgba(13,148,136,0.16) 100%);
           background-size: 220px 100%;
           animation: lektorShimmer 1.1s linear infinite;
           margin: 6px 0 4px;
@@ -514,8 +512,8 @@
 
         /* Result Diff / Clean Box */
         .diff {
-          background: rgba(255, 255, 255, 0.055);
-          border: 1px solid rgba(255, 255, 255, 0.10);
+          background: rgba(255, 255, 255, 0.035);
+          border: 1px solid rgba(255, 255, 255, 0.08);
           border-radius: 9px;
           padding: 11px 12px;
           max-height: 190px;
@@ -526,24 +524,24 @@
           line-height: 1.56;
         }
         .del {
-          color: #ff6961;
-          background: rgba(255, 105, 97, 0.15);
+          color: #fca5a5;
+          background: rgba(248, 113, 113, 0.13);
           text-decoration: line-through;
           padding: 0 3px;
           border-radius: 3px;
           margin-right: 3px;
         }
         .ins {
-          color: #30d158;
-          background: rgba(48, 209, 88, 0.15);
-          font-weight: 600;
+          color: #6ee7b7;
+          background: rgba(52, 211, 153, 0.13);
+          font-weight: 560;
           padding: 0 3px;
           border-radius: 3px;
         }
         .err {
-          background: rgba(255, 69, 58, 0.13);
-          border: 1px solid rgba(255, 69, 58, 0.30);
-          color: #ff9c97;
+          background: rgba(248, 113, 113, 0.11);
+          border: 1px solid rgba(248, 113, 113, 0.25);
+          color: #fca5a5;
           border-radius: 8px;
           padding: 9px 11px;
           font-size: 12.5px;
@@ -568,18 +566,21 @@
           cursor: pointer;
           transition: opacity 0.14s ease, background 0.14s ease, border-color 0.14s ease;
         }
-        .btn-primary { background: #0a84ff; border-color: #0a84ff; color: #fff; }
-        .btn-primary:hover { background: #2693ff; border-color: #2693ff; }
-        .btn-indigo { background: #5e5ce6; border-color: #5e5ce6; color: #fff; }
-        .btn-indigo:hover { background: #7472f2; border-color: #7472f2; }
+        .btn-primary {
+          background: #0d9488;
+          border-color: rgba(255, 255, 255, 0.14);
+          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+          color: #ffffff;
+        }
+        .btn-primary:hover { background: #0f9f93; }
         .btn-secondary {
-          background: rgba(255, 255, 255, 0.09);
-          border-color: rgba(255, 255, 255, 0.13);
-          color: #f5f5f7;
+          background: rgba(255, 255, 255, 0.08);
+          border-color: rgba(255, 255, 255, 0.12);
+          color: #f4f5f7;
         }
         .btn-secondary:hover {
-          background: rgba(255, 255, 255, 0.15);
-          border-color: rgba(255, 255, 255, 0.20);
+          background: rgba(255, 255, 255, 0.14);
+          border-color: rgba(255, 255, 255, 0.18);
         }
         .seg {
           display: inline-flex;
@@ -614,8 +615,8 @@
           gap: 5px;
         }
         .local-panel {
-          background: rgba(255, 255, 255, 0.045);
-          border: 1px solid rgba(255, 255, 255, 0.09);
+          background: rgba(255, 255, 255, 0.035);
+          border: 1px solid rgba(255, 255, 255, 0.075);
           border-radius: 9px;
           padding: 9px 11px;
           margin-bottom: 10px;
@@ -653,20 +654,23 @@
           display: inline-flex;
           align-items: center;
           gap: 4px;
-          border: 1px solid rgba(255, 255, 255, 0.13);
-          background: rgba(255, 255, 255, 0.07);
-          color: #f5f5f7;
-          border-radius: 999px;
-          padding: 3.5px 9px;
+          border: 1px solid rgba(255, 255, 255, 0.09);
+          background: rgba(255, 255, 255, 0.05);
+          color: #f4f5f7;
+          border-radius: 7px;
+          padding: 3.5px 8.5px;
           font-size: 11.5px;
           cursor: pointer;
-          transition: background 0.12s ease;
+          transition: background 0.12s ease, border-color 0.12s ease;
         }
-        .hint-chip:hover { background: rgba(255, 255, 255, 0.14); }
-        .hint-orig { color: #ff9f0a; text-decoration: line-through; }
-        .hint-orig.format { color: #64d2ff; }
-        .hint-orig.spelling { color: #ff6961; }
-        .hint-sugg { color: #30d158; font-weight: 650; }
+        .hint-chip:hover {
+          background: rgba(45, 212, 191, 0.11);
+          border-color: rgba(45, 212, 191, 0.28);
+        }
+        .hint-orig { color: #fbbf24; text-decoration: line-through; }
+        .hint-orig.format { color: #38bdf8; }
+        .hint-orig.spelling { color: #f87171; }
+        .hint-sugg { color: #34d399; font-weight: 600; }
         .local-clean {
           font-size: 12px;
           color: #a1a1a6;
@@ -744,7 +748,7 @@
           state.rewrittenText !== undefined
             ? `<div class="actions">
                 <div class="action-left">
-                  ${state.canReplace ? `<button class="btn ${state.isTranslation ? "btn-indigo" : "btn-primary"}" id="lektor-accept">Accept (Replace)</button>` : ""}
+                  ${state.canReplace ? `<button class="btn btn-primary" id="lektor-accept">Accept (Replace)</button>` : ""}
                   <button class="btn btn-secondary" id="lektor-copy">Copy</button>
                 </div>
                 ${
@@ -1088,7 +1092,7 @@
         .fix {
           background: transparent;
           border: none;
-          color: #30d158;
+          color: #34d399;
           font-weight: 600;
           font-size: 11.5px;
           cursor: pointer;
@@ -1116,14 +1120,14 @@
           ${alignLeft ? "left: 0;" : "right: 0;"}
           width: 296px;
           max-width: calc(100vw - 24px);
-          background: rgba(24, 24, 27, 0.95);
+          background: rgba(22, 24, 28, 0.96);
           backdrop-filter: blur(20px);
           -webkit-backdrop-filter: blur(20px);
-          color: #f5f5f7;
-          border: 1px solid rgba(255, 255, 255, 0.14);
+          color: #f4f5f7;
+          border: 1px solid rgba(255, 255, 255, 0.10);
           border-radius: 12px;
           padding: 10px 11px;
-          box-shadow: 0 16px 40px rgba(0, 0, 0, 0.52);
+          box-shadow: 0 16px 40px rgba(0, 0, 0, 0.50), inset 0 1px 0 rgba(255, 255, 255, 0.06);
           opacity: 0;
           pointer-events: none;
           transform: translateY(${openBelow ? "-4px" : "4px"}) scale(0.98);
@@ -1168,22 +1172,25 @@
           display: inline-flex;
           align-items: center;
           gap: 4px;
-          border: 1px solid rgba(255, 255, 255, 0.12);
-          background: rgba(255, 255, 255, 0.065);
-          color: #f5f5f7;
-          border-radius: 999px;
+          border: 1px solid rgba(255, 255, 255, 0.09);
+          background: rgba(255, 255, 255, 0.05);
+          color: #f4f5f7;
+          border-radius: 7px;
           padding: 3px 8px;
           font-size: 11.5px;
           cursor: pointer;
           max-width: 100%;
-          transition: background 0.12s ease;
+          transition: background 0.12s ease, border-color 0.12s ease;
         }
-        .pv-chip:hover { background: rgba(255, 255, 255, 0.14); }
-        .pv-orig { color: #ff9f0a; text-decoration: line-through; }
-        .pv-orig.spelling { color: #ff6961; }
-        .pv-orig.format { color: #64d2ff; }
+        .pv-chip:hover {
+          background: rgba(45, 212, 191, 0.11);
+          border-color: rgba(45, 212, 191, 0.28);
+        }
+        .pv-orig { color: #fbbf24; text-decoration: line-through; }
+        .pv-orig.spelling { color: #f87171; }
+        .pv-orig.format { color: #38bdf8; }
         .pv-arr { color: #8e8e93; }
-        .pv-sugg { color: #30d158; font-weight: 650; }
+        .pv-sugg { color: #34d399; font-weight: 600; }
         .pv-more {
           font-size: 11px;
           color: #8e8e93;
@@ -1212,16 +1219,21 @@
           gap: 5px;
           transition: background 0.14s ease, border-color 0.14s ease;
         }
-        .pv-btn-primary { background: #0a84ff; border-color: #0a84ff; color: #fff; }
-        .pv-btn-primary:hover { background: #2693ff; border-color: #2693ff; }
+        .pv-btn-primary {
+          background: #0d9488;
+          border-color: rgba(255, 255, 255, 0.14);
+          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+          color: #ffffff;
+        }
+        .pv-btn-primary:hover { background: #0f9f93; }
         .pv-btn-secondary {
-          background: rgba(255, 255, 255, 0.09);
-          border-color: rgba(255, 255, 255, 0.13);
-          color: #f5f5f7;
+          background: rgba(255, 255, 255, 0.08);
+          border-color: rgba(255, 255, 255, 0.12);
+          color: #f4f5f7;
         }
         .pv-btn-secondary:hover {
-          background: rgba(255, 255, 255, 0.15);
-          border-color: rgba(255, 255, 255, 0.20);
+          background: rgba(255, 255, 255, 0.14);
+          border-color: rgba(255, 255, 255, 0.18);
         }
       </style>
       <div class="badge-wrap" id="lektor-badge-wrap">

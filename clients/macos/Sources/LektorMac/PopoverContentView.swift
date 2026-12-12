@@ -119,7 +119,7 @@ struct PopoverContentView: View {
             } label: {
                 Image(systemName: state.isPinned ? "pin.fill" : "pin")
                     .font(.system(size: 13))
-                    .foregroundColor(state.isPinned ? .accentColor : .secondary)
+                    .foregroundColor(state.isPinned ? LektorTheme.accentInk : .secondary)
             }
             .buttonStyle(.borderless)
             .help(
@@ -160,26 +160,27 @@ struct PopoverContentView: View {
     }
 
     /// 3-Pillar Primary Bar: Fix (⌘1) · Rewrite (⌘2) · Translate (⌘3).
+    /// Calm, native elevated tab surface + Editorial Teal active icon (zero neon glow).
     private var primaryTabBar: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 3) {
             ForEach(Array(PrimaryTab.allCases.enumerated()), id: \.element.id) { idx, tab in
                 let isSelected = state.activePrimaryTab == tab
-                let activeColors: [Color] = tab == .translate
-                    ? [Color.indigo, Color.indigo.opacity(0.84)]
-                    : [Color.accentColor, Color.accentColor.opacity(0.86)]
                 Button {
-                    withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                    withAnimation(.spring(response: 0.26, dampingFraction: 0.85)) {
                         state.selectPrimaryTab(tab)
                     }
                 } label: {
-                    HStack(spacing: 5) {
-                        if tab == .rewrite {
-                            RewritePencilIcon()
-                                .frame(width: 12.5, height: 12.5)
-                        } else {
-                            Image(systemName: tab.icon)
-                                .font(.system(size: 11, weight: .semibold))
+                    HStack(spacing: 5.5) {
+                        Group {
+                            if tab == .rewrite {
+                                RewritePencilIcon()
+                                    .frame(width: 12.5, height: 12.5)
+                            } else {
+                                Image(systemName: tab.icon)
+                                    .font(.system(size: 11, weight: .semibold))
+                            }
                         }
+                        .foregroundColor(isSelected ? LektorTheme.accentInk : .secondary)
                         Text(tab.label)
                             .font(.system(size: 12.5, weight: isSelected ? .semibold : .medium))
                             .lineLimit(1)
@@ -187,22 +188,16 @@ struct PopoverContentView: View {
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6.5)
                     .frame(maxWidth: .infinity)
-                    .foregroundColor(isSelected ? .white : .primary.opacity(0.84))
+                    .foregroundColor(isSelected ? .primary : .secondary)
                     .background {
                         if isSelected {
                             RoundedRectangle(cornerRadius: 7.5, style: .continuous)
-                                .fill(
-                                    LinearGradient(
-                                        colors: activeColors,
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    )
+                                .fill(LektorTheme.surfaceElevated)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 7.5, style: .continuous)
+                                        .stroke(LektorTheme.borderControl, lineWidth: 0.75)
                                 )
-                                .shadow(
-                                    color: (tab == .translate ? Color.indigo : Color.accentColor).opacity(0.30),
-                                    radius: 4,
-                                    y: 1
-                                )
+                                .shadow(color: Color.black.opacity(0.18), radius: 2, y: 1)
                                 .matchedGeometryEffect(id: "primaryTabPill", in: primaryTabNamespace)
                         }
                     }
@@ -213,11 +208,11 @@ struct PopoverContentView: View {
             }
         }
         .padding(3)
-        .background(Color.primary.opacity(0.065))
+        .background(LektorTheme.surfaceQuiet)
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(Color.primary.opacity(0.08), lineWidth: 0.75)
+                .stroke(LektorTheme.borderSubtle, lineWidth: 0.75)
         )
     }
 
@@ -438,7 +433,7 @@ struct PopoverContentView: View {
                             .font(.system(size: 11, weight: .semibold))
                     }
                 }
-                .foregroundColor(state.explainChanges ? .accentColor : .secondary)
+                .foregroundColor(state.explainChanges ? LektorTheme.accentInk : .secondary)
                 .modifier(PillChipSurface(isActive: state.explainChanges))
                 .contentShape(Capsule())
             }
@@ -466,7 +461,7 @@ struct PopoverContentView: View {
     private func providerChipContent(text: String, connected: Bool) -> some View {
         HStack(spacing: 5) {
             Circle()
-                .fill(connected ? Color.green.opacity(0.85) : Color.secondary.opacity(0.45))
+                .fill(connected ? LektorTheme.suggestion : Color.secondary.opacity(0.45))
                 .frame(width: 6, height: 6)
             Text(text)
                 .font(.system(size: 11.5, weight: .medium))
@@ -530,12 +525,12 @@ struct PopoverContentView: View {
                 }
             )
             .frame(height: 114)
-            .background(Color(nsColor: .textBackgroundColor).opacity(0.44))
+            .background(Color(nsColor: .textBackgroundColor).opacity(0.38))
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .stroke(
-                        state.isOverAILimit ? Color.red.opacity(0.55) : Color.primary.opacity(0.12),
+                        state.isOverAILimit ? LektorTheme.spelling.opacity(0.6) : LektorTheme.borderSubtle,
                         lineWidth: 0.75
                     )
             )
@@ -569,7 +564,7 @@ struct PopoverContentView: View {
                         onDismissPanel?()
                         _ = state.applyToSourceApp(text: state.inputText)
                     }
-                    .buttonStyle(LektorActionButtonStyle(variant: .primary))
+                    .buttonStyle(LektorActionButtonStyle(variant: .secondary))
                     .disabled(state.inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .help("Replace original selection in \(name) (⇧⌘↩)")
                 } else {
@@ -620,7 +615,7 @@ struct PopoverContentView: View {
                             .lineLimit(1)
                     }
                 }
-                .buttonStyle(LektorActionButtonStyle(variant: state.selectedMode == .translate ? .indigo : .primary))
+                .buttonStyle(LektorActionButtonStyle(variant: .primary))
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(
                     state.isLoading
@@ -671,10 +666,10 @@ struct PopoverContentView: View {
                                             .foregroundColor(hintColor(hint.kind))
                                         if !hint.suggestion.isEmpty {
                                             Text("→")
-                                                .foregroundColor(.secondary)
+                                                .foregroundColor(.secondary.opacity(0.75))
                                             Text(displayHintToken(hint.suggestion))
-                                                .bold()
-                                                .foregroundColor(.green)
+                                                .fontWeight(.semibold)
+                                                .foregroundColor(LektorTheme.suggestion)
                                         } else {
                                             Text("✕")
                                                 .font(.caption2)
@@ -700,21 +695,29 @@ struct PopoverContentView: View {
                             .font(.caption)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 4)
-                            .background(hintColor(hint.kind).opacity(0.12))
-                            .cornerRadius(6)
+                            .background(LektorTheme.surfaceQuiet)
+                            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                    .stroke(LektorTheme.borderSubtle, lineWidth: 0.75)
+                            )
                         } else {
                             HStack(spacing: 4) {
                                 Text(hint.original)
-                                    .bold()
-                                    .foregroundColor(.orange)
+                                    .fontWeight(.semibold)
+                                    .foregroundColor(LektorTheme.grammar)
                                 Text("· \(hint.suggestion)")
                                     .foregroundColor(.secondary)
                             }
                             .font(.caption)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 4)
-                            .background(Color.orange.opacity(0.12))
-                            .cornerRadius(6)
+                            .background(LektorTheme.surfaceQuiet)
+                            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                    .stroke(LektorTheme.borderSubtle, lineWidth: 0.75)
+                            )
                         }
                     }
                 }
@@ -734,9 +737,9 @@ struct PopoverContentView: View {
 
     private func hintColor(_ kind: LocalHintKind) -> Color {
         switch kind {
-        case .spelling: return .red.opacity(0.9)
-        case .grammar: return .orange
-        case .format: return .blue
+        case .spelling: return LektorTheme.spelling
+        case .grammar: return LektorTheme.grammar
+        case .format: return LektorTheme.format
         }
     }
 
@@ -744,7 +747,7 @@ struct PopoverContentView: View {
         HStack(spacing: 10) {
             Image(systemName: "sparkles")
                 .font(.callout)
-                .foregroundColor(.accentColor)
+                .foregroundColor(LektorTheme.accentInk)
             Text(state.aiConnectionNoticeText)
                 .font(.caption)
                 .foregroundColor(.primary.opacity(0.9))
@@ -753,16 +756,15 @@ struct PopoverContentView: View {
             Button("Open Settings") {
                 state.showSettings = true
             }
-            .controlSize(.small)
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(LektorActionButtonStyle(variant: .primary, compact: true))
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
-        .background(Color.accentColor.opacity(0.10))
+        .background(LektorTheme.accent.opacity(0.10))
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(Color.accentColor.opacity(0.26), lineWidth: 0.75)
+                .stroke(LektorTheme.accent.opacity(0.28), lineWidth: 0.75)
         )
     }
 
@@ -793,28 +795,25 @@ struct PopoverContentView: View {
                     Button("Open Accessibility Settings") {
                         GlobalHotkeyManager.openAccessibilitySettings()
                     }
-                    .controlSize(.small)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(LektorActionButtonStyle(variant: .primary, compact: true))
                 } else if let alt = state.alternateGatewayProvider {
                     Button("Retry with \(alt.label)") {
                         Task { await state.retryWithProvider(alt.id) }
                     }
-                    .controlSize(.small)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(LektorActionButtonStyle(variant: .primary, compact: true))
                 }
                 Button("Open Settings") {
                     state.showSettings = true
                 }
-                .controlSize(.small)
-                .buttonStyle(.bordered)
+                .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
             }
         }
         .padding(10)
-        .background(Color.red.opacity(0.11))
+        .background(LektorTheme.spelling.opacity(0.10))
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(Color.red.opacity(0.28), lineWidth: 1)
+                .stroke(LektorTheme.spelling.opacity(0.24), lineWidth: 0.75)
         )
     }
 
@@ -832,7 +831,7 @@ struct PopoverContentView: View {
             HStack(spacing: 6) {
                 Image(systemName: "sparkles")
                     .font(.caption)
-                    .foregroundColor(.accentColor)
+                    .foregroundColor(LektorTheme.accentInk)
                 Text("Streaming Suggestion…")
                     .font(.headline)
                 Spacer()
@@ -856,11 +855,11 @@ struct PopoverContentView: View {
                     .padding(12)
             }
             .frame(height: 140)
-            .background(Color(nsColor: .textBackgroundColor).opacity(0.6))
-            .cornerRadius(8)
+            .background(Color(nsColor: .textBackgroundColor).opacity(0.45))
+            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 8)
-                    .stroke(Color.accentColor.opacity(0.35), lineWidth: 1)
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .stroke(LektorTheme.accent.opacity(0.38), lineWidth: 0.75)
             )
         }
     }
@@ -920,11 +919,11 @@ struct PopoverContentView: View {
                 .padding(12)
             }
             .frame(height: 140)
-            .background(Color(nsColor: .textBackgroundColor).opacity(0.6))
-            .cornerRadius(8)
+            .background(Color(nsColor: .textBackgroundColor).opacity(0.45))
+            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 8)
-                    .stroke(Color.secondary.opacity(0.25), lineWidth: 1)
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .stroke(LektorTheme.borderSubtle, lineWidth: 0.75)
             )
 
             if let bullets = result.explanations, !bullets.isEmpty {
@@ -939,10 +938,14 @@ struct PopoverContentView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .padding(8)
+                .padding(9)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.accentColor.opacity(0.08))
-                .cornerRadius(6)
+                .background(LektorTheme.accent.opacity(0.08))
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .stroke(LektorTheme.accent.opacity(0.18), lineWidth: 0.75)
+                )
             }
 
             HStack(spacing: 8) {
@@ -951,7 +954,7 @@ struct PopoverContentView: View {
                         onDismissPanel?()
                         _ = state.applyToSourceApp(text: result.rewrittenText)
                     }
-                    .buttonStyle(LektorActionButtonStyle(variant: isTranslation ? .indigo : .primary))
+                    .buttonStyle(LektorActionButtonStyle(variant: .primary))
                     .keyboardShortcut(.return, modifiers: [.command, .shift])
                 }
 
@@ -990,12 +993,12 @@ struct PopoverContentView: View {
         for (index, op) in diffs.enumerated() {
             switch op.op {
             case "delete":
-                result = result + Text(op.text).strikethrough().foregroundColor(.red.opacity(0.9))
+                result = result + Text(op.text).strikethrough().foregroundColor(LektorTheme.spelling)
                 if index + 1 < diffs.count && diffs[index + 1].op == "insert" {
                     result = result + Text(" ")
                 }
             case "insert":
-                result = result + Text(op.text).bold().foregroundColor(.green)
+                result = result + Text(op.text).fontWeight(.semibold).foregroundColor(LektorTheme.suggestion)
             default:
                 result = result + Text(op.text)
             }
@@ -1071,45 +1074,6 @@ private struct RewritePencilIcon: View {
     }
 }
 
-/// Unified action button style matching Browser Extension, /app PWA, and Website
-/// (8 pt continuous radius, single-line, Primary Blue / Translate Indigo / Neutral Glass).
-private struct LektorActionButtonStyle: ButtonStyle {
-    enum Variant { case primary, indigo, secondary }
-    var variant: Variant = .secondary
-    var compact: Bool = false
-    @Environment(\.isEnabled) private var isEnabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        let bg: Color = {
-            switch variant {
-            case .primary: return Color.accentColor
-            case .indigo: return Color.indigo
-            case .secondary: return Color.primary.opacity(0.09)
-            }
-        }()
-        let fg: Color = variant == .secondary ? .primary.opacity(0.92) : .white
-        let stroke: Color = variant == .secondary ? Color.primary.opacity(0.14) : Color.clear
-
-        configuration.label
-            .font(.system(size: compact ? 11.5 : 12.5, weight: variant == .secondary ? .medium : .semibold))
-            .lineLimit(1)
-            .fixedSize(horizontal: true, vertical: false)
-            .padding(.horizontal, compact ? 9 : 12)
-            .frame(height: compact ? 24 : 28)
-            .foregroundColor(fg)
-            .background(
-                RoundedRectangle(cornerRadius: compact ? 7 : 8, style: .continuous)
-                    .fill(bg.opacity(configuration.isPressed ? 0.80 : 1.0))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: compact ? 7 : 8, style: .continuous)
-                    .stroke(stroke, lineWidth: 0.75)
-            )
-            .opacity(isEnabled ? 1.0 : 0.45)
-            .contentShape(RoundedRectangle(cornerRadius: compact ? 7 : 8, style: .continuous))
-    }
-}
-
 private struct PillChipSurface: ViewModifier {
     var isActive: Bool = false
     var showChevron: Bool = false
@@ -1126,11 +1090,11 @@ private struct PillChipSurface: ViewModifier {
         }
         .padding(.horizontal, 9)
         .frame(height: 24)
-        .background(isActive ? Color.accentColor.opacity(0.22) : Color.primary.opacity(0.065))
+        .background(isActive ? LektorTheme.accent.opacity(0.18) : LektorTheme.surfaceQuiet)
         .clipShape(Capsule())
         .overlay(
             Capsule().stroke(
-                isActive ? Color.accentColor.opacity(0.45) : Color.primary.opacity(0.10),
+                isActive ? LektorTheme.accent.opacity(0.42) : LektorTheme.borderSubtle,
                 lineWidth: 0.75
             )
         )

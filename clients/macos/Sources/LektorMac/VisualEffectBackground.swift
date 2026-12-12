@@ -35,10 +35,10 @@ struct ShimmerLoadingBar: View {
                         .fill(
                             LinearGradient(
                                 colors: [
-                                    Color.accentColor.opacity(0.0),
-                                    Color.accentColor.opacity(0.85),
-                                    Color.mint.opacity(0.75),
-                                    Color.accentColor.opacity(0.0),
+                                    LektorTheme.accent.opacity(0.0),
+                                    LektorTheme.accent.opacity(0.85),
+                                    LektorTheme.accentInk.opacity(0.90),
+                                    LektorTheme.accent.opacity(0.0),
                                 ],
                                 startPoint: .leading,
                                 endPoint: .trailing
