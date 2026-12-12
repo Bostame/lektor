@@ -16,9 +16,9 @@ def test_mobile_pwa_routes_served() -> None:
         html = client.get("/app")
         assert html.status_code == 200
         assert "text/html" in html.headers["content-type"]
-        assert "✓ Fix" in html.text
-        assert "✦ Rewrite" in html.text
-        assert "⇄ Translate" in html.text
+        assert 'data-pillar="fix"' in html.text
+        assert 'data-pillar="rewrite"' in html.text
+        assert 'data-pillar="translate"' in html.text
 
         manifest = client.get("/app/manifest.webmanifest")
         assert manifest.status_code == 200

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#141418" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#18181b" media="(prefers-color-scheme: dark)" />
   <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -14,42 +14,46 @@
   <link rel="apple-touch-icon" href="/app/icon.svg" />
   <style>
     :root {
-      --bg: #f5f5f7;
-      --surface: rgba(255, 255, 255, 0.88);
+      --bg: #f2f2f7;
+      --surface: rgba(255, 255, 255, 0.90);
       --surface-solid: #ffffff;
       --surface-soft: rgba(0, 0, 0, 0.05);
-      --border: rgba(0, 0, 0, 0.1);
+      --border: rgba(0, 0, 0, 0.11);
       --text: #111114;
       --muted: #63636a;
       --accent: #007aff;
+      --indigo: #5856d6;
       --accent-soft: rgba(0, 122, 255, 0.14);
       --green: #1e8e3e;
-      --green-bg: rgba(48, 209, 88, 0.14);
+      --green-bg: rgba(48, 209, 88, 0.15);
       --red: #d93025;
       --red-bg: rgba(255, 69, 58, 0.14);
       --amber: #b26a00;
       --amber-bg: rgba(255, 159, 10, 0.16);
-      --radius: 16px;
-      --shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+      --cyan: #0077b6;
+      --radius: 14px;
+      --shadow: 0 14px 36px rgba(0, 0, 0, 0.09);
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg: #0f0f13;
-        --surface: rgba(28, 28, 34, 0.86);
-        --surface-solid: #1c1c22;
-        --surface-soft: rgba(255, 255, 255, 0.07);
+        --bg: #0f0f12;
+        --surface: rgba(24, 24, 27, 0.94);
+        --surface-solid: rgba(255, 255, 255, 0.045);
+        --surface-soft: rgba(255, 255, 255, 0.065);
         --border: rgba(255, 255, 255, 0.12);
         --text: #f5f5f7;
-        --muted: #9b9ba6;
+        --muted: #a1a1a6;
         --accent: #0a84ff;
-        --accent-soft: rgba(10, 132, 255, 0.2);
+        --indigo: #5e5ce6;
+        --accent-soft: rgba(10, 132, 255, 0.22);
         --green: #30d158;
         --green-bg: rgba(48, 209, 88, 0.16);
         --red: #ff6961;
-        --red-bg: rgba(255, 69, 58, 0.18);
-        --amber: #ffd60a;
+        --red-bg: rgba(255, 69, 58, 0.16);
+        --amber: #ff9f0a;
         --amber-bg: rgba(255, 159, 10, 0.18);
-        --shadow: 0 14px 38px rgba(0, 0, 0, 0.45);
+        --cyan: #64d2ff;
+        --shadow: 0 22px 54px rgba(0, 0, 0, 0.55);
       }
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -60,24 +64,31 @@
       background: var(--bg);
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
-      font-size: 15px;
-      line-height: 1.45;
+      font-size: 14.5px;
+      line-height: 1.48;
     }
+    svg.ic {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+      display: inline-block;
+    }
+    svg.ic-sm { width: 12px; height: 12px; flex-shrink: 0; display: inline-block; }
     .shell {
-      max-width: 680px;
+      max-width: 620px;
       margin: 0 auto;
-      padding: calc(14px + env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom));
+      padding: calc(14px + env(safe-area-inset-top)) 14px calc(26px + env(safe-area-inset-bottom));
       display: flex;
       flex-direction: column;
       gap: 12px;
     }
     .card {
       background: var(--surface);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 14px;
+      padding: 15px;
       box-shadow: var(--shadow);
       display: flex;
       flex-direction: column;
@@ -90,36 +101,39 @@
       gap: 8px;
     }
     .brand {
-      display: flex;
+      display: inline-flex;
       align-items: center;
       gap: 8px;
       font-weight: 700;
       font-size: 17px;
-      letter-spacing: -0.01em;
+      letter-spacing: -0.015em;
     }
-    .brand img { width: 24px; height: 24px; border-radius: 6px; }
+    .brand img { width: 22px; height: 22px; border-radius: 5px; display: block; }
+    .topbar-right { display: inline-flex; align-items: center; gap: 6px; }
     .icon-btn {
-      background: var(--surface-soft);
-      border: 1px solid var(--border);
-      color: var(--text);
-      border-radius: 999px;
-      height: 32px;
-      padding: 0 11px;
-      font-size: 13px;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      border-radius: 8px;
+      height: 30px;
+      padding: 0 8px;
+      font-size: 12.5px;
       font-weight: 600;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       gap: 5px;
+      transition: background 0.14s, color 0.14s;
     }
-    .icon-btn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+    .icon-btn:hover { background: var(--surface-soft); color: var(--text); }
+    .icon-btn.active { background: var(--accent-soft); border-color: rgba(10,132,255,0.45); color: var(--accent); }
     .pillars {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 4px;
       background: var(--surface-soft);
       border: 1px solid var(--border);
-      border-radius: 12px;
+      border-radius: 10px;
       padding: 3px;
     }
     .pillar {
@@ -127,39 +141,50 @@
       background: transparent;
       color: var(--muted);
       font-weight: 600;
-      font-size: 13.5px;
-      padding: 8px 6px;
-      border-radius: 9px;
+      font-size: 13px;
+      padding: 7.5px 6px;
+      border-radius: 7.5px;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
       transition: background 0.16s, color 0.16s;
     }
-    .pillar.active {
-      background: var(--accent);
-      color: #ffffff;
-    }
+    .pillar:hover { color: var(--text); }
+    .pillar.active { background: var(--accent); color: #ffffff; }
+    .pillar.active.is-translate { background: var(--indigo); color: #ffffff; }
     .substrip {
-      display: flex;
-      gap: 6px;
-      overflow-x: auto;
-      padding-bottom: 2px;
-      scrollbar-width: none;
-    }
-    .substrip::-webkit-scrollbar { display: none; }
-    .subpill {
-      flex: 0 0 auto;
-      border: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 4px;
       background: var(--surface-soft);
-      color: var(--text);
-      border-radius: 999px;
-      padding: 5px 11px;
-      font-size: 12.5px;
-      font-weight: 600;
-      cursor: pointer;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 3px;
     }
+    @media (max-width: 460px) {
+      .substrip { grid-template-columns: repeat(3, 1fr); }
+    }
+    .subpill {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      border-radius: 6.5px;
+      padding: 5px 4px;
+      font-size: 12px;
+      font-weight: 550;
+      cursor: pointer;
+      text-align: center;
+    }
+    .subpill:hover { color: var(--text); }
     .subpill.active {
-      background: var(--accent-soft);
-      border-color: var(--accent);
-      color: var(--accent);
+      background: rgba(255, 255, 255, 0.13);
+      border-color: var(--border);
+      color: var(--text);
+    }
+    @media (prefers-color-scheme: light) {
+      .subpill.active { background: #ffffff; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
     }
     .utility {
       display: flex;
@@ -167,36 +192,78 @@
       align-items: center;
       gap: 7px;
     }
-    .chip-select {
-      appearance: none;
-      -webkit-appearance: none;
+    .chip-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
       background: var(--surface-soft);
       border: 1px solid var(--border);
-      color: var(--text);
       border-radius: 999px;
-      height: 30px;
-      padding: 0 24px 0 11px;
-      font-size: 12.5px;
-      font-weight: 600;
+      height: 26px;
+      padding: 0 9px;
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 550;
+    }
+    .chip-wrap select {
+      appearance: none;
+      -webkit-appearance: none;
+      background: transparent;
+      border: none;
+      color: inherit;
+      font: inherit;
+      padding-right: 12px;
       cursor: pointer;
-      background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%),
-        linear-gradient(135deg, var(--muted) 50%, transparent 50%);
-      background-position: calc(100% - 13px) 12px, calc(100% - 8px) 12px;
-      background-size: 5px 5px, 5px 5px;
-      background-repeat: no-repeat;
+      outline: none;
+    }
+    .chip-wrap .chev {
+      position: absolute;
+      right: 8px;
+      pointer-events: none;
+      color: var(--muted);
+      width: 10px;
+      height: 10px;
+    }
+    .dot-live {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--green);
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .why-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 26px;
+      padding: 0 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 550;
+      cursor: pointer;
+    }
+    .why-chip.active {
+      background: var(--accent-soft);
+      border-color: rgba(10,132,255,0.45);
+      color: var(--accent);
     }
     .spacer { flex: 1; }
     textarea {
       width: 100%;
-      min-height: 138px;
+      min-height: 126px;
       resize: vertical;
       border: 1px solid var(--border);
       background: var(--surface-solid);
       color: var(--text);
-      border-radius: 12px;
-      padding: 12px;
+      border-radius: 10px;
+      padding: 11px 12px;
       font: inherit;
-      font-size: 15px;
+      font-size: 14.5px;
       outline: none;
     }
     textarea:focus { border-color: var(--accent); }
@@ -216,24 +283,32 @@
       border: 1px solid var(--border);
       background: var(--surface-soft);
       color: var(--text);
-      border-radius: 10px;
-      padding: 8px 13px;
-      font-size: 13.5px;
-      font-weight: 600;
+      border-radius: 8px;
+      padding: 6.5px 12px;
+      font-size: 13px;
+      font-weight: 580;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
     }
     .btn.primary {
       background: var(--accent);
       border-color: var(--accent);
       color: #ffffff;
     }
+    .btn.indigo {
+      background: var(--indigo);
+      border-color: var(--indigo);
+      color: #ffffff;
+    }
     .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-    .counter { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .counter { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
     .counter.warn { color: var(--amber); font-weight: 600; }
     .counter.over { color: var(--red); font-weight: 700; }
     .hints-box {
       border-top: 1px solid var(--border);
-      padding-top: 10px;
+      padding-top: 9px;
       display: flex;
       flex-direction: column;
       gap: 7px;
@@ -246,25 +321,24 @@
       color: var(--muted);
       font-weight: 600;
     }
-    .hints-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
+    .hints-head-left { display: inline-flex; align-items: center; gap: 5px; }
+    .hints-row { display: flex; flex-wrap: wrap; gap: 6px; }
     .hint-pill {
       border: 1px solid var(--border);
       background: var(--surface-soft);
       color: var(--text);
       border-radius: 999px;
-      padding: 4px 10px;
-      font-size: 12.5px;
+      padding: 3.5px 9px;
+      font-size: 12px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 5px;
+      gap: 4px;
     }
-    .hint-pill .del { color: var(--red); text-decoration: line-through; }
-    .hint-pill .add { color: var(--green); font-weight: 700; }
+    .hint-pill .del { color: var(--amber); text-decoration: line-through; }
+    .hint-pill .del.spelling { color: var(--red); }
+    .hint-pill .del.format { color: var(--cyan); }
+    .hint-pill .add { color: var(--green); font-weight: 650; }
     .result-head {
       display: flex;
       align-items: center;
@@ -273,9 +347,9 @@
       flex-wrap: wrap;
     }
     .meta-pill {
-      font-size: 11.5px;
-      font-weight: 600;
-      padding: 3px 9px;
+      font-size: 11px;
+      font-weight: 550;
+      padding: 3px 8px;
       border-radius: 999px;
       background: var(--surface-soft);
       color: var(--muted);
@@ -284,58 +358,60 @@
     .seg {
       display: inline-flex;
       background: var(--surface-soft);
-      border-radius: 8px;
+      border-radius: 7px;
       padding: 2px;
     }
     .seg button {
       border: none;
       background: transparent;
       color: var(--muted);
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 600;
-      padding: 4px 10px;
-      border-radius: 6px;
+      padding: 3.5px 9px;
+      border-radius: 5.5px;
       cursor: pointer;
     }
     .seg button.active { background: var(--surface-solid); color: var(--text); }
     .output {
       background: var(--surface-solid);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px;
+      border-radius: 10px;
+      padding: 11px 12px;
       white-space: pre-wrap;
       word-break: break-word;
-      font-size: 15px;
+      font-size: 14.5px;
+      line-height: 1.55;
     }
     .diff-del {
       background: var(--red-bg);
       color: var(--red);
       text-decoration: line-through;
-      border-radius: 4px;
+      border-radius: 3px;
       padding: 0 2px;
+      margin-right: 3px;
     }
     .diff-ins {
       background: var(--green-bg);
       color: var(--green);
       font-weight: 600;
-      border-radius: 4px;
+      border-radius: 3px;
       padding: 0 2px;
     }
     .why-box {
-      background: var(--surface-soft);
-      border: 1px solid var(--border);
-      border-radius: 11px;
-      padding: 10px 12px;
-      font-size: 13px;
+      background: var(--accent-soft);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 12.5px;
       color: var(--muted);
     }
-    .why-box ul { margin: 5px 0 0 18px; padding: 0; }
-    .why-box li { margin: 3px 0; color: var(--text); }
+    .why-box ul { margin: 4px 0 0 16px; padding: 0; }
+    .why-box li { margin: 2.5px 0; color: var(--text); }
     .banner {
-      border-radius: 11px;
-      padding: 10px 12px;
-      font-size: 13px;
+      border-radius: 9px;
+      padding: 9px 11px;
+      font-size: 12.5px;
       background: var(--red-bg);
+      border: 1px solid rgba(255,69,58,0.28);
       color: var(--red);
       display: flex;
       align-items: center;
@@ -348,20 +424,20 @@
       gap: 8px;
       background: var(--surface-soft);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px;
+      border-radius: 10px;
+      padding: 11px;
     }
     .settings-panel input {
       width: 100%;
       border: 1px solid var(--border);
       background: var(--surface-solid);
       color: var(--text);
-      border-radius: 9px;
-      padding: 9px 11px;
+      border-radius: 8px;
+      padding: 8px 10px;
       font: inherit;
-      font-size: 14px;
+      font-size: 13.5px;
     }
-    .tiny { font-size: 12px; color: var(--muted); }
+    .tiny { font-size: 11.5px; color: var(--muted); }
     .shimmer {
       height: 4px;
       border-radius: 999px;
@@ -381,9 +457,10 @@
           <img src="/app/icon.svg" alt="Lektor" />
           <span>Lektor</span>
         </div>
-        <div style="display:flex;gap:6px;">
-          <button id="whyBtn" class="icon-btn" type="button" title="Explain changes">💡 Why</button>
-          <button id="settingsBtn" class="icon-btn" type="button" title="Gateway API Key">⚙ Key</button>
+        <div class="topbar-right">
+          <button id="settingsBtn" class="icon-btn" type="button" title="Gateway Settings">
+            <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="2.3"/><path d="M13.2 8a5.2 5.2 0 0 0-.08-.9l1.38-1.08-1.3-2.25-1.66.66a5.1 5.1 0 0 0-1.56-.9L9.72 1.8h-2.6l-.26 1.73a5.1 5.1 0 0 0-1.56.9l-1.66-.66-1.3 2.25L3.72 7.1a5.2 5.2 0 0 0 0 1.8L2.34 9.98l1.3 2.25 1.66-.66c.47.38 1 .68 1.56.9l.26 1.73h2.6l.26-1.73c.56-.22 1.09-.52 1.56-.9l1.66.66 1.3-2.25-1.38-1.08c.05-.3.08-.6.08-.9z"/></svg>
+          </button>
         </div>
       </div>
 
@@ -391,15 +468,24 @@
         <label class="tiny" for="apiKeyInput"><strong>Gateway Bearer API Key</strong> (stored only in this browser's local storage; leave blank if auth is disabled)</label>
         <input id="apiKeyInput" type="password" autocomplete="off" placeholder="Paste LEKTOR_API_KEY…" />
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-          <span class="tiny">Zero telemetry · Zero cloud storage · Runs against this Gateway</span>
+          <span class="tiny">Zero telemetry · Zero data retention</span>
           <button id="saveKeyBtn" class="btn primary" type="button">Save &amp; Connect</button>
         </div>
       </div>
 
       <div class="pillars" role="tablist">
-        <button class="pillar active" data-pillar="fix" type="button">✓ Fix</button>
-        <button class="pillar" data-pillar="rewrite" type="button">✦ Rewrite</button>
-        <button class="pillar" data-pillar="translate" type="button">⇄ Translate</button>
+        <button class="pillar active" data-pillar="fix" type="button">
+          <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.2"/><path d="M5.4 8.2l1.8 1.8 3.5-3.8"/></svg>
+          Fix
+        </button>
+        <button class="pillar" data-pillar="rewrite" type="button">
+          <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2.5l4 4L6 14H2v-4L9.5 2.5z"/><path d="M3.5 3.5v2M2.5 4.5h2"/></svg>
+          Rewrite
+        </button>
+        <button class="pillar" data-pillar="translate" type="button">
+          <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5h10M10.5 3L13 5.5 10.5 8M13 10.5H3M5.5 8L3 10.5 5.5 13"/></svg>
+          Translate
+        </button>
       </div>
 
       <div id="rewriteStrip" class="substrip hidden">
@@ -412,21 +498,40 @@
       </div>
 
       <div class="utility">
-        <select id="langSelect" class="chip-select" aria-label="Language">
-          <option value="auto">🌐 Auto</option>
-          <option value="en">🌐 EN</option>
-          <option value="de">🌐 DE</option>
-        </select>
-        <select id="toneSelect" class="chip-select hidden" aria-label="Translation tone">
-          <option value="auto">👥 Auto</option>
-          <option value="formal">👥 Formal (Sie)</option>
-          <option value="informal">👥 Casual (du)</option>
-        </select>
-        <select id="providerSelect" class="chip-select" aria-label="AI Provider">
-          <option value="">⚡ Auto</option>
-        </select>
+        <span class="chip-wrap" title="Language">
+          <svg class="ic-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="8" cy="8" r="6.2"/><path d="M1.8 8h12.4M8 1.8c1.9 1.9 1.9 10.5 0 12.4M8 1.8c-1.9 1.9-1.9 10.5 0 12.4"/></svg>
+          <select id="langSelect" aria-label="Language">
+            <option value="auto">Auto</option>
+            <option value="en">EN</option>
+            <option value="de">DE</option>
+          </select>
+          <svg class="chev" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 4.5l3 3 3-3"/></svg>
+        </span>
+
+        <span id="toneWrap" class="chip-wrap hidden" title="Translation tone (German Sie / du)">
+          <svg class="ic-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="6" cy="5.5" r="2.2"/><path d="M2.2 13c.4-2.1 1.9-3.2 3.8-3.2s3.4 1.1 3.8 3.2"/><circle cx="11.2" cy="6.2" r="1.7"/><path d="M10.8 9.8c1.4.2 2.5 1.1 2.9 2.7"/></svg>
+          <select id="toneSelect" aria-label="Translation tone">
+            <option value="auto">Auto</option>
+            <option value="formal">Formal (Sie)</option>
+            <option value="informal">Casual (du)</option>
+          </select>
+          <svg class="chev" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 4.5l3 3 3-3"/></svg>
+        </span>
+
+        <span class="chip-wrap" title="AI Provider">
+          <span class="dot-live"></span>
+          <select id="providerSelect" aria-label="AI Provider">
+            <option value="">Auto</option>
+          </select>
+          <svg class="chev" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 4.5l3 3 3-3"/></svg>
+        </span>
+
         <span class="spacer"></span>
-        <span id="counter" class="counter">0w · 0c</span>
+
+        <button id="whyBtn" class="why-chip" type="button" title="Explain changes">
+          <svg class="ic-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M5.7 11.4c0-1.1-.6-1.8-1.2-2.6a4.5 4.5 0 1 1 7 0c-.6.8-1.2 1.5-1.2 2.6"/><path d="M6 13.4h4M6.6 11.4h2.8"/></svg>
+          <span id="whyLabel">Why</span>
+        </button>
       </div>
 
       <textarea id="inputText" placeholder="Paste or type English or German text…"></textarea>
@@ -437,7 +542,8 @@
           <button id="clearBtn" class="btn" type="button">Clear</button>
         </div>
         <div class="actions-right">
-          <button id="runBtn" class="btn primary" type="button">✦ AI Fix</button>
+          <span id="counter" class="counter">0w · 0c</span>
+          <button id="runBtn" class="btn primary" type="button"></button>
         </div>
       </div>
 
@@ -449,8 +555,11 @@
 
       <div id="hintsBox" class="hints-box hidden">
         <div class="hints-head">
-          <span id="hintsTitle">⚡ Offline Grammar Hints</span>
-          <button id="fixAllBtn" class="btn" style="padding:4px 10px;font-size:12px;" type="button">Fix All</button>
+          <span class="hints-head-left">
+            <svg class="ic-sm" style="color:var(--amber)" viewBox="0 0 16 16" fill="currentColor"><path d="M9.2 1.4L3.4 9.1h4.2l-.8 5.5 5.8-7.7H8.4l.8-5.5z"/></svg>
+            <span id="hintsTitle">Instant Hints (Local • 0 ms)</span>
+          </span>
+          <button id="fixAllBtn" class="btn" style="padding:3.5px 9px;font-size:11.5px;" type="button">Fix All</button>
         </div>
         <div id="hintsRow" class="hints-row"></div>
       </div>
@@ -458,7 +567,7 @@
 
     <section id="resultCard" class="card hidden">
       <div class="result-head">
-        <strong>Suggested Changes</strong>
+        <strong id="resultTitle">Suggested Changes</strong>
         <div style="display:flex;align-items:center;gap:8px;">
           <div class="seg">
             <button id="diffTab" class="active" type="button">Diff</button>
@@ -487,6 +596,9 @@
       const MAX_CHARS = 8000;
       const $ = (id) => document.getElementById(id);
 
+      const ICON_SPARKLES = `<svg class="ic-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2l1.4 3.6L13 7l-3.6 1.4L8 12l-1.4-3.6L3 7l3.6-1.4L8 2z"/></svg>`;
+      const ICON_TRANSLATE = `<svg class="ic-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5h10M10.5 3L13 5.5 10.5 8M13 10.5H3M5.5 8L3 10.5 5.5 13"/></svg>`;
+
       const state = {
         pillar: "fix",
         rewriteStyle: "rephrase",
@@ -496,6 +608,7 @@
         hints: [],
         lastResult: null,
         checkTimer: null,
+        autoTimer: null,
       };
 
       const styleLabels = {
@@ -506,7 +619,7 @@
         professional: "AI Formal",
         casual: "AI Casual",
         academic: "AI Academic",
-        translate: "AI Translate",
+        translate: "Translate",
       };
 
       function activeMode() {
@@ -533,17 +646,33 @@
         return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
       }
 
+      function displayToken(s) {
+        if (!s) return "";
+        if (!s.trim()) {
+          if (s.includes("\n")) return "↵";
+          if (s.includes("\t")) return "↹";
+          return s.length >= 2 ? "␣␣" : "␣";
+        }
+        return s;
+      }
+
       function syncUI() {
-        document.querySelectorAll(".pillar").forEach((b) =>
-          b.classList.toggle("active", b.dataset.pillar === state.pillar)
-        );
+        document.querySelectorAll(".pillar").forEach((b) => {
+          const active = b.dataset.pillar === state.pillar;
+          b.classList.toggle("active", active);
+          b.classList.toggle("is-translate", active && state.pillar === "translate");
+        });
         $("rewriteStrip").classList.toggle("hidden", state.pillar !== "rewrite");
-        $("toneSelect").classList.toggle("hidden", state.pillar !== "translate");
+        $("toneWrap").classList.toggle("hidden", state.pillar !== "translate");
         document.querySelectorAll(".subpill").forEach((b) =>
           b.classList.toggle("active", b.dataset.style === state.rewriteStyle)
         );
         $("whyBtn").classList.toggle("active", state.explain);
-        $("runBtn").textContent = `✦ ${styleLabels[activeMode()] || "AI Fix"}`;
+
+        const mode = activeMode();
+        const runBtn = $("runBtn");
+        runBtn.className = "btn " + (mode === "translate" ? "indigo" : "primary");
+        runBtn.innerHTML = `${mode === "translate" ? ICON_TRANSLATE : ICON_SPARKLES} ${styleLabels[mode] || "AI Fix"}`;
 
         const text = $("inputText").value;
         const words = text.trim() ? text.trim().split(/\s+/).length : 0;
@@ -551,7 +680,7 @@
         const cEl = $("counter");
         cEl.textContent = `${words}w · ${chars}c`;
         cEl.className = "counter" + (chars > MAX_CHARS ? " over" : chars > 6500 ? " warn" : "");
-        $("runBtn").disabled = !text.trim() || chars > MAX_CHARS;
+        runBtn.disabled = !text.trim() || chars > MAX_CHARS;
       }
 
       function showError(msg) {
@@ -574,21 +703,11 @@
           const items = await resp.json();
           const sel = $("providerSelect");
           const current = sel.value;
-          sel.innerHTML = `<option value="">⚡ Auto</option>` + items
-            .map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.label)}${p.is_default ? " ★" : ""}</option>`)
+          sel.innerHTML = `<option value="">Auto</option>` + items
+            .map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.label)}</option>`)
             .join("");
           if ([...sel.options].some((o) => o.value === current)) sel.value = current;
         } catch {}
-      }
-
-      function displayToken(s) {
-        if (!s) return "";
-        if (!s.trim()) {
-          if (s.includes("\n")) return "↵";
-          if (s.includes("\t")) return "↹";
-          return s.length >= 2 ? "␣␣" : "␣";
-        }
-        return s;
       }
 
       function renderHints(engine, hints) {
@@ -598,16 +717,19 @@
           return;
         }
         const engName = engine === "languagetool" ? "LanguageTool" : "Harper";
-        $("hintsTitle").textContent = `⚡ Offline Grammar (${engName} · 0 AI tokens)`;
+        $("hintsTitle").textContent = `Instant Hints (Local + ${engName})`;
         $("fixAllBtn").textContent = `Fix All (${state.hints.length})`;
         $("hintsRow").innerHTML = state.hints
-          .map((h, i) => `
-            <button class="hint-pill" data-idx="${i}" type="button" title="${escapeHtml(h.message)}">
-              <span class="del">${escapeHtml(displayToken(h.original))}</span>
-              <span>→</span>
-              <span class="add">${escapeHtml(displayToken(h.suggestion) || "✕")}</span>
-            </button>
-          `)
+          .map((h, i) => {
+            const cls = h.kind === "spelling" ? "spelling" : (h.kind === "formatting" || h.rule === "Spaces") ? "format" : "";
+            return `
+              <button class="hint-pill" data-idx="${i}" type="button" title="${escapeHtml(h.message)}">
+                <span class="del ${cls}">${escapeHtml(displayToken(h.original))}</span>
+                <span>→</span>
+                <span class="add">${escapeHtml(displayToken(h.suggestion) || "✕")}</span>
+              </button>
+            `;
+          })
           .join("");
         $("hintsRow").querySelectorAll(".hint-pill").forEach((btn) => {
           btn.addEventListener("click", () => applySingleHint(Number(btn.dataset.idx)));
@@ -636,7 +758,7 @@
       function scheduleCheck() {
         clearTimeout(state.checkTimer);
         const text = $("inputText").value;
-        if (text.trim().length < 6 || text.length > MAX_CHARS) {
+        if (state.pillar === "translate" || text.trim().length < 6 || text.length > MAX_CHARS) {
           $("hintsBox").classList.add("hidden");
           return;
         }
@@ -651,9 +773,26 @@
             const data = await resp.json();
             if ($("inputText").value === text && data.engine !== "none") {
               renderHints(data.engine, data.hints || []);
+            } else {
+              $("hintsBox").classList.add("hidden");
             }
           } catch {}
-        }, 350);
+        }, 280);
+      }
+
+      function scheduleAutoRunOnControlChange() {
+        clearTimeout(state.autoTimer);
+        if (state.pillar === "fix") {
+          if (state.lastResult && state.lastResult.mode !== "fix_grammar") {
+            state.lastResult = null;
+            renderResult();
+          }
+          scheduleCheck();
+          return;
+        }
+        const text = $("inputText").value;
+        if (!text.trim() || text.length > MAX_CHARS) return;
+        state.autoTimer = setTimeout(runAI, 140);
       }
 
       function renderResult() {
@@ -663,6 +802,10 @@
           return;
         }
         $("resultCard").classList.remove("hidden");
+        $("resultTitle").textContent =
+          res.mode === "translate"
+            ? "Translation (EN ⇄ DE)"
+            : (res.changed ? "Suggested Changes" : "Looks great — no changes needed");
         $("diffTab").classList.toggle("active", state.viewMode === "diff");
         $("cleanTab").classList.toggle("active", state.viewMode === "clean");
         const meta = $("metaPill");
@@ -717,7 +860,7 @@
           });
           if (resp.status === 401) {
             $("settingsPanel").classList.remove("hidden");
-            throw new Error("Gateway rejected your API key. Tap ⚙ Key to enter LEKTOR_API_KEY.");
+            throw new Error("Gateway rejected your API key. Open Settings (gear icon) to enter LEKTOR_API_KEY.");
           }
           if (resp.status === 413) {
             throw new Error("Text is over the 8,000-character AI limit. Shorten the selection and retry.");
@@ -729,7 +872,7 @@
             const err = await resp.json().catch(() => ({}));
             throw new Error(
               resp.status >= 500
-                ? "AI engine is temporarily unavailable. Check that your local model or API key is active, or switch provider."
+                ? "AI engine is temporarily unavailable. Check your local model or API key, or switch provider."
                 : (err.detail || `Gateway returned an error (HTTP ${resp.status}).`)
             );
           }
@@ -750,10 +893,18 @@
       }
 
       document.querySelectorAll(".pillar").forEach((b) =>
-        b.addEventListener("click", () => { state.pillar = b.dataset.pillar; syncUI(); })
+        b.addEventListener("click", () => {
+          state.pillar = b.dataset.pillar;
+          syncUI();
+          scheduleAutoRunOnControlChange();
+        })
       );
       document.querySelectorAll(".subpill").forEach((b) =>
-        b.addEventListener("click", () => { state.rewriteStyle = b.dataset.style; syncUI(); })
+        b.addEventListener("click", () => {
+          state.rewriteStyle = b.dataset.style;
+          syncUI();
+          scheduleAutoRunOnControlChange();
+        })
       );
       $("whyBtn").addEventListener("click", () => { state.explain = !state.explain; syncUI(); });
       $("settingsBtn").addEventListener("click", () => $("settingsPanel").classList.toggle("hidden"));
@@ -766,7 +917,8 @@
         loadProviders();
       });
       $("inputText").addEventListener("input", onInputChanged);
-      $("langSelect").addEventListener("change", scheduleCheck);
+      $("langSelect").addEventListener("change", () => { scheduleCheck(); scheduleAutoRunOnControlChange(); });
+      $("toneSelect").addEventListener("change", scheduleAutoRunOnControlChange);
       $("runBtn").addEventListener("click", runAI);
       $("fixAllBtn").addEventListener("click", applyAllHints);
       $("pasteBtn").addEventListener("click", async () => {
@@ -787,7 +939,7 @@
       $("copyBtn").addEventListener("click", async () => {
         if (!state.lastResult) return;
         await navigator.clipboard.writeText(state.lastResult.rewritten_text);
-        $("copyBtn").textContent = "Copied ✓";
+        $("copyBtn").textContent = "Copied";
         setTimeout(() => { $("copyBtn").textContent = "Copy Result"; }, 1200);
       });
       $("useAsInputBtn").addEventListener("click", () => {

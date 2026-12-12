@@ -41,6 +41,24 @@
     }
   }
 
+  function resolveEditableRoot(node) {
+    if (!node) return null;
+    const el = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+    if (!el) return null;
+    if (el.tagName === "TEXTAREA" || el.tagName === "INPUT") {
+      return isEditableElement(el) ? el : null;
+    }
+    if (el.isContentEditable) {
+      // Walk up to the outermost contenteditable root (critical for Gmail / Slack / Notion nested divs)
+      let cur = el;
+      while (cur.parentElement && cur.parentElement.isContentEditable) {
+        cur = cur.parentElement;
+      }
+      return cur;
+    }
+    return null;
+  }
+
   function isEditableElement(el) {
     if (!el || el.nodeType !== Node.ELEMENT_NODE) return false;
     if (el.tagName === "TEXTAREA" && !el.readOnly && !el.disabled) return true;
@@ -578,7 +596,7 @@
           <span class="brand"><img class="brand-icon" src="${iconUrl}" alt="" />Lektor</span>
           <div class="header-right">
             ${state.meta ? `<span class="meta ${state.isFallback ? "fallback" : ""}">${escapeHtml(state.meta)}</span>` : ""}
-            <button class="close" id="lektor-close" title="Close (Esc)">✕</button>
+            <button class="close" id="lektor-close" title="Close (Esc)"><svg style="width:12px;height:12px" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
           </div>
         </div>
 
@@ -614,12 +632,12 @@
           isTranslate
             ? `<div class="translate-row">
                  <div class="pill-group" title="Target language">
-                   <button class="mini-pill ${uiTranslateLang === "auto" ? "active" : ""}" data-tlang="auto">Auto</button>
+                   <button class="mini-pill ${uiTranslateLang === "auto" ? "active" : ""}" data-tlang="auto"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="8" cy="8" r="6.2"/><path d="M1.8 8h12.4M8 1.8c1.9 1.9 1.9 10.5 0 12.4M8 1.8c-1.9 1.9-1.9 10.5 0 12.4"/></svg>Auto</button>
                    <button class="mini-pill ${uiTranslateLang === "en" ? "active" : ""}" data-tlang="en">EN</button>
                    <button class="mini-pill ${uiTranslateLang === "de" ? "active" : ""}" data-tlang="de">DE</button>
                  </div>
                  <div class="pill-group" title="Tone (German Sie / du)">
-                   <button class="mini-pill ${uiTranslateTone === "auto" ? "active" : ""}" data-ttone="auto">Auto</button>
+                   <button class="mini-pill ${uiTranslateTone === "auto" ? "active" : ""}" data-ttone="auto"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="6" cy="5.5" r="2.2"/><path d="M2.2 13c.4-2.1 1.9-3.2 3.8-3.2s3.4 1.1 3.8 3.2"/><circle cx="11.2" cy="6.2" r="1.7"/><path d="M10.8 9.8c1.4.2 2.5 1.1 2.9 2.7"/></svg>Auto</button>
                    <button class="mini-pill ${uiTranslateTone === "formal" ? "active" : ""}" data-ttone="formal">Formal</button>
                    <button class="mini-pill ${uiTranslateTone === "informal" ? "active" : ""}" data-ttone="informal">Casual</button>
                  </div>
@@ -1001,12 +1019,13 @@
     const label = engineName
       ? `Instant Hints (Local + ${engineName})`
       : "Instant Hints (Local • 0 ms)";
+    const boltIcon = `<svg style="width:12px;height:12px;color:#ff9f0a;flex-shrink:0" viewBox="0 0 16 16" fill="currentColor"><path d="M9.2 1.4L3.4 9.1h4.2l-.8 5.5 5.8-7.7H8.4l.8-5.5z"/></svg>`;
     const aiBtn = `<button class="btn btn-primary" id="lektor-run-ai-fix"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2l1.4 3.6L13 7l-3.6 1.4L8 12l-1.4-3.6L3 7l3.6-1.4L8 2z"/></svg> AI Fix</button>`;
     if (!hints || !hints.length) {
       return `
         <div class="local-panel">
           <div class="local-clean">
-            <span>⚡ ${escapeHtml(label)} — no local issues found</span>
+            <span class="local-head-left">${boltIcon} ${escapeHtml(label)} — no local issues found</span>
             ${aiBtn}
           </div>
         </div>
@@ -1027,7 +1046,7 @@
     return `
       <div class="local-panel">
         <div class="local-head">
-          <span class="local-head-left">⚡ ${escapeHtml(label)}</span>
+          <span class="local-head-left">${boltIcon} ${escapeHtml(label)}</span>
           <div class="action-left">
             <button class="btn btn-secondary" id="lektor-popover-fix-all" style="padding:4px 9px;font-size:11.5px;">Fix All (${hints.length})</button>
             ${aiBtn}
@@ -1109,8 +1128,9 @@
   document.addEventListener(
     "focusin",
     (e) => {
-      if (isEditableElement(e.target)) {
-        focusedEditable = e.target;
+      const root = resolveEditableRoot(e.target);
+      if (root) {
+        focusedEditable = root;
         updateCornerBadge(focusedEditable);
       }
     },
@@ -1120,8 +1140,9 @@
   document.addEventListener(
     "input",
     (e) => {
-      if (isEditableElement(e.target)) {
-        focusedEditable = e.target;
+      const root = resolveEditableRoot(e.target);
+      if (root) {
+        focusedEditable = root;
         updateCornerBadge(focusedEditable);
       }
     },

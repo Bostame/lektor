@@ -75,3 +75,13 @@ test("merges non-overlapping deep grammar hints cleanly without duplicating base
   assert.equal(merged.length, 2);
   assert.equal(applyAllLocalFixes(input, merged), "I could have waited for 3 hours.");
 });
+
+test("catches high-frequency English & German spelling typos and contractions offline in 0 ms", () => {
+  const enInput = "I dont recieve grammer fixes becuase of teh writting bug.";
+  const enFixed = applyAllLocalFixes(enInput, checkLocalText(enInput, "en"));
+  assert.equal(enFixed, "I don't receive grammar fixes because of the writing bug.");
+
+  const deInput = "Das ist vieleicht der standart Weg, nähmlich richtig.";
+  const deFixed = applyAllLocalFixes(deInput, checkLocalText(deInput, "de"));
+  assert.equal(deFixed, "Das ist vielleicht der Standard Weg, nämlich richtig.");
+});

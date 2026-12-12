@@ -420,9 +420,14 @@ async function callGatewayRewrite(text, modeOverride = null, langOverride = null
   return resp.json();
 }
 
+let gatewayCheckUnavailableUntil = 0;
+
 async function callGatewayCheck(text, language = "auto") {
   const cfg = await getConfig();
-  if (cfg.connectionMode !== "gateway") {
+  const isDirect = cfg.connectionMode === "direct";
+  // In Direct mode, still silently probe local Lektor Gateway for Harper/LanguageTool deep grammar
+  // (with a 30s backoff if no Gateway is running, so zero-Gateway users incur zero overhead).
+  if (isDirect && Date.now() < gatewayCheckUnavailableUntil) {
     return { engine: "none", hints: [] };
   }
   const baseUrl = (cfg.gatewayUrl || DEFAULTS.gatewayUrl).replace(/\/+$/, "");
@@ -430,16 +435,26 @@ async function callGatewayCheck(text, language = "auto") {
   if (cfg.apiKey) {
     headers["Authorization"] = `Bearer ${cfg.apiKey}`;
   }
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), isDirect ? 900 : 3000);
   try {
     const resp = await fetch(`${baseUrl}/v1/check`, {
       method: "POST",
       headers,
       body: JSON.stringify({ text, language: language || cfg.language || "auto" }),
+      signal: controller.signal,
     });
-    if (!resp.ok) return { engine: "none", hints: [] };
+    if (!resp.ok) {
+      if (isDirect) gatewayCheckUnavailableUntil = Date.now() + 30000;
+      return { engine: "none", hints: [] };
+    }
+    gatewayCheckUnavailableUntil = 0;
     return await resp.json();
   } catch {
+    if (isDirect) gatewayCheckUnavailableUntil = Date.now() + 30000;
     return { engine: "none", hints: [] };
+  } finally {
+    clearTimeout(timeoutId);
   }
 }
 

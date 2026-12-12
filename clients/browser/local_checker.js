@@ -155,6 +155,7 @@
         { re: /\bwould of\b/gi, rep: "would have", reason: "Use 'would have'" },
         { re: /\bshould of\b/gi, rep: "should have", reason: "Use 'should have'" },
         { re: /\balot\b/gi, rep: "a lot", reason: "Write 'a lot' as two words" },
+        { re: /\bupto\b/gi, rep: "up to", reason: "Write 'up to' as two words" },
         { re: /\bdiscuss about\b/gi, rep: "discuss", reason: "Remove redundant 'about'" },
         { re: /\breturn back\b/gi, rep: "return", reason: "Remove redundant 'back'" },
         { re: /\bin order to\b/gi, rep: "to", reason: "Tighter phrasing: 'to'" },
@@ -175,6 +176,70 @@
             reason: rule.reason,
           });
         }
+      }
+
+      // 8b. High-frequency English contractions & spelling typos (0 ms offline)
+      const enSpelling = {
+        dont: "don't", cant: "can't", wont: "won't", doesnt: "doesn't", didnt: "didn't",
+        isnt: "isn't", arent: "aren't", wasnt: "wasn't", werent: "weren't",
+        hasnt: "hasn't", havent: "haven't", shouldnt: "shouldn't", wouldnt: "wouldn't",
+        couldnt: "couldn't", ive: "I've", theres: "there's", thats: "that's",
+        whats: "what's", youre: "you're", theyre: "they're", weve: "we've",
+        teh: "the", recieve: "receive", seperate: "separate", occured: "occurred",
+        definately: "definitely", untill: "until", grammer: "grammar", becuase: "because",
+        tommorow: "tomorrow", writting: "writing", thier: "their", freind: "friend",
+        wierd: "weird", beleive: "believe", acheive: "achieve", adress: "address",
+        occurence: "occurrence", begining: "beginning", enviroment: "environment",
+        goverment: "government", independant: "independent", necesary: "necessary",
+        recomend: "recommend", sucess: "success", wich: "which",
+      };
+      const wordRe = /\b([A-Za-z]+)\b/g;
+      while ((m = wordRe.exec(text)) !== null) {
+        const orig = m[1];
+        const fix = enSpelling[orig.toLowerCase()];
+        if (fix) {
+          const rep =
+            orig[0] === orig[0].toUpperCase() && fix[0] !== "I"
+              ? fix[0].toUpperCase() + fix.slice(1)
+              : fix;
+          hints.push({
+            start: m.index,
+            end: m.index + orig.length,
+            original: orig,
+            suggestion: rep,
+            kind: "spelling",
+            reason: "Spelling",
+          });
+        }
+      }
+    }
+
+    // 9. High-frequency German spelling typos (0 ms offline)
+    const deSpelling = {
+      vieleicht: "vielleicht",
+      standart: "Standard",
+      nähmlich: "nämlich",
+      algemein: "allgemein",
+      warscheinlich: "wahrscheinlich",
+      maschiene: "Maschine",
+    };
+    const deWordRe = /\b([A-Za-zÄÖÜäöüß]+)\b/g;
+    while ((m = deWordRe.exec(text)) !== null) {
+      const orig = m[1];
+      const fix = deSpelling[orig.toLowerCase()];
+      if (fix) {
+        const rep =
+          orig[0] === orig[0].toUpperCase()
+            ? fix[0].toUpperCase() + fix.slice(1)
+            : fix;
+        hints.push({
+          start: m.index,
+          end: m.index + orig.length,
+          original: orig,
+          suggestion: rep,
+          kind: "spelling",
+          reason: "Rechtschreibung",
+        });
       }
     }
 
