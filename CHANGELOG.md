@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Codebase Cleanup & Modular SwiftUI Views:** Extracted `OnboardingView.swift`, `SettingsView.swift`, and `ShortcutGuideView.swift` out of `PopoverContentView.swift`, unified the Fountain Pen Nib brand icon across `Lektor.app` header and `/app` PWA, and cleaned up stale comments.
 
 ### Fixed
+- **English `Rewrite → Formal / Casual` Drifting into German on Local 7B Models:** Resolved editing language deterministically for `Auto` and omitted German `Sie`/`du` cues whenever the draft is English (`prompts.py`, `GatewayClient.swift`, `background.js`), so local Ollama never translates English text into German during Formal/Casual rewrites.
 - **German → English `Auto` Translation on Local 7B Models:** Replaced the shared same-language editing 1-shot prompt during Translate with a dedicated bilingual `DE ⇄ EN` translation prompt + deterministic `looksLikelyGerman` direction resolver (`prompts.py`, `GatewayClient.swift`, `background.js`), fixing mixed German/English sentences (e.g., `"Hier ein aktualisierter Link zur Testing Plattform:"`) staying in German on local Ollama.
 - **Blank `[ → ]` Whitespace Hint Pills (`Lektor.app` + `/app` PWA):** Mapped Harper's `Formatting`/`Spaces` rules to `.format` and rendered visible space/tab/newline glyphs (`␣␣ → ␣`, `↵`, `↹`) instead of invisible whitespace characters.
 

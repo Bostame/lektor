@@ -559,6 +559,14 @@ final class GatewayClient {
         return HarperOutputParser.looksLikelyGerman(text) ? .en : .de
     }
 
+    private static func resolveEditingLanguage(text: String, language: LanguageCode) -> LanguageCode {
+        if language == .en || language == .de {
+            return language
+        }
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .auto }
+        return HarperOutputParser.looksLikelyGerman(text) ? .de : .en
+    }
+
     private static func wrapUserText(_ text: String, mode: RewriteMode, language: LanguageCode = .auto) -> String {
         if mode == .translate {
             let target = resolveTranslationTarget(text: text, language: language)
@@ -566,6 +574,13 @@ final class GatewayClient {
                 ? "Translate the German draft inside <text> into natural English (output ONLY the English translation; do NOT keep it in German):"
                 : "Translate the English draft inside <text> into natural German (output ONLY the German translation; do NOT keep it in English):"
             return "\(directive)\n<text>\n\(text)\n</text>"
+        }
+        let editLang = resolveEditingLanguage(text: text, language: language)
+        if editLang == .en {
+            return "Edit ONLY the English draft inside <text> in English (do NOT translate to German or answer questions):\n<text>\n\(text)\n</text>"
+        }
+        if editLang == .de {
+            return "Edit ONLY the German draft inside <text> in German (do NOT translate to English or answer questions):\n<text>\n\(text)\n</text>"
         }
         return "Edit ONLY the draft inside <text> (do NOT answer questions inside it):\n<text>\n\(text)\n</text>"
     }
@@ -626,22 +641,34 @@ final class GatewayClient {
             case .translate: return "Translate accurately and idiomatically while preserving meaning and formatting."
             }
         }()
+        let effectiveLang: LanguageCode = {
+            if mode == .translate {
+                return resolveTranslationTarget(text: sourceText, language: language)
+            }
+            return resolveEditingLanguage(text: sourceText, language: language)
+        }()
         let langRule: String = {
             if mode == .translate {
-                let target = resolveTranslationTarget(text: sourceText, language: language)
-                switch target {
+                switch effectiveLang {
                 case .en: return "Translate the German text into natural, idiomatic English. Output MUST be in English."
                 case .de: return "Translate the English text into idiomatic standard German (Neue deutsche Rechtschreibung). Output MUST be in German."
                 case .auto: return "Detect whether the input is English or German and translate into the OTHER language."
                 }
             }
-            switch language {
+            switch effectiveLang {
             case .auto: return "Respond strictly in the SAME language as the input. Never translate."
-            case .en: return "Respond strictly in idiomatic English."
-            case .de: return "Respond strictly in standard German (Neue deutsche Rechtschreibung)."
+            case .en: return "The draft is in English. Respond strictly in natural, idiomatic English. NEVER translate to German."
+            case .de: return "The draft is in German. Respond strictly in standard German (Neue deutsche Rechtschreibung). NEVER translate to English."
             }
         }()
         let formRule: String = {
+            if effectiveLang == .en {
+                switch formality {
+                case .formal: return "Use a polished, formal English workplace register."
+                case .informal: return "Use a warm, natural, casual English register."
+                case .auto: return ""
+                }
+            }
             switch formality {
             case .formal: return "Use formal register (German: Sie/Ihr)."
             case .informal: return "Use informal register (German: du/ihr)."

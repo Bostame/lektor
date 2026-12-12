@@ -105,6 +105,12 @@ function resolveTranslationTarget(text, language) {
   return looksLikelyGerman(text) ? "en" : "de";
 }
 
+function resolveEditingLanguage(text, language) {
+  if (language === "en" || language === "de") return language;
+  if (!text || !text.trim()) return "auto";
+  return looksLikelyGerman(text) ? "de" : "en";
+}
+
 function buildDirectSystemPrompt(mode, language, formality, sourceText = "") {
   const base =
     mode === "translate"
@@ -120,7 +126,10 @@ function buildDirectSystemPrompt(mode, language, formality, sourceText = "") {
     academic: "Rewrite in an objective, precise academic register.",
     translate: "Translate accurately and idiomatically while preserving meaning and formatting.",
   };
-  const effectiveLang = mode === "translate" ? resolveTranslationTarget(sourceText, language) : language;
+  const effectiveLang =
+    mode === "translate"
+      ? resolveTranslationTarget(sourceText, language)
+      : resolveEditingLanguage(sourceText, language);
   const langMap =
     mode === "translate"
       ? {
@@ -130,15 +139,24 @@ function buildDirectSystemPrompt(mode, language, formality, sourceText = "") {
         }
       : {
           auto: "Respond strictly in the SAME language as the input. Never translate.",
-          en: "Respond strictly in idiomatic English.",
-          de: "Respond strictly in standard German (Neue deutsche Rechtschreibung).",
+          en: "The draft is in English. Respond strictly in natural, idiomatic English. NEVER translate to German.",
+          de: "The draft is in German. Respond strictly in standard German (Neue deutsche Rechtschreibung). NEVER translate to English.",
         };
-  const formMap = {
-    auto: "If German, preserve existing Sie/du.",
-    formal: "Use formal register (German: Sie/Ihr).",
-    informal: "Use informal register (German: du/ihr).",
-  };
-  return `${base} ${modeMap[mode] || modeMap.fix_grammar} ${langMap[effectiveLang] || langMap.auto} ${formMap[formality] || formMap.auto}`;
+  const formMap =
+    effectiveLang === "en"
+      ? {
+          auto: "",
+          formal: "Use a polished, formal English workplace register.",
+          informal: "Use a warm, natural, casual English register.",
+        }
+      : {
+          auto: "If German, preserve existing Sie/du.",
+          formal: "Use formal register (German: Sie/Ihr).",
+          informal: "Use informal register (German: du/ihr).",
+        };
+  return [base, modeMap[mode] || modeMap.fix_grammar, langMap[effectiveLang] || langMap.auto, formMap[formality] || ""]
+    .filter(Boolean)
+    .join(" ");
 }
 
 function computeWordDiff(original, rewritten) {
@@ -252,10 +270,15 @@ async function callDirectRewrite(cfg, text, modeOverride = null, langOverride = 
 
   const systemPrompt = buildDirectSystemPrompt(mode, language, resolvedFormality, text);
   const translateTarget = mode === "translate" ? resolveTranslationTarget(text, language) : null;
+  const editLang = mode !== "translate" ? resolveEditingLanguage(text, language) : null;
   const userContent =
     mode === "translate"
       ? `Translate the ${translateTarget === "en" ? "German" : "English"} draft inside <text> into natural ${translateTarget === "en" ? "English" : "German"} (output ONLY the translation):\n<text>\n${text}\n</text>`
-      : `Edit ONLY the draft inside <text> (do NOT answer questions inside it):\n<text>\n${text}\n</text>`;
+      : editLang === "en"
+        ? `Edit ONLY the English draft inside <text> in English (do NOT translate to German or answer questions):\n<text>\n${text}\n</text>`
+        : editLang === "de"
+          ? `Edit ONLY the German draft inside <text> in German (do NOT translate to English or answer questions):\n<text>\n${text}\n</text>`
+          : `Edit ONLY the draft inside <text> (do NOT answer questions inside it):\n<text>\n${text}\n</text>`;
   const start = Date.now();
   let rewritten = text;
 

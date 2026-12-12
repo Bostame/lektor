@@ -129,3 +129,23 @@ def test_translate_auto_resolves_mixed_german_to_english() -> None:
         language=LanguageCode.AUTO,
     )
     assert "into natural English" in wrapped
+
+
+def test_formal_rewrite_on_english_omits_german_sie_trigger() -> None:
+    english_draft = "Authenticate your browser via email"
+    prompt, _ = build_system_prompt(
+        mode=RewriteMode.PROFESSIONAL,
+        preserve_formatting=True,
+        language=LanguageCode.AUTO,
+        formality=FormalityLevel.FORMAL,
+        source_text=english_draft,
+    )
+    assert "strictly in natural, idiomatic English" in prompt
+    assert "Sie" not in prompt
+    wrapped = wrap_user_text(
+        english_draft,
+        mode=RewriteMode.PROFESSIONAL,
+        language=LanguageCode.AUTO,
+    )
+    assert "in English" in wrapped
+    assert "do NOT translate to German" in wrapped

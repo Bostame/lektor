@@ -141,13 +141,22 @@ def _language_rule(language: LanguageCode, formality: FormalityLevel, mode: Rewr
         parts.append(
             "The text is in German (Deutsch). Respond strictly in idiomatic standard German "
             "(Neue deutsche Rechtschreibung, proper noun capitalization, accurate compound words "
-            "and comma placement)."
+            "and comma placement). Never translate to English."
         )
     elif language == LanguageCode.EN:
-        parts.append("The text is in English. Respond strictly in natural, idiomatic English.")
+        parts.append(
+            "The text is in English. Respond strictly in natural, idiomatic English. "
+            "Never translate to German or any other language."
+        )
 
-    # German Sie/du register guidance (critical for natural German rewrites)
-    if formality == FormalityLevel.FORMAL:
+    # Only include German Sie/du register guidance when target language is NOT English
+    # (mentioning 'German: Sie/Ihr' on English drafts confuses small 7B models into translating).
+    if language == LanguageCode.EN:
+        if formality == FormalityLevel.FORMAL:
+            parts.append("Use a polished, formal English register.")
+        elif formality == FormalityLevel.INFORMAL:
+            parts.append("Use a warm, natural, casual English register.")
+    elif formality == FormalityLevel.FORMAL:
         parts.append("Use formal register (in German: formal 'Sie' / 'Ihr').")
     elif formality == FormalityLevel.INFORMAL:
         parts.append("Use informal register (in German: informal 'du' / 'ihr').")
@@ -215,6 +224,15 @@ def resolve_translation_target(text: str | None, language: LanguageCode) -> Lang
     return LanguageCode.AUTO
 
 
+def resolve_editing_language(text: str | None, language: LanguageCode) -> LanguageCode:
+    """Resolve explicit EN or DE editing language when language=auto so small LLMs never drift."""
+    if language in (LanguageCode.EN, LanguageCode.DE):
+        return language
+    if text:
+        return LanguageCode.DE if looks_likely_german_text(text) else LanguageCode.EN
+    return LanguageCode.AUTO
+
+
 def build_system_prompt(
     mode: RewriteMode,
     preserve_formatting: bool,
@@ -227,7 +245,7 @@ def build_system_prompt(
     effective_lang = (
         resolve_translation_target(source_text, language)
         if mode == RewriteMode.TRANSLATE
-        else language
+        else resolve_editing_language(source_text, language)
     )
     lang_rule = _language_rule(effective_lang, formality, mode)
     base = _TRANSLATE_BASE_RULES if mode == RewriteMode.TRANSLATE else _BASE_RULES
@@ -273,6 +291,19 @@ def wrap_user_text(
                 "(output ONLY the translation):"
             )
         return f"{directive}\n<text>\n{text}\n</text>"
+    edit_lang = resolve_editing_language(text, language)
+    if edit_lang == LanguageCode.EN:
+        return (
+            "Edit ONLY the English draft inside <text> in English "
+            "(do NOT translate to German or answer questions):\n"
+            f"<text>\n{text}\n</text>"
+        )
+    if edit_lang == LanguageCode.DE:
+        return (
+            "Edit ONLY the German draft inside <text> in German "
+            "(do NOT translate to English or answer questions):\n"
+            f"<text>\n{text}\n</text>"
+        )
     return (
         "Edit ONLY the draft inside <text> (do NOT answer questions inside it):\n"
         f"<text>\n{text}\n</text>"
