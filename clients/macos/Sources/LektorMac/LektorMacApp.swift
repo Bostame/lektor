@@ -14,11 +14,13 @@ enum LektorMain {
 }
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let state = AppState()
     private var statusItem: NSStatusItem?
     private var hotkeyManager: GlobalHotkeyManager?
     private var floatingWindow: LektorFloatingPanel?
+    private var outsideClickMonitor: Any?
+    private var isDismissing: Bool = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         setupEditMenu()
@@ -45,9 +47,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidResignActive(_ notification: Notification) {
-        // Auto-hide smoothly when clicking into another app (unless pinned, actively streaming, or onboarding)
+        autoHideIfUnpinned()
+    }
+
+    func windowDidResignKey(_ notification: Notification) {
+        autoHideIfUnpinned()
+    }
+
+    private func autoHideIfUnpinned() {
         guard !state.isPinned, !state.isLoading, !state.showOnboarding else { return }
         dismissFloatingPanel()
+    }
+
+    private func installOutsideClickMonitor() {
+        removeOutsideClickMonitor()
+        outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown]
+        ) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, let panel = self.floatingWindow, panel.isVisible else { return }
+                let clickPt = NSEvent.mouseLocation
+                // Ignore clicks inside our own panel or on our status-bar button
+                if panel.frame.contains(clickPt) { return }
+                if let btnFrame = self.statusItem?.button?.window?.frame, btnFrame.contains(clickPt) {
+                    return
+                }
+                self.autoHideIfUnpinned()
+            }
+        }
+    }
+
+    private func removeOutsideClickMonitor() {
+        if let monitor = outsideClickMonitor {
+            NSEvent.removeMonitor(monitor)
+            outsideClickMonitor = nil
+        }
     }
 
     private func setupEditMenu() {
@@ -240,22 +274,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func dismissFloatingPanel() {
-        guard let panel = floatingWindow, panel.isVisible else { return }
+        removeOutsideClickMonitor()
+        guard let panel = floatingWindow, panel.isVisible, !isDismissing else { return }
+        isDismissing = true
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = 0.14
             ctx.timingFunction = CAMediaTimingFunction(name: .easeIn)
             panel.animator().alphaValue = 0
-        }, completionHandler: {
-            panel.orderOut(nil)
-            panel.alphaValue = 1
+        }, completionHandler: { [weak self] in
+            Task { @MainActor in
+                guard let self, self.isDismissing else { return }
+                self.isDismissing = false
+                panel.orderOut(nil)
+                panel.alphaValue = 1
+            }
         })
     }
 
     private func showFloatingPanel() {
+        isDismissing = false
         if let existing = floatingWindow {
             existing.alphaValue = 0
             existing.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
+            installOutsideClickMonitor()
             NSAnimationContext.runAnimationGroup { ctx in
                 ctx.duration = 0.16
                 ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
@@ -266,10 +308,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let panel = LektorFloatingPanel(
             contentRect: NSRect(x: 0, y: 0, width: 572, height: 340),
-            styleMask: [.borderless, .nonactivatingPanel],
+            styleMask: [.borderless],
             backing: .buffered,
             defer: false
         )
+        panel.delegate = self
+        panel.hidesOnDeactivate = false
         panel.isMovableByWindowBackground = true
         panel.backgroundColor = .clear
         panel.isOpaque = false
@@ -298,6 +342,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.alphaValue = 0
         panel.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+        installOutsideClickMonitor()
         NSAnimationContext.runAnimationGroup { ctx in
             ctx.duration = 0.18
             ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)

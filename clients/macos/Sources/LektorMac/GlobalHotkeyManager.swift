@@ -9,8 +9,8 @@ enum HotkeyAction: UInt32 {
 }
 
 /// Registers Lektor's global macOS shortcuts using Carbon RegisterEventHotKey
-/// (zero external dependencies) and coordinates clipboard-safe adaptive selection
-/// capture & direct in-place paste back into the calling app.
+/// (zero external dependencies) and coordinates Accessibility + clipboard-safe
+/// selection capture & direct in-place paste back into the calling app.
 @MainActor
 final class GlobalHotkeyManager {
     private var hotKeyRefs: [EventHotKeyRef] = []
@@ -112,8 +112,10 @@ final class GlobalHotkeyManager {
         }
     }
 
+    /// Uses `.privateState` so physically held hotkey modifiers (⌃ / ⌥) are NEVER
+    /// merged into synthetic ⌘C / ⌘V keystrokes.
     static func sendKeyCombo(keyCode: CGKeyCode, flags: CGEventFlags) {
-        let src = CGEventSource(stateID: .hidSystemState)
+        let src = CGEventSource(stateID: .privateState)
         guard let down = CGEvent(keyboardEventSource: src, virtualKey: keyCode, keyDown: true),
               let up = CGEvent(keyboardEventSource: src, virtualKey: keyCode, keyDown: false) else {
             return
@@ -124,34 +126,75 @@ final class GlobalHotkeyManager {
         up.post(tap: .cghidEventTap)
     }
 
+    /// Layer 1 (0-2 ms): Reads highlighted text directly from the focused UI element via macOS Accessibility.
+    /// Zero modifier conflict and zero clipboard mutation when the target app supports AXSelectedText.
+    private static func readAXSelectedText() -> String? {
+        let systemWide = AXUIElementCreateSystemWide()
+        var focusedRef: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(
+            systemWide,
+            kAXFocusedUIElementAttribute as CFString,
+            &focusedRef
+        ) == .success, let focusedElement = focusedRef else {
+            return nil
+        }
+        var selectedRef: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(
+            focusedElement as! AXUIElement,
+            kAXSelectedTextAttribute as CFString,
+            &selectedRef
+        ) == .success, let text = selectedRef as? String else {
+            return nil
+        }
+        return text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : text
+    }
+
     /// Captures the currently selected text in the frontmost app while preserving clipboard.
-    /// Uses fast adaptive polling (~30-45ms typical) instead of a fixed 140ms sleep.
+    /// 1) Instant AXSelectedText read (0-2ms, immune to held ⌃/⌥ modifiers)
+    /// 2) Isolated `.privateState` ⌘C fallback with adaptive polling up to 285ms (for Electron apps like eM Client)
     static func captureSelectionFromFrontmostApp() async -> (text: String?, sourceApp: NSRunningApplication?) {
         let sourceApp = NSWorkspace.shared.frontmostApplication
         let pb = NSPasteboard.general
         let savedString = pb.string(forType: .string)
-        let initialChangeCount = pb.changeCount
 
-        if checkAccessibilityPromptingOnce() {
-            sendKeyCombo(keyCode: 8, flags: .maskCommand) // ⌘C
-            // Poll every 15ms up to 150ms so fast apps respond almost instantaneously.
-            for _ in 0..<10 {
-                try? await Task.sleep(nanoseconds: 15_000_000)
-                if pb.changeCount != initialChangeCount {
-                    break
-                }
-            }
-            if pb.changeCount != initialChangeCount,
-               let captured = pb.string(forType: .string),
-               !captured.isEmpty {
-                // Restore original clipboard so user doesn't lose what they had copied
-                if let savedString {
-                    pb.clearContents()
-                    pb.setString(savedString, forType: .string)
-                }
-                return (captured, sourceApp)
+        guard checkAccessibilityPromptingOnce() else {
+            return (savedString, sourceApp)
+        }
+
+        // Layer 1: Direct Accessibility selection read (instant & 100% modifier-safe)
+        if let axText = readAXSelectedText() {
+            return (axText, sourceApp)
+        }
+
+        // Layer 2: Wait briefly for physical ⌃/⌥ release (max 120ms) so Electron apps don't see ⌃⌥⌘C
+        for _ in 0..<8 {
+            let physicalFlags = NSEvent.modifierFlags.intersection([.control, .option])
+            if physicalFlags.isEmpty { break }
+            try? await Task.sleep(nanoseconds: 15_000_000)
+        }
+
+        let initialChangeCount = pb.changeCount
+        sendKeyCombo(keyCode: 8, flags: .maskCommand) // isolated ⌘C
+
+        // Adaptive polling every 15ms up to 285ms (~30ms on native apps, reliable on Electron/eM Client)
+        for _ in 0..<19 {
+            try? await Task.sleep(nanoseconds: 15_000_000)
+            if pb.changeCount != initialChangeCount {
+                break
             }
         }
+
+        if pb.changeCount != initialChangeCount,
+           let captured = pb.string(forType: .string),
+           !captured.isEmpty {
+            // Restore original clipboard so user doesn't lose what they had copied
+            if let savedString {
+                pb.clearContents()
+                pb.setString(savedString, forType: .string)
+            }
+            return (captured, sourceApp)
+        }
+
         return (savedString, sourceApp)
     }
 
@@ -166,7 +209,6 @@ final class GlobalHotkeyManager {
         pb.setString(text, forType: .string)
 
         guard checkAccessibilityPromptingOnce() else {
-            // Keep rewritten text on clipboard so user can immediately ⌘V
             app?.activate(options: [.activateIgnoringOtherApps])
             return false
         }
@@ -174,13 +216,12 @@ final class GlobalHotkeyManager {
         app?.activate(options: [.activateIgnoringOtherApps])
 
         Task { @MainActor in
-            // Give macOS a brief minimum settle (45ms) and wait until target app is active (max 195ms).
             try? await Task.sleep(nanoseconds: 45_000_000)
             for _ in 0..<10 {
                 if app?.isActive == true { break }
                 try? await Task.sleep(nanoseconds: 15_000_000)
             }
-            sendKeyCombo(keyCode: 9, flags: .maskCommand) // ⌘V
+            sendKeyCombo(keyCode: 9, flags: .maskCommand) // isolated ⌘V
             if let savedString {
                 try? await Task.sleep(nanoseconds: 240_000_000)
                 pb.clearContents()
