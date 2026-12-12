@@ -84,8 +84,11 @@ cat > "${APP_BUNDLE}/Contents/Info.plist" << 'EOF'
             <string>lektorFixService</string>
             <key>NSPortName</key>
             <string>Lektor</string>
+            <key>NSRequiredContext</key>
+            <dict/>
             <key>NSSendTypes</key>
             <array>
+                <string>public.utf8-plain-text</string>
                 <string>NSStringPboardType</string>
             </array>
         </dict>
@@ -99,8 +102,11 @@ cat > "${APP_BUNDLE}/Contents/Info.plist" << 'EOF'
             <string>lektorRewriteService</string>
             <key>NSPortName</key>
             <string>Lektor</string>
+            <key>NSRequiredContext</key>
+            <dict/>
             <key>NSSendTypes</key>
             <array>
+                <string>public.utf8-plain-text</string>
                 <string>NSStringPboardType</string>
             </array>
         </dict>
@@ -114,8 +120,11 @@ cat > "${APP_BUNDLE}/Contents/Info.plist" << 'EOF'
             <string>lektorTranslateService</string>
             <key>NSPortName</key>
             <string>Lektor</string>
+            <key>NSRequiredContext</key>
+            <dict/>
             <key>NSSendTypes</key>
             <array>
+                <string>public.utf8-plain-text</string>
                 <string>NSStringPboardType</string>
             </array>
         </dict>

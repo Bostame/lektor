@@ -26,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         setupEditMenu()
         setupStatusItem()
         NSApp.servicesProvider = self
+        NSUpdateDynamicServices()
 
         let manager = GlobalHotkeyManager { [weak self] action in
             Task { @MainActor in
