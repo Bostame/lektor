@@ -23,10 +23,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         setupEditMenu()
         setupStatusItem()
+        NSApp.servicesProvider = self
 
-        let manager = GlobalHotkeyManager { [weak self] in
+        let manager = GlobalHotkeyManager { [weak self] action in
             Task { @MainActor in
-                await self?.handleGlobalHotkey()
+                await self?.handleGlobalHotkey(action)
             }
         }
         manager.register()
@@ -92,6 +93,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if event.type == .rightMouseUp {
             let menu = NSMenu()
             menu.addItem(withTitle: "Show Lektor (⌥⌘L)", action: #selector(menuShowLektor), keyEquivalent: "")
+            menu.addItem(withTitle: "Rewrite Selection (⌃⌥R)", action: #selector(menuQuickRewrite), keyEquivalent: "")
+            menu.addItem(withTitle: "Translate Selection (⌃⌥T)", action: #selector(menuQuickTranslate), keyEquivalent: "")
+            menu.addItem(.separator())
             menu.addItem(withTitle: "Settings…", action: #selector(menuOpenSettings), keyEquivalent: ",")
             menu.addItem(.separator())
             menu.addItem(withTitle: "Quit Lektor", action: #selector(menuQuit), keyEquivalent: "q")
@@ -108,6 +112,53 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func menuShowLektor() {
         showFloatingPanel()
+    }
+
+    @objc private func menuQuickRewrite() {
+        Task { @MainActor in
+            await handleGlobalHotkey(.rewrite)
+        }
+    }
+
+    @objc private func menuQuickTranslate() {
+        Task { @MainActor in
+            await handleGlobalHotkey(.translate)
+        }
+    }
+
+    // MARK: - Native macOS Right-Click Services (Mail, Notes, Safari, Slack, Pages)
+
+    @objc func lektorFixService(
+        _ pboard: NSPasteboard,
+        userData: String?,
+        error: AutoreleasingUnsafeMutablePointer<NSString?>
+    ) {
+        handleService(pboard: pboard, action: .openOrFix)
+    }
+
+    @objc func lektorRewriteService(
+        _ pboard: NSPasteboard,
+        userData: String?,
+        error: AutoreleasingUnsafeMutablePointer<NSString?>
+    ) {
+        handleService(pboard: pboard, action: .rewrite)
+    }
+
+    @objc func lektorTranslateService(
+        _ pboard: NSPasteboard,
+        userData: String?,
+        error: AutoreleasingUnsafeMutablePointer<NSString?>
+    ) {
+        handleService(pboard: pboard, action: .translate)
+    }
+
+    private func handleService(pboard: NSPasteboard, action: HotkeyAction) {
+        let text = pboard.string(forType: .string) ?? ""
+        if let front = NSWorkspace.shared.frontmostApplication,
+           front.bundleIdentifier != Bundle.main.bundleIdentifier {
+            state.sourceApp = front
+        }
+        applyCapturedAction(action, text: text)
     }
 
     @objc private func menuOpenSettings() {
@@ -132,18 +183,56 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func handleGlobalHotkey() async {
+    private func handleGlobalHotkey(_ action: HotkeyAction) async {
+        // Pressing ⌥⌘L while Lektor is already the active front window dismisses it cleanly (Spotlight style)
+        if action == .openOrFix,
+           let panel = floatingWindow,
+           panel.isVisible,
+           NSApp.isActive {
+            dismissFloatingPanel()
+            return
+        }
+
         let (captured, sourceApp) = await GlobalHotkeyManager.captureSelectionFromFrontmostApp()
-        state.sourceApp = sourceApp
+        if let sourceApp, sourceApp.bundleIdentifier != Bundle.main.bundleIdentifier {
+            state.sourceApp = sourceApp
+        }
+        applyCapturedAction(action, text: captured)
+    }
+
+    private func applyCapturedAction(_ action: HotkeyAction, text captured: String?) {
+        state.showSettings = false
+        state.showShortcutGuide = false
+
+        switch action {
+        case .openOrFix:
+            state.selectedMode = .fixGrammar
+        case .rewrite:
+            state.selectedMode = .rephrase
+        case .translate:
+            state.selectedMode = .translate
+        }
+
         if let captured, !captured.isEmpty,
            captured.trimmingCharacters(in: .whitespacesAndNewlines) != state.apiKey {
             if captured != state.inputText {
                 state.archiveAndClearLastResult()
             }
             state.inputText = captured
-            state.handleInputChanged()
         }
+
+        state.handleInputChanged()
         showFloatingPanel()
+
+        // Direct Rewrite (⌃⌥R) & Translate (⌃⌥T) shortcuts immediately invoke AI for 1-step speed.
+        if action == .rewrite || action == .translate {
+            let trimmed = state.inputText.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty {
+                Task { @MainActor in
+                    await state.runRewrite()
+                }
+            }
+        }
     }
 
     private func dismissFloatingPanel() {

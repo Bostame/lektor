@@ -14,13 +14,13 @@ struct PopoverContentView: View {
 
             Group {
                 if state.showOnboarding {
-                    onboardingSection
+                    OnboardingView(state: state)
                         .transition(.opacity.combined(with: .move(edge: .top)))
                 } else if state.showSettings {
-                    settingsSection
+                    SettingsView(state: state)
                         .transition(.opacity.combined(with: .move(edge: .top)))
                 } else if state.showShortcutGuide {
-                    shortcutGuideSection
+                    ShortcutGuideView()
                         .transition(.opacity.combined(with: .move(edge: .top)))
                 } else {
                     VStack(alignment: .leading, spacing: 11) {
@@ -30,6 +30,10 @@ struct PopoverContentView: View {
                                 .transition(.opacity.combined(with: .move(edge: .top)))
                         }
                         secondaryControlsRow
+                        if state.needsAIConnectionNotice {
+                            aiRequiredNoticeCard
+                                .transition(.opacity.combined(with: .move(edge: .top)))
+                        }
                         editorSection
                         if !state.localHints.isEmpty {
                             localHintsBar
@@ -693,6 +697,32 @@ struct PopoverContentView: View {
         }
     }
 
+    private var aiRequiredNoticeCard: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "sparkles")
+                .font(.callout)
+                .foregroundColor(.accentColor)
+            Text(state.aiConnectionNoticeText)
+                .font(.caption)
+                .foregroundColor(.primary.opacity(0.9))
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 4)
+            Button("Open Settings") {
+                state.showSettings = true
+            }
+            .controlSize(.small)
+            .buttonStyle(.borderedProminent)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(Color.accentColor.opacity(0.10))
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .stroke(Color.accentColor.opacity(0.26), lineWidth: 0.75)
+        )
+    }
+
     private func errorBannerSection(_ error: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 8) {
@@ -927,188 +957,6 @@ struct PopoverContentView: View {
         }
         return result
     }
-
-    private var shortcutGuideSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Keyboard Shortcuts").font(.headline)
-            shortcutRow("⌥⌘L", "Capture highlighted text from any Mac app")
-            shortcutRow("⌘1–⌘3", "Switch Fix · Rewrite (tap again to cycle) · Translate")
-            shortcutRow("⌘E", "Toggle Explain ('Why' bullets)")
-            shortcutRow("Tab", "Accept the next instant local hint (0 ms)")
-            shortcutRow("⇧⌘F", "Fix all instant local spelling & formatting hints")
-            shortcutRow("⌘↩", "Run AI Fix, Rewrite, or Translate")
-            shortcutRow("⇧⌘↩", "Apply result directly back into the calling app")
-            shortcutRow("Esc", "Dismiss floating panel")
-            Divider()
-            Text("Zero Data Retention: Local checks never leave your Mac. AI sends text only to the provider you select.")
-                .font(.caption)
-                .foregroundColor(.secondary)
-        }
-    }
-
-    private func shortcutRow(_ keys: String, _ desc: String) -> some View {
-        HStack {
-            Text(keys)
-                .font(.system(.caption, design: .monospaced).bold())
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .background(Color.secondary.opacity(0.18))
-                .cornerRadius(5)
-                .frame(width: 64, alignment: .center)
-            Text(desc)
-                .font(.callout)
-            Spacer()
-        }
-    }
-
-    private var onboardingSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Welcome to Lektor").font(.title3.bold())
-            Text("Zero telemetry. Zero data retention. Local spelling, indentation & grammar run 100% offline (0 ms). AI Rewrite sends text only to the backend you choose.")
-                .font(.caption)
-                .foregroundColor(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            Picker("Connection", selection: $state.connectionMode) {
-                ForEach(ConnectionMode.allCases) { m in
-                    Text(m.label).tag(m)
-                }
-            }
-            .pickerStyle(.radioGroup)
-
-            if state.connectionMode == .direct {
-                Picker("Provider", selection: $state.directPreset) {
-                    ForEach(DirectProviderPreset.allCases) { p in
-                        Text("\(p.label) (\(p.defaultModel))").tag(p)
-                    }
-                }
-                if state.directPreset.requiresBaseURLInput {
-                    TextField("Base URL (default: \(state.directPreset.defaultBaseURL))", text: $state.directBaseURL)
-                        .textFieldStyle(.roundedBorder)
-                }
-                if state.directPreset.showsAPIKeyInput {
-                    SecureField(
-                        state.directPreset == .custom ? "API Key (optional)" : "Paste \(state.directPreset.label) API Key",
-                        text: $state.directAPIKey
-                    )
-                    .textFieldStyle(.roundedBorder)
-                }
-            } else if state.connectionMode == .gateway {
-                TextField("Gateway URL (e.g. http://127.0.0.1:8090)", text: $state.gatewayURL)
-                    .textFieldStyle(.roundedBorder)
-                SecureField("Bearer API Key (LEKTOR_API_KEY)", text: $state.apiKey)
-                    .textFieldStyle(.roundedBorder)
-            }
-
-            HStack {
-                Button("Enable ⌥⌘L Permission") {
-                    _ = GlobalHotkeyManager.hasAccessibilityPermission(prompt: true)
-                }
-                .controlSize(.small)
-                Spacer()
-                Button("Start Writing") {
-                    state.showOnboarding = false
-                    Task { await state.refreshProviders() }
-                }
-                .buttonStyle(.borderedProminent)
-            }
-        }
-    }
-
-    private var settingsSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Connection Mode").font(.headline)
-            Picker("Mode", selection: $state.connectionMode) {
-                ForEach(ConnectionMode.allCases) { m in
-                    Text(m.label).tag(m)
-                }
-            }
-            .labelsHidden()
-
-            if state.connectionMode == .gateway {
-                TextField("Gateway URL (e.g. http://127.0.0.1:8090 or WireGuard IP)", text: $state.gatewayURL)
-                    .textFieldStyle(.roundedBorder)
-                SecureField("Bearer API Key (LEKTOR_API_KEY)", text: $state.apiKey)
-                    .textFieldStyle(.roundedBorder)
-
-                HStack {
-                    Button("Test & Refresh Providers") {
-                        Task { await state.refreshProviders() }
-                    }
-                    Spacer()
-                    Text("\(state.providers.count) provider(s)")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                }
-            } else if state.connectionMode == .direct {
-                Picker("AI Provider", selection: $state.directPreset) {
-                    ForEach(DirectProviderPreset.allCases) { p in
-                        Text(p.label).tag(p)
-                    }
-                }
-                if state.directPreset.requiresBaseURLInput {
-                    TextField("Base URL (default: \(state.directPreset.defaultBaseURL))", text: $state.directBaseURL)
-                        .textFieldStyle(.roundedBorder)
-                }
-                TextField("Model (default: \(state.directPreset.defaultModel))", text: $state.directModel)
-                    .textFieldStyle(.roundedBorder)
-                if state.directPreset.showsAPIKeyInput {
-                    SecureField(
-                        state.directPreset == .custom ? "API Key (optional)" : "\(state.directPreset.label) API Key",
-                        text: $state.directAPIKey
-                    )
-                    .textFieldStyle(.roundedBorder)
-                }
-            } else {
-                Text("Offline Mode: 0 ms local spelling, indentation, and formatting active. No network calls are made.")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-            }
-
-            Divider()
-            HStack {
-                Image(systemName: "lock.shield")
-                    .font(.caption2)
-                    .foregroundColor(.green)
-                Text("API keys stored encrypted in macOS Keychain")
-                    .font(.caption2)
-                    .foregroundColor(.secondary)
-                Spacer()
-            }
-            HStack {
-                Text(
-                    state.activeDeepEngine == "LanguageTool"
-                        ? "Grammar Engine: LektorCore + LanguageTool (EN + DE) ✓"
-                        : (HarperBridge.isAvailable
-                            ? "Grammar Engine: LektorCore + Harper (EN) ✓"
-                            : "Grammar Engine: LektorCore (Optional: brew install harper)")
-                )
-                .font(.caption2)
-                .foregroundColor(.secondary)
-                Spacer()
-            }
-
-            HStack {
-                Text("Personal Dictionary: \(state.ignoredWords.count) word(s)")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-                Spacer()
-                Button("Setup Wizard") {
-                    state.showSettings = false
-                    state.showOnboarding = true
-                }
-                .font(.caption)
-                .controlSize(.small)
-                if !state.ignoredWords.isEmpty {
-                    Button("Reset Dictionary") {
-                        state.clearIgnoredWords()
-                    }
-                    .font(.caption)
-                    .controlSize(.small)
-                }
-            }
-        }
-    }
 }
 
 private struct MeasuredHeightKey: PreferenceKey {
@@ -1118,8 +966,8 @@ private struct MeasuredHeightKey: PreferenceKey {
     }
 }
 
-/// Keeps both MenuBarExtra(.window) popovers and the floating NSPanel sized to
-/// the exact measured SwiftUI content height (top-anchored so header & footer never clip).
+/// Keeps the unified floating NSPanel sized to the exact measured SwiftUI
+/// content height (top-anchored so header & footer never clip).
 private struct AutoSizingWindowBridge: NSViewRepresentable {
     let targetHeight: CGFloat
 

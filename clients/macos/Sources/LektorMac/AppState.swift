@@ -124,6 +124,26 @@ final class AppState: ObservableObject {
         charCount > LektorLimits.maxLocalCheckChars
     }
 
+    /// True when the active tab relies on AI (Rewrite / Translate) and no AI engine is configured yet.
+    var needsAIConnectionNotice: Bool {
+        guard activePrimaryTab != .fix else { return false }
+        if connectionMode == .offline { return true }
+        if connectionMode == .direct,
+           directPreset.showsAPIKeyInput,
+           directPreset != .custom,
+           directAPIKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return true
+        }
+        return false
+    }
+
+    var aiConnectionNoticeText: String {
+        if connectionMode == .offline {
+            return ErrorPresenter.offlineModeMessage(for: selectedMode)
+        }
+        return ErrorPresenter.missingKeyMessage(for: directPreset)
+    }
+
     var compactLanguageLabel: String {
         switch selectedLanguage {
         case .auto: return "Auto"
@@ -199,7 +219,11 @@ final class AppState: ObservableObject {
             }
             errorMessage = nil
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = ErrorPresenter.describe(
+                error,
+                connectionMode: connectionMode,
+                directPreset: directPreset
+            )
         }
     }
 
@@ -265,6 +289,11 @@ final class AppState: ObservableObject {
     }
 
     private func scheduleDeepOfflineGrammar(snapshot: String, baseHints: [LocalHint]) {
+        // Skip local grammar subprocesses during Translate so translation starts with zero CPU contention.
+        guard selectedMode != .translate else {
+            activeDeepEngine = ""
+            return
+        }
         let trimmed = snapshot.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.count >= 6, snapshot.count <= LektorLimits.maxAIInputChars else {
             activeDeepEngine = ""
@@ -388,7 +417,15 @@ final class AppState: ObservableObject {
         }
 
         if connectionMode == .offline {
-            errorMessage = "Running in Local-Only (0 ms) mode. Switch to Direct AI Key or Gateway in Settings to use AI Rewrite."
+            errorMessage = ErrorPresenter.offlineModeMessage(for: selectedMode)
+            return
+        }
+
+        if connectionMode == .direct,
+           directPreset.showsAPIKeyInput,
+           directPreset != .custom,
+           directAPIKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            errorMessage = ErrorPresenter.missingKeyMessage(for: directPreset)
             return
         }
 
@@ -447,7 +484,11 @@ final class AppState: ObservableObject {
             if (error as NSError).code == NSURLErrorCancelled {
                 return
             }
-            errorMessage = error.localizedDescription
+            errorMessage = ErrorPresenter.describe(
+                error,
+                connectionMode: connectionMode,
+                directPreset: directPreset
+            )
         }
     }
 

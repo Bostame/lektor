@@ -57,9 +57,9 @@ cat > "${APP_BUNDLE}/Contents/Info.plist" << 'EOF'
     <key>CFBundleIdentifier</key>
     <string>dev.lektor.mac</string>
     <key>CFBundleVersion</key>
-    <string>0.4.0</string>
+    <string>0.4.1</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.4.0</string>
+    <string>0.4.1</string>
     <key>CFBundleExecutable</key>
     <string>LektorMac</string>
     <key>CFBundleIconFile</key>
@@ -72,6 +72,54 @@ cat > "${APP_BUNDLE}/Contents/Info.plist" << 'EOF'
     <true/>
     <key>NSHighResolutionCapable</key>
     <true/>
+    <key>NSServices</key>
+    <array>
+        <dict>
+            <key>NSMenuItem</key>
+            <dict>
+                <key>default</key>
+                <string>Lektor: Fix</string>
+            </dict>
+            <key>NSMessage</key>
+            <string>lektorFixService</string>
+            <key>NSPortName</key>
+            <string>Lektor</string>
+            <key>NSSendTypes</key>
+            <array>
+                <string>NSStringPboardType</string>
+            </array>
+        </dict>
+        <dict>
+            <key>NSMenuItem</key>
+            <dict>
+                <key>default</key>
+                <string>Lektor: Rewrite</string>
+            </dict>
+            <key>NSMessage</key>
+            <string>lektorRewriteService</string>
+            <key>NSPortName</key>
+            <string>Lektor</string>
+            <key>NSSendTypes</key>
+            <array>
+                <string>NSStringPboardType</string>
+            </array>
+        </dict>
+        <dict>
+            <key>NSMenuItem</key>
+            <dict>
+                <key>default</key>
+                <string>Lektor: Translate (EN ⇄ DE)</string>
+            </dict>
+            <key>NSMessage</key>
+            <string>lektorTranslateService</string>
+            <key>NSPortName</key>
+            <string>Lektor</string>
+            <key>NSSendTypes</key>
+            <array>
+                <string>NSStringPboardType</string>
+            </array>
+        </dict>
+    </array>
 </dict>
 </plist>
 EOF

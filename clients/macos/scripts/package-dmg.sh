@@ -8,7 +8,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
 DIST_DIR="${REPO_ROOT}/dist"
 APP_BUNDLE="${DIST_DIR}/Lektor.app"
-VERSION="${1:-0.4.0}"
+VERSION="${1:-0.4.1}"
 ARCH_LABEL="arm64"
 if [[ -f "${APP_BUNDLE}/Contents/MacOS/LektorMac" ]] && lipo -archs "${APP_BUNDLE}/Contents/MacOS/LektorMac" 2>/dev/null | grep -q "x86_64" && lipo -archs "${APP_BUNDLE}/Contents/MacOS/LektorMac" 2>/dev/null | grep -q "arm64"; then
   ARCH_LABEL="Universal"

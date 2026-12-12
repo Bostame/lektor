@@ -28,7 +28,7 @@ Lektor is a privacy-first, open-source, local-first writing assistant (instant `
 - `Casks/lektor.rb` — Homebrew Cask formula for macOS (`brew install --cask lektor`)
 - `gateway/` — FastAPI AI Gateway (`REST`, `SSE`, `plain`, `/v1/check` LanguageTool/Harper, `/app` Mobile PWA, `MCP`) + isolated `.venv` + macOS `LaunchAgent` scripts + Docker
 - `clients/macos/Sources/LektorCore/` — Pure deterministic `0 ms` EN+DE rule engine & `WordDiff` (unit-tested)
-- `clients/macos/Sources/LektorMac/` — Native Universal (`arm64` + `x86_64`) code-signed macOS app (`NSStatusItem` + unified borderless frosted-glass `LektorFloatingPanel`, Keychain storage, `.dmg`)
+- `clients/macos/Sources/LektorMac/` — Native Universal (`arm64` + `x86_64`) code-signed macOS app (`NSStatusItem`, unified borderless `LektorFloatingPanel`, 3 global Carbon hotkeys `⌥⌘L`/`⌃⌥R`/`⌃⌥T`, `NSServices` right-click menu, modular `SettingsView`/`OnboardingView`/`ShortcutGuideView`, `ErrorPresenter`, Keychain storage, `.dmg`)
 - `clients/browser/` — Zero-dependency Manifest V3 browser extension (background-isolated auth, `0 ms` pill, frosted-glass popover, Firefox `manifest.firefox.json`, and `STORE_LISTING.md` submission kit)
 - `clients/ios-shortcuts/` — Hassle-free iOS / iPadOS Apple Shortcuts guide, `print-setup.sh` (`make ios-setup`), and connectivity test script
 - `scripts/` — Guided interactive installer (`setup.sh` / `make setup`) and EN+DE latency benchmark suite (`benchmark.py` / `make benchmark`)

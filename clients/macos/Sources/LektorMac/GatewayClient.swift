@@ -294,7 +294,7 @@ final class GatewayClient {
             mode: mode, language: language, formality: formality, explain: explain
         )
         let wrappedUser = Self.wrapUserText(text, mode: mode)
-        let body: [String: Any] = [
+        var body: [String: Any] = [
             "model": resolvedModel,
             "temperature": mode == .fixGrammar ? 0.1 : 0.25,
             "stream": true,
@@ -303,6 +303,10 @@ final class GatewayClient {
                 ["role": "user", "content": wrappedUser]
             ]
         ]
+        if preset == .ollama {
+            // Keep local Ollama weights warm in VRAM for 15 minutes to avoid cold-start pauses.
+            body["keep_alive"] = "15m"
+        }
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
 
         let (bytes, resp) = try await session.bytes(for: req)

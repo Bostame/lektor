@@ -1,5 +1,5 @@
 cask "lektor" do
-  version "0.4.0"
+  version "0.4.1"
   sha256 :no_check
 
   url "https://github.com/Bostame/lektor/releases/download/v#{version}/Lektor-macOS-Universal-v#{version}.dmg"

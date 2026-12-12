@@ -1,0 +1,100 @@
+import SwiftUI
+
+struct SettingsView: View {
+    @ObservedObject var state: AppState
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Connection Mode").font(.headline)
+            Picker("Mode", selection: $state.connectionMode) {
+                ForEach(ConnectionMode.allCases) { m in
+                    Text(m.label).tag(m)
+                }
+            }
+            .labelsHidden()
+
+            if state.connectionMode == .gateway {
+                TextField("Gateway URL (e.g. http://127.0.0.1:8090 or WireGuard IP)", text: $state.gatewayURL)
+                    .textFieldStyle(.roundedBorder)
+                SecureField("Bearer API Key (LEKTOR_API_KEY)", text: $state.apiKey)
+                    .textFieldStyle(.roundedBorder)
+
+                HStack {
+                    Button("Test & Refresh Providers") {
+                        Task { await state.refreshProviders() }
+                    }
+                    Spacer()
+                    Text("\(state.providers.count) provider(s)")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+            } else if state.connectionMode == .direct {
+                Picker("AI Provider", selection: $state.directPreset) {
+                    ForEach(DirectProviderPreset.allCases) { p in
+                        Text(p.label).tag(p)
+                    }
+                }
+                if state.directPreset.requiresBaseURLInput {
+                    TextField("Base URL (default: \(state.directPreset.defaultBaseURL))", text: $state.directBaseURL)
+                        .textFieldStyle(.roundedBorder)
+                }
+                TextField("Model (default: \(state.directPreset.defaultModel))", text: $state.directModel)
+                    .textFieldStyle(.roundedBorder)
+                if state.directPreset.showsAPIKeyInput {
+                    SecureField(
+                        state.directPreset == .custom ? "API Key (optional)" : "\(state.directPreset.label) API Key",
+                        text: $state.directAPIKey
+                    )
+                    .textFieldStyle(.roundedBorder)
+                }
+            } else {
+                Text("Offline Mode: 0 ms local spelling, indentation, and grammar active. Rewrite & Translate require an AI engine.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+
+            Divider()
+            HStack {
+                Image(systemName: "lock.shield")
+                    .font(.caption2)
+                    .foregroundColor(.green)
+                Text("API keys stored encrypted in macOS Keychain")
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+                Spacer()
+            }
+            HStack {
+                Text(
+                    state.activeDeepEngine == "LanguageTool"
+                        ? "Grammar Engine: LektorCore + LanguageTool (EN + DE) ✓"
+                        : (HarperBridge.isAvailable
+                            ? "Grammar Engine: LektorCore + Harper (EN) ✓"
+                            : "Grammar Engine: LektorCore (Optional: brew install harper)")
+                )
+                .font(.caption2)
+                .foregroundColor(.secondary)
+                Spacer()
+            }
+
+            HStack {
+                Text("Personal Dictionary: \(state.ignoredWords.count) word(s)")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                Spacer()
+                Button("Setup Wizard") {
+                    state.showSettings = false
+                    state.showOnboarding = true
+                }
+                .font(.caption)
+                .controlSize(.small)
+                if !state.ignoredWords.isEmpty {
+                    Button("Reset Dictionary") {
+                        state.clearIgnoredWords()
+                    }
+                    .font(.caption)
+                    .controlSize(.small)
+                }
+            }
+        }
+    }
+}

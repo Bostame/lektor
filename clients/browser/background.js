@@ -158,9 +158,30 @@ function computeWordDiff(original, rewritten) {
   return ops;
 }
 
-function formatApiError(status, rawText, isOllama = false) {
-  if (status === 403 && isOllama) {
-    return 'Ollama blocked browser extension origin (HTTP 403). Restart Ollama with OLLAMA_ORIGINS="chrome-extension://*,moz-extension://*" or connect via Lektor Gateway.';
+function formatApiError(status, rawText, isOllama = false, providerLabel = "AI server") {
+  if (status === 401) {
+    return `${providerLabel} rejected your API key. Open Lektor extension Settings to check your key.`;
+  }
+  if (status === 403) {
+    if (isOllama) {
+      return 'Ollama blocked browser extension origin (HTTP 403). Restart Ollama with OLLAMA_ORIGINS="chrome-extension://*,moz-extension://*" or switch to Lektor Gateway.';
+    }
+    return `Access denied by ${providerLabel} (HTTP 403). Check your API key and permissions in Settings.`;
+  }
+  if (status === 404) {
+    if (isOllama) {
+      return "Ollama model not found. Pull the model first (e.g. ollama pull qwen2.5:7b-instruct) or update the model name in Settings.";
+    }
+    return `Model or endpoint not found on ${providerLabel} (HTTP 404). Check Settings.`;
+  }
+  if (status === 413) {
+    return `Text is over the ${MAX_AI_INPUT_CHARS.toLocaleString()}-character AI limit. Select a shorter section and try again.`;
+  }
+  if (status === 429) {
+    return `Rate limit reached on ${providerLabel}. Wait a moment or switch provider in Settings.`;
+  }
+  if (status >= 500) {
+    return `${providerLabel} is temporarily unavailable (HTTP ${status}). Retry shortly or switch provider.`;
   }
   try {
     const parsed = JSON.parse(rawText);
@@ -172,7 +193,15 @@ function formatApiError(status, rawText, isOllama = false) {
   } catch {
     // Plain text fallback
   }
-  return `Server returned HTTP ${status}: ${rawText.slice(0, 140)}`;
+  return `${providerLabel} returned an error (HTTP ${status}). Check Settings and try again.`;
+}
+
+function formatNetworkError(err, providerLabel = "AI server") {
+  const msg = String(err?.message || "");
+  if (msg.includes("Failed to fetch") || msg.includes("NetworkError")) {
+    return `Can't reach ${providerLabel}. Make sure it's running (local Fix still works offline), or check Settings.`;
+  }
+  return msg || `Could not reach ${providerLabel}. Check Settings.`;
 }
 
 async function callDirectRewrite(cfg, text, modeOverride = null, langOverride = null, formalityOverride = null) {
@@ -182,6 +211,12 @@ async function callDirectRewrite(cfg, text, modeOverride = null, langOverride = 
   const mode = modeOverride || cfg.mode || "fix_grammar";
   const language = langOverride || cfg.language || "auto";
   const token = cfg.directApiKey || "ollama";
+  const requiresKey = !["ollama", "custom"].includes(cfg.directPreset);
+  if (requiresKey && !(cfg.directApiKey || "").trim()) {
+    throw new Error(
+      `Add your ${cfg.directPreset} API key in Lektor extension Settings to use AI Rewrite & Translate (0 ms local Fix still works offline).`
+    );
+  }
 
   const resolvedFormality =
     formalityOverride ||
@@ -197,25 +232,30 @@ async function callDirectRewrite(cfg, text, modeOverride = null, langOverride = 
   let rewritten = text;
 
   if (cfg.directPreset === "claude") {
-    const resp = await fetch(`${baseUrl}/v1/messages`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": cfg.directApiKey || "",
-        "anthropic-version": "2023-06-01",
-        "anthropic-dangerous-direct-browser-access": "true",
-      },
-      body: JSON.stringify({
-        model,
-        max_tokens: 4096,
-        temperature: mode === "fix_grammar" ? 0.1 : 0.25,
-        system: systemPrompt,
-        messages: [{ role: "user", content: userContent }],
-      }),
-    });
+    let resp;
+    try {
+      resp = await fetch(`${baseUrl}/v1/messages`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-api-key": cfg.directApiKey || "",
+          "anthropic-version": "2023-06-01",
+          "anthropic-dangerous-direct-browser-access": "true",
+        },
+        body: JSON.stringify({
+          model,
+          max_tokens: 4096,
+          temperature: mode === "fix_grammar" ? 0.1 : 0.25,
+          system: systemPrompt,
+          messages: [{ role: "user", content: userContent }],
+        }),
+      });
+    } catch (err) {
+      throw new Error(formatNetworkError(err, "Anthropic Claude"));
+    }
     if (!resp.ok) {
       const errText = await resp.text();
-      throw new Error(formatApiError(resp.status, errText, false));
+      throw new Error(formatApiError(resp.status, errText, false, "Anthropic Claude"));
     }
     const data = await resp.json();
     const blocks = data?.content || [];
@@ -226,25 +266,34 @@ async function callDirectRewrite(cfg, text, modeOverride = null, langOverride = 
       .trim();
   } else {
     const isOllama = cfg.directPreset === "ollama" || baseUrl.includes(":11434");
-    const resp = await fetch(`${baseUrl}/chat/completions`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
-        model,
-        temperature: mode === "fix_grammar" ? 0.1 : 0.25,
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userContent },
-        ],
-      }),
-    });
+    const label = isOllama ? "Local Ollama" : cfg.directPreset;
+    const reqBody = {
+      model,
+      temperature: mode === "fix_grammar" ? 0.1 : 0.25,
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userContent },
+      ],
+    };
+    if (isOllama) reqBody.keep_alive = "15m";
+
+    let resp;
+    try {
+      resp = await fetch(`${baseUrl}/chat/completions`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(reqBody),
+      });
+    } catch (err) {
+      throw new Error(formatNetworkError(err, label));
+    }
 
     if (!resp.ok) {
       const errText = await resp.text();
-      throw new Error(formatApiError(resp.status, errText, isOllama));
+      throw new Error(formatApiError(resp.status, errText, isOllama, label));
     }
     const data = await resp.json();
     rewritten = (data?.choices?.[0]?.message?.content || text).trim();
@@ -302,15 +351,20 @@ async function callGatewayRewrite(text, modeOverride = null, langOverride = null
     body.provider = cfg.provider;
   }
 
-  const resp = await fetch(`${baseUrl}/v1/rewrite`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(body),
-  });
+  let resp;
+  try {
+    resp = await fetch(`${baseUrl}/v1/rewrite`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+    });
+  } catch (err) {
+    throw new Error(formatNetworkError(err, "Lektor Gateway"));
+  }
 
   if (!resp.ok) {
     const errText = await resp.text();
-    throw new Error(formatApiError(resp.status, errText));
+    throw new Error(formatApiError(resp.status, errText, false, "Lektor Gateway"));
   }
   return resp.json();
 }

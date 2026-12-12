@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Native AppKit NSTextView wrapped for SwiftUI with 0ms continuous red/green
 /// spelling & grammar underlines, right-click suggestions, and keyboard-first shortcuts:
-/// - ⌘1..⌘7: switch writing tone
+/// - ⌘1..⌘3: switch Fix · Rewrite · Translate
 /// - ⌘T: toggle Translate (EN ⇄ DE) · ⌘E: toggle Explain · ⌘[/⌘]: cycle modes
 /// - Tab: accept next instant hint (when available)
 /// - ⇧⌘F: fix all local hints

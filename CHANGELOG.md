@@ -5,6 +5,17 @@ All notable changes to **Lektor** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.1] - 2026-12-12
+
+### Added
+- **Direct Global Shortcuts for Rewrite & Translate (`macOS`):** Kept `⌥⌘L` as the instant Fix / toggle hotkey (pressing again while active closes the HUD) and added conflict-free **`⌃⌥R`** (capture & immediately Rewrite → Rephrase) and **`⌃⌥T`** (capture & immediately Translate EN ⇄ DE).
+- **Native macOS Right-Click Services Menu (`NSServices`):** Right-click selected text in Mail, Notes, Safari, Pages, or Slack → *Services → Lektor: Fix / Rewrite / Translate (EN ⇄ DE)* for zero-shortcut mouse ergonomics.
+- **Standardized Plain-Language Errors & "AI Required" Notice (`Lektor.app`, Browser, `/app` PWA):** Added `ErrorPresenter.swift` and unified `formatApiError` / `formatNetworkError` across all clients so offline/key/rate-limit errors are calm and actionable, plus an inline **AI Required** card with 1-click **Open Settings** when viewing Rewrite or Translate in Local-Only mode.
+
+### Changed
+- **Faster Adaptive Workflow (`~150–220 ms` shaved per trigger):** Replaced hardcoded `140 ms` capture and `220 ms` paste sleeps in `GlobalHotkeyManager.swift` with adaptive 15 ms polling, skipped spawning `harper-cli` during direct Translate, and added `keep_alive: "15m"` on local Ollama requests to prevent model cold reloads.
+- **Codebase Cleanup & Modular SwiftUI Views:** Extracted `OnboardingView.swift`, `SettingsView.swift`, and `ShortcutGuideView.swift` out of `PopoverContentView.swift`, unified the Fountain Pen Nib brand icon across `Lektor.app` header and `/app` PWA, and cleaned up stale comments.
+
 ## [0.4.0] - 2026-12-11
 
 ### Added

@@ -9,7 +9,10 @@ This document defines the product design system, client architecture, interactio
 2. **Local-First (`0 ms`):** Spelling, indentation, punctuation spacing, repeated words, capitalization, and EN/DE deterministic grammar rules run offline in `< 10 ms` with zero network calls.
 3. **On-Demand AI (Token-Conscious):** Users choose their intent across 3 primary pillars (**Fix**, **Rewrite** [6 styles: *Rephrase*, *Clarity*, *Concise*, *Formal*, *Casual*, *Academic*], or **Translate** [*EN ⇄ DE*]) *before* spending any AI tokens. `Why` (`Explain`) mode is opt-in and parsed cleanly into its dedicated card below Suggested Changes.
 4. **Zero Data Retention:** Local checks never leave the device; in-memory undo history (last 5 rewrites) lives strictly in RAM and vanishes on quit; no analytics or telemetry ever.
-5. **Keyboard-First Ergonomics:** Every core action works without touching the mouse (`⌥⌘L` capture → `⌘1`/`⌘2`/`⌘3` Fix · Rewrite · Translate → `⌘[` `⌘]` cycle styles → `Tab` / `⇧⌘F` local fixes → `⌘↩` AI → `⇧⌘↩` apply, `Esc` dismiss).
+5. **Keyboard-First & Mouse-Friendly Ergonomics:**
+   - **Global Hotkeys (macOS, adaptive polling ~30–45 ms capture / ~60–90 ms paste):** `⌥⌘L` capture & open **Fix** (press again to close) · `⌃⌥R` capture & immediately **Rewrite** (defaults to *Rephrase*) · `⌃⌥T` capture & immediately **Translate** (`EN ⇄ DE`).
+   - **Native macOS Right-Click Menu (`NSServices`):** *Services → Lektor: Fix / Rewrite / Translate (EN ⇄ DE)* in every macOS app for mouse-first users.
+   - **In-App Shortcuts:** `⌘1`/`⌘2`/`⌘3` switch pillars (`⌘2` cycles styles) · `Tab` / `⇧⌘F` local fixes · `⌘↩` AI · `⇧⌘↩` apply back · `⌘E` Why · `Esc` dismiss.
 
 ---
 
@@ -22,7 +25,9 @@ This document defines the product design system, client architecture, interactio
 | **Utility Row** | Pixel-identical 24 pt capsule chips (`PillChipSurface` with dropdown chevrons): `globe` Language (`Auto`, `EN`, `DE`), `person.2` Translate Tone (`Auto`, `Formal`, `Casual` — `Sie` / `du` in menu), live-dot Provider, quiet `🔖` Saved Styles, and `💡` Explain — inside a single unified `LektorFloatingPanel` (`NSStatusItem` left-click toggle / right-click menu + `⌥⌘L` hotkey) with top-anchored dynamic sizing (`AutoSizingWindowBridge`). |
 | **Diff Highlighting** | Semantic red strikethrough (deletions) + crisp spacing + emerald green bold (insertions); instant **Diff / Clean** segmented toggle. |
 | **Loading & Streaming** | Sleek animated shimmer bar + live token-by-token SSE streaming in both Direct Mode (Ollama / Cloud) and Gateway Mode (cleanly hiding `---EXPLAIN---`). |
-| **Error Recovery & Status** | Transparent provider/fallback pill (`gemini (fallback) • 640 ms`) and actionable translucent error banner with 1-click **Retry with <Provider>** and **Open Settings**. |
+| **Error Recovery & Status** | Standardized plain-language error presenter (`ErrorPresenter` / `formatApiError`) across macOS, Browser, and `/app` PWA; calm inline **AI Required** notice card when viewing Rewrite/Translate in Local-Only mode or without an API key; transparent provider/fallback pill (`gemini (fallback) • 640 ms`); 1-click **Retry with <Provider>** and **Open Settings**. |
+| **Performance & Warm Cache** | Adaptive pasteboard/activation polling (zero hardcoded 140–220 ms sleeps), Harper skipped during direct Translate, and `keep_alive: "15m"` on local Ollama requests to prevent model cold reloads. |
+| **Brand Icon Parity** | Unified **Lektor Fountain Pen Nib + Editorial Underline** icon across macOS Dock/Finder, menu bar, HUD header, Browser toolbar/popup/HUD/pill, Mobile `/app` PWA, and Website. |
 | **Dismissal** | Smooth `NSAnimationContext` fade-in (`0.18s`) and `Esc` fade-out (`0.14s`) returning focus to the calling app. |
 
 ---

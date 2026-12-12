@@ -707,11 +707,21 @@
           });
           if (resp.status === 401) {
             $("settingsPanel").classList.remove("hidden");
-            throw new Error("Enter your Gateway API Key in ⚙ Key to connect.");
+            throw new Error("Gateway rejected your API key. Tap ⚙ Key to enter LEKTOR_API_KEY.");
+          }
+          if (resp.status === 413) {
+            throw new Error("Text is over the 8,000-character AI limit. Shorten the selection and retry.");
+          }
+          if (resp.status === 429) {
+            throw new Error("Rate limit reached. Wait a moment or switch provider.");
           }
           if (!resp.ok) {
             const err = await resp.json().catch(() => ({}));
-            throw new Error(err.detail || `Gateway HTTP ${resp.status}`);
+            throw new Error(
+              resp.status >= 500
+                ? "AI engine is temporarily unavailable. Check that your local model or API key is active, or switch provider."
+                : (err.detail || `Gateway returned an error (HTTP ${resp.status}).`)
+            );
           }
           state.lastResult = await resp.json();
           state.viewMode = activeMode() === "translate" ? "clean" : "diff";

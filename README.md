@@ -11,7 +11,7 @@ Website: **https://bostame.github.io/lektor/** · Latest Release: **https://gith
 ```mermaid
 flowchart LR
     subgraph Clients["Clients (All Platforms)"]
-        Mac["macOS (Lektor.app)\n• 0 ms LektorCore + underlines\n• ⌥⌘L global hotkey + Apply"]
+        Mac["macOS (Lektor.app)\n• 0 ms LektorCore + Harper\n• ⌥⌘L Fix · ⌃⌥R Rewrite · ⌃⌥T Translate\n• Right-click Services menu + Apply"]
         Browser["Browser Extension (MV3)\n• Chrome, Brave, Edge, Arc, Firefox\n• 0 ms pill + Alt+Shift+L popover"]
         iOS["iOS, iPadOS & Android\n• Built-in /app PWA + 3-action Shortcuts"]
         Agents["AI Agents / IDEs\n• MCP (/mcp & stdio)"]
@@ -42,7 +42,7 @@ flowchart LR
 ## Quick Start
 
 ### Option 1 — Normal Users (Zero Terminal, macOS & Browser)
-1. Download **`Lektor-macOS-Universal-v0.4.0.dmg`** (Apple Silicon + Intel) and/or **`lektor-browser-extension-v0.4.0.zip`** (Chrome/Brave/Edge/Arc) or **`lektor-browser-extension-firefox-v0.4.0.zip`** from [GitHub Releases](https://github.com/Bostame/lektor/releases/latest) — or install on macOS via Homebrew:
+1. Download **`Lektor-macOS-Universal-v0.4.1.dmg`** (Apple Silicon + Intel) and/or **`lektor-browser-extension-v0.4.1.zip`** (Chrome/Brave/Edge/Arc) or **`lektor-browser-extension-firefox-v0.4.1.zip`** from [GitHub Releases](https://github.com/Bostame/lektor/releases/latest) — or install on macOS via Homebrew:
    ```bash
    brew tap Bostame/lektor https://github.com/Bostame/lektor
    brew install --cask lektor
