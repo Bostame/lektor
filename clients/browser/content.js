@@ -29,6 +29,22 @@
   let uiViewMode = "diff"; // "diff" | "clean"
   let lastPopoverState = null;
 
+  function isRuntimeAlive() {
+    try {
+      return Boolean(typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.id);
+    } catch {
+      return false;
+    }
+  }
+
+  function safeGetIconUrl() {
+    try {
+      return isRuntimeAlive() ? chrome.runtime.getURL("icons/icon-48.png") : "";
+    } catch {
+      return "";
+    }
+  }
+
   function clearPopoverDOM() {
     if (popoverHost) {
       popoverHost.remove();
@@ -92,6 +108,10 @@
 
   function repositionBadge(el) {
     if (!badgeHost) return;
+    if (!isRuntimeAlive()) {
+      removeBadge();
+      return;
+    }
     const rect = getVisibleEditableRect(el);
     if (!rect) {
       removeBadge();
@@ -320,7 +340,11 @@
     const isTranslate = uiPillar === "translate";
     const showingClean = uiViewMode === "clean" || state.isTranslation;
     const bodyHtml = showingClean ? state.cleanHtml : state.diffHtml;
-    const iconUrl = chrome.runtime.getURL("icons/icon-48.png");
+    const iconUrl = safeGetIconUrl();
+    if (!iconUrl) {
+      removePopover();
+      return;
+    }
 
     shadow.innerHTML = `
       <style>
@@ -928,6 +952,10 @@
   // AND has local/deep hints to fix. After fixing, flashes a brief ✓ Fixed confirmation
   // and fades out automatically; hides immediately when you leave the field or scroll away.
   function showFixedConfirmation(el) {
+    if (!isRuntimeAlive()) {
+      removeBadge();
+      return;
+    }
     const rect = getVisibleEditableRect(el);
     if (!rect || !window.__lektorLocal) {
       removeBadge();
@@ -1004,6 +1032,10 @@
   }
 
   function updateCornerBadge(el) {
+    if (!isRuntimeAlive()) {
+      removeBadge();
+      return;
+    }
     const rect = getVisibleEditableRect(el);
     if (!rect || !window.__lektorLocal) {
       removeBadge();
@@ -1044,7 +1076,11 @@
 
     badgePillWidth = 116;
     const { top, left } = computeBadgePosition(rect, badgePillWidth);
-    const iconUrl = chrome.runtime.getURL("icons/icon-48.png");
+    const iconUrl = safeGetIconUrl();
+    if (!iconUrl) {
+      removeBadge();
+      return;
+    }
     const openBelow = top < 220;
     const alignLeft = left + badgePillWidth < 308;
     const maxPreviewItems = 6;
@@ -1367,39 +1403,50 @@
       meta: mode === "translate" ? "Translating…" : "Polishing…",
     });
 
-    chrome.runtime.sendMessage(
-      { type: "LEKTOR_REWRITE", text: target.text, mode, language, formality },
-      (resp) => {
-        if (chrome.runtime.lastError || !resp || !resp.ok) {
+    if (!isRuntimeAlive()) {
+      renderPopover(target.rect, {
+        error: "Lektor extension was reloaded — refresh this tab to reconnect.",
+      });
+      return;
+    }
+    try {
+      chrome.runtime.sendMessage(
+        { type: "LEKTOR_REWRITE", text: target.text, mode, language, formality },
+        (resp) => {
+          if (chrome.runtime.lastError || !resp || !resp.ok) {
+            renderPopover(target.rect, {
+              error:
+                resp?.error ||
+                chrome.runtime.lastError?.message ||
+                "Could not reach AI backend. Check Lektor extension Settings.",
+            });
+            return;
+          }
+          const data = resp.data;
+          const isFallback = Boolean(data.fallback_from);
+          const providerTag = isFallback
+            ? `${data.provider} (fallback)`
+            : data.provider;
+          const isTranslation = mode === "translate" || data.mode === "translate";
+          uiViewMode = isTranslation ? "clean" : "diff";
           renderPopover(target.rect, {
-            error:
-              resp?.error ||
-              chrome.runtime.lastError?.message ||
-              "Could not reach AI backend. Check Lektor extension Settings.",
+            meta: `${providerTag} • ${data.latency_ms} ms`,
+            isFallback,
+            isTranslation,
+            changed: data.changed,
+            diffHtml: data.changed
+              ? formatDiffHtml(data.diffs)
+              : escapeHtml(data.rewritten_text),
+            cleanHtml: escapeHtml(data.rewritten_text),
+            rewrittenText: data.rewritten_text,
+            canReplace: target.kind === "input" || target.kind === "contenteditable",
           });
-          return;
         }
-        const data = resp.data;
-        const isFallback = Boolean(data.fallback_from);
-        const providerTag = isFallback
-          ? `${data.provider} (fallback)`
-          : data.provider;
-        const isTranslation = mode === "translate" || data.mode === "translate";
-        uiViewMode = isTranslation ? "clean" : "diff";
-        renderPopover(target.rect, {
-          meta: `${providerTag} • ${data.latency_ms} ms`,
-          isFallback,
-          isTranslation,
-          changed: data.changed,
-          diffHtml: data.changed
-            ? formatDiffHtml(data.diffs)
-            : escapeHtml(data.rewritten_text),
-          cleanHtml: escapeHtml(data.rewritten_text),
-          rewrittenText: data.rewritten_text,
-          canReplace: target.kind === "input" || target.kind === "contenteditable",
-        });
-      }
-    );
+      );
+    } catch {
+      removePopover();
+      removeBadge();
+    }
   }
 
   function displayHintToken(s) {
@@ -1643,9 +1690,11 @@
     }
   }, true);
 
-  chrome.runtime.onMessage.addListener((msg) => {
-    if (msg.type === "LEKTOR_TRIGGER_SELECTION") {
-      triggerAIRewrite(msg.mode);
-    }
-  });
+  if (isRuntimeAlive()) {
+    chrome.runtime.onMessage.addListener((msg) => {
+      if (msg.type === "LEKTOR_TRIGGER_SELECTION") {
+        triggerAIRewrite(msg.mode);
+      }
+    });
+  }
 })();
