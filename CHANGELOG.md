@@ -5,6 +5,11 @@ All notable changes to **Lektor** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- **Browser Extension Zero-Clutter Floating Corner Badge (`clients/browser/content.js`):** Only shows the corner pill while a text box is actively focused and has actionable fixes; after fixing (via corner **Fix (N)**, popover **Fix All**, or **Accept (Replace)**), briefly flashes a green `✓ Fixed` confirmation (~1.1 s) and fades away automatically; hides immediately when leaving the field (`focusout`), clicking outside, scrolling out of view, resizing, or switching tabs.
+
 ## [0.4.1] - 2026-12-12
 
 ### Added

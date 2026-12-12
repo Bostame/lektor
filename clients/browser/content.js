@@ -13,6 +13,11 @@
 
   let popoverHost = null;
   let badgeHost = null;
+  let badgePillWidth = 116;
+  let badgeShowingConfirmation = false;
+  let badgeFadeTimer = null;
+  let badgeRemoveTimer = null;
+  let focusOutTimer = null;
   let activeTarget = null;
   let focusedEditable = null;
   let uiPillar = "fix"; // "fix" | "rewrite" | "translate"
@@ -34,11 +39,59 @@
     activeTarget = null;
   }
 
+  function clearBadgeTimers() {
+    if (badgeFadeTimer) {
+      clearTimeout(badgeFadeTimer);
+      badgeFadeTimer = null;
+    }
+    if (badgeRemoveTimer) {
+      clearTimeout(badgeRemoveTimer);
+      badgeRemoveTimer = null;
+    }
+  }
+
   function removeBadge() {
+    clearBadgeTimers();
+    badgeShowingConfirmation = false;
     if (badgeHost) {
       badgeHost.remove();
       badgeHost = null;
     }
+  }
+
+  function getVisibleEditableRect(el) {
+    if (!el || !el.isConnected || !isEditableElement(el)) return null;
+    const rect = el.getBoundingClientRect();
+    if (rect.width < 100 || rect.height < 36) return null;
+    if (
+      rect.bottom <= 24 ||
+      rect.top >= window.innerHeight - 12 ||
+      rect.right <= 24 ||
+      rect.left >= window.innerWidth - 12
+    ) {
+      return null;
+    }
+    return rect;
+  }
+
+  function computeBadgePosition(rect, pillWidth) {
+    const top = Math.max(8, Math.min(window.innerHeight - 36, rect.bottom - 32));
+    const left = Math.max(8, Math.min(window.innerWidth - (pillWidth + 10), rect.right - (pillWidth + 8)));
+    return { top, left };
+  }
+
+  function repositionBadge(el) {
+    if (!badgeHost) return;
+    const rect = getVisibleEditableRect(el);
+    if (!rect) {
+      removeBadge();
+      return;
+    }
+    const pill = badgeHost.shadowRoot?.querySelector(".pill");
+    if (!pill) return;
+    const pos = computeBadgePosition(rect, badgePillWidth);
+    pill.style.top = `${pos.top}px`;
+    pill.style.left = `${pos.left}px`;
   }
 
   function resolveEditableRoot(node) {
@@ -728,11 +781,12 @@
       if (!activeTarget || !window.__lektorLocal) return;
       const hints = state.localHints || [];
       if (!hints.length) return;
+      const targetEl = activeTarget.element || activeTarget.editable || focusedEditable;
       const fixed = window.__lektorLocal.applyAllLocalFixes(activeTarget.text, hints);
       applyReplacement(activeTarget, fixed);
       cachedDeepCheck = { text: "", engine: "none", hints: [] };
-      if (focusedEditable) updateCornerBadge(focusedEditable);
       removePopover();
+      if (targetEl) showFixedConfirmation(targetEl);
     });
 
     shadow.querySelectorAll("[data-hint-idx]").forEach((btn) => {
@@ -764,9 +818,11 @@
     });
 
     shadow.getElementById("lektor-accept")?.addEventListener("click", () => {
+      const targetEl = activeTarget?.element || activeTarget?.editable || focusedEditable;
       applyReplacement(activeTarget, state.rewrittenText);
+      cachedDeepCheck = { text: "", engine: "none", hints: [] };
       removePopover();
-      if (focusedEditable) updateCornerBadge(focusedEditable);
+      if (targetEl) showFixedConfirmation(targetEl);
     });
 
     shadow.getElementById("lektor-copy")?.addEventListener("click", async () => {
@@ -832,10 +888,88 @@
     }, 350);
   }
 
-  // Minimalistic Grammarly-style corner pill: shows "Fix (N) · ✨" when local hints exist,
-  // or a quiet "✨" button whenever you're writing in a web text box (zero shortcut needed!).
+  // Zero-clutter corner pill: appears only while an editable field is actively focused
+  // AND has local/deep hints to fix. After fixing, flashes a brief ✓ Fixed confirmation
+  // and fades out automatically; hides immediately when you leave the field or scroll away.
+  function showFixedConfirmation(el) {
+    const rect = getVisibleEditableRect(el);
+    if (!rect || !window.__lektorLocal) {
+      removeBadge();
+      return;
+    }
+    const text = getElementText(el);
+    const remaining = window.__lektorLocal.checkLocalText(text, "auto");
+    if (remaining.length > 0) {
+      updateCornerBadge(el);
+      return;
+    }
+    clearBadgeTimers();
+    badgeShowingConfirmation = true;
+    badgePillWidth = 76;
+    if (!badgeHost) {
+      badgeHost = document.createElement("div");
+      badgeHost.id = "lektor-badge-host";
+      badgeHost.attachShadow({ mode: "open" });
+      document.documentElement.appendChild(badgeHost);
+    }
+    const { top, left } = computeBadgePosition(rect, badgePillWidth);
+    badgeHost.shadowRoot.innerHTML = `
+      <style>
+        @keyframes lektorDoneIn {
+          from { opacity: 0; transform: translateY(3px) scale(0.95); }
+          to   { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .pill {
+          position: fixed;
+          top: ${top}px;
+          left: ${left}px;
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          background: rgba(24, 24, 28, 0.92);
+          backdrop-filter: blur(14px);
+          -webkit-backdrop-filter: blur(14px);
+          color: #30d158;
+          border: 1px solid rgba(48, 209, 88, 0.36);
+          border-radius: 999px;
+          padding: 4px 10px 4px 8px;
+          font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+          font-size: 11.5px;
+          font-weight: 600;
+          box-shadow: 0 4px 14px rgba(0, 0, 0, 0.36);
+          z-index: 2147483646;
+          pointer-events: none;
+          animation: lektorDoneIn 0.14s ease-out forwards;
+          transition: opacity 0.22s ease, transform 0.22s ease;
+        }
+        .pill.fading {
+          opacity: 0;
+          transform: translateY(2px) scale(0.96);
+        }
+        .check {
+          width: 13px;
+          height: 13px;
+          display: block;
+          flex-shrink: 0;
+        }
+      </style>
+      <div class="pill" role="status" aria-live="polite">
+        <svg class="check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg>
+        <span>Fixed</span>
+      </div>
+    `;
+    badgeFadeTimer = setTimeout(() => {
+      const pill = badgeHost?.shadowRoot?.querySelector(".pill");
+      if (pill) pill.classList.add("fading");
+      badgeRemoveTimer = setTimeout(() => {
+        removeBadge();
+      }, 240);
+    }, 1050);
+  }
+
   function updateCornerBadge(el) {
-    if (!el || !isEditableElement(el) || !window.__lektorLocal) {
+    const rect = getVisibleEditableRect(el);
+    if (!rect || !window.__lektorLocal) {
       removeBadge();
       return;
     }
@@ -854,11 +988,16 @@
 
     scheduleBrowserDeepCheck(el, text);
 
-    const rect = el.getBoundingClientRect();
-    if (rect.width < 100 || rect.height < 36) {
-      removeBadge();
+    // Zero-clutter rule: only display the corner pill when actionable hints exist
+    if (hints.length === 0) {
+      if (!badgeShowingConfirmation) {
+        removeBadge();
+      }
       return;
     }
+
+    clearBadgeTimers();
+    badgeShowingConfirmation = false;
 
     if (!badgeHost) {
       badgeHost = document.createElement("div");
@@ -867,9 +1006,8 @@
       document.documentElement.appendChild(badgeHost);
     }
 
-    const top = Math.min(window.innerHeight - 36, rect.bottom - 32);
-    const pillWidth = hints.length > 0 ? 116 : 34;
-    const left = Math.min(window.innerWidth - (pillWidth + 10), rect.right - (pillWidth + 8));
+    badgePillWidth = 116;
+    const { top, left } = computeBadgePosition(rect, badgePillWidth);
     const iconUrl = chrome.runtime.getURL("icons/icon-48.png");
 
     badgeHost.shadowRoot.innerHTML = `
@@ -887,7 +1025,7 @@
           color: #f5f5f7;
           border: 1px solid rgba(255,255,255,0.16);
           border-radius: 999px;
-          padding: ${hints.length > 0 ? "3px 8px 3px 9px" : "4px"};
+          padding: 3px 8px 3px 9px;
           font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
           font-size: 11.5px;
           font-weight: 600;
@@ -919,8 +1057,8 @@
           display: block;
         }
       </style>
-      <div class="pill" title="Lektor (Local${engineSuffix}): ${hints.length > 0 ? `${hints.length} instant fix(es) · ` : ""}Click icon to Fix, Rewrite, or Translate">
-        ${hints.length > 0 ? `<button class="fix" id="lektor-fix-local">Fix (${hints.length})</button>` : ""}
+      <div class="pill" title="Lektor (Local${engineSuffix}): ${hints.length} instant fix(es) · Click icon to Fix, Rewrite, or Translate">
+        <button class="fix" id="lektor-fix-local">Fix (${hints.length})</button>
         <button class="ai" id="lektor-ai-btn" title="Open Lektor (Option+Shift+L)"><img class="badge-icon" src="${iconUrl}" alt="Lektor" /></button>
       </div>
     `;
@@ -945,7 +1083,7 @@
       };
       applyReplacement(target, fixed);
       cachedDeepCheck = { text: "", engine: "none", hints: [] };
-      updateCornerBadge(el);
+      showFixedConfirmation(el);
     });
 
     badgeHost.shadowRoot.getElementById("lektor-ai-btn")?.addEventListener("click", () => {
@@ -1128,11 +1266,46 @@
   document.addEventListener(
     "focusin",
     (e) => {
+      if (focusOutTimer) {
+        clearTimeout(focusOutTimer);
+        focusOutTimer = null;
+      }
       const root = resolveEditableRoot(e.target);
       if (root) {
+        if (focusedEditable && focusedEditable !== root) {
+          removeBadge();
+        }
         focusedEditable = root;
         updateCornerBadge(focusedEditable);
+      } else if (!popoverHost) {
+        focusedEditable = null;
+        removeBadge();
       }
+    },
+    true
+  );
+
+  document.addEventListener(
+    "focusout",
+    () => {
+      if (focusOutTimer) clearTimeout(focusOutTimer);
+      focusOutTimer = setTimeout(() => {
+        focusOutTimer = null;
+        if (popoverHost) return;
+        const nextRoot = resolveEditableRoot(document.activeElement);
+        if (!nextRoot || nextRoot !== focusedEditable) {
+          if (deepCheckTimer) {
+            clearTimeout(deepCheckTimer);
+            deepCheckTimer = null;
+          }
+          focusedEditable = nextRoot || null;
+          if (focusedEditable) {
+            updateCornerBadge(focusedEditable);
+          } else {
+            removeBadge();
+          }
+        }
+      }, 80);
     },
     true
   );
@@ -1142,6 +1315,9 @@
     (e) => {
       const root = resolveEditableRoot(e.target);
       if (root) {
+        if (e.isTrusted && badgeShowingConfirmation) {
+          removeBadge();
+        }
         focusedEditable = root;
         updateCornerBadge(focusedEditable);
       }
@@ -1149,17 +1325,45 @@
     true
   );
 
-  // Click-away auto-hide matching Lektor.app (closes popover when clicking outside it on the page)
+  // Click-away auto-hide matching Lektor.app: closes popover when clicking outside it,
+  // and immediately hides the corner badge when clicking outside the active text box.
   document.addEventListener(
     "mousedown",
     (e) => {
-      if (!popoverHost) return;
       const path = typeof e.composedPath === "function" ? e.composedPath() : [];
-      if (path.includes(popoverHost) || (badgeHost && path.includes(badgeHost))) return;
-      removePopover();
+      const clickedPopover = popoverHost && path.includes(popoverHost);
+      const clickedBadge = badgeHost && path.includes(badgeHost);
+
+      if (popoverHost && !clickedPopover && !clickedBadge) {
+        removePopover();
+      }
+      if (
+        badgeHost &&
+        !clickedBadge &&
+        !clickedPopover &&
+        (!focusedEditable || !path.includes(focusedEditable))
+      ) {
+        removeBadge();
+      }
     },
     true
   );
+
+  window.addEventListener(
+    "scroll",
+    () => {
+      if (badgeHost) repositionBadge(focusedEditable);
+    },
+    true
+  );
+
+  window.addEventListener("resize", () => {
+    if (badgeHost) repositionBadge(focusedEditable);
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) removeBadge();
+  });
 
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && popoverHost) {
