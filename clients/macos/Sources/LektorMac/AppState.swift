@@ -125,10 +125,6 @@ final class AppState: ObservableObject {
         charCount > LektorLimits.maxAIInputChars
     }
 
-    var isLocalScanPausedForSize: Bool {
-        charCount > LektorLimits.maxLocalCheckChars
-    }
-
     /// True when the active tab relies on AI (Rewrite / Translate) and no AI engine is configured yet.
     var needsAIConnectionNotice: Bool {
         guard activePrimaryTab != .fix else { return false }
@@ -147,14 +143,6 @@ final class AppState: ObservableObject {
             return ErrorPresenter.offlineModeMessage(for: selectedMode)
         }
         return ErrorPresenter.missingKeyMessage(for: directPreset)
-    }
-
-    var compactLanguageLabel: String {
-        switch selectedLanguage {
-        case .auto: return "Auto"
-        case .en: return "English"
-        case .de: return "Deutsch"
-        }
     }
 
     private let client = GatewayClient()

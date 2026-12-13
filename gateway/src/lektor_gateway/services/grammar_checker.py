@@ -1,11 +1,9 @@
 import asyncio
-import contextlib
 import json
 import logging
 import os
 import re
 import shutil
-import tempfile
 import time
 from typing import Any, Literal
 
@@ -309,32 +307,21 @@ class GrammarCheckService:
 
     async def _check_harper(self, text: str) -> list[GrammarHint]:
         assert self._harper_bin is not None
-        tmp_path = ""
         try:
-            with tempfile.NamedTemporaryFile(
-                mode="w",
-                encoding="utf-8",
-                prefix="lektor-harper-",
-                suffix=".txt",
-                delete=False,
-            ) as tmp:
-                tmp.write(text)
-                tmp_path = tmp.name
-
             proc = await asyncio.create_subprocess_exec(
                 self._harper_bin,
                 "lint",
                 "--format",
                 "json",
-                tmp_path,
+                "--quiet",
+                stdin=asyncio.subprocess.PIPE,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.DEVNULL,
             )
-            stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=3.0)
+            stdout, _ = await asyncio.wait_for(
+                proc.communicate(input=text.encode("utf-8")),
+                timeout=3.0,
+            )
             return parse_harper_json(stdout, text)
         except Exception:
             return []
-        finally:
-            if tmp_path:
-                with contextlib.suppress(OSError):
-                    os.unlink(tmp_path)

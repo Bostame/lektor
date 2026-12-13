@@ -127,7 +127,7 @@ def test_rewrite_stream_sse_returns_delta_and_done(client: TestClient) -> None:
 
 
 class _OfflineLLMProvider(FakeLLMProvider):
-    async def complete(self, system_prompt: str, user_text: str, temperature: float) -> str:
+    async def complete(self, *_: object, **__: object) -> str:
         raise UpstreamLLMError("Homelab GPU host is sleeping")
 
 
