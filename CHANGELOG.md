@@ -5,6 +5,19 @@ All notable changes to **Lektor** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.3] - 2026-12-13
+
+### Changed
+- **Architectural Squircle Geometry & Unified Settings Craft Across All 4 Surfaces (`Lektor.app`, Browser Extension, `/app` PWA, Website):** Replaced generic `999px` / `Capsule` bubble pills with cohesive `7 pt` continuous squircles (`5 pt` inner active segments, `6 pt` status/meta tags, `8 pt` browser corner badge), redesigned Settings & Shortcuts into grouped dark-glass cards with full-width monochrome selectors (zero legacy Aqua blue controls), moved quiet bare `v0.4.3` to the dedicated bottom-right Settings footer across all 3 clients, and restored the understated monochrome top-bar close button.
+- **Merged Setup Wizard into Unified `SettingsView` (`Lektor.app`):** Consolidated first-run onboarding and regular Settings into one view (`-203` lines of duplicate UI), adding a live **Shortcut Permission** row (`✓ Active` / `Enable`) directly inside Settings and fixing top-bar `✓` dismissal.
+- **Zero-Disk In-Memory `stdin` Harper Streaming (`HarperBridge.swift`, `grammar_checker.py`):** Replaced `/tmp/lektor-harper-*.txt` temporary files with pure in-memory `harper-cli lint --format json --quiet` `stdin` piping + a `3.0s` subprocess timeout guard so user drafts never touch disk.
+- **Cleaner Browser Extension Fix Badge (`clients/browser/content.js`):** Simplified the local Fix header tag to `Local + Harper` (removed redundant `· 0 AI tokens`).
+
+### Fixed
+- **Rock-Steady Top-Anchored Browser Popover (`clients/browser/content.js`):** Locked popover `(top, left)` on initial open with full downward headroom (`popoverAnchor`) and suppressed re-entrance animations on tab switches so switching **Fix ↔ Rewrite ↔ Translate** extends smoothly downward with zero jumping or flashing.
+- **Fix-Only Instant Hints Scoping (`Lektor.app`, `/app` PWA):** Scoped `LocalChecker`, `HarperBridge`, `/v1/check`, and the `Instant Hints` bar strictly to the **`Fix`** tab (matching the Browser Extension 1:1), eliminating false English spelling hints on German text when switching to **Translate → EN** and keeping **Rewrite** / **Translate** clutter-free.
+- **Full Codebase Dead-Code Cleanup (`AppState.swift`, `app.html`, `grammar_checker.py`, `test_api.py`):** Removed unused Swift properties, dead CSS rules, and unused test-double parameters (`ruff --select F,W,I,UP,B,SIM,ARG,ERA` clean).
+
 ## [0.4.2] - 2026-12-13
 
 ### Added
