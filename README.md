@@ -42,7 +42,7 @@ flowchart LR
 ## Quick Start
 
 ### Option 1 — Normal Users (Zero Terminal, macOS & Browser)
-1. Download **`Lektor-macOS-Universal-v0.4.1.dmg`** (Apple Silicon + Intel) and/or **`lektor-browser-extension-v0.4.1.zip`** (Chrome/Brave/Edge/Arc) or **`lektor-browser-extension-firefox-v0.4.1.zip`** from [GitHub Releases](https://github.com/Bostame/lektor/releases/latest) — or install on macOS via Homebrew:
+1. Download **`Lektor-macOS-Universal-v0.4.2.dmg`** (Apple Silicon + Intel) and/or **`lektor-browser-extension-v0.4.2.zip`** (Chrome/Brave/Edge/Arc) or **`lektor-browser-extension-firefox-v0.4.2.zip`** from [GitHub Releases](https://github.com/Bostame/lektor/releases/latest) — or install on macOS via Homebrew:
    ```bash
    brew tap Bostame/lektor https://github.com/Bostame/lektor
    brew install --cask lektor
@@ -71,6 +71,7 @@ See the full production deployment guide in [docs/HOMELAB_DEPLOYMENT.md](docs/HO
 | [`ROADMAP.md`](ROADMAP.md) | Living project compass (completed, current phase, upcoming milestones) |
 | [`AGENTS.md`](AGENTS.md) | Authoritative Context Record, architectural invariants & verification gates |
 | [`PRIVACY.md`](PRIVACY.md) / [`SECURITY.md`](SECURITY.md) | Zero-data-retention disclosure & vulnerability reporting policy |
+| [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md) | Dependency licenses, optional tool notices & trademark disclaimers |
 | [`docs/APP_BLUEPRINT.md`](docs/APP_BLUEPRINT.md) | UX design system, 3-pillar HUD, 8 modes, keyboard shortcuts & client parity |
 | [`docs/INFRASTRUCTURE_BLUEPRINT.md`](docs/INFRASTRUCTURE_BLUEPRINT.md) | Deployment topologies, fast failover, WireGuard/Docker hardening & CI/CD |
 | [`docs/LOCAL_MODELS.md`](docs/LOCAL_MODELS.md) | Step-by-step Ollama, LM Studio & llama.cpp setup + verified local benchmarks |
@@ -86,6 +87,7 @@ See the full production deployment guide in [docs/HOMELAB_DEPLOYMENT.md](docs/HO
 
 ---
 
-## License
+## Authors & License
 
-MIT — see [LICENSE](LICENSE).
+- **Authors:** **Md Bayazid Bostame** (Creator & Maintainer) and **Antigravity** (Google DeepMind AI Assistant — Co-Author & Engineering Collaborator)
+- **License:** MIT — see [LICENSE](LICENSE) and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for third-party dependency licenses and trademark notices.

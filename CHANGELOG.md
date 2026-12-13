@@ -5,10 +5,11 @@ All notable changes to **Lektor** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.4.2] - 2026-12-13
 
 ### Added
 - **Browser Extension Hover Fix Preview (`clients/browser/content.js`):** Hovering over the floating corner `Fix (N)` pill (~170 ms hover-intent delay) opens a compact preview card above the pill listing each fix (`teh → The`, `␣␣ → ␣`, clickable to cherry-pick individual fixes) with **`Fix All (N)`** and **`Open Lektor`** actions.
+- **Third-Party Licenses, Legal Disclaimers & Author Attribution (`THIRD_PARTY_LICENSES.md`, `LICENSE`, `README.md`, `gateway/pyproject.toml`):** Documented all MIT/BSD-3-Clause runtime dependencies, optional external tools (Harper Apache-2.0, LanguageTool LGPL-2.1, Ollama MIT), trademark disclaimers, and co-authorship (Md Bayazid Bostame & Antigravity).
 
 ### Changed
 - **Refined `Lektor.app` Top Bar, Settings `Live AI`, & Writing-Only Utility Row (`PopoverContentView.swift`, `SettingsView.swift`, `Theme.swift`):** Kept the top-left brand lockup pure `[🖋 Lektor]` (matching Browser Extension, `/app` PWA, and Website 1:1), placed the interactive live engine chip (`● Ollama` / provider switcher) in the top-right before a crisp `1 pt` divider and tactile `26×26 pt` hover-responsive toolbar icons (`LektorToolbarIconButton`: Pin, Shortcuts, Settings, Quit), moved the niche **Live AI while typing** switch cleanly into Settings (off by default to prevent accidental cloud token burn), and left the utility row 100% focused on writing controls.

@@ -18,7 +18,7 @@ Lektor is a privacy-first, open-source, local-first writing assistant (instant `
 ## 3. Repository Map
 - `ROADMAP.md` — Living project compass (completed, current phase, upcoming)
 - `AGENTS.md` — Authoritative Context Record & invariants
-- `PRIVACY.md` & `SECURITY.md` — Zero-data-retention disclosure & vulnerability reporting policy
+- `PRIVACY.md`, `SECURITY.md`, & `THIRD_PARTY_LICENSES.md` — Zero-data-retention disclosure, vulnerability policy, dependency licenses & trademark notices
 - `CONTRIBUTING.md` & `CHANGELOG.md` — Open-source contribution rules & SemVer history
 - `docs/APP_BLUEPRINT.md` — Product design system, 3-pillar HUD, 8 modes, shortcuts & client UX parity
 - `docs/INFRASTRUCTURE_BLUEPRINT.md` — Deployment topologies, WireGuard/Docker hardening & CI/CD
