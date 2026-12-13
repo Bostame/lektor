@@ -5,7 +5,18 @@ struct SettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Connection Mode").font(.headline)
+            HStack(alignment: .center) {
+                Text("Connection Mode").font(.headline)
+                Spacer()
+                Text("v\(appVersion)")
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundColor(.secondary)
+                    .padding(.horizontal, 8)
+                    .frame(height: 22)
+                    .background(LektorTheme.surfaceQuiet)
+                    .clipShape(Capsule())
+                    .overlay(Capsule().stroke(LektorTheme.borderSubtle, lineWidth: 0.75))
+            }
             Picker("Mode", selection: $state.connectionMode) {
                 ForEach(ConnectionMode.allCases) { m in
                     Text(m.label).tag(m)
@@ -107,14 +118,6 @@ struct SettingsView: View {
                     }
                     .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
                 }
-            }
-
-            Divider()
-            HStack {
-                Text("Lektor v\(appVersion) · MIT License")
-                    .font(.caption2)
-                    .foregroundColor(.secondary.opacity(0.8))
-                Spacer()
             }
         }
     }

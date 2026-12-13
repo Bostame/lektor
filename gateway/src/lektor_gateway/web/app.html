@@ -475,6 +475,25 @@
       font-weight: 650;
       color: var(--text);
     }
+    .ver-pill {
+      display: inline-flex;
+      align-items: center;
+      height: 22px;
+      padding: 0 8px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 500;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .settings-badges {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
     .status-pill {
       display: inline-flex;
       align-items: center;
@@ -572,7 +591,10 @@
       <div id="settingsPanel" class="settings-panel hidden">
         <div class="settings-head">
           <span class="settings-title">Gateway Bearer API Key</span>
-          <span id="connStatusPill" class="status-pill"><span class="status-dot"></span><span id="connStatusText">Not connected</span></span>
+          <span class="settings-badges">
+            <span id="connStatusPill" class="status-pill"><span class="status-dot"></span><span id="connStatusText">Not connected</span></span>
+            <span id="appVersionMeta" class="ver-pill hidden"></span>
+          </span>
         </div>
         <input id="apiKeyInput" type="password" autocomplete="off" placeholder="Paste LEKTOR_API_KEY…" />
         <div id="settingsError" class="banner hidden">
@@ -591,7 +613,6 @@
           </select>
         </div>
         <span class="tiny">Key is stored only in this browser's local storage.</span>
-        <span id="appVersionMeta" class="tiny" style="opacity:0.78;">Lektor · MIT License</span>
       </div>
 
       <div id="mainView" class="view-stack">
@@ -1204,7 +1225,9 @@
           if (!resp.ok) return;
           const data = await resp.json();
           if (data.version) {
-            $("appVersionMeta").textContent = `Lektor v${data.version} · MIT License`;
+            const el = $("appVersionMeta");
+            el.textContent = `v${data.version}`;
+            el.classList.remove("hidden");
           }
         } catch {}
       }
