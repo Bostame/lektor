@@ -6,9 +6,9 @@
   <style>
     * { box-sizing: border-box; }
     body {
-      width: 348px;
+      width: 356px;
       margin: 0;
-      padding: 16px;
+      padding: 15px;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
       font-size: 13px;
       background: #16181c;
@@ -29,40 +29,85 @@
       gap: 7px;
     }
     .brand-icon {
-      width: 18px;
-      height: 18px;
-      border-radius: 4px;
+      width: 19px;
+      height: 19px;
+      border-radius: 5px;
       display: block;
     }
     .ver {
       display: inline-flex;
       align-items: center;
       height: 22px;
-      font-size: 10.5px;
-      color: #9ca3af;
-      background: rgba(255,255,255,0.05);
-      border: 1px solid rgba(255,255,255,0.09);
-      padding: 0 8px;
+      font-size: 11px;
+      color: rgba(244, 245, 247, 0.76);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 0 8.5px;
       border-radius: 999px;
-      font-weight: 500;
+      font-weight: 550;
       white-space: nowrap;
     }
-    label { display: block; font-size: 11px; color: #a1a1a6; margin: 9px 0 4px; font-weight: 500; }
+    .settings-card {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 11px 12px;
+      margin-bottom: 10px;
+    }
+    .kicker {
+      font-size: 10px;
+      font-weight: 650;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #9ca3af;
+      margin-bottom: 8px;
+    }
+    label {
+      display: block;
+      font-size: 11px;
+      color: #9ca3af;
+      margin: 8px 0 4px;
+      font-weight: 500;
+    }
+    .settings-card > label:first-of-type,
+    .row > div > label:first-child { margin-top: 0; }
+    .select-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .select-wrap svg {
+      position: absolute;
+      right: 9px;
+      width: 11px;
+      height: 11px;
+      color: #9ca3af;
+      pointer-events: none;
+    }
     input, select {
       width: 100%;
-      padding: 7.5px 9px;
+      height: 30px;
+      padding: 0 9px;
       border-radius: 8px;
-      border: 1px solid rgba(255,255,255,0.10);
-      background: rgba(255,255,255,0.045);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      background: rgba(255, 255, 255, 0.045);
       color: #f4f5f7;
       font-size: 12.5px;
+      font-family: inherit;
       outline: none;
-      transition: border-color 0.14s ease;
+      transition: border-color 0.14s ease, background 0.14s ease;
+    }
+    select {
+      appearance: none;
+      -webkit-appearance: none;
+      padding-right: 26px;
+      cursor: pointer;
     }
     input:focus, select:focus { border-color: #0d9488; }
-    .row { display: flex; gap: 8px; }
-    .row > div { flex: 1; }
-    .actions { display: flex; gap: 8px; margin-top: 14px; align-items: center; }
+    .row { display: flex; gap: 8px; margin-top: 8px; }
+    .row:first-child, .kicker + .row { margin-top: 0; }
+    .row > div { flex: 1; min-width: 0; }
+    .actions { display: flex; gap: 8px; margin-top: 12px; align-items: center; }
     button {
       border: 1px solid transparent;
       border-radius: 8px;
@@ -76,25 +121,25 @@
     }
     .primary {
       background: #0d9488;
-      border-color: rgba(255,255,255,0.14);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.14);
+      border-color: rgba(255, 255, 255, 0.14);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
       color: #ffffff;
       flex: 1;
     }
     .primary:hover { background: #0f9f93; }
     .secondary {
-      background: rgba(255,255,255,0.08);
-      border-color: rgba(255,255,255,0.12);
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.12);
       color: #f4f5f7;
     }
-    .secondary:hover { background: rgba(255,255,255,0.14); }
-    #status { font-size: 11.5px; color: #34d399; margin-top: 9px; min-height: 16px; }
+    .secondary:hover { background: rgba(255, 255, 255, 0.14); }
+    #status { font-size: 11.5px; color: #34d399; margin-top: 8px; min-height: 16px; }
     .hint {
       font-size: 11px;
-      color: #a1a1a6;
-      margin-top: 10px;
-      padding-top: 10px;
-      border-top: 1px solid rgba(255,255,255,0.09);
+      color: #9ca3af;
+      margin-top: 8px;
+      padding-top: 9px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
       line-height: 1.48;
     }
     .hidden { display: none; }
@@ -103,96 +148,111 @@
 <body>
   <h1><span class="brand-row"><img class="brand-icon" src="icons/icon-48.png" alt="Lektor" />Lektor</span><span class="ver">v0.4.2</span></h1>
 
-  <label for="connectionMode">Connection Mode</label>
-  <select id="connectionMode">
-    <option value="direct">Direct AI / Local Ollama (No Server)</option>
-    <option value="gateway">Lektor Gateway (Optional Self-Hosted)</option>
-  </select>
+  <div class="settings-card">
+    <div class="kicker">Connection</div>
+    <label for="connectionMode">Mode</label>
+    <div class="select-wrap">
+      <select id="connectionMode">
+        <option value="direct">Direct AI / Local Ollama</option>
+        <option value="gateway">Lektor Gateway (Self-Hosted)</option>
+      </select>
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
+    </div>
 
-  <div id="gatewayFields">
-    <label for="gatewayUrl">Gateway URL</label>
-    <input id="gatewayUrl" type="url" placeholder="http://127.0.0.1:8090" />
+    <div id="gatewayFields">
+      <label for="gatewayUrl">Gateway URL</label>
+      <input id="gatewayUrl" type="url" placeholder="http://127.0.0.1:8090" />
 
-    <label for="apiKey">Bearer API Key (LEKTOR_API_KEY)</label>
-    <input id="apiKey" type="password" placeholder="Optional for local dev" />
+      <label for="apiKey">Bearer API Key (LEKTOR_API_KEY)</label>
+      <input id="apiKey" type="password" placeholder="Optional for local dev" />
+    </div>
+
+    <div id="directFields" class="hidden">
+      <div class="row">
+        <div>
+          <label for="directPreset">AI Provider</label>
+          <div class="select-wrap">
+            <select id="directPreset">
+              <option value="ollama">Local Ollama</option>
+              <option value="custom">Custom Server</option>
+              <option value="gemini">Google Gemini</option>
+              <option value="claude">Anthropic Claude</option>
+              <option value="openai">OpenAI</option>
+              <option value="mistral">Mistral AI</option>
+            </select>
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
+          </div>
+        </div>
+        <div>
+          <label for="directModel">Model</label>
+          <input id="directModel" type="text" placeholder="Default" />
+        </div>
+      </div>
+      <div id="directBaseUrlWrap">
+        <label for="directBaseUrl">Base URL (optional)</label>
+        <input id="directBaseUrl" type="url" placeholder="http://127.0.0.1:11434/v1" />
+      </div>
+      <label for="directApiKey">API Key (optional for local)</label>
+      <input id="directApiKey" type="password" placeholder="Paste API key if required" />
+    </div>
   </div>
 
-  <div id="directFields" class="hidden">
+  <div class="settings-card">
+    <div class="kicker">Defaults</div>
     <div class="row">
       <div>
-        <label for="directPreset">AI Provider</label>
-        <select id="directPreset">
-          <option value="ollama">Local Ollama (Laptop)</option>
-          <option value="custom">Custom Server / API</option>
-          <option value="gemini">Google Gemini</option>
-          <option value="claude">Anthropic Claude</option>
-          <option value="openai">OpenAI</option>
-          <option value="mistral">Mistral AI</option>
-        </select>
+        <label for="mode">Tone</label>
+        <div class="select-wrap">
+          <select id="mode">
+            <option value="fix_grammar">Fix Grammar</option>
+            <option value="rephrase">Rephrase</option>
+            <option value="improve_clarity">Clarity</option>
+            <option value="concise">Concise</option>
+            <option value="professional">Formal</option>
+            <option value="casual">Casual</option>
+            <option value="academic">Academic</option>
+            <option value="translate">Translate (EN ⇄ DE)</option>
+          </select>
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
+        </div>
       </div>
       <div>
-        <label for="directModel">Model (optional)</label>
-        <input id="directModel" type="text" placeholder="Default" />
+        <label for="language">Language</label>
+        <div class="select-wrap">
+          <select id="language">
+            <option value="auto">Auto (EN / DE)</option>
+            <option value="en">English</option>
+            <option value="de">Deutsch</option>
+          </select>
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
+        </div>
       </div>
     </div>
-    <div id="directBaseUrlWrap">
-      <label for="directBaseUrl">Custom / Local Base URL (optional)</label>
-      <input id="directBaseUrl" type="url" placeholder="http://127.0.0.1:11434/v1" />
-    </div>
-    <label for="directApiKey">API Key (optional for local)</label>
-    <input id="directApiKey" type="password" placeholder="Paste API key if required" />
-  </div>
 
-  <div class="row">
-    <div>
-      <label for="mode">Default Tone</label>
-      <select id="mode">
-        <option value="fix_grammar">Fix Grammar</option>
-        <option value="rephrase">Rephrase</option>
-        <option value="improve_clarity">Improve Clarity</option>
-        <option value="concise">Make Concise</option>
-        <option value="professional">Formal</option>
-        <option value="casual">Casual</option>
-        <option value="academic">Academic</option>
-        <option value="translate">Translate (EN ⇄ DE)</option>
-      </select>
-    </div>
-    <div>
-      <label for="language">Language</label>
-      <select id="language">
-        <option value="auto">Auto (EN / DE)</option>
-        <option value="en">English</option>
-        <option value="de">Deutsch</option>
-      </select>
-    </div>
-  </div>
-
-  <div class="row">
-    <div>
-      <label for="formality">Formality</label>
-      <select id="formality">
-        <option value="auto">Auto</option>
-        <option value="formal">Formal (Sie)</option>
-        <option value="informal">Informal (du)</option>
-      </select>
-    </div>
-    <div id="providerWrap">
-      <label for="provider">Gateway Provider</label>
-      <select id="provider">
-        <option value="">Default Provider</option>
-      </select>
+    <div class="row">
+      <div>
+        <label for="formality">Formality</label>
+        <div class="select-wrap">
+          <select id="formality">
+            <option value="auto">Auto</option>
+            <option value="formal">Formal (Sie)</option>
+            <option value="informal">Casual (du)</option>
+          </select>
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
+        </div>
+      </div>
     </div>
   </div>
 
   <div class="actions">
-    <button class="primary" id="saveBtn">Save</button>
-    <button class="secondary" id="testBtn">Test Connection</button>
+    <button id="saveBtn" class="primary">Save Settings</button>
+    <button id="testBtn" class="secondary">Test</button>
   </div>
   <div id="status"></div>
-  <div class="hint">
-    Zero telemetry · 8,000-char safety guard. Click the <b>✨</b> pill in any text box or press <b>Alt+Shift+L</b> to choose Fix, Rewrite, or Translate before spending tokens.
-  </div>
 
+  <div class="hint">
+    <strong>0 ms local checks</strong> work automatically in text fields. Select text and press <strong>Alt+Shift+L</strong> (or right-click) to Fix, Rewrite, or Translate.
+  </div>
   <script src="popup.js"></script>
 </body>
 </html>

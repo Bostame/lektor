@@ -471,23 +471,59 @@
       gap: 8px;
     }
     .settings-title {
-      font-size: 13.5px;
+      font-size: 14.5px;
       font-weight: 650;
       color: var(--text);
+    }
+    .settings-card {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .settings-kicker {
+      font-size: 10px;
+      font-weight: 650;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
     }
     .ver-pill {
       display: inline-flex;
       align-items: center;
       height: 22px;
-      padding: 0 8px;
+      padding: 0 8.5px;
       border-radius: 999px;
-      font-size: 10.5px;
-      font-weight: 500;
-      border: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 550;
+      border: 1px solid var(--border-strong);
       background: var(--surface-soft);
-      color: var(--muted);
+      color: var(--text);
+      opacity: 0.78;
       white-space: nowrap;
       flex-shrink: 0;
+    }
+    .select-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .select-wrap select {
+      appearance: none;
+      -webkit-appearance: none;
+      padding-right: 30px;
+      cursor: pointer;
+    }
+    .select-wrap .select-chev {
+      position: absolute;
+      right: 10px;
+      width: 12px;
+      height: 12px;
+      color: var(--muted);
+      pointer-events: none;
     }
     .settings-badges {
       display: inline-flex;
@@ -590,28 +626,42 @@
 
       <div id="settingsPanel" class="settings-panel hidden">
         <div class="settings-head">
-          <span class="settings-title">Gateway Bearer API Key</span>
+          <span class="settings-title">Settings</span>
           <span class="settings-badges">
             <span id="connStatusPill" class="status-pill"><span class="status-dot"></span><span id="connStatusText">Not connected</span></span>
             <span id="appVersionMeta" class="ver-pill hidden"></span>
           </span>
         </div>
-        <input id="apiKeyInput" type="password" autocomplete="off" placeholder="Paste LEKTOR_API_KEY…" />
-        <div id="settingsError" class="banner hidden">
-          <span id="settingsErrorText"></span>
+
+        <div class="settings-card">
+          <span class="settings-kicker">Gateway Connection</span>
+          <div class="settings-field">
+            <label class="settings-label" for="apiKeyInput">Bearer API Key</label>
+            <input id="apiKeyInput" type="password" autocomplete="off" placeholder="Paste LEKTOR_API_KEY…" />
+          </div>
+          <div id="settingsError" class="banner hidden">
+            <span id="settingsErrorText"></span>
+          </div>
+          <div class="settings-actions">
+            <button id="disconnectBtn" class="btn danger hidden" type="button">Disconnect</button>
+            <span class="spacer"></span>
+            <button id="saveKeyBtn" class="btn primary" type="button">Save &amp; Connect</button>
+          </div>
         </div>
-        <div class="settings-actions">
-          <button id="disconnectBtn" class="btn danger hidden" type="button">Disconnect</button>
-          <span class="spacer"></span>
-          <button id="saveKeyBtn" class="btn primary" type="button">Save &amp; Connect</button>
+
+        <div id="providerSection" class="settings-card hidden">
+          <span class="settings-kicker">AI Engine</span>
+          <div class="settings-field">
+            <label class="settings-label" for="providerSelect">AI Provider</label>
+            <div class="select-wrap">
+              <select id="providerSelect" aria-label="AI Provider">
+                <option value="">Auto (Gateway Default)</option>
+              </select>
+              <svg class="select-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
+            </div>
+          </div>
         </div>
-        <div id="providerSection" class="settings-field hidden">
-          <div class="settings-divider"></div>
-          <label class="settings-label" for="providerSelect">AI Provider</label>
-          <select id="providerSelect" aria-label="AI Provider">
-            <option value="">Auto (Gateway Default)</option>
-          </select>
-        </div>
+
         <span class="tiny">Key is stored only in this browser's local storage.</span>
       </div>
 
@@ -1221,7 +1271,7 @@
 
       async function loadVersion() {
         try {
-          const resp = await fetch("/health");
+          const resp = await fetch("/healthz");
           if (!resp.ok) return;
           const data = await resp.json();
           if (data.version) {
