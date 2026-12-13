@@ -744,7 +744,10 @@
 
     if (target.kind === "contenteditable") {
       const editable = target.editable;
-      if (editable) editable.focus();
+      const prevScrollTop = editable?.scrollTop || 0;
+      const prevScrollLeft = editable?.scrollLeft || 0;
+      const prevWinY = window.scrollY;
+      if (editable) editable.focus({ preventScroll: true });
       const sel = window.getSelection();
       if (sel) {
         sel.removeAllRanges();
@@ -756,21 +759,28 @@
           sel.addRange(target.range);
         }
       }
-      if (document.execCommand("insertText", false, newText)) {
-        return true;
-      }
-      // Fallback for editors that block execCommand
-      if (target.replaceAll && editable) {
-        editable.textContent = newText;
+      const cleanNewText = target.replaceAll ? String(newText || "").replace(/\n+$/, "") : newText;
+      let ok = false;
+      if (document.execCommand("insertText", false, cleanNewText)) {
+        ok = true;
+      } else if (target.replaceAll && editable) {
+        editable.textContent = cleanNewText;
         editable.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText" }));
-        return true;
-      }
-      if (target.range) {
+        ok = true;
+      } else if (target.range) {
         target.range.deleteContents();
-        target.range.insertNode(document.createTextNode(newText));
+        target.range.insertNode(document.createTextNode(cleanNewText));
         editable?.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText" }));
-        return true;
+        ok = true;
       }
+      if (editable) {
+        editable.scrollTop = prevScrollTop;
+        editable.scrollLeft = prevScrollLeft;
+      }
+      if (Math.abs(window.scrollY - prevWinY) > 2) {
+        window.scrollTo(window.scrollX, prevWinY);
+      }
+      return ok;
     }
     return false;
   }
@@ -1505,8 +1515,12 @@
       const hints = state.localHints || [];
       if (!hints.length) return;
       const targetEl = activeTarget.element || activeTarget.editable || focusedEditable;
-      const fixed = window.__lektorLocal.applyAllLocalFixes(activeTarget.text, hints);
-      applyReplacement(activeTarget, fixed);
+      if (activeTarget.replaceAll && targetEl) {
+        applyHintsInPlace(targetEl, hints);
+      } else {
+        const fixed = window.__lektorLocal.applyAllLocalFixes(activeTarget.text, hints);
+        applyReplacement(activeTarget, fixed);
+      }
       cachedDeepCheck = { text: "", engine: "none", hints: [] };
       removePopover();
       if (targetEl) showFixedConfirmation(targetEl);
@@ -1518,10 +1532,15 @@
         const idx = Number(btn.getAttribute("data-hint-idx"));
         const hint = (state.localHints || [])[idx];
         if (!hint) return;
-        const fixed = window.__lektorLocal.applyAllLocalFixes(activeTarget.text, [hint]);
-        applyReplacement(activeTarget, fixed);
+        const targetEl = activeTarget.element || activeTarget.editable || focusedEditable;
+        if (activeTarget.replaceAll && targetEl) {
+          applyHintsInPlace(targetEl, [hint]);
+        } else {
+          const fixed = window.__lektorLocal.applyAllLocalFixes(activeTarget.text, [hint]);
+          applyReplacement(activeTarget, fixed);
+        }
         cachedDeepCheck = { text: "", engine: "none", hints: [] };
-        if (focusedEditable) updateCornerBadge(focusedEditable);
+        if (targetEl) updateCornerBadge(targetEl);
         // Re-capture and refresh local Fix hints immediately
         const refreshed = captureSelection();
         if (refreshed) {
