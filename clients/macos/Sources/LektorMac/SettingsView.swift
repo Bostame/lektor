@@ -5,21 +5,10 @@ struct SettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 11) {
-            // Unified Settings Header (matches /app PWA & Browser Extension 1:1)
-            HStack(alignment: .center) {
-                Text("Settings")
-                    .font(.system(size: 14.5, weight: .semibold))
-                    .foregroundColor(.primary)
-                Spacer()
-                Text("v\(appVersion)")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(.primary.opacity(0.74))
-                    .padding(.horizontal, 8.5)
-                    .frame(height: 22)
-                    .background(LektorTheme.surfaceQuiet)
-                    .clipShape(Capsule())
-                    .overlay(Capsule().stroke(LektorTheme.borderControl, lineWidth: 0.75))
-            }
+            // Clean Settings Header
+            Text("Settings")
+                .font(.system(size: 14.5, weight: .semibold))
+                .foregroundColor(.primary)
 
             // Card 1: Connection Mode & AI Engine
             settingsCard {
@@ -71,44 +60,48 @@ struct SettingsView: View {
                     )
 
                     if state.connectionMode == .direct {
-                        // Custom monochrome AI Provider selector (zero Aqua blue chevrons)
+                        // Full-width dark-glass AI Provider selector (ZStack pins right chevron outside Menu so macOS never collapses or reorders it)
                         VStack(alignment: .leading, spacing: 4) {
                             fieldLabel("AI Provider")
-                            Menu {
-                                ForEach(DirectProviderPreset.allCases) { preset in
-                                    Button {
-                                        state.directPreset = preset
-                                    } label: {
-                                        HStack {
-                                            Text("\(preset.label) (\(preset.defaultModel))")
-                                            if state.directPreset == preset {
-                                                Image(systemName: "checkmark")
+                            ZStack(alignment: .trailing) {
+                                Menu {
+                                    ForEach(DirectProviderPreset.allCases) { preset in
+                                        Button {
+                                            state.directPreset = preset
+                                        } label: {
+                                            HStack {
+                                                Text("\(preset.label) (\(preset.defaultModel))")
+                                                if state.directPreset == preset {
+                                                    Image(systemName: "checkmark")
+                                                }
                                             }
                                         }
                                     }
-                                }
-                            } label: {
-                                HStack {
+                                } label: {
                                     Text(state.directPreset.label)
                                         .font(.system(size: 12.5, weight: .medium))
                                         .foregroundColor(.primary)
                                         .lineLimit(1)
-                                    Spacer()
-                                    Image(systemName: "chevron.up.chevron.down")
-                                        .font(.system(size: 10, weight: .semibold))
-                                        .foregroundColor(.secondary)
                                 }
-                                .padding(.horizontal, 10)
+                                .menuStyle(.borderlessButton)
+                                .menuIndicator(.hidden)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.leading, 10)
+                                .padding(.trailing, 26)
                                 .frame(height: 30)
-                                .background(Color.primary.opacity(0.05))
-                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                        .stroke(LektorTheme.borderControl, lineWidth: 0.75)
-                                )
+
+                                Image(systemName: "chevron.up.chevron.down")
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundColor(.secondary)
+                                    .padding(.trailing, 10)
+                                    .allowsHitTesting(false)
                             }
-                            .menuStyle(.borderlessButton)
-                            .menuIndicator(.hidden)
+                            .background(Color(nsColor: .textBackgroundColor).opacity(0.36))
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .stroke(LektorTheme.borderControl, lineWidth: 0.75)
+                            )
                         }
 
                         if state.directPreset.requiresBaseURLInput {
@@ -265,11 +258,16 @@ struct SettingsView: View {
                     }
                 }
                 Spacer()
-                Button("Setup Wizard") {
-                    state.showSettings = false
-                    state.showOnboarding = true
+                HStack(spacing: 10) {
+                    Text("v\(appVersion)")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundColor(.secondary.opacity(0.75))
+                    Button("Setup Wizard") {
+                        state.showSettings = false
+                        state.showOnboarding = true
+                    }
+                    .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
                 }
-                .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
             }
             .padding(.top, 2)
         }

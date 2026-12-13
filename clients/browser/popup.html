@@ -34,17 +34,18 @@
       border-radius: 5px;
       display: block;
     }
-    .ver {
-      display: inline-flex;
+    .footer-meta {
+      display: flex;
       align-items: center;
-      height: 22px;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 8px;
       font-size: 11px;
-      color: rgba(244, 245, 247, 0.76);
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      padding: 0 8.5px;
-      border-radius: 999px;
-      font-weight: 550;
+      color: rgba(156, 163, 175, 0.78);
+    }
+    .ver {
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
     .settings-card {
@@ -146,7 +147,7 @@
   </style>
 </head>
 <body>
-  <h1><span class="brand-row"><img class="brand-icon" src="icons/icon-48.png" alt="Lektor" />Lektor</span><span class="ver">v0.4.2</span></h1>
+  <h1><span class="brand-row"><img class="brand-icon" src="icons/icon-48.png" alt="Lektor" />Lektor</span></h1>
 
   <div class="settings-card">
     <div class="kicker">Connection</div>
@@ -252,6 +253,10 @@
 
   <div class="hint">
     <strong>0 ms local checks</strong> work automatically in text fields. Select text and press <strong>Alt+Shift+L</strong> (or right-click) to Fix, Rewrite, or Translate.
+    <div class="footer-meta">
+      <span>Local-first · Private</span>
+      <span class="ver">v0.4.2</span>
+    </div>
   </div>
   <script src="popup.js"></script>
 </body>

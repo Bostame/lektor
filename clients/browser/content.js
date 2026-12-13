@@ -404,10 +404,10 @@
         .meta {
           font-size: 11px;
           color: #a1a1a6;
-          background: rgba(255, 255, 255, 0.07);
+          background: rgba(255, 255, 255, 0.06);
           border: 1px solid rgba(255, 255, 255, 0.10);
-          padding: 2px 8px;
-          border-radius: 999px;
+          padding: 2.5px 7.5px;
+          border-radius: 6px;
           font-weight: 500;
         }
         .meta.fallback {
@@ -502,13 +502,13 @@
           display: inline-flex;
           gap: 2px;
           padding: 2px;
-          background: rgba(255, 255, 255, 0.055);
+          background: rgba(255, 255, 255, 0.05);
           border: 1px solid rgba(255, 255, 255, 0.09);
-          border-radius: 999px;
+          border-radius: 7px;
         }
         .mini-pill {
           border: none;
-          border-radius: 999px;
+          border-radius: 5px;
           padding: 3px 8px;
           font-size: 11px;
           font-weight: 500;
@@ -610,8 +610,8 @@
           padding: 2px;
           height: 24px;
           align-items: center;
-          border-radius: 999px;
-          background: rgba(255, 255, 255, 0.055);
+          border-radius: 7px;
+          background: rgba(255, 255, 255, 0.05);
           border: 1px solid rgba(255, 255, 255, 0.085);
         }
         .seg-btn {
@@ -622,7 +622,7 @@
           font-weight: 550;
           height: 18px;
           padding: 0 8.5px;
-          border-radius: 999px;
+          border-radius: 5px;
           cursor: pointer;
           transition: background 0.14s ease, color 0.14s ease;
         }
@@ -999,7 +999,7 @@
           -webkit-backdrop-filter: blur(14px);
           color: #30d158;
           border: 1px solid rgba(48, 209, 88, 0.36);
-          border-radius: 999px;
+          border-radius: 8px;
           padding: 4px 10px 4px 8px;
           font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
           font-size: 11.5px;
@@ -1123,8 +1123,8 @@
           -webkit-backdrop-filter: blur(14px);
           color: #f5f5f7;
           border: 1px solid rgba(255,255,255,0.16);
-          border-radius: 999px;
-          padding: 3px 8px 3px 9px;
+          border-radius: 8px;
+          padding: 3.5px 8px 3.5px 9px;
           font-size: 11.5px;
           font-weight: 600;
           box-shadow: 0 4px 14px rgba(0,0,0,0.38);
@@ -1522,7 +1522,7 @@
         : "";
 
     renderPopover(target.rect, {
-      meta: cachedEngine ? `Local + ${cachedEngine} · 0 AI tokens` : "Local · 0 ms",
+      meta: cachedEngine ? `Local + ${cachedEngine}` : "Local",
       localHints: merged,
       localEngine: cachedEngine,
     });
@@ -1550,7 +1550,7 @@
               const engLabel = data.engine === "languagetool" ? "LanguageTool" : "Harper";
               const nextMerged = mergeDeepHints(baseHints, mapped);
               renderPopover(target.rect, {
-                meta: `Local + ${engLabel} · 0 AI tokens`,
+                meta: `Local + ${engLabel}`,
                 localHints: nextMerged,
                 localEngine: engLabel,
               });

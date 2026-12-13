@@ -129,8 +129,8 @@ struct PopoverContentView: View {
                 }
 
                 LektorToolbarIconButton(
-                    systemName: state.showShortcutGuide ? "xmark" : "questionmark.circle",
-                    isActive: state.showShortcutGuide,
+                    systemName: state.showShortcutGuide ? "xmark.circle" : "questionmark.circle",
+                    isActive: false,
                     helpText: "Keyboard Shortcuts"
                 ) {
                     state.showSettings = false
@@ -138,8 +138,8 @@ struct PopoverContentView: View {
                 }
 
                 LektorToolbarIconButton(
-                    systemName: state.showSettings ? "checkmark" : "gearshape",
-                    isActive: state.showSettings,
+                    systemName: state.showSettings ? "checkmark.circle" : "gearshape",
+                    isActive: false,
                     helpText: state.showSettings ? "Done" : "Settings"
                 ) {
                     state.showShortcutGuide = false
@@ -321,18 +321,18 @@ struct PopoverContentView: View {
                     .padding(.horizontal, lang == .auto ? 8 : 7.5)
                     .frame(height: 20)
                     .foregroundColor(isSelected ? .primary : .secondary)
-                    .background(isSelected ? Color.primary.opacity(0.16) : Color.clear)
-                    .clipShape(Capsule())
-                    .contentShape(Capsule())
+                    .background(isSelected ? Color.primary.opacity(0.14) : Color.clear)
+                    .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                    .contentShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
                 }
                 .buttonStyle(.plain)
             }
         }
         .padding(2)
         .frame(height: 24)
-        .background(Color.primary.opacity(0.065))
-        .clipShape(Capsule())
-        .overlay(Capsule().stroke(Color.primary.opacity(0.10), lineWidth: 0.75))
+        .background(LektorTheme.surfaceQuiet)
+        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(LektorTheme.borderSubtle, lineWidth: 0.75))
         .fixedSize()
         .help(
             state.activePrimaryTab == .translate
@@ -364,18 +364,18 @@ struct PopoverContentView: View {
                     .padding(.horizontal, 7.5)
                     .frame(height: 20)
                     .foregroundColor(isSelected ? .primary : .secondary)
-                    .background(isSelected ? Color.primary.opacity(0.16) : Color.clear)
-                    .clipShape(Capsule())
-                    .contentShape(Capsule())
+                    .background(isSelected ? Color.primary.opacity(0.14) : Color.clear)
+                    .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                    .contentShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
                 }
                 .buttonStyle(.plain)
             }
         }
         .padding(2)
         .frame(height: 24)
-        .background(Color.primary.opacity(0.065))
-        .clipShape(Capsule())
-        .overlay(Capsule().stroke(Color.primary.opacity(0.10), lineWidth: 0.75))
+        .background(LektorTheme.surfaceQuiet)
+        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(LektorTheme.borderSubtle, lineWidth: 0.75))
         .fixedSize()
         .help("Translation tone: Auto, Formal (Sie), or Casual (du)")
     }
@@ -443,7 +443,7 @@ struct PopoverContentView: View {
                 }
                 .foregroundColor(state.explainChanges ? LektorTheme.accentInk : .secondary)
                 .modifier(PillChipSurface(isActive: state.explainChanges))
-                .contentShape(Capsule())
+                .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
             }
             .buttonStyle(.plain)
             .help("Explain changes: include 1–3 brief 'Why' bullets after AI output (⌘E)")
@@ -851,7 +851,7 @@ struct PopoverContentView: View {
                     .padding(.horizontal, 7)
                     .padding(.vertical, 2.5)
                     .background(Color.primary.opacity(0.06))
-                    .clipShape(Capsule())
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                 ProgressView()
                     .scaleEffect(0.65)
             }
@@ -893,7 +893,7 @@ struct PopoverContentView: View {
 
                 Spacer()
 
-                // Unified capsule Diff / Clean toggle (matches Auto/EN/DE pill group, Browser & PWA)
+                // Unified architectural Diff / Clean toggle (7 pt squircle, matches Auto/EN/DE, Browser & PWA)
                 HStack(spacing: 2) {
                     ForEach([(false, "Diff"), (true, "Clean")], id: \.0) { isClean, title in
                         let isSelected = state.showCleanResult == isClean
@@ -907,9 +907,9 @@ struct PopoverContentView: View {
                                 .padding(.horizontal, 9)
                                 .frame(height: 20)
                                 .foregroundColor(isSelected ? .primary : .secondary)
-                                .background(isSelected ? Color.primary.opacity(0.16) : Color.clear)
-                                .clipShape(Capsule())
-                                .contentShape(Capsule())
+                                .background(isSelected ? Color.primary.opacity(0.14) : Color.clear)
+                                .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                                .contentShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
                         }
                         .buttonStyle(.plain)
                     }
@@ -917,16 +917,20 @@ struct PopoverContentView: View {
                 .padding(2)
                 .frame(height: 24)
                 .background(LektorTheme.surfaceQuiet)
-                .clipShape(Capsule())
-                .overlay(Capsule().stroke(LektorTheme.borderSubtle, lineWidth: 0.75))
+                .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(LektorTheme.borderSubtle, lineWidth: 0.75))
 
                 Text(badgeText)
                     .font(.caption2.weight(.medium))
                     .foregroundColor(isFallback ? LektorTheme.grammar : .secondary)
                     .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
+                    .padding(.vertical, 3.5)
                     .background(isFallback ? LektorTheme.grammar.opacity(0.14) : LektorTheme.surfaceQuiet)
-                    .clipShape(Capsule())
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .stroke(isFallback ? LektorTheme.grammar.opacity(0.28) : LektorTheme.borderSubtle, lineWidth: 0.75)
+                    )
                     .help(isFallback ? "Automatically fell back from \(result.fallbackFrom ?? "primary")" : result.model)
 
                 Button {
@@ -1136,16 +1140,16 @@ private struct PillChipSurface: ViewModifier {
                     .allowsHitTesting(false)
             }
         }
-        .padding(.horizontal, 9)
+        .padding(.horizontal, 8.5)
         .frame(height: 24)
-        .background(isActive ? LektorTheme.accent.opacity(0.18) : LektorTheme.surfaceQuiet)
-        .clipShape(Capsule())
+        .background(isActive ? LektorTheme.accent.opacity(0.16) : LektorTheme.surfaceQuiet)
+        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         .overlay(
-            Capsule().stroke(
-                isActive ? LektorTheme.accent.opacity(0.42) : LektorTheme.borderSubtle,
+            RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(
+                isActive ? LektorTheme.accent.opacity(0.38) : LektorTheme.borderSubtle,
                 lineWidth: 0.75
             )
         )
-        .contentShape(Capsule())
+        .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
     }
 }
