@@ -48,16 +48,12 @@ This document is the single source of truth for where **Lektor** stands today an
 - [x] **Architectural Squircle Polish, Unified Settings, Zero-Disk Harper & Non-Jumping Browser HUD (`v0.4.3`):** Unified `7 pt` continuous squircles & quiet bottom-right `v0.4.3` Settings footers across all 4 surfaces, merged Setup Wizard into unified `SettingsView` with live Shortcut Permission status, upgraded Harper to zero-disk `stdin` streaming (`Lektor.app` + Gateway), locked top-anchored Browser popover positioning across tab switches, and scoped Instant Hints strictly to the **Fix** tab.
 - [x] **High-Contrast Frosted Glass & Screen-Adaptive HUD Sizing (`v0.4.4`):** Added `LektorWindowSurface` high-contrast dark/light backing scrim over macOS vibrancy (`rgba(20, 22, 26, 0.965)` parity across Browser, `/app` PWA, and Website) for crisp legibility over bright external screens, plus bounded screen-adaptive sizing per active monitor (`552 pt` compact laptop · `588 pt` standard · `640 pt` large external monitor).
 - [x] **Personalization, Protected Terms, Hardened Custom Instructions & EN/DE OWASP Guard (`v0.5.0`):** Added **Protected Terms Glossary** (up to 50 terms across all clients + MCP), **Per-App / Per-Site / Mobile Tone Memory** with visible removable chips & 1-click Reset, 1-line **Custom Instruction ("Ask Lektor")** with unified inline `Run` button across `Lektor.app`, Browser Extension, and `/app` PWA, portable **EN + DE OWASP LLM01** fail-closed injection & invisible-char defense, unified phone `/app` Settings `Done` save flow + `no-cache`, and GitHub Sponsors support.
+- [x] **Standalone Offline Browser Intelligence & macOS Update Checker (`v0.6.0`):** Embedded SHA-256-verified **Harper WASM** (`~4 ms` offline EN grammar in Chrome & Firefox MV3 with zero server), added toggleable **Grammarly-style flat `2 px` inline underlines** with hover word tint + 1-click inline fix card and surgical DOM `Range` replacement (zero extra Gmail spacing/scroll jumps), and added strictly on-demand zero-telemetry **Check for Updates** in `Lektor.app` Settings.
 
 ## Upcoming — Sequenced Enhancement Plan
 
-### Phase 5b — Homelab Deployment
+### Phase 5b (Deferred) — Homelab Deployment
 - [ ] **Homelab CT Deployment + Optional LanguageTool Container:** Deploy `lektor-gateway` on dedicated CT over WireGuard with local AI host + Gemini fallback and optional self-hosted LanguageTool (`EN` + `DE` offline spelling & grammar for Mac, Browser, and iPhone 24/7).
-
-### Phase 6 (`v0.6.0`) — Standalone Browser Intelligence & macOS Polish
-- [x] **Embedded `harper.js` (WASM) in Browser Extension:** Bundled Harper's slim WebAssembly engine (Apache-2.0, SHA-256 verified via `scripts/fetch-harper-wasm.sh`) inside the MV3 background worker for `~4 ms` offline English spelling & grammar in any browser even without a local Gateway (auto-skips German drafts, respects Protected Terms).
-- [x] **Optional Inline Squiggle Underlines in Browser:** Toggleable (`Inline underlines` Teal pill switch in popup) zero-DOM-mutation Shadow DOM wavy underlines (`#F87171` spelling, `#FBBF24` grammar, `#38BDF8` formatting) inside web text fields and `contenteditable` editors alongside the hover fix preview card.
-- [x] **In-App Update Checker (`Lektor.app`):** Quiet, strictly on-demand *"Check for Updates"* control in Settings (ephemeral zero-cookie fetch to GitHub Releases only when clicked, validates trusted `Bostame/lektor/releases` URLs — zero background pings, zero telemetry).
 
 ### Phase 7 (`v0.7.0`) — Public Store Distribution
 - [ ] **Public Browser Store Publishing (Chrome Web Store & Firefox AMO):** Publish once Phases 5–6 are complete using `clients/browser/STORE_LISTING.md` so general users install in 1 click with zero Developer Mode steps.

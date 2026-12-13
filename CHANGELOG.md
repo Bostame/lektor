@@ -5,6 +5,16 @@ All notable changes to **Lektor** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-12-13
+
+### Added
+- **Embedded Offline `harper.js` WASM in Browser Extension (`clients/browser/background.js`, `scripts/fetch-harper-wasm.sh`):** Bundled Harper's slim WebAssembly engine (`v3.2.0`, Apache-2.0, SHA-256 verified) directly inside Chrome & Firefox MV3 extension packages for `~4 ms` warm offline English spelling & grammar checking even with zero Lektor Gateway running (auto-skips German drafts and respects Protected Terms).
+- **Grammarly-Style Inline Underlines & 1-Click Hover Fix Card (`clients/browser/content.js`, `popup.html`, `popup.js`):** Added toggleable (`Inline underlines` Editorial Teal pill switch, instant live sync) zero-DOM-mutation Shadow DOM flat `2 px` rounded editorial bars (`#EF4444` spelling, `#F59E0B` grammar, `#0EA5E9` formatting) inside `<textarea>`, `<input>`, and `contenteditable` fields (Gmail, Slack, GitHub, Notion) with soft word-hover highlight and a 1-click floating quick-fix card right beneath each flagged word.
+- **Strictly On-Demand In-App Update Checker (`LektorCore/UpdateChecker.swift`, `SettingsView.swift`):** Added a quiet `Check for Updates` control in `Lektor.app` Settings that queries GitHub Releases only when clicked (ephemeral zero-cookie session, validates trusted `github.com/Bostame/lektor/releases/` URLs, zero background pings, zero telemetry).
+
+### Fixed
+- **Surgical In-Place Range Replacement for Rich Web Editors (`clients/browser/content.js`):** Replaced full-body `selectAll` replacement on `contenteditable` editors (Gmail, Notion, Slack) with surgical DOM `Range` word replacement (`applyHintsInPlace`) across the inline hover card, corner badge `Fix (N)` / `Fix All`, and popover `Fix All`, eliminating extra blank lines, signature disturbance, and scroll jumps.
+
 ## [0.5.0] - 2026-12-13
 
 ### Added

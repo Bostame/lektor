@@ -42,7 +42,7 @@ flowchart LR
 ## Quick Start
 
 ### Option 1 — Normal Users (Zero Terminal, macOS & Browser)
-1. Download **`Lektor-macOS-Universal-v0.5.0.dmg`** (Apple Silicon + Intel) and/or **`lektor-browser-extension-v0.5.0.zip`** (Chrome/Brave/Edge/Arc) or **`lektor-browser-extension-firefox-v0.5.0.zip`** from [GitHub Releases](https://github.com/Bostame/lektor/releases/latest) — or install on macOS via Homebrew:
+1. Download **`Lektor-macOS-Universal-v0.6.0.dmg`** (Apple Silicon + Intel) and/or **`lektor-browser-extension-v0.6.0.zip`** (Chrome/Brave/Edge/Arc, includes offline Harper WASM) or **`lektor-browser-extension-firefox-v0.6.0.zip`** from [GitHub Releases](https://github.com/Bostame/lektor/releases/latest) — or install on macOS via Homebrew:
    ```bash
    brew tap Bostame/lektor https://github.com/Bostame/lektor
    brew install --cask lektor
