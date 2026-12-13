@@ -108,21 +108,9 @@ struct PopoverContentView: View {
                     .foregroundColor(.primary)
             }
 
-            headerProviderChip
-
             Spacer()
 
-            HStack(spacing: 5) {
-                Toggle(isOn: $state.liveAIEnabled) {
-                    Text("Live AI")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundColor(state.liveAIEnabled ? .primary : .secondary)
-                }
-                .toggleStyle(.switch)
-                .controlSize(.mini)
-                .tint(LektorTheme.accent)
-                .help("Automatically fetch AI suggestions ~0.45s after you pause typing")
-            }
+            headerProviderChip
 
             Rectangle()
                 .fill(Color.primary.opacity(0.10))

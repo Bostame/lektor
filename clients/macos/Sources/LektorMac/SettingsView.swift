@@ -55,6 +55,20 @@ struct SettingsView: View {
             }
 
             Divider()
+            Toggle(isOn: $state.liveAIEnabled) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Live AI while typing")
+                        .font(.caption.weight(.medium))
+                    Text("Auto-run AI ~0.45s after pausing (best with free local models)")
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+                }
+            }
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            .tint(LektorTheme.accent)
+
+            Divider()
             HStack {
                 Image(systemName: "lock.shield")
                     .font(.caption2)
