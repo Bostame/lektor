@@ -87,7 +87,8 @@ See the full production deployment guide in [docs/HOMELAB_DEPLOYMENT.md](docs/HO
 
 ---
 
-## Authors & License
+## Authors, Support & License
 
 - **Creator & Maintainer:** **Md Bayazid Bostame** · **Coding Partner:** Antigravity
+- **Support:** Lektor is free and open-source forever — if it saves you time, you can [Sponsor on GitHub](https://github.com/sponsors/Bostame).
 - **License:** MIT — see [LICENSE](LICENSE) and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for third-party dependency licenses and trademark notices.
