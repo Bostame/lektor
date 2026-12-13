@@ -5,6 +5,21 @@ All notable changes to **Lektor** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-12-13
+
+### Added
+- **Protected Terms / Personal Glossary (`Lektor.app`, Browser Extension, `/app` PWA, Gateway & MCP):** Keep up to 50 brand names, technical terms, or acronyms (e.g. `Ollama`, `WireGuard`, `Proxmox`) untouched by local spell/grammar checkers and AI prompts across every surface.
+- **Per-App, Per-Site & Mobile Tone Memory with Visible Chips & Reset:**
+  - `Lektor.app`: remembers preferred tone (`Sie`/`du`), language, and Rewrite style strictly per app bundle ID, displaying removable chips (`Mail · Formal ×`) + 1-click `Reset` inside Settings.
+  - Browser Extension: remembers tone strictly per hostname (never full URLs/paths), with an Editorial Teal pill switch, removable site chips (`mail.google.com · Formal ×`), and `Reset`.
+  - `/app` Mobile PWA: recalls last tone, language, and Rewrite style across reloads with live summary (`Saved: EN · Formal`) and `Reset`.
+- **1-Line Custom Instruction ("Ask Lektor") with Unified Inline `Run` Button:** Optional instruction bar tightly paired (`6 px` gap) under the 6-style Rewrite strip across `Lektor.app`, Browser Extension, and `/app` PWA with identical `×` clear + Editorial Teal `Run` button (`Enter` to run).
+- **Portable EN + DE OWASP LLM01 Prompt-Injection Guard:** Fail-closed sanitizer across Gateway Python, macOS Swift, and Browser JS stripping invisible zero-width/bidi characters and blocking English & German override, prompt-exfiltration, persona-hijack, template-spoofing, encoding, and output-hijack payloads — paired with faithfulness and context-preserving list rules + empty-bullet post-cleanup.
+- **GitHub Sponsorship Support:** Added `.github/FUNDING.yml` and an understated *"Open source, free forever"* sponsorship section on the website and `README.md`.
+
+### Changed
+- **Unified Settings Rhythm & Phone App Save Flow (`Lektor.app`, Browser Extension, `/app` PWA):** Standardized `12 px` card padding, `10 px` section rhythm, `4 px` label-to-input spacing, Editorial Teal pill switches, unified top-right `checkmark.circle` (`Done`) save behavior on `/app` (auto-validating edited API keys and flushing Protected Terms while hiding redundant `Save & Connect` once connected), and `Cache-Control: no-cache, must-revalidate` on `/app`.
+
 ## [0.4.5] - 2026-12-13
 
 ### Changed

@@ -32,7 +32,7 @@ flowchart LR
 
 ### Key Capabilities
 - **0 ms Local-First + Deep Offline Grammar:** Spelling, stray indentation, trailing whitespace, punctuation spacing, repeated words, English `a`/`an` & common traps (`discuss about`, `could of`, `alot`), and German Duden spacing (`z. B.`, `d. h.`, `u. a.`) run offline in `0 ms` — seamlessly enriched by optional local **Harper** (`brew install harper`, EN) and self-hosted **LanguageTool** (`POST /v1/check`, EN + DE) in both `Lektor.app` and the Browser Extension.
-- **3-Pillar Progressive HUD (`Fix` · `Rewrite` · `Translate`):** Pick **Fix** (`⌘1`), **Rewrite** (`⌘2`: *Rephrase*, *Clarity*, *Concise*, *Formal*, *Casual*, *Academic*), or **Translate** (`⌘3`: *EN ⇄ DE*) *before* spending any AI tokens — with live SSE streaming, red/green word diffs, optional **Why** (`Explain`) bullets, editorial presets, `8,000`-char guardrails, and RAM-only undo history (`← Prev`).
+- **3-Pillar Progressive HUD (`Fix` · `Rewrite` · `Translate`):** Pick **Fix** (`⌘1`), **Rewrite** (`⌘2`: *Rephrase*, *Clarity*, *Concise*, *Formal*, *Casual*, *Academic* + 1-line **Custom Instruction** with inline `Run`), or **Translate** (`⌘3`: *EN ⇄ DE*) *before* spending any AI tokens — with live SSE streaming, red/green word diffs, optional **Why** (`Explain`) bullets, **Protected Terms Glossary**, **Per-App / Per-Site Tone Memory**, `8,000`-char guardrails, and RAM-only undo history (`← Prev`).
 - **Native English & German:** All 7 writing modes strictly preserve the input language (never translate), while explicit **Translate** mode respects German `Sie` (*Formal*) vs. `du` (*Casual*) register — framed with 1-shot anti-chat `<text>` delimiters so even local 4B–7B models never chat back.
 - **Run Anywhere:** Completely offline (`0 ms`), directly against a **local model on your computer** ([docs/LOCAL_MODELS.md](docs/LOCAL_MODELS.md)), in a **dedicated Homelab CT over WireGuard** with fast 2-second cloud failover ([docs/HOMELAB_DEPLOYMENT.md](docs/HOMELAB_DEPLOYMENT.md)), or with your own **Gemini, OpenAI, Anthropic Claude, Mistral, or Custom OpenAI-compatible** endpoint.
 - **Zero Telemetry & Zero Data Retention:** Encrypted macOS Keychain storage, background-isolated browser auth, and strict zero-PII logs — see [PRIVACY.md](PRIVACY.md) and [SECURITY.md](SECURITY.md).
@@ -42,7 +42,7 @@ flowchart LR
 ## Quick Start
 
 ### Option 1 — Normal Users (Zero Terminal, macOS & Browser)
-1. Download **`Lektor-macOS-Universal-v0.4.5.dmg`** (Apple Silicon + Intel) and/or **`lektor-browser-extension-v0.4.5.zip`** (Chrome/Brave/Edge/Arc) or **`lektor-browser-extension-firefox-v0.4.5.zip`** from [GitHub Releases](https://github.com/Bostame/lektor/releases/latest) — or install on macOS via Homebrew:
+1. Download **`Lektor-macOS-Universal-v0.5.0.dmg`** (Apple Silicon + Intel) and/or **`lektor-browser-extension-v0.5.0.zip`** (Chrome/Brave/Edge/Arc) or **`lektor-browser-extension-firefox-v0.5.0.zip`** from [GitHub Releases](https://github.com/Bostame/lektor/releases/latest) — or install on macOS via Homebrew:
    ```bash
    brew tap Bostame/lektor https://github.com/Bostame/lektor
    brew install --cask lektor

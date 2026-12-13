@@ -57,9 +57,9 @@ cat > "${APP_BUNDLE}/Contents/Info.plist" << 'EOF'
     <key>CFBundleIdentifier</key>
     <string>dev.lektor.mac</string>
     <key>CFBundleVersion</key>
-    <string>0.4.5</string>
+    <string>0.5.0</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.4.5</string>
+    <string>0.5.0</string>
     <key>NSHumanReadableCopyright</key>
     <string>Copyright © 2026 Md Bayazid Bostame and Lektor Contributors. MIT License.</string>
     <key>CFBundleExecutable</key>
