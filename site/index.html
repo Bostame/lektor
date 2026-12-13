@@ -1340,9 +1340,8 @@ make ios-setup   # prints ready-to-paste iPhone Shortcut URLs</code></pre>
 
     document.querySelectorAll(".hud-pillar").forEach((btn) => {
       btn.addEventListener("click", () => {
-        document.querySelectorAll(".hud-pillar").forEach((b) => b.classList.remove("active", "is-translate"));
+        document.querySelectorAll(".hud-pillar").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
-        if (btn.dataset.pillar === "translate") btn.classList.add("is-translate");
         state.pillar = btn.dataset.pillar;
         renderHUD();
       });

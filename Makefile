@@ -71,8 +71,10 @@ macos-build:
 macos-bundle:
 	bash clients/macos/scripts/bundle-app.sh
 
+VERSION ?= 0.4.1
+
 macos-dmg: macos-bundle
-	bash clients/macos/scripts/package-dmg.sh 0.3.0
+	bash clients/macos/scripts/package-dmg.sh $(VERSION)
 
 macos-run:
 	cd clients/macos && swift run LektorMac

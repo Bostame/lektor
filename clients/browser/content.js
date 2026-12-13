@@ -27,7 +27,6 @@
   let uiTranslateLang = "auto";
   let uiTranslateTone = "auto";
   let uiViewMode = "diff"; // "diff" | "clean"
-  let lastPopoverState = null;
 
   function isRuntimeAlive() {
     try {
@@ -325,7 +324,6 @@
 
   function renderPopover(rect, state) {
     clearPopoverDOM();
-    lastPopoverState = { rect, state };
     popoverHost = document.createElement("div");
     popoverHost.id = "lektor-popover-host";
     const shadow = popoverHost.attachShadow({ mode: "open" });
@@ -728,7 +726,7 @@
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2.5l4 4L6 14H2v-4L9.5 2.5z"/><path d="M3.5 3.5v2M2.5 4.5h2"/></svg>
             Rewrite
           </button>
-          <button class="pillar ${isTranslate ? "active is-translate" : ""}" data-pillar="translate">
+          <button class="pillar ${isTranslate ? "active" : ""}" data-pillar="translate">
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5h10M10.5 3L13 5.5 10.5 8M13 10.5H3M5.5 8L3 10.5 5.5 13"/></svg>
             Translate
           </button>

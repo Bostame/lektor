@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import json
 import logging
 import os
@@ -261,21 +262,24 @@ class GrammarCheckService:
                 return CheckResponse(engine="languagetool", hints=lt_hints, latency_ms=latency_ms)
 
         # 2. Fallback to local `harper-cli` when installed (fast offline English grammar)
-        if self._harper_bin and req.language != LanguageCode.DE:
-            if req.language == LanguageCode.EN or not looks_likely_german(req.text):
-                harper_hints = await self._check_harper(req.text)
-                latency_ms = int((time.perf_counter() - started) * 1000)
-                logger.info(
-                    "grammar_check",
-                    extra={
-                        "engine": "harper",
-                        "language": req.language.value,
-                        "input_chars": len(req.text),
-                        "hint_count": len(harper_hints),
-                        "latency_ms": latency_ms,
-                    },
-                )
-                return CheckResponse(engine="harper", hints=harper_hints, latency_ms=latency_ms)
+        if (
+            self._harper_bin
+            and req.language != LanguageCode.DE
+            and (req.language == LanguageCode.EN or not looks_likely_german(req.text))
+        ):
+            harper_hints = await self._check_harper(req.text)
+            latency_ms = int((time.perf_counter() - started) * 1000)
+            logger.info(
+                "grammar_check",
+                extra={
+                    "engine": "harper",
+                    "language": req.language.value,
+                    "input_chars": len(req.text),
+                    "hint_count": len(harper_hints),
+                    "latency_ms": latency_ms,
+                },
+            )
+            return CheckResponse(engine="harper", hints=harper_hints, latency_ms=latency_ms)
 
         latency_ms = int((time.perf_counter() - started) * 1000)
         return CheckResponse(engine="none", hints=[], latency_ms=latency_ms)
@@ -332,7 +336,5 @@ class GrammarCheckService:
             return []
         finally:
             if tmp_path:
-                try:
+                with contextlib.suppress(OSError):
                     os.unlink(tmp_path)
-                except OSError:
-                    pass

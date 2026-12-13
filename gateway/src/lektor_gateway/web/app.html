@@ -241,49 +241,6 @@
     @media (prefers-color-scheme: light) {
       .mini-pill.active { background: #ffffff; box-shadow: 0 1px 3px rgba(0,0,0,0.10); }
     }
-    .chip-wrap {
-      position: relative;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      background: var(--surface-soft);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      height: 26px;
-      padding: 0 9px;
-      color: var(--text);
-      font-size: 12px;
-      font-weight: 550;
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-    .chip-wrap select {
-      appearance: none;
-      -webkit-appearance: none;
-      background: transparent;
-      border: none;
-      color: inherit;
-      font: inherit;
-      padding-right: 12px;
-      cursor: pointer;
-      outline: none;
-    }
-    .chip-wrap .chev {
-      position: absolute;
-      right: 8px;
-      pointer-events: none;
-      color: var(--muted);
-      width: 10px;
-      height: 10px;
-    }
-    .dot-live {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: var(--green);
-      display: inline-block;
-      flex-shrink: 0;
-    }
     .why-chip {
       display: inline-flex;
       align-items: center;
@@ -820,9 +777,7 @@
 
       function syncUI() {
         document.querySelectorAll(".pillar").forEach((b) => {
-          const active = b.dataset.pillar === state.pillar;
-          b.classList.toggle("active", active);
-          b.classList.toggle("is-translate", active && state.pillar === "translate");
+          b.classList.toggle("active", b.dataset.pillar === state.pillar);
         });
         $("rewriteStrip").classList.toggle("hidden", state.pillar !== "rewrite");
         $("toneWrap").classList.toggle("hidden", state.pillar !== "translate");
