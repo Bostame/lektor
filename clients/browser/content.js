@@ -15,8 +15,15 @@
   let popoverAnchor = null;
   let badgeHost = null;
   let underlineHost = null;
+  let wordFixHost = null;
   let inlineUnderlinesEnabled = true;
   let lastRenderedHints = [];
+  let renderedUnderlineItems = [];
+  let hoveredUnderlineIdx = -1;
+  let wordHoverOpenTimer = null;
+  let wordHoverCloseTimer = null;
+  let wordFixPointerInside = false;
+  let mouseMoveRaf = 0;
   let badgePillWidth = 116;
   let badgeShowingConfirmation = false;
   let badgeFadeTimer = null;
@@ -125,8 +132,35 @@
     }
   }
 
+  function clearWordHoverTimers() {
+    if (wordHoverOpenTimer) {
+      clearTimeout(wordHoverOpenTimer);
+      wordHoverOpenTimer = null;
+    }
+    if (wordHoverCloseTimer) {
+      clearTimeout(wordHoverCloseTimer);
+      wordHoverCloseTimer = null;
+    }
+  }
+
+  function removeWordFixCard() {
+    clearWordHoverTimers();
+    hoveredUnderlineIdx = -1;
+    wordFixPointerInside = false;
+    if (wordFixHost) {
+      wordFixHost.remove();
+      wordFixHost = null;
+    }
+    if (underlineHost?.shadowRoot) {
+      underlineHost.shadowRoot.querySelectorAll(".hl").forEach((n) => n.remove());
+      underlineHost.shadowRoot.querySelectorAll(".u.hot").forEach((n) => n.classList.remove("hot"));
+    }
+  }
+
   function removeUnderlines() {
+    removeWordFixCard();
     lastRenderedHints = [];
+    renderedUnderlineItems = [];
     if (underlineHost) {
       underlineHost.remove();
       underlineHost = null;
@@ -158,9 +192,10 @@
     if (!segments.length) return [];
     const results = [];
     const range = document.createRange();
-    for (const h of hints.slice(0, 40)) {
+    const slice = hints.slice(0, 40);
+    for (let idx = 0; idx < slice.length; idx++) {
+      const h = slice[idx];
       if (typeof h.start !== "number" || typeof h.end !== "number" || h.end <= h.start) continue;
-      // Match the exact original token inside the concatenated text nodes when DOM whitespace shifts offsets
       let sOff = h.start;
       let eOff = h.end;
       const startSeg = segments.find((seg) => sOff >= seg.start && sOff < seg.end);
@@ -173,7 +208,7 @@
         if (h.original && rangeStr !== h.original && !h.original.startsWith(rangeStr)) continue;
         for (const r of range.getClientRects()) {
           if (r.width >= 3 && r.height >= 6) {
-            results.push({ rect: r, kind: h.kind || "grammar" });
+            results.push({ rect: r, kind: h.kind || "grammar", hint: h, hintIdx: idx });
           }
         }
       } catch {
@@ -220,7 +255,9 @@
       const range = document.createRange();
       const sLeft = el.scrollLeft || 0;
       const sTop = el.scrollTop || 0;
-      for (const h of hints.slice(0, 40)) {
+      const slice = hints.slice(0, 40);
+      for (let idx = 0; idx < slice.length; idx++) {
+        const h = slice[idx];
         if (typeof h.start !== "number" || typeof h.end !== "number" || h.end <= h.start || h.end > value.length) {
           continue;
         }
@@ -238,6 +275,8 @@
                 height: r.height,
               },
               kind: h.kind || "grammar",
+              hint: h,
+              hintIdx: idx,
             });
           }
         }
@@ -248,6 +287,165 @@
       mirror.remove();
     }
     return results;
+  }
+
+  function showWordFixCard(itemIdx) {
+    const item = renderedUnderlineItems[itemIdx];
+    if (!item || !focusedEditable || !focusedEditable.isConnected || popoverHost) {
+      removeWordFixCard();
+      return;
+    }
+    hoveredUnderlineIdx = itemIdx;
+    const h = item.hint;
+    const cls = item.kind === "spelling" ? "sp" : item.kind === "format" || item.kind === "formatting" ? "fm" : "gr";
+    const kindLabel = cls === "sp" ? "Spelling" : cls === "fm" ? "Formatting" : "Grammar";
+
+    // Render soft Grammarly-style background tint behind the hovered word
+    if (underlineHost?.shadowRoot) {
+      underlineHost.shadowRoot.querySelectorAll(".hl").forEach((n) => n.remove());
+      underlineHost.shadowRoot.querySelectorAll(".u.hot").forEach((n) => n.classList.remove("hot"));
+      const hl = document.createElement("span");
+      hl.className = `hl ${cls}`;
+      hl.style.left = `${(item.left - 2).toFixed(1)}px`;
+      hl.style.top = `${(item.boxTop - 1).toFixed(1)}px`;
+      hl.style.width = `${(item.width + 4).toFixed(1)}px`;
+      hl.style.height = `${(item.boxHeight + 2).toFixed(1)}px`;
+      underlineHost.shadowRoot.appendChild(hl);
+      const bar = underlineHost.shadowRoot.querySelector(`.u[data-uidx="${itemIdx}"]`);
+      if (bar) bar.classList.add("hot");
+    }
+
+    if (!wordFixHost) {
+      wordFixHost = document.createElement("div");
+      wordFixHost.id = "lektor-word-fix-host";
+      wordFixHost.attachShadow({ mode: "open" });
+      document.documentElement.appendChild(wordFixHost);
+    }
+
+    const cardWidth = 224;
+    const left = Math.max(8, Math.min(window.innerWidth - cardWidth - 8, item.left - 4));
+    const showAbove = item.bottom + 84 > window.innerHeight && item.boxTop > 90;
+    const top = showAbove ? Math.max(8, item.boxTop - 74) : Math.min(window.innerHeight - 76, item.bottom + 6);
+    const suggDisplay = displayHintToken(h.suggestion) || "Remove";
+    const origDisplay = displayHintToken(h.original);
+
+    wordFixHost.shadowRoot.innerHTML = `
+      <style>
+        * { box-sizing: border-box; }
+        @keyframes wfIn {
+          from { opacity: 0; transform: translateY(${showAbove ? "3px" : "-3px"}) scale(0.98); }
+          to   { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .wf {
+          position: fixed;
+          top: ${top.toFixed(1)}px;
+          left: ${left.toFixed(1)}px;
+          z-index: 2147483647;
+          min-width: 168px;
+          max-width: 248px;
+          padding: 8px 9px;
+          border-radius: 10px;
+          background: rgba(20, 22, 26, 0.97);
+          backdrop-filter: blur(18px);
+          -webkit-backdrop-filter: blur(18px);
+          border: 1px solid rgba(255, 255, 255, 0.13);
+          box-shadow: 0 12px 30px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+          font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+          color: #f4f5f7;
+          animation: wfIn 0.12s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        .wf-head {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          font-size: 10.5px;
+          font-weight: 600;
+          color: #9ca3af;
+          margin-bottom: 6px;
+        }
+        .wf-dot {
+          width: 6px;
+          height: 6px;
+          border-radius: 50%;
+          flex-shrink: 0;
+        }
+        .wf-dot.sp { background: #ef4444; }
+        .wf-dot.gr { background: #f59e0b; }
+        .wf-dot.fm { background: #0ea5e9; }
+        .wf-btn {
+          width: 100%;
+          border: 1px solid rgba(255, 255, 255, 0.14);
+          background: #0d9488;
+          color: #ffffff;
+          border-radius: 7px;
+          min-height: 28px;
+          padding: 4px 10px;
+          font: inherit;
+          font-size: 12.5px;
+          font-weight: 600;
+          cursor: pointer;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          text-align: left;
+          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+          transition: background 0.12s ease;
+        }
+        .wf-btn:hover { background: #0f9f93; }
+        .wf-orig {
+          font-size: 11px;
+          font-weight: 500;
+          opacity: 0.78;
+          text-decoration: line-through;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .wf-sugg {
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+      </style>
+      <div class="wf" id="lektor-wf-card">
+        <div class="wf-head">
+          <span class="wf-dot ${cls}"></span>
+          <span>${kindLabel}</span>
+        </div>
+        <button class="wf-btn" id="lektor-wf-apply" type="button" title="${escapeHtml(h.reason || "Click to apply fix")}">
+          <span class="wf-sugg">${escapeHtml(suggDisplay)}</span>
+          <span class="wf-orig">${escapeHtml(origDisplay)}</span>
+        </button>
+      </div>
+    `;
+
+    const card = wordFixHost.shadowRoot.getElementById("lektor-wf-card");
+    const applyBtn = wordFixHost.shadowRoot.getElementById("lektor-wf-apply");
+    card?.addEventListener("mouseenter", () => {
+      wordFixPointerInside = true;
+      clearWordHoverTimers();
+    });
+    card?.addEventListener("mouseleave", () => {
+      wordFixPointerInside = false;
+      clearWordHoverTimers();
+      wordHoverCloseTimer = setTimeout(() => {
+        if (!wordFixPointerInside) removeWordFixCard();
+      }, 170);
+    });
+    applyBtn?.addEventListener("mousedown", (e) => e.preventDefault());
+    applyBtn?.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const el = focusedEditable;
+      if (!el || !window.__lektorLocal) return;
+      const curText = getElementText(el);
+      const fixed = window.__lektorLocal.applyAllLocalFixes(curText, [h]);
+      applyFullElementText(el, fixed);
+      cachedDeepCheck = { text: "", engine: "none", hints: [] };
+      removeWordFixCard();
+      showFixedConfirmation(el);
+    });
   }
 
   function renderInlineUnderlines(el, hints) {
@@ -271,9 +469,21 @@
       const right = Math.min(elRect.right - pad, r.right);
       const bottom = r.bottom;
       if (right - left < 3 || bottom < elRect.top + 4 || bottom > elRect.bottom - 1) continue;
-      clipped.push({ left, top: bottom - 2, width: right - left, kind: item.kind });
+      clipped.push({
+        left,
+        top: bottom + 0.5,
+        bottom,
+        boxTop: r.top,
+        boxHeight: r.height,
+        width: right - left,
+        kind: item.kind,
+        hint: item.hint,
+        hintIdx: item.hintIdx,
+      });
     }
+    renderedUnderlineItems = clipped;
     if (!clipped.length) {
+      removeWordFixCard();
       if (underlineHost) {
         underlineHost.remove();
         underlineHost = null;
@@ -289,30 +499,36 @@
       document.documentElement.appendChild(underlineHost);
     }
     const barsHtml = clipped
-      .map((u) => {
+      .map((u, idx) => {
         const cls = u.kind === "spelling" ? "sp" : u.kind === "format" || u.kind === "formatting" ? "fm" : "gr";
-        return `<span class="u ${cls}" style="left:${u.left.toFixed(1)}px;top:${u.top.toFixed(1)}px;width:${u.width.toFixed(1)}px"></span>`;
+        return `<span class="u ${cls}" data-uidx="${idx}" style="left:${u.left.toFixed(1)}px;top:${u.top.toFixed(1)}px;width:${u.width.toFixed(1)}px"></span>`;
       })
       .join("");
     underlineHost.shadowRoot.innerHTML = `
       <style>
         .u {
           position: fixed;
-          height: 3px;
+          height: 2px;
+          border-radius: 999px;
           pointer-events: none;
-          background-repeat: repeat-x;
-          background-size: 6px 3px;
           opacity: 0.92;
+          transition: height 0.12s ease, opacity 0.12s ease;
         }
-        .u.sp {
-          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='3' viewBox='0 0 6 3'%3E%3Cpath d='M0 2 Q1.5 0 3 2 T6 2' fill='none' stroke='%23f87171' stroke-width='1.35'/%3E%3C/svg%3E");
+        .u.hot {
+          height: 2.5px;
+          opacity: 1;
         }
-        .u.gr {
-          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='3' viewBox='0 0 6 3'%3E%3Cpath d='M0 2 Q1.5 0 3 2 T6 2' fill='none' stroke='%23fbbf24' stroke-width='1.35'/%3E%3C/svg%3E");
+        .u.sp { background: #ef4444; }
+        .u.gr { background: #f59e0b; }
+        .u.fm { background: #0ea5e9; }
+        .hl {
+          position: fixed;
+          border-radius: 3px;
+          pointer-events: none;
         }
-        .u.fm {
-          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='3' viewBox='0 0 6 3'%3E%3Cpath d='M0 2 Q1.5 0 3 2 T6 2' fill='none' stroke='%2338bdf8' stroke-width='1.35'/%3E%3C/svg%3E");
-        }
+        .hl.sp { background: rgba(239, 68, 68, 0.13); }
+        .hl.gr { background: rgba(245, 158, 11, 0.14); }
+        .hl.fm { background: rgba(14, 165, 233, 0.14); }
       </style>
       ${barsHtml}
     `;
@@ -2009,14 +2225,19 @@
       const path = typeof e.composedPath === "function" ? e.composedPath() : [];
       const clickedPopover = popoverHost && path.includes(popoverHost);
       const clickedBadge = badgeHost && path.includes(badgeHost);
+      const clickedWordFix = wordFixHost && path.includes(wordFixHost);
 
       if (popoverHost && !clickedPopover && !clickedBadge) {
         removePopover();
+      }
+      if (wordFixHost && !clickedWordFix) {
+        removeWordFixCard();
       }
       if (
         badgeHost &&
         !clickedBadge &&
         !clickedPopover &&
+        !clickedWordFix &&
         (!focusedEditable || !path.includes(focusedEditable))
       ) {
         removeBadge();
@@ -2025,9 +2246,54 @@
     true
   );
 
+  document.addEventListener(
+    "mousemove",
+    (e) => {
+      if (!inlineUnderlinesEnabled || !renderedUnderlineItems.length || popoverHost) return;
+      if (wordFixPointerInside) return;
+      if (mouseMoveRaf) return;
+      const cx = e.clientX;
+      const cy = e.clientY;
+      mouseMoveRaf = window.requestAnimationFrame(() => {
+        mouseMoveRaf = 0;
+        if (wordFixPointerInside || !renderedUnderlineItems.length || popoverHost) return;
+        let hitIdx = -1;
+        for (let i = 0; i < renderedUnderlineItems.length; i++) {
+          const u = renderedUnderlineItems[i];
+          if (cx >= u.left - 3 && cx <= u.left + u.width + 3 && cy >= u.boxTop - 2 && cy <= u.bottom + 6) {
+            hitIdx = i;
+            break;
+          }
+        }
+        if (hitIdx !== -1) {
+          if (wordHoverCloseTimer) {
+            clearTimeout(wordHoverCloseTimer);
+            wordHoverCloseTimer = null;
+          }
+          if (hitIdx !== hoveredUnderlineIdx) {
+            if (wordHoverOpenTimer) clearTimeout(wordHoverOpenTimer);
+            wordHoverOpenTimer = setTimeout(() => showWordFixCard(hitIdx), 115);
+          }
+        } else if (hoveredUnderlineIdx !== -1 || wordHoverOpenTimer) {
+          if (wordHoverOpenTimer) {
+            clearTimeout(wordHoverOpenTimer);
+            wordHoverOpenTimer = null;
+          }
+          if (hoveredUnderlineIdx !== -1 && !wordHoverCloseTimer) {
+            wordHoverCloseTimer = setTimeout(() => {
+              if (!wordFixPointerInside) removeWordFixCard();
+            }, 190);
+          }
+        }
+      });
+    },
+    true
+  );
+
   window.addEventListener(
     "scroll",
     () => {
+      removeWordFixCard();
       if (badgeHost) repositionBadge(focusedEditable);
     },
     true
