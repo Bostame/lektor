@@ -48,7 +48,23 @@ This document is the single source of truth for where **Lektor** stands today an
 - [x] **Architectural Squircle Polish, Unified Settings, Zero-Disk Harper & Non-Jumping Browser HUD (`v0.4.3`):** Unified `7 pt` continuous squircles & quiet bottom-right `v0.4.3` Settings footers across all 4 surfaces, merged Setup Wizard into unified `SettingsView` with live Shortcut Permission status, upgraded Harper to zero-disk `stdin` streaming (`Lektor.app` + Gateway), locked top-anchored Browser popover positioning across tab switches, and scoped Instant Hints strictly to the **Fix** tab.
 - [x] **High-Contrast Frosted Glass & Screen-Adaptive HUD Sizing (`v0.4.4`):** Added `LektorWindowSurface` high-contrast dark/light backing scrim over macOS vibrancy (`rgba(20, 22, 26, 0.965)` parity across Browser, `/app` PWA, and Website) for crisp legibility over bright external screens, plus bounded screen-adaptive sizing per active monitor (`552 pt` compact laptop · `588 pt` standard · `640 pt` large external monitor).
 
-## Upcoming — v0.5.0+ (Store Distribution & Native Cross-Platform)
-- [ ] **Browser Store Publishing (Listing Kit & Firefox MV3 Package Ready):** Upload `dist/lektor-browser-extension-firefox.zip` to Firefox AMO (free) and `dist/lektor-browser-extension.zip` to Chrome Web Store using `clients/browser/STORE_LISTING.md` (eliminates Developer Mode requirement).
+## Upcoming — Sequenced Enhancement Plan
+
+### Phase 5 (`v0.5.0`) — Personalization, Protected Terms & Homelab Stack
+- [ ] **Homelab CT Deployment + Optional LanguageTool Container:** Deploy `lektor-gateway` on dedicated CT over WireGuard with local AI host + Gemini fallback and optional self-hosted LanguageTool (`EN` + `DE` offline spelling & grammar for Mac, Browser, and iPhone 24/7).
+- [ ] **Per-App & Per-Site Register Memory:** Remember preferred German register (`Sie` vs `du`) and default style per app/domain (e.g., Mail / eM Client → Formal `Sie`; Slack / WhatsApp / Discord → Casual `du`).
+- [ ] **Personal Glossary & Protected Terms:** Extend Personal Dictionary into a protected terms list (brand names, client names, tech terms like `Ollama`, `WireGuard`, `Proxmox`) respected by both local checkers and AI prompts so models never alter or translate protected words.
+- [ ] **1-Line Custom Instruction ("Ask Lektor"):** Optional compact instruction bar under **Rewrite** (e.g., *"make this warmer and propose Tuesday at 10:00"* or *"turn into 3 bullet points"*) without bloating the minimal HUD.
+
+### Phase 6 (`v0.6.0`) — Standalone Browser Intelligence & macOS Polish
+- [ ] **Embedded `harper.js` (WASM) in Browser Extension:** Bundle Harper's lightweight WebAssembly engine inside the MV3 extension for `<15 ms` offline English spelling & grammar in any browser even without a local Gateway.
+- [ ] **Optional Inline Squiggle Underlines in Browser:** Toggleable subtle underline highlights directly on misspelled words inside web text fields, complementing the zero-clutter hover fix preview card.
+- [ ] **In-App Update Checker (`Lektor.app`):** Quiet, privacy-respecting *"Update available"* link in Settings (checks GitHub Releases only on demand — zero telemetry).
+
+### Phase 7 (`v0.7.0`) — Public Store Distribution & Multi-Language
+- [ ] **Configurable Language Pairs (Beyond `EN` / `DE`):** Let users pick their preferred languages (e.g., `EN / FR`, `EN / ES`, `EN / NL`) in Settings while keeping the fast 3-slot bar (`Auto | L1 | L2`).
+- [ ] **Public Browser Store Publishing (Chrome Web Store & Firefox AMO):** Publish once Phases 5–6 are complete using `clients/browser/STORE_LISTING.md` so general users install in 1 click with zero Developer Mode steps.
 - [ ] **Apple Developer ID Notarization:** Optional paid Developer ID certificate for Gatekeeper-notarized `.dmg` builds.
-- [ ] **Native Windows & Linux Companion Tray App:** Lightweight Tauri v2 tray app (Rust + embedded `harper-core` + OS credential store) sharing the same Direct / Gateway contract.
+
+### Phase 8 (`v0.8.0`) — Native Windows & Linux Desktop App
+- [ ] **Native Windows & Linux Companion Tray App (Tauri v2):** Lightweight Rust tray app (embedded `harper-core` + OS credential store + `Ctrl+Alt+L/R/T` global hotkeys) sharing the exact same Direct / Gateway contract and Editorial Ink & Teal design language.

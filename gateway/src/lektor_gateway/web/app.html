@@ -955,7 +955,7 @@
 
       function renderHints(engine, hints) {
         state.hints = hints.filter((h) => h.is_auto_fixable && h.utf16_length > 0);
-        if (!state.hints.length) {
+        if (!state.hints.length || state.pillar !== "fix" || state.lastResult) {
           $("hintsBox").classList.add("hidden");
           return;
         }
@@ -1044,8 +1044,12 @@
         const res = state.lastResult;
         if (!res || state.showSettings) {
           $("resultCard").classList.add("hidden");
+          if (!res && state.pillar === "fix" && state.hints.length) {
+            $("hintsBox").classList.remove("hidden");
+          }
           return;
         }
+        $("hintsBox").classList.add("hidden");
         $("resultCard").classList.remove("hidden");
         $("resultTitle").textContent =
           res.mode === "translate"
