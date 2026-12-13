@@ -14,6 +14,9 @@
   let popoverHost = null;
   let popoverAnchor = null;
   let badgeHost = null;
+  let underlineHost = null;
+  let inlineUnderlinesEnabled = true;
+  let lastRenderedHints = [];
   let badgePillWidth = 116;
   let badgeShowingConfirmation = false;
   let badgeFadeTimer = null;
@@ -43,6 +46,9 @@
         if (chrome.runtime.lastError || !resp || !resp.ok) return;
         if (Array.isArray(resp.protectedTerms)) {
           protectedTermsSet = new Set(resp.protectedTerms.map((t) => String(t).toLowerCase()));
+        }
+        if (typeof resp.inlineUnderlines === "boolean") {
+          inlineUnderlinesEnabled = resp.inlineUnderlines;
         }
         if (resp.profile) {
           if (resp.profile.language) uiTranslateLang = resp.profile.language;
@@ -119,13 +125,196 @@
     }
   }
 
+  function removeUnderlines() {
+    lastRenderedHints = [];
+    if (underlineHost) {
+      underlineHost.remove();
+      underlineHost = null;
+    }
+  }
+
   function removeBadge() {
     clearBadgeTimers();
     badgeShowingConfirmation = false;
+    removeUnderlines();
     if (badgeHost) {
       badgeHost.remove();
       badgeHost = null;
     }
+  }
+
+  function collectContentEditableRects(el, hints) {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const segments = [];
+    let offset = 0;
+    let node;
+    while ((node = walker.nextNode())) {
+      const len = node.nodeValue ? node.nodeValue.length : 0;
+      if (len > 0) {
+        segments.push({ node, start: offset, end: offset + len });
+        offset += len;
+      }
+    }
+    if (!segments.length) return [];
+    const results = [];
+    const range = document.createRange();
+    for (const h of hints.slice(0, 40)) {
+      if (typeof h.start !== "number" || typeof h.end !== "number" || h.end <= h.start) continue;
+      // Match the exact original token inside the concatenated text nodes when DOM whitespace shifts offsets
+      let sOff = h.start;
+      let eOff = h.end;
+      const startSeg = segments.find((seg) => sOff >= seg.start && sOff < seg.end);
+      const endSeg = segments.find((seg) => eOff > seg.start && eOff <= seg.end);
+      if (!startSeg || !endSeg) continue;
+      try {
+        range.setStart(startSeg.node, sOff - startSeg.start);
+        range.setEnd(endSeg.node, eOff - endSeg.start);
+        if (h.original && range.toString() !== h.original) continue;
+        for (const r of range.getClientRects()) {
+          if (r.width >= 3 && r.height >= 6) {
+            results.push({ rect: r, kind: h.kind || "grammar" });
+          }
+        }
+      } catch {
+        // Ignore stale DOM range
+      }
+    }
+    return results;
+  }
+
+  function collectTextareaRects(el, hints) {
+    const value = el.value || "";
+    if (!value || !hints.length) return [];
+    const cs = window.getComputedStyle(el);
+    const elRect = el.getBoundingClientRect();
+    const mirror = document.createElement("div");
+    mirror.style.position = "fixed";
+    mirror.style.top = `${elRect.top}px`;
+    mirror.style.left = `${elRect.left}px`;
+    mirror.style.width = `${elRect.width}px`;
+    mirror.style.height = `${elRect.height}px`;
+    mirror.style.overflow = "hidden";
+    mirror.style.visibility = "hidden";
+    mirror.style.pointerEvents = "none";
+    mirror.style.boxSizing = cs.boxSizing;
+    mirror.style.padding = cs.padding;
+    mirror.style.border = cs.border;
+    mirror.style.font = cs.font;
+    mirror.style.fontFamily = cs.fontFamily;
+    mirror.style.fontSize = cs.fontSize;
+    mirror.style.fontWeight = cs.fontWeight;
+    mirror.style.letterSpacing = cs.letterSpacing;
+    mirror.style.lineHeight = cs.lineHeight;
+    mirror.style.textAlign = cs.textAlign;
+    mirror.style.tabSize = cs.tabSize;
+    mirror.style.whiteSpace = el.tagName === "INPUT" ? "pre" : "pre-wrap";
+    mirror.style.wordWrap = "break-word";
+    mirror.style.overflowWrap = "break-word";
+    const textNode = document.createTextNode(value);
+    mirror.appendChild(textNode);
+    document.documentElement.appendChild(mirror);
+
+    const results = [];
+    try {
+      const range = document.createRange();
+      const sLeft = el.scrollLeft || 0;
+      const sTop = el.scrollTop || 0;
+      for (const h of hints.slice(0, 40)) {
+        if (typeof h.start !== "number" || typeof h.end !== "number" || h.end <= h.start || h.end > value.length) {
+          continue;
+        }
+        range.setStart(textNode, h.start);
+        range.setEnd(textNode, h.end);
+        for (const r of range.getClientRects()) {
+          if (r.width >= 3 && r.height >= 6) {
+            results.push({
+              rect: {
+                left: r.left - sLeft,
+                top: r.top - sTop,
+                right: r.right - sLeft,
+                bottom: r.bottom - sTop,
+                width: r.width,
+                height: r.height,
+              },
+              kind: h.kind || "grammar",
+            });
+          }
+        }
+      }
+    } catch {
+      // Ignore range errors
+    } finally {
+      mirror.remove();
+    }
+    return results;
+  }
+
+  function renderInlineUnderlines(el, hints) {
+    if (!inlineUnderlinesEnabled || !el || !el.isConnected || !hints || !hints.length) {
+      removeUnderlines();
+      return;
+    }
+    const elRect = getVisibleEditableRect(el);
+    if (!elRect) {
+      removeUnderlines();
+      return;
+    }
+    lastRenderedHints = hints;
+    const isInput = el.tagName === "TEXTAREA" || el.tagName === "INPUT";
+    const rawItems = isInput ? collectTextareaRects(el, hints) : collectContentEditableRects(el, hints);
+    const pad = 2;
+    const clipped = [];
+    for (const item of rawItems) {
+      const r = item.rect;
+      const left = Math.max(elRect.left + pad, r.left);
+      const right = Math.min(elRect.right - pad, r.right);
+      const bottom = r.bottom;
+      if (right - left < 3 || bottom < elRect.top + 4 || bottom > elRect.bottom - 1) continue;
+      clipped.push({ left, top: bottom - 2, width: right - left, kind: item.kind });
+    }
+    if (!clipped.length) {
+      if (underlineHost) {
+        underlineHost.remove();
+        underlineHost = null;
+      }
+      return;
+    }
+    if (!underlineHost) {
+      underlineHost = document.createElement("div");
+      underlineHost.id = "lektor-underline-host";
+      underlineHost.style.cssText =
+        "position:fixed;inset:0;pointer-events:none;z-index:2147483640;";
+      underlineHost.attachShadow({ mode: "open" });
+      document.documentElement.appendChild(underlineHost);
+    }
+    const barsHtml = clipped
+      .map((u) => {
+        const cls = u.kind === "spelling" ? "sp" : u.kind === "format" || u.kind === "formatting" ? "fm" : "gr";
+        return `<span class="u ${cls}" style="left:${u.left.toFixed(1)}px;top:${u.top.toFixed(1)}px;width:${u.width.toFixed(1)}px"></span>`;
+      })
+      .join("");
+    underlineHost.shadowRoot.innerHTML = `
+      <style>
+        .u {
+          position: fixed;
+          height: 3px;
+          pointer-events: none;
+          background-repeat: repeat-x;
+          background-size: 6px 3px;
+          opacity: 0.92;
+        }
+        .u.sp {
+          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='3' viewBox='0 0 6 3'%3E%3Cpath d='M0 2 Q1.5 0 3 2 T6 2' fill='none' stroke='%23f87171' stroke-width='1.35'/%3E%3C/svg%3E");
+        }
+        .u.gr {
+          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='3' viewBox='0 0 6 3'%3E%3Cpath d='M0 2 Q1.5 0 3 2 T6 2' fill='none' stroke='%23fbbf24' stroke-width='1.35'/%3E%3C/svg%3E");
+        }
+        .u.fm {
+          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='3' viewBox='0 0 6 3'%3E%3Cpath d='M0 2 Q1.5 0 3 2 T6 2' fill='none' stroke='%2338bdf8' stroke-width='1.35'/%3E%3C/svg%3E");
+        }
+      </style>
+      ${barsHtml}
+    `;
   }
 
   function getVisibleEditableRect(el) {
@@ -165,6 +354,9 @@
     const pos = computeBadgePosition(rect, badgePillWidth);
     anchor.style.top = `${pos.top}px`;
     anchor.style.left = `${pos.left}px`;
+    if (inlineUnderlinesEnabled && lastRenderedHints.length) {
+      renderInlineUnderlines(el, lastRenderedHints);
+    }
   }
 
   function resolveEditableRoot(node) {
@@ -1220,11 +1412,14 @@
 
     // Zero-clutter rule: only display the corner pill when actionable hints exist
     if (hints.length === 0) {
+      removeUnderlines();
       if (!badgeShowingConfirmation) {
         removeBadge();
       }
       return;
     }
+
+    renderInlineUnderlines(el, hints);
 
     clearBadgeTimers();
     badgeShowingConfirmation = false;
@@ -1865,6 +2060,24 @@
     chrome.runtime.onMessage.addListener((msg) => {
       if (msg.type === "LEKTOR_TRIGGER_SELECTION") {
         triggerAIRewrite(msg.mode);
+      }
+    });
+    chrome.storage?.onChanged?.addListener((changes, area) => {
+      if (area !== "local") return;
+      if (changes.inlineUnderlines) {
+        inlineUnderlinesEnabled = changes.inlineUnderlines.newValue !== false;
+        if (!inlineUnderlinesEnabled) {
+          removeUnderlines();
+        } else if (focusedEditable) {
+          updateCornerBadge(focusedEditable);
+        }
+      }
+      if (changes.protectedTerms) {
+        const nextTerms = changes.protectedTerms.newValue;
+        protectedTermsSet = new Set(
+          Array.isArray(nextTerms) ? nextTerms.map((t) => String(t).toLowerCase()) : []
+        );
+        if (focusedEditable) updateCornerBadge(focusedEditable);
       }
     });
   }

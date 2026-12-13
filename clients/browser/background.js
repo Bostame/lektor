@@ -20,6 +20,7 @@ const DEFAULTS = {
   provider: "",
   protectedTerms: [],
   rememberPerSiteTone: true,
+  inlineUnderlines: true,
   siteProfiles: {},
 };
 
@@ -553,15 +554,108 @@ async function callGatewayRewrite(
 }
 
 let gatewayCheckUnavailableUntil = 0;
+let harperLinterPromise = null;
+let harperWasmUnavailable = false;
+
+async function getEmbeddedHarperLinter() {
+  if (harperWasmUnavailable) return null;
+  if (!harperLinterPromise) {
+    harperLinterPromise = (async () => {
+      try {
+        const [{ LocalLinter }, { slimBinary }] = await Promise.all([
+          import("./vendor/harper/index.js"),
+          import("./vendor/harper/slimBinary.js"),
+        ]);
+        const linter = new LocalLinter({ binary: slimBinary });
+        await linter.setup();
+        return linter;
+      } catch {
+        harperWasmUnavailable = true;
+        harperLinterPromise = null;
+        return null;
+      }
+    })();
+  }
+  return harperLinterPromise;
+}
+
+function mapHarperLintKind(kindStr) {
+  const k = String(kindStr || "").toLowerCase();
+  if (k.includes("spell")) return "spelling";
+  if (k.includes("format") || k.includes("space") || k.includes("whitespace")) return "formatting";
+  return "grammar";
+}
+
+async function runEmbeddedHarperCheck(text, language = "auto", protectedTerms = []) {
+  if (!text || text.trim().length < 3 || text.length > 12000) return null;
+  // Harper is English-only; skip German drafts so we never flag German words as English typos.
+  if (language === "de" || (language === "auto" && looksLikelyGerman(text))) {
+    return null;
+  }
+  const linter = await getEmbeddedHarperLinter();
+  if (!linter) return null;
+
+  const protectedSet = new Set(
+    sanitizeProtectedTerms(protectedTerms).map((t) => t.toLowerCase())
+  );
+  const lints = await linter.lint(text);
+  const hints = [];
+  for (const lint of lints) {
+    const span = lint.span();
+    const start = span.start;
+    const end = span.end;
+    if (typeof start !== "number" || typeof end !== "number" || end <= start) continue;
+    const original = text.slice(start, end);
+    if (protectedSet.size && protectedSet.has(original.trim().toLowerCase())) continue;
+
+    const sugs = lint.suggestions();
+    let suggestion = "";
+    let isAutoFixable = false;
+    if (sugs && sugs.length > 0) {
+      const first = sugs[0];
+      const sKind = first.kind(); // 0=Replace, 1=Remove, 2=InsertAfter
+      const rep = first.get_replacement_text() || "";
+      if (sKind === 1) {
+        suggestion = "";
+        isAutoFixable = true;
+      } else if (sKind === 2) {
+        suggestion = original + rep;
+        isAutoFixable = rep.length > 0;
+      } else {
+        suggestion = rep;
+        isAutoFixable = rep !== original;
+      }
+    }
+    hints.push({
+      utf16_offset: start,
+      utf16_length: end - start,
+      original,
+      suggestion,
+      kind: mapHarperLintKind(lint.lint_kind()),
+      message: lint.message() || "",
+      rule: lint.lint_kind() || "Harper",
+      is_auto_fixable: isAutoFixable,
+    });
+    if (hints.length >= 60) break;
+  }
+  return { engine: "harper", hints };
+}
 
 async function callGatewayCheck(text, language = "auto") {
   const cfg = await getConfig();
+  const effectiveLang = language || cfg.language || "auto";
+  const cleanTerms = sanitizeProtectedTerms(cfg.protectedTerms);
   const isDirect = cfg.connectionMode === "direct";
-  // In Direct mode, still silently probe local Lektor Gateway for Harper/LanguageTool deep grammar
-  // (with a 30s backoff if no Gateway is running, so zero-Gateway users incur zero overhead).
-  if (isDirect && Date.now() < gatewayCheckUnavailableUntil) {
-    return { engine: "none", hints: [] };
+
+  // Direct Mode: run embedded offline Harper WASM first (~4 ms, zero server, zero AI tokens).
+  if (isDirect) {
+    const embedded = await runEmbeddedHarperCheck(text, effectiveLang, cleanTerms);
+    if (embedded) return embedded;
+    if (Date.now() < gatewayCheckUnavailableUntil) {
+      return { engine: "none", hints: [] };
+    }
   }
+
   const baseUrl = (cfg.gatewayUrl || DEFAULTS.gatewayUrl).replace(/\/+$/, "");
   const headers = { "Content-Type": "application/json" };
   if (cfg.apiKey) {
@@ -570,8 +664,7 @@ async function callGatewayCheck(text, language = "auto") {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), isDirect ? 900 : 3000);
   try {
-    const cleanTerms = sanitizeProtectedTerms(cfg.protectedTerms);
-    const checkPayload = { text, language: language || cfg.language || "auto" };
+    const checkPayload = { text, language: effectiveLang };
     if (cleanTerms.length) checkPayload.protected_terms = cleanTerms;
     const resp = await fetch(`${baseUrl}/v1/check`, {
       method: "POST",
@@ -581,13 +674,17 @@ async function callGatewayCheck(text, language = "auto") {
     });
     if (!resp.ok) {
       if (isDirect) gatewayCheckUnavailableUntil = Date.now() + 30000;
-      return { engine: "none", hints: [] };
+      return (await runEmbeddedHarperCheck(text, effectiveLang, cleanTerms)) || { engine: "none", hints: [] };
     }
     gatewayCheckUnavailableUntil = 0;
-    return await resp.json();
+    const gwData = await resp.json();
+    if (gwData && gwData.engine && gwData.engine !== "none") {
+      return gwData;
+    }
+    return (await runEmbeddedHarperCheck(text, effectiveLang, cleanTerms)) || gwData;
   } catch {
     if (isDirect) gatewayCheckUnavailableUntil = Date.now() + 30000;
-    return { engine: "none", hints: [] };
+    return (await runEmbeddedHarperCheck(text, effectiveLang, cleanTerms)) || { engine: "none", hints: [] };
   } finally {
     clearTimeout(timeoutId);
   }
@@ -680,6 +777,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           ok: true,
           profile,
           protectedTerms: sanitizeProtectedTerms(cfg.protectedTerms),
+          inlineUnderlines: cfg.inlineUnderlines !== false,
         });
       })
       .catch(() => sendResponse({ ok: true, profile: null, protectedTerms: [] }));

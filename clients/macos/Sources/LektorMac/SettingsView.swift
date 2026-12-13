@@ -442,12 +442,82 @@ struct SettingsView: View {
                     }
                     .buttonStyle(LektorActionButtonStyle(variant: .primary))
                 } else {
-                    Text("v\(appVersion)")
-                        .font(.system(size: 11, weight: .medium).monospacedDigit())
-                        .foregroundColor(.secondary.opacity(0.75))
+                    HStack(spacing: 8) {
+                        updateCheckerControl
+                        Text("·")
+                            .font(.system(size: 11))
+                            .foregroundColor(.secondary.opacity(0.45))
+                        Text("v\(appVersion)")
+                            .font(.system(size: 11, weight: .medium).monospacedDigit())
+                            .foregroundColor(.secondary.opacity(0.75))
+                    }
                 }
             }
             .padding(.top, 2)
+        }
+    }
+
+    @ViewBuilder
+    private var updateCheckerControl: some View {
+        switch state.updateStatus {
+        case .idle:
+            Button("Check for Updates") {
+                state.checkForUpdates()
+            }
+            .buttonStyle(.plain)
+            .font(.system(size: 11, weight: .medium))
+            .foregroundColor(.secondary)
+            .help("On-demand check against GitHub Releases (zero telemetry)")
+        case .checking:
+            HStack(spacing: 4) {
+                ProgressView()
+                    .controlSize(.mini)
+                    .scaleEffect(0.75)
+                Text("Checking…")
+                    .font(.system(size: 11))
+                    .foregroundColor(.secondary)
+            }
+        case .upToDate:
+            Button {
+                state.checkForUpdates()
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 10))
+                    Text("Up to date")
+                        .font(.system(size: 11, weight: .medium))
+                }
+                .foregroundColor(LektorTheme.suggestion)
+            }
+            .buttonStyle(.plain)
+            .help("Click to check again")
+        case let .available(version, url):
+            Button {
+                NSWorkspace.shared.open(url)
+            } label: {
+                HStack(spacing: 4) {
+                    Text("Update v\(version)")
+                        .font(.system(size: 11, weight: .semibold))
+                    Image(systemName: "arrow.up.right")
+                        .font(.system(size: 9.5, weight: .semibold))
+                }
+                .foregroundColor(LektorTheme.accentInk)
+                .padding(.horizontal, 7)
+                .frame(height: 20)
+                .background(
+                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        .fill(LektorTheme.accent.opacity(0.18))
+                )
+            }
+            .buttonStyle(.plain)
+            .help("Open Lektor v\(version) on GitHub Releases")
+        case .failed:
+            Button("Offline — retry") {
+                state.checkForUpdates()
+            }
+            .buttonStyle(.plain)
+            .font(.system(size: 11))
+            .foregroundColor(.secondary.opacity(0.8))
         }
     }
 

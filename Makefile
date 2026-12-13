@@ -82,14 +82,19 @@ macos-run:
 browser-test:
 	node --test clients/browser/local_checker.test.mjs
 
+browser-harper:
+	bash scripts/fetch-harper-wasm.sh
+
 browser-package:
 	mkdir -p dist
-	cd clients/browser && zip -r ../../dist/lektor-browser-extension.zip manifest.json background.js content.js local_checker.js popup.html popup.js icons/ -x "*.DS_Store"
+	rm -f dist/lektor-browser-extension.zip
+	cd clients/browser && zip -qr ../../dist/lektor-browser-extension.zip manifest.json background.js content.js local_checker.js popup.html popup.js icons/ $$(test -d vendor/harper && echo vendor/harper/) -x "*.DS_Store"
 	@echo "✓ Created dist/lektor-browser-extension.zip"
 
 browser-package-firefox:
 	mkdir -p dist
-	tmp_dir=$$(mktemp -d) && cp -R clients/browser/background.js clients/browser/content.js clients/browser/local_checker.js clients/browser/popup.html clients/browser/popup.js clients/browser/icons "$$tmp_dir/" && cp clients/browser/manifest.firefox.json "$$tmp_dir/manifest.json" && (cd "$$tmp_dir" && zip -qr "$(CURDIR)/dist/lektor-browser-extension-firefox.zip" .) && rm -rf "$$tmp_dir"
+	rm -f dist/lektor-browser-extension-firefox.zip
+	tmp_dir=$$(mktemp -d) && cp -R clients/browser/background.js clients/browser/content.js clients/browser/local_checker.js clients/browser/popup.html clients/browser/popup.js clients/browser/icons "$$tmp_dir/" && (test -d clients/browser/vendor/harper && mkdir -p "$$tmp_dir/vendor" && cp -R clients/browser/vendor/harper "$$tmp_dir/vendor/" || true) && cp clients/browser/manifest.firefox.json "$$tmp_dir/manifest.json" && (cd "$$tmp_dir" && zip -qr "$(CURDIR)/dist/lektor-browser-extension-firefox.zip" .) && rm -rf "$$tmp_dir"
 	@echo "✓ Created dist/lektor-browser-extension-firefox.zip"
 
 release-artifacts: macos-bundle browser-package browser-package-firefox

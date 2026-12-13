@@ -18,5 +18,8 @@ clients/macos/.swiftpm/
 *.xcodeproj/xcuserdata/
 dist/
 
+# Browser vendored WASM (fetched deterministically via scripts/fetch-harper-wasm.sh)
+clients/browser/vendor/
+
 # Docker / Logs
 *.log

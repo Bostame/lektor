@@ -55,9 +55,9 @@ This document is the single source of truth for where **Lektor** stands today an
 - [ ] **Homelab CT Deployment + Optional LanguageTool Container:** Deploy `lektor-gateway` on dedicated CT over WireGuard with local AI host + Gemini fallback and optional self-hosted LanguageTool (`EN` + `DE` offline spelling & grammar for Mac, Browser, and iPhone 24/7).
 
 ### Phase 6 (`v0.6.0`) — Standalone Browser Intelligence & macOS Polish
-- [ ] **Embedded `harper.js` (WASM) in Browser Extension:** Bundle Harper's lightweight WebAssembly engine inside the MV3 extension for `<15 ms` offline English spelling & grammar in any browser even without a local Gateway.
-- [ ] **Optional Inline Squiggle Underlines in Browser:** Toggleable subtle underline highlights directly on misspelled words inside web text fields, complementing the zero-clutter hover fix preview card.
-- [ ] **In-App Update Checker (`Lektor.app`):** Quiet, privacy-respecting *"Update available"* link in Settings (checks GitHub Releases only on demand — zero telemetry).
+- [x] **Embedded `harper.js` (WASM) in Browser Extension:** Bundled Harper's slim WebAssembly engine (Apache-2.0, SHA-256 verified via `scripts/fetch-harper-wasm.sh`) inside the MV3 background worker for `~4 ms` offline English spelling & grammar in any browser even without a local Gateway (auto-skips German drafts, respects Protected Terms).
+- [x] **Optional Inline Squiggle Underlines in Browser:** Toggleable (`Inline underlines` Teal pill switch in popup) zero-DOM-mutation Shadow DOM wavy underlines (`#F87171` spelling, `#FBBF24` grammar, `#38BDF8` formatting) inside web text fields and `contenteditable` editors alongside the hover fix preview card.
+- [x] **In-App Update Checker (`Lektor.app`):** Quiet, strictly on-demand *"Check for Updates"* control in Settings (ephemeral zero-cookie fetch to GitHub Releases only when clicked, validates trusted `Bostame/lektor/releases` URLs — zero background pings, zero telemetry).
 
 ### Phase 7 (`v0.7.0`) — Public Store Distribution
 - [ ] **Public Browser Store Publishing (Chrome Web Store & Firefox AMO):** Publish once Phases 5–6 are complete using `clients/browser/STORE_LISTING.md` so general users install in 1 click with zero Developer Mode steps.

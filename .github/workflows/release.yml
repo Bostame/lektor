@@ -29,10 +29,11 @@ jobs:
           bash clients/macos/scripts/package-dmg.sh "${{ steps.meta.outputs.version }}"
           (cd dist && zip -qr "Lektor-macOS-Universal-v${{ steps.meta.outputs.version }}.zip" Lektor.app -x "*.DS_Store")
 
-      - name: Package Browser Extensions (Chromium + Firefox)
+      - name: Package Browser Extensions (Chromium + Firefox with Offline Harper WASM)
         run: |
-          mkdir -p dist
-          (cd clients/browser && zip -qr "../../dist/lektor-browser-extension-v${{ steps.meta.outputs.version }}.zip" manifest.json background.js content.js local_checker.js popup.html popup.js icons/ -x "*.DS_Store")
+          bash scripts/fetch-harper-wasm.sh
+          make browser-package
+          mv dist/lektor-browser-extension.zip "dist/lektor-browser-extension-v${{ steps.meta.outputs.version }}.zip"
           make browser-package-firefox
           mv dist/lektor-browser-extension-firefox.zip "dist/lektor-browser-extension-firefox-v${{ steps.meta.outputs.version }}.zip"
 

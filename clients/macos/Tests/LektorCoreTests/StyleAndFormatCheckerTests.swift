@@ -192,6 +192,21 @@ struct LektorCoreTestsMain {
             )
         }
 
+        // 13. UpdateChecker semver comparison & trusted GitHub URL validation
+        do {
+            assertEqual("testUpdateCheckerNewerMinor", String(UpdateChecker.isNewerVersion("v0.6.0", than: "0.5.0")), "true")
+            assertEqual("testUpdateCheckerDoubleDigitMinor", String(UpdateChecker.isNewerVersion("0.10.0", than: "0.9.9")), "true")
+            assertEqual("testUpdateCheckerSameVersionNotNewer", String(UpdateChecker.isNewerVersion("v0.5.0", than: "0.5.0")), "false")
+            assertEqual("testUpdateCheckerOlderNotNewer", String(UpdateChecker.isNewerVersion("0.4.5", than: "0.5.0")), "false")
+
+            let validJSON = #"{"tag_name":"v0.6.0","html_url":"https://github.com/Bostame/lektor/releases/tag/v0.6.0","draft":false,"prerelease":false}"#.data(using: .utf8)!
+            let parsed = UpdateChecker.parseGitHubReleaseJSON(validJSON)
+            assertEqual("testUpdateCheckerParsesTrustedRelease", parsed?.version ?? "", "0.6.0")
+
+            let untrustedJSON = #"{"tag_name":"v9.9.9","html_url":"https://evil.example.com/lektor.dmg","draft":false,"prerelease":false}"#.data(using: .utf8)!
+            assertEqual("testUpdateCheckerRejectsUntrustedURL", String(UpdateChecker.parseGitHubReleaseJSON(untrustedJSON) == nil), "true")
+        }
+
         print("\nLektorCoreTests: \(passed) passed, \(failed) failed")
         if failed > 0 {
             exit(1)

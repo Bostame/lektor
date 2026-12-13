@@ -92,6 +92,32 @@ final class AppState: ObservableObject {
     }
     @Published var selectedProvider: String = ""
 
+    enum UpdateUIStatus: Equatable {
+        case idle
+        case checking
+        case upToDate
+        case available(version: String, url: URL)
+        case failed
+    }
+    @Published var updateStatus: UpdateUIStatus = .idle
+
+    func checkForUpdates() {
+        guard updateStatus != .checking else { return }
+        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.5.0"
+        updateStatus = .checking
+        Task {
+            let result = await UpdateChecker.checkLatest(currentVersion: current)
+            switch result {
+            case .upToDate:
+                updateStatus = .upToDate
+            case let .updateAvailable(info):
+                updateStatus = .available(version: info.version, url: info.url)
+            case .failed:
+                updateStatus = .failed
+            }
+        }
+    }
+
     var activePrimaryTab: PrimaryTab {
         selectedMode.primaryTab
     }

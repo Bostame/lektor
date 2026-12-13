@@ -12,11 +12,16 @@ const DEFAULTS = {
   provider: "",
   protectedTerms: [],
   rememberPerSiteTone: true,
+  inlineUnderlines: true,
   siteProfiles: {},
 };
 
 const fields = Object.keys(DEFAULTS).filter(
-  (k) => k !== "protectedTerms" && k !== "rememberPerSiteTone" && k !== "siteProfiles"
+  (k) =>
+    k !== "protectedTerms" &&
+    k !== "rememberPerSiteTone" &&
+    k !== "inlineUnderlines" &&
+    k !== "siteProfiles"
 );
 const statusEl = document.getElementById("status");
 const modeSel = document.getElementById("connectionMode");
@@ -25,6 +30,7 @@ const directFields = document.getElementById("directFields");
 const providerWrap = document.getElementById("providerWrap");
 const protectedTermsInput = document.getElementById("protectedTermsInput");
 const rememberPerSiteTone = document.getElementById("rememberPerSiteTone");
+const inlineUnderlines = document.getElementById("inlineUnderlines");
 const siteProfilesSub = document.getElementById("siteProfilesSub");
 const resetSitesBtn = document.getElementById("resetSitesBtn");
 const siteChipsRow = document.getElementById("siteChipsRow");
@@ -148,6 +154,9 @@ function saveSettings(andTest = false) {
   if (rememberPerSiteTone) {
     payload.rememberPerSiteTone = Boolean(rememberPerSiteTone.checked);
   }
+  if (inlineUnderlines) {
+    payload.inlineUnderlines = Boolean(inlineUnderlines.checked);
+  }
   chrome.storage.local.set(payload, () => {
     setStatus("Saved!");
     if (andTest) loadProviders(payload.provider);
@@ -167,6 +176,9 @@ chrome.storage.local.get(DEFAULTS, (cfg) => {
   if (rememberPerSiteTone) {
     rememberPerSiteTone.checked = cfg.rememberPerSiteTone !== false;
   }
+  if (inlineUnderlines) {
+    inlineUnderlines.checked = cfg.inlineUnderlines !== false;
+  }
   currentSiteProfiles = cfg.siteProfiles && typeof cfg.siteProfiles === "object"
     ? { ...cfg.siteProfiles }
     : {};
@@ -175,6 +187,9 @@ chrome.storage.local.get(DEFAULTS, (cfg) => {
   loadProviders(cfg.provider || "");
 });
 
+inlineUnderlines?.addEventListener("change", () => {
+  chrome.storage.local.set({ inlineUnderlines: Boolean(inlineUnderlines.checked) });
+});
 modeSel.addEventListener("change", syncVisibility);
 resetSitesBtn?.addEventListener("click", () => {
   currentSiteProfiles = {};

@@ -11,7 +11,8 @@
 
 | Action | Where Your Text Goes |
 | --- | --- |
-| **Instant Local Checks (`0 ms`)** — spelling, indentation, spacing, punctuation, repeated words, `a`/`an` | **Stays 100% on your device.** Zero network calls. |
+| **Instant Local Checks (`0 ms`) & Embedded Browser Harper WASM** — spelling, indentation, spacing, punctuation, repeated words, `a`/`an`, offline English grammar | **Stays 100% on your device.** Zero network calls. |
+| **On-Demand Update Check (`Check for Updates` in `Lektor.app` Settings)** | Fetches `api.github.com/repos/Bostame/lektor/releases/latest` **only when you explicitly click it** (ephemeral session, zero cookies, zero background pings, zero user data). |
 | **AI Rewrite (`✨ AI Rewrite` / `⌘↩` / `Alt+Shift+L`)** | Sent **only when you trigger it**, strictly to the **AI provider you configured**: |
 | ↳ `homelab` (Ollama / vLLM / llama.cpp) | **100% local / private** (LAN or your own WireGuard VPN). Never leaves your hardware. |
 | ↳ `gemini` / `openai` / `claude` / `mistral` | Sent directly from your Lektor Gateway to that provider's API so the model can generate the rewrite, subject to that provider's API terms & privacy policy. |

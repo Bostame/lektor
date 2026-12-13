@@ -15,7 +15,8 @@
 - **Zero third-party packages.** Built exclusively against Apple macOS system frameworks (`Foundation`, `AppKit`, `SwiftUI`, `Carbon`, `Security`).
 
 ### Browser Extension (`clients/browser/`), Mobile Web App (`/app` PWA), & Website (`site/`)
-- **Zero third-party packages.** Pure vanilla HTML, CSS, ES2022 JavaScript, and original SVG/PNG brand assets created specifically for Lektor.
+- **Core UI & rules:** Pure vanilla HTML, CSS, ES2022 JavaScript, and original SVG/PNG brand assets created specifically for Lektor.
+- **Packaged Browser Release Zips (Optional Offline Grammar):** Include `harper.js` (`v3.2.0` slim WebAssembly binary + glue, **Apache-2.0 License**, fetched & SHA-256 verified via `scripts/fetch-harper-wasm.sh` with its original Apache-2.0 `LICENSE` file preserved inside `vendor/harper/LICENSE`).
 
 ### Python Gateway (`gateway/`)
 | Package | License | Role |
