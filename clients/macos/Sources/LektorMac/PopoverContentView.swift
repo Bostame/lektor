@@ -25,6 +25,8 @@ struct PopoverContentView: View {
                         if state.activePrimaryTab == .rewrite {
                             rewriteStyleStrip
                                 .transition(.opacity.combined(with: .move(edge: .top)))
+                            customInstructionBar
+                                .transition(.opacity.combined(with: .move(edge: .top)))
                         }
                         secondaryControlsRow
                         if state.needsAIConnectionNotice {
@@ -298,6 +300,47 @@ struct PopoverContentView: View {
         .padding(2.5)
         .background(Color.primary.opacity(0.04))
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+
+    /// Optional 1-line custom editing instruction ("Ask Lektor") under Rewrite.
+    /// Wrapped inside sanitized <instruction>...</instruction> framing (never logged, prompt-injection safe).
+    private var customInstructionBar: some View {
+        HStack(spacing: 7) {
+            Image(systemName: "text.bubble")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundColor(state.customInstruction.isEmpty ? .secondary : LektorTheme.accentInk)
+            TextField(
+                "Optional instruction (e.g. \"turn into 3 bullets\", \"mention Friday\")…",
+                text: $state.customInstruction
+            )
+            .textFieldStyle(.plain)
+            .font(.system(size: 12))
+            .onSubmit {
+                state.triggerImmediateAI()
+            }
+            if !state.customInstruction.isEmpty {
+                Button {
+                    state.customInstruction = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 11))
+                        .foregroundColor(.secondary.opacity(0.8))
+                }
+                .buttonStyle(.plain)
+                .help("Clear instruction")
+            }
+        }
+        .padding(.horizontal, 9)
+        .frame(height: 28)
+        .background(Color(nsColor: .textBackgroundColor).opacity(0.50))
+        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .stroke(
+                    state.customInstruction.isEmpty ? LektorTheme.borderSubtle : LektorTheme.accent.opacity(0.42),
+                    lineWidth: 0.75
+                )
+        )
     }
 
     /// Inline Segmented Pill Group for Language: [🌐 Auto | EN | DE] (1-click, matching Browser Extension & PWA).

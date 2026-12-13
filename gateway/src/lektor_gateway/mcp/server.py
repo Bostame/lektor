@@ -47,6 +47,15 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                     "description": "Optional provider (homelab, gemini, openai, claude, mistral).",
                 },
                 "preserve_formatting": {"type": "boolean", "default": True},
+                "instruction": {
+                    "type": "string",
+                    "description": "Optional short editing instruction (e.g. 'turn into 3 bullets').",
+                },
+                "protected_terms": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Optional brand/technical terms to preserve verbatim.",
+                },
             },
             "required": ["text"],
         },
@@ -126,6 +135,8 @@ class LektorMCPServer:
                 formality=FormalityLevel(args.get("formality", FormalityLevel.AUTO.value)),
                 provider=args.get("provider"),
                 preserve_formatting=bool(args.get("preserve_formatting", True)),
+                instruction=args.get("instruction"),
+                protected_terms=args.get("protected_terms") or [],
             )
             res = await self._rewriter.rewrite(req)
             return self._ok(

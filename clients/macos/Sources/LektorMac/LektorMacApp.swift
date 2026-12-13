@@ -228,6 +228,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         } else if let prev = lastExternalApp {
             state.sourceApp = prev
         }
+        state.applyAppProfileIfAvailable(for: state.sourceApp)
         applyCapturedAction(action, text: text)
     }
 
@@ -248,6 +249,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if let front = NSWorkspace.shared.frontmostApplication,
                front.bundleIdentifier != Bundle.main.bundleIdentifier {
                 state.sourceApp = front
+                state.applyAppProfileIfAvailable(for: front)
             }
             showFloatingPanel()
         }
@@ -266,6 +268,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let (captured, sourceApp) = await GlobalHotkeyManager.captureSelectionFromFrontmostApp()
         if let sourceApp, sourceApp.bundleIdentifier != Bundle.main.bundleIdentifier {
             state.sourceApp = sourceApp
+            state.applyAppProfileIfAvailable(for: sourceApp)
         }
         applyCapturedAction(action, text: captured)
     }

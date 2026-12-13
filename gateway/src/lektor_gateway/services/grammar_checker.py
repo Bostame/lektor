@@ -241,11 +241,14 @@ class GrammarCheckService:
             raise InputTooLongError(self._settings.max_input_chars)
 
         started = time.perf_counter()
+        ignored_lower = {t.strip().lower() for t in req.protected_terms if t.strip()}
 
         # 1. Prefer self-hosted LanguageTool when configured (full EN + DE grammar!)
         if self._settings.languagetool_url:
             lt_hints = await self._check_languagetool(req.text, req.language)
             if lt_hints is not None:
+                if ignored_lower:
+                    lt_hints = [h for h in lt_hints if h.original.strip().lower() not in ignored_lower]
                 latency_ms = int((time.perf_counter() - started) * 1000)
                 logger.info(
                     "grammar_check",
@@ -266,6 +269,10 @@ class GrammarCheckService:
             and (req.language == LanguageCode.EN or not looks_likely_german(req.text))
         ):
             harper_hints = await self._check_harper(req.text)
+            if ignored_lower:
+                harper_hints = [
+                    h for h in harper_hints if h.original.strip().lower() not in ignored_lower
+                ]
             latency_ms = int((time.perf_counter() - started) * 1000)
             logger.info(
                 "grammar_check",

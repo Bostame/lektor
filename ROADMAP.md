@@ -51,20 +51,20 @@ This document is the single source of truth for where **Lektor** stands today an
 ## Upcoming — Sequenced Enhancement Plan
 
 ### Phase 5 (`v0.5.0`) — Personalization, Protected Terms & Homelab Stack
+- [x] **Per-App & Per-Site Register Memory:** Remember preferred German register (`Sie` vs `du`), language, and Rewrite style per app bundle ID (macOS) and per hostname only (Browser Extension — never stores full URLs or browsing paths).
+- [x] **Personal Glossary & Protected Terms:** Unified protected terms list (up to 50 terms, sanitized against control characters & XML tag injection) respected by both local checkers (`/v1/check`, `NSSpellChecker`, `Harper`, `local_checker.js`) and AI prompts across `Lektor.app`, Browser Extension, `/app` PWA, and MCP.
+- [x] **1-Line Custom Instruction ("Ask Lektor"):** Optional compact instruction bar under **Rewrite** across all 3 clients + Gateway/MCP, wrapped inside sanitized `<instruction>...</instruction>` prompt-injection guardrails (never logged).
 - [ ] **Homelab CT Deployment + Optional LanguageTool Container:** Deploy `lektor-gateway` on dedicated CT over WireGuard with local AI host + Gemini fallback and optional self-hosted LanguageTool (`EN` + `DE` offline spelling & grammar for Mac, Browser, and iPhone 24/7).
-- [ ] **Per-App & Per-Site Register Memory:** Remember preferred German register (`Sie` vs `du`) and default style per app/domain (e.g., Mail / eM Client → Formal `Sie`; Slack / WhatsApp / Discord → Casual `du`).
-- [ ] **Personal Glossary & Protected Terms:** Extend Personal Dictionary into a protected terms list (brand names, client names, tech terms like `Ollama`, `WireGuard`, `Proxmox`) respected by both local checkers and AI prompts so models never alter or translate protected words.
-- [ ] **1-Line Custom Instruction ("Ask Lektor"):** Optional compact instruction bar under **Rewrite** (e.g., *"make this warmer and propose Tuesday at 10:00"* or *"turn into 3 bullet points"*) without bloating the minimal HUD.
 
 ### Phase 6 (`v0.6.0`) — Standalone Browser Intelligence & macOS Polish
 - [ ] **Embedded `harper.js` (WASM) in Browser Extension:** Bundle Harper's lightweight WebAssembly engine inside the MV3 extension for `<15 ms` offline English spelling & grammar in any browser even without a local Gateway.
 - [ ] **Optional Inline Squiggle Underlines in Browser:** Toggleable subtle underline highlights directly on misspelled words inside web text fields, complementing the zero-clutter hover fix preview card.
 - [ ] **In-App Update Checker (`Lektor.app`):** Quiet, privacy-respecting *"Update available"* link in Settings (checks GitHub Releases only on demand — zero telemetry).
 
-### Phase 7 (`v0.7.0`) — Public Store Distribution & Multi-Language
-- [ ] **Configurable Language Pairs (Beyond `EN` / `DE`):** Let users pick their preferred languages (e.g., `EN / FR`, `EN / ES`, `EN / NL`) in Settings while keeping the fast 3-slot bar (`Auto | L1 | L2`).
+### Phase 7 (`v0.7.0`) — Public Store Distribution
 - [ ] **Public Browser Store Publishing (Chrome Web Store & Firefox AMO):** Publish once Phases 5–6 are complete using `clients/browser/STORE_LISTING.md` so general users install in 1 click with zero Developer Mode steps.
 - [ ] **Apple Developer ID Notarization:** Optional paid Developer ID certificate for Gatekeeper-notarized `.dmg` builds.
 
-### Phase 8 (`v0.8.0`) — Native Windows & Linux Desktop App
+### Phase 8 (`v0.8.0+`) — Native Windows/Linux & Community Language Packs
 - [ ] **Native Windows & Linux Companion Tray App (Tauri v2):** Lightweight Rust tray app (embedded `harper-core` + OS credential store + `Ctrl+Alt+L/R/T` global hotkeys) sharing the exact same Direct / Gateway contract and Editorial Ink & Teal design language.
+- [ ] **Configurable Language Pairs (`Community-Friendly`):** Contributor-ready architecture for additional languages beyond `EN` / `DE` (e.g., `FR`, `ES`, `NL`, `IT`) while keeping the fast 3-slot switcher (`Auto | L1 | L2`).

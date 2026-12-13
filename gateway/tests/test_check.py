@@ -101,6 +101,12 @@ async def test_languagetool_service_returns_hints() -> None:
         assert len(res.hints) == 1
         assert res.hints[0].suggestion == "an"
 
+        # Protected terms suppress matching hints cleanly (case-insensitive)
+        suppressed = await svc.check(
+            CheckRequest(text="I ate a apple.", language=LanguageCode.EN, protected_terms=["A"])
+        )
+        assert suppressed.hints == []
+
 
 def test_check_endpoint_auth_and_graceful_none() -> None:
     cfg = Settings(

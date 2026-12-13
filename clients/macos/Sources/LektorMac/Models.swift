@@ -258,6 +258,12 @@ struct DiffOp: Identifiable, Codable {
     }
 }
 
+struct AppProfile: Codable, Equatable {
+    var language: LanguageCode
+    var formality: FormalityLevel
+    var rewriteStyle: RewriteMode
+}
+
 struct RewriteRequestPayload: Codable {
     let text: String
     let mode: String
@@ -266,10 +272,13 @@ struct RewriteRequestPayload: Codable {
     let provider: String?
     let preserveFormatting: Bool
     let explain: Bool
+    let instruction: String?
+    let protectedTerms: [String]?
 
     enum CodingKeys: String, CodingKey {
-        case text, mode, language, formality, provider, explain
+        case text, mode, language, formality, provider, explain, instruction
         case preserveFormatting = "preserve_formatting"
+        case protectedTerms = "protected_terms"
     }
 }
 

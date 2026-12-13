@@ -120,6 +120,7 @@ final class AppState: ObservableObject {
 
     @Published var providers: [ProviderInfo] = []
     @Published var inputText: String = ""
+    @Published var customInstruction: String = ""
     @Published var localHints: [LocalHint] = []
     @Published var activeDeepEngine: String = ""
     @Published var streamingText: String = ""
@@ -140,6 +141,24 @@ final class AppState: ObservableObject {
             UserDefaults.standard.set(Array(ignoredWords).sorted(), forKey: "lektor.ignoredWords")
         }
     }
+    /// Case-preserved protected glossary terms (never flagged locally & never altered/translated by AI).
+    @Published var protectedTerms: [String] {
+        didSet {
+            UserDefaults.standard.set(protectedTerms, forKey: "lektor.protectedTerms")
+        }
+    }
+    /// Per-app register memory (keyed strictly by bundleIdentifier, stored locally only).
+    @Published var rememberPerAppTone: Bool {
+        didSet { UserDefaults.standard.set(rememberPerAppTone, forKey: "lektor.rememberPerAppTone") }
+    }
+    @Published var appProfiles: [String: AppProfile] {
+        didSet {
+            if let data = try? JSONEncoder().encode(appProfiles) {
+                UserDefaults.standard.set(data, forKey: "lektor.appProfiles")
+            }
+        }
+    }
+    private var isApplyingAppProfile = false
 
     var wordCount: Int {
         inputText.split(whereSeparator: { $0.isWhitespace }).count
@@ -230,7 +249,22 @@ final class AppState: ObservableObject {
         }
         self.isPinned = UserDefaults.standard.bool(forKey: "lektor.isPinned")
         let savedIgnored = UserDefaults.standard.stringArray(forKey: "lektor.ignoredWords") ?? []
-        self.ignoredWords = Set(savedIgnored.map { $0.lowercased() })
+        let savedTerms = UserDefaults.standard.stringArray(forKey: "lektor.protectedTerms")
+        let mergedTerms = GatewayClient.sanitizeProtectedTerms(savedTerms ?? savedIgnored)
+        self.protectedTerms = mergedTerms
+        self.ignoredWords = Set(savedIgnored.map { $0.lowercased() }).union(mergedTerms.map { $0.lowercased() })
+
+        if UserDefaults.standard.object(forKey: "lektor.rememberPerAppTone") == nil {
+            self.rememberPerAppTone = true
+        } else {
+            self.rememberPerAppTone = UserDefaults.standard.bool(forKey: "lektor.rememberPerAppTone")
+        }
+        if let data = UserDefaults.standard.data(forKey: "lektor.appProfiles"),
+           let decoded = try? JSONDecoder().decode([String: AppProfile].self, from: data) {
+            self.appProfiles = decoded
+        } else {
+            self.appProfiles = [:]
+        }
     }
 
     func refreshProviders() async {
@@ -320,6 +354,7 @@ final class AppState: ObservableObject {
     /// and auto-runs AI seamlessly on Rewrite/Translate or when a result is already shown,
     /// while keeping typing in Fix mode 100% token-free unless Live AI is enabled.
     func handleControlChanged() {
+        recordAppProfileIfNeeded()
         handleInputChanged(forceAI: true)
 
         let trimmed = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -447,18 +482,77 @@ final class AppState: ObservableObject {
         handleInputChanged()
     }
 
+    func applyAppProfileIfAvailable(for app: NSRunningApplication?) {
+        guard rememberPerAppTone,
+              let bundleId = app?.bundleIdentifier,
+              let profile = appProfiles[bundleId] else {
+            return
+        }
+        isApplyingAppProfile = true
+        defer { isApplyingAppProfile = false }
+        selectedLanguage = profile.language
+        selectedFormality = profile.formality
+        if RewriteMode.rewriteStyles.contains(profile.rewriteStyle) {
+            lastRewriteStyle = profile.rewriteStyle
+            if activePrimaryTab == .rewrite {
+                selectedMode = profile.rewriteStyle
+            }
+        }
+    }
+
+    func recordAppProfileIfNeeded() {
+        guard rememberPerAppTone,
+              !isApplyingAppProfile,
+              let bundleId = sourceApp?.bundleIdentifier,
+              !bundleId.isEmpty else {
+            return
+        }
+        let next = AppProfile(
+            language: selectedLanguage,
+            formality: selectedFormality,
+            rewriteStyle: lastRewriteStyle
+        )
+        if appProfiles[bundleId] != next {
+            appProfiles[bundleId] = next
+        }
+    }
+
+    func clearAppProfiles() {
+        appProfiles.removeAll()
+    }
+
     func ignoreWord(_ word: String) {
-        let key = word.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !key.isEmpty else { return }
+        addProtectedTerm(word)
+    }
+
+    func addProtectedTerm(_ raw: String) {
+        let cleaned = GatewayClient.sanitizeProtectedTerms([raw])
+        guard let term = cleaned.first else { return }
+        let key = term.lowercased()
+        if !protectedTerms.contains(where: { $0.lowercased() == key }) {
+            protectedTerms = GatewayClient.sanitizeProtectedTerms(protectedTerms + [term])
+        }
         ignoredWords.insert(key)
-        NSSpellChecker.shared.learnWord(word)
+        NSSpellChecker.shared.learnWord(term)
+        handleInputChanged()
+    }
+
+    func removeProtectedTerm(_ term: String) {
+        let key = term.lowercased()
+        protectedTerms.removeAll { $0.lowercased() == key }
+        ignoredWords.remove(key)
+        NSSpellChecker.shared.unlearnWord(term)
         handleInputChanged()
     }
 
     func clearIgnoredWords() {
+        for word in protectedTerms {
+            NSSpellChecker.shared.unlearnWord(word)
+        }
         for word in ignoredWords {
             NSSpellChecker.shared.unlearnWord(word)
         }
+        protectedTerms.removeAll()
         ignoredWords.removeAll()
         handleInputChanged()
     }
@@ -515,6 +609,12 @@ final class AppState: ObservableObject {
             streamingText = ""
         }
 
+        let activeInstruction: String? = {
+            guard activePrimaryTab == .rewrite else { return nil }
+            let clean = GatewayClient.sanitizeInstruction(customInstruction)
+            return clean.isEmpty ? nil : clean
+        }()
+
         do {
             let res: RewriteResponsePayload
             if connectionMode == .direct {
@@ -527,7 +627,9 @@ final class AppState: ObservableObject {
                     mode: selectedMode,
                     language: selectedLanguage,
                     formality: effectiveFormality,
-                    explain: explainChanges
+                    explain: explainChanges,
+                    instruction: activeInstruction,
+                    protectedTerms: protectedTerms
                 ) { [weak self] delta in
                     guard let self, self.inputText == snapshot else { return }
                     self.streamingText += delta
@@ -541,7 +643,9 @@ final class AppState: ObservableObject {
                     language: selectedLanguage,
                     formality: effectiveFormality,
                     provider: selectedProvider.isEmpty ? nil : selectedProvider,
-                    explain: explainChanges
+                    explain: explainChanges,
+                    instruction: activeInstruction,
+                    protectedTerms: protectedTerms
                 ) { [weak self] delta in
                     guard let self, self.inputText == snapshot else { return }
                     self.streamingText += delta

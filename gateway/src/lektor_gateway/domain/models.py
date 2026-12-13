@@ -70,6 +70,16 @@ class RewriteRequest(BaseModel):
         default=False,
         description="When true, include 1-3 brief bullets explaining key grammar/style edits.",
     )
+    instruction: str | None = Field(
+        default=None,
+        max_length=240,
+        description="Optional short editing instruction (e.g. 'turn into 3 bullets').",
+    )
+    protected_terms: list[str] = Field(
+        default_factory=list,
+        max_length=50,
+        description="Brand names or technical terms preserved verbatim (never altered or translated).",
+    )
 
 
 class RewriteResponse(BaseModel):
@@ -97,6 +107,11 @@ class HealthResponse(BaseModel):
 class CheckRequest(BaseModel):
     text: str = Field(..., min_length=1, description="Text to check with local offline grammar.")
     language: LanguageCode = Field(default=LanguageCode.AUTO)
+    protected_terms: list[str] = Field(
+        default_factory=list,
+        max_length=50,
+        description="Optional glossary terms suppressed from spelling/grammar hints.",
+    )
 
 
 class GrammarHint(BaseModel):

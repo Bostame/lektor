@@ -27,7 +27,49 @@
   let uiRewriteStyle = "rephrase";
   let uiTranslateLang = "auto";
   let uiTranslateTone = "auto";
+  let uiCustomInstruction = "";
   let uiViewMode = "diff"; // "diff" | "clean"
+  let protectedTermsSet = new Set();
+
+  function filterProtectedHints(hints) {
+    if (!protectedTermsSet.size || !Array.isArray(hints)) return hints || [];
+    return hints.filter((h) => !protectedTermsSet.has(String(h.original || "").trim().toLowerCase()));
+  }
+
+  function loadSiteContext() {
+    if (!isRuntimeAlive()) return;
+    try {
+      chrome.runtime.sendMessage({ type: "LEKTOR_GET_SITE_CONTEXT" }, (resp) => {
+        if (chrome.runtime.lastError || !resp || !resp.ok) return;
+        if (Array.isArray(resp.protectedTerms)) {
+          protectedTermsSet = new Set(resp.protectedTerms.map((t) => String(t).toLowerCase()));
+        }
+        if (resp.profile) {
+          if (resp.profile.language) uiTranslateLang = resp.profile.language;
+          if (resp.profile.formality) uiTranslateTone = resp.profile.formality;
+          if (resp.profile.rewriteStyle) uiRewriteStyle = resp.profile.rewriteStyle;
+        }
+      });
+    } catch {
+      // Ignore invalidated extension context
+    }
+  }
+
+  function saveSiteProfile() {
+    if (!isRuntimeAlive()) return;
+    try {
+      chrome.runtime.sendMessage({
+        type: "LEKTOR_SAVE_SITE_PROFILE",
+        language: uiTranslateLang,
+        formality: uiTranslateTone,
+        rewriteStyle: uiRewriteStyle,
+      });
+    } catch {
+      // Ignore invalidated extension context
+    }
+  }
+
+  loadSiteContext();
 
   function isRuntimeAlive() {
     try {
@@ -504,6 +546,45 @@
           border-color: rgba(255, 255, 255, 0.16);
         }
 
+        /* Custom 1-line Instruction under Rewrite (matches Lektor.app) */
+        .inst-wrap {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          height: 28px;
+          padding: 0 8px;
+          margin-bottom: 10px;
+          background: rgba(255, 255, 255, 0.045);
+          border: 1px solid rgba(255, 255, 255, 0.09);
+          border-radius: 7px;
+        }
+        .inst-wrap:focus-within { border-color: rgba(13, 148, 136, 0.55); }
+        .inst-wrap svg { width: 12px; height: 12px; color: #9ca3af; flex-shrink: 0; }
+        .inst-input {
+          flex: 1;
+          min-width: 0;
+          border: none;
+          background: transparent;
+          color: #f4f5f7;
+          font-size: 12px;
+          font-family: inherit;
+          outline: none;
+        }
+        .inst-input::placeholder { color: #71717a; }
+        .inst-go {
+          border: none;
+          background: rgba(13, 148, 136, 0.22);
+          color: #2dd4bf;
+          border-radius: 5px;
+          height: 20px;
+          padding: 0 7px;
+          font-size: 11px;
+          font-weight: 600;
+          cursor: pointer;
+          flex-shrink: 0;
+        }
+        .inst-go:hover { background: rgba(13, 148, 136, 0.34); }
+
         /* Translate Utility Row */
         .translate-row {
           display: flex;
@@ -756,6 +837,11 @@
                  <button class="sub-btn ${uiRewriteStyle === "professional" ? "active" : ""}" data-style="professional">Formal</button>
                  <button class="sub-btn ${uiRewriteStyle === "casual" ? "active" : ""}" data-style="casual">Casual</button>
                  <button class="sub-btn ${uiRewriteStyle === "academic" ? "active" : ""}" data-style="academic">Academic</button>
+               </div>
+               <div class="inst-wrap">
+                 <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5h11a1 1 0 0 1 1 1v6.2a1 1 0 0 1-1 1H6.5L3 14v-2.3h-.5a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1z"/></svg>
+                 <input class="inst-input" id="lektor-instruction" type="text" maxlength="240" placeholder="Optional instruction (e.g. &quot;turn into 3 bullets&quot;)…" value="${escapeHtml(uiCustomInstruction)}" />
+                 <button class="inst-go" id="lektor-instruction-run" title="Apply instruction">Run</button>
                </div>`
             : ""
         }
@@ -834,13 +920,36 @@
     shadow.querySelectorAll(".sub-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         uiRewriteStyle = btn.getAttribute("data-style");
+        saveSiteProfile();
         runAIRewriteForActiveTarget(uiRewriteStyle);
       });
+    });
+
+    const instInput = shadow.getElementById("lektor-instruction");
+    if (instInput) {
+      instInput.addEventListener("input", () => {
+        uiCustomInstruction = instInput.value;
+      });
+      instInput.addEventListener("keydown", (e) => {
+        e.stopPropagation();
+        if (e.key === "Enter") {
+          e.preventDefault();
+          uiCustomInstruction = instInput.value;
+          runAIRewriteForActiveTarget(uiRewriteStyle || "rephrase");
+        } else if (e.key === "Escape") {
+          removePopover();
+        }
+      });
+    }
+    shadow.getElementById("lektor-instruction-run")?.addEventListener("click", () => {
+      if (instInput) uiCustomInstruction = instInput.value;
+      runAIRewriteForActiveTarget(uiRewriteStyle || "rephrase");
     });
 
     shadow.querySelectorAll("[data-tlang]").forEach((btn) => {
       btn.addEventListener("click", () => {
         uiTranslateLang = btn.getAttribute("data-tlang");
+        saveSiteProfile();
         runAIRewriteForActiveTarget("translate", uiTranslateLang, uiTranslateTone);
       });
     });
@@ -848,6 +957,7 @@
     shadow.querySelectorAll("[data-ttone]").forEach((btn) => {
       btn.addEventListener("click", () => {
         uiTranslateTone = btn.getAttribute("data-ttone");
+        saveSiteProfile();
         runAIRewriteForActiveTarget("translate", uiTranslateLang, uiTranslateTone);
       });
     });
@@ -1065,8 +1175,8 @@
       removeBadge();
       return;
     }
-    const baseHints = window.__lektorLocal.checkLocalText(text, "auto");
-    const deepHints = cachedDeepCheck.text === text ? cachedDeepCheck.hints : [];
+    const baseHints = filterProtectedHints(window.__lektorLocal.checkLocalText(text, "auto"));
+    const deepHints = filterProtectedHints(cachedDeepCheck.text === text ? cachedDeepCheck.hints : []);
     const hints = mergeDeepHints(baseHints, deepHints);
     const engineSuffix =
       cachedDeepCheck.text === text && cachedDeepCheck.engine && cachedDeepCheck.engine !== "none"
@@ -1430,7 +1540,14 @@
     }
     try {
       chrome.runtime.sendMessage(
-        { type: "LEKTOR_REWRITE", text: target.text, mode, language, formality },
+        {
+          type: "LEKTOR_REWRITE",
+          text: target.text,
+          mode,
+          language,
+          formality,
+          instruction: uiPillar === "rewrite" ? uiCustomInstruction : "",
+        },
         (resp) => {
           if (chrome.runtime.lastError || !resp || !resp.ok) {
             renderPopover(target.rect, {
@@ -1528,8 +1645,10 @@
     if (!target) return;
     uiPillar = "fix";
     const text = target.text || "";
-    const baseHints = window.__lektorLocal ? window.__lektorLocal.checkLocalText(text, "auto") : [];
-    const cachedDeep = cachedDeepCheck.text === text ? cachedDeepCheck.hints : [];
+    const baseHints = filterProtectedHints(
+      window.__lektorLocal ? window.__lektorLocal.checkLocalText(text, "auto") : []
+    );
+    const cachedDeep = filterProtectedHints(cachedDeepCheck.text === text ? cachedDeepCheck.hints : []);
     const merged = mergeDeepHints(baseHints, cachedDeep);
     const cachedEngine =
       cachedDeepCheck.text === text && cachedDeepCheck.engine && cachedDeepCheck.engine !== "none"

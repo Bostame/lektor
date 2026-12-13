@@ -1,7 +1,12 @@
 import SwiftUI
 
+private final class GlossaryDraftBox: ObservableObject {
+    @Published var text = ""
+}
+
 struct SettingsView: View {
     @ObservedObject var state: AppState
+    @StateObject private var glossaryDraft = GlossaryDraftBox()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 11) {
@@ -223,21 +228,111 @@ struct SettingsView: View {
                         .fill(LektorTheme.borderSubtle)
                         .frame(height: 0.75)
 
-                    HStack(alignment: .center) {
+                    HStack(alignment: .center, spacing: 10) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Personal Dictionary")
+                            Text("Remember tone per app")
                                 .font(.system(size: 12.5, weight: .medium))
                                 .foregroundColor(.primary)
-                            Text("\(state.ignoredWords.count) saved word(s)")
-                                .font(.system(size: 11))
-                                .foregroundColor(.secondary)
+                            Text(
+                                state.appProfiles.isEmpty
+                                    ? "Auto-recalls Formal/Casual & language per app (stored locally)"
+                                    : "Auto-recalls Formal/Casual & language (\(state.appProfiles.count) app\(state.appProfiles.count == 1 ? "" : "s") remembered)"
+                            )
+                            .font(.system(size: 11))
+                            .foregroundColor(.secondary)
                         }
                         Spacer()
-                        if !state.ignoredWords.isEmpty {
+                        if !state.appProfiles.isEmpty {
                             Button("Reset") {
-                                state.clearIgnoredWords()
+                                state.clearAppProfiles()
                             }
                             .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
+                        }
+                        Toggle("", isOn: $state.rememberPerAppTone)
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                            .tint(LektorTheme.accent)
+                    }
+
+                    Rectangle()
+                        .fill(LektorTheme.borderSubtle)
+                        .frame(height: 0.75)
+
+                    VStack(alignment: .leading, spacing: 7) {
+                        HStack(alignment: .center) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Protected Terms (Glossary)")
+                                    .font(.system(size: 12.5, weight: .medium))
+                                    .foregroundColor(.primary)
+                                Text("Never flagged locally or altered/translated by AI (\(state.protectedTerms.count)/50)")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+                            }
+                            Spacer()
+                            if !state.protectedTerms.isEmpty || !state.ignoredWords.isEmpty {
+                                Button("Clear") {
+                                    state.clearIgnoredWords()
+                                }
+                                .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
+                            }
+                        }
+
+                        HStack(spacing: 6) {
+                            TextField("Add brand or term (e.g. Ollama, WireGuard)…", text: $glossaryDraft.text)
+                                .textFieldStyle(.plain)
+                                .font(.system(size: 12))
+                                .padding(.horizontal, 9)
+                                .frame(height: 26)
+                                .background(Color(nsColor: .textBackgroundColor).opacity(0.52))
+                                .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                        .stroke(LektorTheme.borderControl, lineWidth: 0.75)
+                                )
+                                .onSubmit {
+                                    let val = glossaryDraft.text
+                                    glossaryDraft.text = ""
+                                    state.addProtectedTerm(val)
+                                }
+                            Button("Add") {
+                                let val = glossaryDraft.text
+                                glossaryDraft.text = ""
+                                state.addProtectedTerm(val)
+                            }
+                            .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
+                            .disabled(glossaryDraft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        }
+
+                        if !state.protectedTerms.isEmpty {
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 5) {
+                                    ForEach(state.protectedTerms, id: \.self) { term in
+                                        HStack(spacing: 4) {
+                                            Text(term)
+                                                .font(.system(size: 11, weight: .medium))
+                                                .foregroundColor(.primary.opacity(0.9))
+                                            Button {
+                                                state.removeProtectedTerm(term)
+                                            } label: {
+                                                Image(systemName: "xmark")
+                                                    .font(.system(size: 8.5, weight: .semibold))
+                                                    .foregroundColor(.secondary)
+                                            }
+                                            .buttonStyle(.plain)
+                                            .help("Remove \(term)")
+                                        }
+                                        .padding(.horizontal, 7)
+                                        .frame(height: 21)
+                                        .background(Color.primary.opacity(0.07))
+                                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                                .stroke(LektorTheme.borderSubtle, lineWidth: 0.75)
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
 
