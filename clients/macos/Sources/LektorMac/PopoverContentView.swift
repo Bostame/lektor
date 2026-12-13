@@ -95,67 +95,109 @@ struct PopoverContentView: View {
 
     private var headerBar: some View {
         HStack(spacing: 8) {
-            if let appIcon = NSApp.applicationIconImage {
-                Image(nsImage: appIcon)
-                    .resizable()
-                    .interpolation(.high)
-                    .frame(width: 22, height: 22)
-                    .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+            HStack(spacing: 7) {
+                if let appIcon = NSApp.applicationIconImage {
+                    Image(nsImage: appIcon)
+                        .resizable()
+                        .interpolation(.high)
+                        .frame(width: 20, height: 20)
+                        .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                }
+                Text("Lektor")
+                    .font(.system(size: 15.5, weight: .semibold))
+                    .foregroundColor(.primary)
             }
-            Text("Lektor")
-                .font(.title3.bold())
+
+            headerProviderChip
+
             Spacer()
 
-            Toggle(isOn: $state.liveAIEnabled) {
-                Text("Live AI")
-                    .font(.caption.bold())
+            HStack(spacing: 5) {
+                Toggle(isOn: $state.liveAIEnabled) {
+                    Text("Live AI")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundColor(state.liveAIEnabled ? .primary : .secondary)
+                }
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .tint(LektorTheme.accent)
+                .help("Automatically fetch AI suggestions ~0.45s after you pause typing")
             }
-            .toggleStyle(.switch)
-            .controlSize(.mini)
-            .help("Automatically fetch AI suggestions ~0.45s after you pause typing")
 
-            Button {
-                state.isPinned.toggle()
+            Rectangle()
+                .fill(Color.primary.opacity(0.10))
+                .frame(width: 1, height: 14)
+                .padding(.horizontal, 2)
+
+            HStack(spacing: 2) {
+                LektorToolbarIconButton(
+                    systemName: state.isPinned ? "pin.fill" : "pin",
+                    isActive: state.isPinned,
+                    helpText: state.isPinned
+                        ? "Pinned on top — click to auto-hide when clicking another app"
+                        : "Auto-hides when clicking away — click to pin window on top"
+                ) {
+                    state.isPinned.toggle()
+                }
+
+                LektorToolbarIconButton(
+                    systemName: state.showShortcutGuide ? "xmark" : "questionmark.circle",
+                    isActive: state.showShortcutGuide,
+                    helpText: "Keyboard Shortcuts"
+                ) {
+                    state.showSettings = false
+                    state.showShortcutGuide.toggle()
+                }
+
+                LektorToolbarIconButton(
+                    systemName: state.showSettings ? "checkmark" : "gearshape",
+                    isActive: state.showSettings,
+                    helpText: state.showSettings ? "Done" : "Settings"
+                ) {
+                    state.showShortcutGuide = false
+                    state.showSettings.toggle()
+                }
+
+                LektorToolbarIconButton(
+                    systemName: "power",
+                    isDestructive: true,
+                    helpText: "Quit Lektor"
+                ) {
+                    NSApplication.shared.terminate(nil)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var headerProviderChip: some View {
+        if state.connectionMode == .gateway {
+            Menu {
+                Button("Default Provider") { state.selectedProvider = "" }
+                ForEach(state.providers) { p in
+                    Button("\(p.label) (\(p.model))") { state.selectedProvider = p.id }
+                }
             } label: {
-                Image(systemName: state.isPinned ? "pin.fill" : "pin")
-                    .font(.system(size: 13))
-                    .foregroundColor(state.isPinned ? LektorTheme.accentInk : .secondary)
+                providerChipContent(text: activeProviderLabel, connected: !state.providers.isEmpty)
             }
-            .buttonStyle(.borderless)
-            .help(
-                state.isPinned
-                    ? "Pinned on top — click to auto-hide when clicking another app"
-                    : "Auto-hides when clicking away — click to pin window on top"
-            )
-
-            Button {
-                state.showSettings = false
-                state.showShortcutGuide.toggle()
-            } label: {
-                Image(systemName: state.showShortcutGuide ? "xmark.circle" : "questionmark.circle")
-                    .font(.system(size: 14))
-            }
-            .buttonStyle(.borderless)
-            .help("Keyboard Shortcuts")
-
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .modifier(PillChipSurface(showChevron: true))
+            .help("Active AI Provider (click to switch)")
+        } else {
             Button {
                 state.showShortcutGuide = false
-                state.showSettings.toggle()
+                state.showSettings = true
             } label: {
-                Image(systemName: state.showSettings ? "checkmark.circle" : "gearshape")
-                    .font(.system(size: 14))
+                providerChipContent(
+                    text: state.connectionMode == .offline ? "Offline" : state.directPreset.shortLabel,
+                    connected: state.connectionMode == .direct
+                )
+                .modifier(PillChipSurface())
             }
-            .buttonStyle(.borderless)
-            .help("Settings")
-
-            Button {
-                NSApplication.shared.terminate(nil)
-            } label: {
-                Image(systemName: "power")
-                    .font(.system(size: 14))
-            }
-            .buttonStyle(.borderless)
-            .help("Quit Lektor")
+            .buttonStyle(.plain)
+            .help("Active AI Engine (click to configure in Settings)")
         }
     }
 
@@ -358,28 +400,6 @@ struct PopoverContentView: View {
             if state.activePrimaryTab == .translate {
                 tonePillGroup
                     .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .leading)))
-            }
-
-            // Provider Chip (matching capsule surface)
-            if state.connectionMode == .gateway {
-                Menu {
-                    Button("Default Provider") { state.selectedProvider = "" }
-                    ForEach(state.providers) { p in
-                        Button("\(p.label) (\(p.model))") { state.selectedProvider = p.id }
-                    }
-                } label: {
-                    providerChipContent(text: activeProviderLabel, connected: !state.providers.isEmpty)
-                }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .fixedSize()
-                .modifier(PillChipSurface(showChevron: true))
-            } else {
-                providerChipContent(
-                    text: state.connectionMode == .offline ? "Offline" : state.directPreset.shortLabel,
-                    connected: state.connectionMode == .direct
-                )
-                .modifier(PillChipSurface())
             }
 
             Spacer()

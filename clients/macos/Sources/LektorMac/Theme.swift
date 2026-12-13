@@ -96,3 +96,53 @@ private struct LektorActionButtonBody: View {
             }
     }
 }
+
+/// Tactile 26×26 pt top-bar icon button with smooth pointer hover, active Teal highlight,
+/// and subtle destructive coral hover for Quit.
+struct LektorToolbarIconButton: View {
+    let systemName: String
+    var isActive: Bool = false
+    var isDestructive: Bool = false
+    let helpText: String
+    let action: () -> Void
+    @StateObject private var hover = HoverStateBox()
+
+    var body: some View {
+        let iconColor: Color = {
+            if isActive { return LektorTheme.accentInk }
+            if isDestructive && hover.isHovered { return LektorTheme.spelling }
+            return hover.isHovered ? .primary : .secondary
+        }()
+        let bgColor: Color = {
+            if isActive { return LektorTheme.accent.opacity(0.16) }
+            if isDestructive && hover.isHovered { return LektorTheme.spelling.opacity(0.12) }
+            return hover.isHovered ? Color.primary.opacity(0.085) : .clear
+        }()
+
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 12.5, weight: .medium))
+                .foregroundColor(iconColor)
+                .frame(width: 26, height: 26)
+                .background(
+                    RoundedRectangle(cornerRadius: 6.5, style: .continuous)
+                        .fill(bgColor)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6.5, style: .continuous)
+                        .stroke(
+                            isActive ? LektorTheme.accent.opacity(0.32) : Color.clear,
+                            lineWidth: 0.75
+                        )
+                )
+                .contentShape(RoundedRectangle(cornerRadius: 6.5, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .help(helpText)
+        .onHover { hovering in
+            withAnimation(.easeOut(duration: 0.12)) {
+                hover.isHovered = hovering
+            }
+        }
+    }
+}
