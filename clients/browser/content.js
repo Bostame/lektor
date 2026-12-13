@@ -331,7 +331,7 @@
     popoverHost.id = "lektor-popover-host";
     const shadow = popoverHost.attachShadow({ mode: "open" });
 
-    const cardWidth = 456;
+    const cardWidth = Math.round(Math.min(540, Math.max(430, window.innerWidth * 0.34)));
     // Lock (top, left) once on initial open with expanded headroom so switching
     // Fix ↔ Rewrite ↔ Translate or loading AI results extends smoothly downward without jumping.
     if (!popoverAnchor) {
@@ -376,7 +376,7 @@
           max-width: calc(100vw - 24px);
           max-height: calc(100vh - ${Math.round(top) + 12}px);
           overflow-y: auto;
-          background: rgba(22, 24, 28, 0.94);
+          background: rgba(20, 22, 26, 0.965);
           backdrop-filter: blur(22px);
           -webkit-backdrop-filter: blur(22px);
           color: #f4f5f7;
@@ -1009,7 +1009,7 @@
           display: inline-flex;
           align-items: center;
           gap: 5px;
-          background: rgba(24, 24, 28, 0.92);
+          background: rgba(20, 22, 26, 0.955);
           backdrop-filter: blur(14px);
           -webkit-backdrop-filter: blur(14px);
           color: #30d158;
@@ -1133,7 +1133,7 @@
           display: inline-flex;
           align-items: center;
           gap: 6px;
-          background: rgba(24, 24, 28, 0.92);
+          background: rgba(20, 22, 26, 0.955);
           backdrop-filter: blur(14px);
           -webkit-backdrop-filter: blur(14px);
           color: #f5f5f7;

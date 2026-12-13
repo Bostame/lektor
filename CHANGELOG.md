@@ -5,6 +5,14 @@ All notable changes to **Lektor** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.4] - 2026-12-13
+
+### Added
+- **Screen-Adaptive HUD Sizing (`Lektor.app`, Browser Extension, `/app` PWA):** `Lektor.app` now automatically adapts its panel width, editor height, and result box headroom to whichever display you open or drag it onto (`552 pt` on compact 13"–14" laptops · `588 pt` on standard displays · `640 pt` on large 27"–32" external monitors, safely clamped within `visibleFrame.width - 32`); Browser Extension uses matching responsive width (`430–540 px`) and `/app` PWA scales smoothly (`clamp(560px, 46vw, 660px)`).
+
+### Changed
+- **High-Contrast Darker Frosted Glass (`LektorWindowSurface`, Browser Extension, `/app` PWA, Website):** Layered a `#16181C` (`82%`) dark-mode / `#F7F7F5` (`88%`) light-mode high-contrast backing scrim over macOS `.hudWindow` blur and deepened editor/result wells (`0.56–0.58`) alongside `rgba(20, 22, 26, 0.965)` across Browser Extension, `/app` PWA, and Website HUD so bright white webpages on high-brightness external monitors never bleed through or reduce text contrast.
+
 ## [0.4.3] - 2026-12-13
 
 ### Changed

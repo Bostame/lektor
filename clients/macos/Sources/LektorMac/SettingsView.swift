@@ -108,7 +108,7 @@ struct SettingsView: View {
                                     .padding(.trailing, 10)
                                     .allowsHitTesting(false)
                             }
-                            .background(Color(nsColor: .textBackgroundColor).opacity(0.36))
+                            .background(Color(nsColor: .textBackgroundColor).opacity(0.52))
                             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -319,7 +319,7 @@ struct SettingsView: View {
     }
 
     private var appVersion: String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.4.3"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.4.4"
     }
 
     private func shortConnectionLabel(_ mode: ConnectionMode) -> String {
@@ -354,7 +354,7 @@ struct SettingsView: View {
             .font(.system(size: 12.5))
             .padding(.horizontal, 10)
             .frame(height: 30)
-            .background(Color(nsColor: .textBackgroundColor).opacity(0.36))
+            .background(Color(nsColor: .textBackgroundColor).opacity(0.52))
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -368,7 +368,7 @@ struct SettingsView: View {
             .font(.system(size: 12.5))
             .padding(.horizontal, 10)
             .frame(height: 30)
-            .background(Color(nsColor: .textBackgroundColor).opacity(0.36))
+            .background(Color(nsColor: .textBackgroundColor).opacity(0.52))
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)

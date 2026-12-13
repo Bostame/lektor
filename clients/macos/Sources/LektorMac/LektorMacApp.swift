@@ -77,6 +77,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         autoHideIfUnpinned()
     }
 
+    func windowDidChangeScreen(_ notification: Notification) {
+        guard let panel = floatingWindow else { return }
+        state.adaptLayout(for: panel.screen)
+    }
+
     private func autoHideIfUnpinned() {
         guard !state.isPinned, !state.isLoading, !state.showOnboarding else { return }
         dismissFloatingPanel()
@@ -323,10 +328,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         })
     }
 
+    private func activeDisplayScreen() -> NSScreen? {
+        let mouse = NSEvent.mouseLocation
+        if let hit = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) }) {
+            return hit
+        }
+        return statusItem?.button?.window?.screen ?? NSScreen.main
+    }
+
     private func showFloatingPanel() {
         isDismissing = false
+        let targetScreen = activeDisplayScreen()
+        state.adaptLayout(for: targetScreen)
+
         if let existing = floatingWindow {
             existing.alphaValue = 0
+            positionBelowStatusItem(existing, preferredScreen: targetScreen)
             existing.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
             installOutsideClickMonitor()
@@ -339,7 +356,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
 
         let panel = LektorFloatingPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 572, height: 340),
+            contentRect: NSRect(x: 0, y: 0, width: state.panelWidth, height: 340),
             styleMask: [.borderless],
             backing: .buffered,
             defer: false
@@ -363,7 +380,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         let hostingView = NSHostingView(
             rootView: PopoverContentView(state: state, onDismissPanel: immediateDismissAction)
-                .background(VisualEffectBackground(material: .hudWindow, blendingMode: .behindWindow))
+                .background(LektorWindowSurface())
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -372,8 +389,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         )
         panel.contentView = hostingView
         let initialSize = hostingView.fittingSize
-        panel.setContentSize(NSSize(width: 572, height: max(initialSize.height, 320)))
-        positionBelowStatusItem(panel)
+        panel.setContentSize(NSSize(width: state.panelWidth, height: max(initialSize.height, 320)))
+        positionBelowStatusItem(panel, preferredScreen: targetScreen)
         panel.alphaValue = 0
         panel.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -387,22 +404,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     /// Anchors the unified HUD cleanly underneath the menu-bar icon (matching macOS popover ergonomics)
-    /// while staying clamped inside the visible screen frame.
-    private func positionBelowStatusItem(_ panel: NSPanel) {
-        let screen = statusItem?.button?.window?.screen ?? NSScreen.main
+    /// on the active screen while staying clamped inside the visible screen frame.
+    private func positionBelowStatusItem(_ panel: NSPanel, preferredScreen: NSScreen? = nil) {
+        let screen = preferredScreen ?? statusItem?.button?.window?.screen ?? NSScreen.main
         let visible = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 800)
-        let panelSize = panel.frame.size
+        let panelWidth = state.panelWidth
+        let panelHeight = panel.frame.size.height
 
-        if let btnWindow = statusItem?.button?.window {
+        if let btnWindow = statusItem?.button?.window, btnWindow.screen == screen {
             let anchor = btnWindow.frame
-            let idealX = anchor.midX - (panelSize.width / 2)
-            let clampedX = min(max(idealX, visible.minX + 10), visible.maxX - panelSize.width - 10)
+            let idealX = anchor.midX - (panelWidth / 2)
+            let clampedX = min(max(idealX, visible.minX + 10), visible.maxX - panelWidth - 10)
             let topY = min(anchor.minY - 6, visible.maxY - 6)
-            let originY = max(visible.minY + 12, topY - panelSize.height)
+            let originY = max(visible.minY + 12, topY - panelHeight)
             panel.setFrameOrigin(NSPoint(x: round(clampedX), y: round(originY)))
         } else {
-            let x = visible.maxX - panelSize.width - 14
-            let y = visible.maxY - panelSize.height - 10
+            let x = visible.maxX - panelWidth - 16
+            let y = visible.maxY - panelHeight - 12
             panel.setFrameOrigin(NSPoint(x: round(x), y: round(y)))
         }
     }

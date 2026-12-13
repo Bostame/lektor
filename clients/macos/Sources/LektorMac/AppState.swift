@@ -58,6 +58,38 @@ final class AppState: ObservableObject {
     @Published var lastRewriteStyle: RewriteMode = .rephrase
     @Published var selectedLanguage: LanguageCode = .auto
     @Published var selectedFormality: FormalityLevel = .auto
+
+    /// Screen-adaptive HUD geometry (recomputed automatically per active monitor:
+    /// compact laptop vs standard desktop vs large 27"–32" external display).
+    @Published var panelWidth: CGFloat = 588
+    @Published var editorHeight: CGFloat = 100
+    @Published var resultMaxHeight: CGFloat = 175
+
+    func adaptLayout(for screen: NSScreen?) {
+        let visible = screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        let targetWidth: CGFloat
+        let targetEditor: CGFloat
+        let targetResultMax: CGFloat
+
+        if visible.width <= 1520 {
+            targetWidth = 552
+            targetEditor = 92
+            targetResultMax = 150
+        } else if visible.width <= 2040 {
+            targetWidth = 588
+            targetEditor = 100
+            targetResultMax = 175
+        } else {
+            targetWidth = 640
+            targetEditor = 112
+            targetResultMax = 215
+        }
+
+        let clampedWidth = max(420, min(targetWidth, visible.width - 32))
+        if abs(panelWidth - clampedWidth) > 1 { panelWidth = clampedWidth }
+        if abs(editorHeight - targetEditor) > 1 { editorHeight = targetEditor }
+        if abs(resultMaxHeight - targetResultMax) > 1 { resultMaxHeight = targetResultMax }
+    }
     @Published var selectedProvider: String = ""
 
     var activePrimaryTab: PrimaryTab {

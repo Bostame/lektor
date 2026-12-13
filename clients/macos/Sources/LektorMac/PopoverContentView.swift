@@ -54,7 +54,7 @@ struct PopoverContentView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 16)
-        .frame(width: 572, alignment: .top)
+        .frame(width: state.panelWidth, alignment: .top)
         .fixedSize(horizontal: false, vertical: true)
         .background(
             GeometryReader { geo in
@@ -65,7 +65,7 @@ struct PopoverContentView: View {
             guard height > 120, abs(state.measuredContentHeight - height) > 1.0 else { return }
             state.measuredContentHeight = height
         }
-        .background(AutoSizingWindowBridge(targetHeight: state.measuredContentHeight))
+        .background(AutoSizingWindowBridge(targetWidth: state.panelWidth, targetHeight: state.measuredContentHeight))
         .animation(.spring(response: 0.26, dampingFraction: 0.85), value: state.showOnboarding)
         .animation(.spring(response: 0.26, dampingFraction: 0.85), value: state.showSettings)
         .animation(.spring(response: 0.26, dampingFraction: 0.85), value: state.showShortcutGuide)
@@ -537,8 +537,8 @@ struct PopoverContentView: View {
                     }
                 }
             )
-            .frame(height: 94)
-            .background(Color(nsColor: .textBackgroundColor).opacity(0.38))
+            .frame(height: state.editorHeight)
+            .background(Color(nsColor: .textBackgroundColor).opacity(0.56))
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -869,8 +869,8 @@ struct PopoverContentView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(12)
             }
-            .frame(minHeight: 54, maxHeight: 140)
-            .background(Color(nsColor: .textBackgroundColor).opacity(0.45))
+            .frame(minHeight: 54, maxHeight: state.resultMaxHeight)
+            .background(Color(nsColor: .textBackgroundColor).opacity(0.58))
             .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
@@ -954,8 +954,9 @@ struct PopoverContentView: View {
             }
 
             let estimatedResultHeight: CGFloat = {
-                let lineEstimate = max(1, Int(ceil(Double(result.rewrittenText.count) / 62.0)) + result.rewrittenText.filter { $0 == "\n" }.count)
-                return min(156, max(54, CGFloat(lineEstimate) * 23.0 + 26.0))
+                let charsPerLine = max(56.0, Double(state.panelWidth) / 8.8)
+                let lineEstimate = max(1, Int(ceil(Double(result.rewrittenText.count) / charsPerLine)) + result.rewrittenText.filter { $0 == "\n" }.count)
+                return min(state.resultMaxHeight, max(54, CGFloat(lineEstimate) * 23.0 + 26.0))
             }()
 
             ScrollView(.vertical, showsIndicators: true) {
@@ -976,7 +977,7 @@ struct PopoverContentView: View {
                 .padding(12)
             }
             .frame(height: estimatedResultHeight)
-            .background(Color(nsColor: .textBackgroundColor).opacity(0.45))
+            .background(Color(nsColor: .textBackgroundColor).opacity(0.58))
             .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
@@ -1071,9 +1072,10 @@ private struct MeasuredHeightKey: PreferenceKey {
     }
 }
 
-/// Keeps the unified floating NSPanel sized to the exact measured SwiftUI
-/// content height (top-anchored so header & footer never clip).
+/// Keeps the unified floating NSPanel sized to the screen-adaptive width and exact
+/// measured SwiftUI content height (top-anchored so header & footer never clip).
 private struct AutoSizingWindowBridge: NSViewRepresentable {
+    let targetWidth: CGFloat
     let targetHeight: CGFloat
 
     func makeNSView(context: Context) -> NSView {
@@ -1093,9 +1095,10 @@ private struct AutoSizingWindowBridge: NSViewRepresentable {
     private func resize(window: NSWindow?) {
         guard let window, targetHeight > 120 else { return }
         let visibleFrame = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1200, height: 800)
+        let clampedWidth = max(420, min(ceil(targetWidth), visibleFrame.width - 32))
         let clampedContentHeight = min(ceil(targetHeight) + 6, visibleFrame.height - 60)
         let neededFrame = window.frameRect(
-            forContentRect: NSRect(x: 0, y: 0, width: 572, height: clampedContentHeight)
+            forContentRect: NSRect(x: 0, y: 0, width: clampedWidth, height: clampedContentHeight)
         )
         guard abs(window.frame.height - neededFrame.height) > 1.5 || abs(window.frame.width - neededFrame.width) > 1.5 else {
             return
@@ -1103,6 +1106,7 @@ private struct AutoSizingWindowBridge: NSViewRepresentable {
         var frame = window.frame
         let topY = frame.maxY
         frame.size = neededFrame.size
+        frame.origin.x = min(max(frame.origin.x, visibleFrame.minX + 10), visibleFrame.maxX - neededFrame.width - 10)
         frame.origin.y = max(visibleFrame.minY + 12, topY - neededFrame.height)
         window.setFrame(frame, display: true, animate: false)
     }

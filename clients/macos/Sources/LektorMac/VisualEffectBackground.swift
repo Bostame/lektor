@@ -21,6 +21,22 @@ struct VisualEffectBackground: NSViewRepresentable {
     }
 }
 
+/// High-contrast frosted-glass HUD backing (Raycast / Linear approach):
+/// preserves native macOS blur depth while layering a rich graphite/paper scrim so bright white
+/// windows on high-luminance external displays never bleed through or wash out UI text.
+struct LektorWindowSurface: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        ZStack {
+            VisualEffectBackground(material: .hudWindow, blendingMode: .behindWindow)
+            (colorScheme == .dark
+                ? Color(red: 0.086, green: 0.094, blue: 0.110).opacity(0.82)
+                : Color(red: 0.969, green: 0.969, blue: 0.961).opacity(0.88))
+        }
+    }
+}
+
 /// Sleek animated shimmer bar shown while AI streams tokens (no clunky spinner).
 struct ShimmerLoadingBar: View {
     var body: some View {

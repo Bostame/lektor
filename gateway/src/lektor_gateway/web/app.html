@@ -40,8 +40,8 @@
     @media (prefers-color-scheme: dark) {
       :root {
         --bg: #0f1115;
-        --surface: rgba(22, 24, 28, 0.94);
-        --surface-solid: rgba(255, 255, 255, 0.035);
+        --surface: rgba(20, 22, 26, 0.965);
+        --surface-solid: rgba(255, 255, 255, 0.045);
         --surface-soft: rgba(255, 255, 255, 0.05);
         --surface-elevated: rgba(255, 255, 255, 0.12);
         --border: rgba(255, 255, 255, 0.085);
@@ -81,7 +81,7 @@
     }
     svg.ic-sm { width: 12px; height: 12px; flex-shrink: 0; display: inline-block; }
     .shell {
-      max-width: 620px;
+      max-width: clamp(560px, 46vw, 660px);
       margin: 0 auto;
       padding: calc(14px + env(safe-area-inset-top)) 14px calc(26px + env(safe-area-inset-bottom));
       display: flex;
