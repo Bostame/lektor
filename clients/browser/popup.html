@@ -6,12 +6,13 @@
   <style>
     * { box-sizing: border-box; }
     body {
-      width: 356px;
+      width: 364px;
       margin: 0;
       padding: 15px;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
       font-size: 13px;
-      background: #16181c;
+      line-height: 1.45;
+      background: #14161a;
       color: #f4f5f7;
     }
     h1 {
@@ -46,8 +47,16 @@
       background: rgba(255, 255, 255, 0.04);
       border: 1px solid rgba(255, 255, 255, 0.08);
       border-radius: 10px;
-      padding: 11px 12px;
+      padding: 12px;
       margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
     }
     .kicker {
       font-size: 10px;
@@ -55,17 +64,20 @@
       letter-spacing: 0.06em;
       text-transform: uppercase;
       color: #9ca3af;
-      margin-bottom: 8px;
+      line-height: 1.2;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
     }
     label {
       display: block;
       font-size: 11px;
       color: #9ca3af;
-      margin: 8px 0 4px;
       font-weight: 500;
+      line-height: 1.3;
     }
-    .settings-card > label:first-of-type,
-    .row > div > label:first-child { margin-top: 0; }
     .select-wrap {
       position: relative;
       display: flex;
@@ -79,13 +91,13 @@
       color: #9ca3af;
       pointer-events: none;
     }
-    input, select {
+    input[type="text"], input[type="url"], input[type="password"], select {
       width: 100%;
       height: 30px;
-      padding: 0 9px;
-      border-radius: 8px;
+      padding: 0 10px;
+      border-radius: 7px;
       border: 1px solid rgba(255, 255, 255, 0.11);
-      background: rgba(255, 255, 255, 0.045);
+      background: rgba(255, 255, 255, 0.048);
       color: #f4f5f7;
       font-size: 12.5px;
       font-family: inherit;
@@ -99,31 +111,114 @@
       cursor: pointer;
     }
     input:focus, select:focus { border-color: #0d9488; }
-    .row { display: flex; gap: 8px; margin-top: 8px; }
-    .row:first-child, .kicker + .row { margin-top: 0; }
+    .row { display: flex; gap: 8px; }
     .row > div { flex: 1; min-width: 0; }
+    .divider {
+      height: 1px;
+      background: rgba(255, 255, 255, 0.075);
+    }
+    .pref-block {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
     .toggle-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      margin-top: 9px;
-      padding-top: 8px;
-      border-top: 1px solid rgba(255, 255, 255, 0.07);
+      gap: 10px;
     }
-    .toggle-row label {
-      margin: 0;
-      color: #d1d5db;
-      font-size: 11.5px;
-      cursor: pointer;
+    .toggle-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
     }
-    .toggle-row input[type="checkbox"] {
-      width: 15px;
-      height: 15px;
-      accent-color: #0d9488;
-      cursor: pointer;
+    .toggle-title {
+      font-size: 12px;
+      font-weight: 550;
+      color: #f4f5f7;
+      line-height: 1.3;
+    }
+    .toggle-sub {
+      font-size: 11px;
+      color: #9ca3af;
+      line-height: 1.35;
+    }
+    .toggle-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
       flex-shrink: 0;
     }
+    /* Crisp Editorial Teal switch matching macOS Toggle(.switch) 1:1 */
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 32px;
+      height: 18px;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+      position: absolute;
+    }
+    .slider {
+      position: absolute;
+      inset: 0;
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+      transition: background 0.16s ease;
+    }
+    .slider::before {
+      content: "";
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      left: 2px;
+      top: 2px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+      transition: transform 0.16s ease;
+    }
+    .switch input:checked + .slider {
+      background: #0d9488;
+    }
+    .switch input:checked + .slider::before {
+      transform: translateX(14px);
+    }
+    .chips-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 22px;
+      padding: 0 7.5px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      font-size: 11px;
+      color: #e5e7eb;
+    }
+    .chip-x {
+      border: none;
+      background: transparent;
+      color: #9ca3af;
+      padding: 0;
+      height: auto;
+      font-size: 12px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .chip-x:hover { color: #ffffff; }
     .actions { display: flex; gap: 8px; margin-top: 12px; align-items: center; }
     button {
       border: 1px solid transparent;
@@ -135,6 +230,12 @@
       cursor: pointer;
       white-space: nowrap;
       transition: background 0.14s ease, border-color 0.14s ease;
+    }
+    .btn-compact {
+      height: 24px;
+      padding: 0 9px;
+      font-size: 11px;
+      border-radius: 7px;
     }
     .primary {
       background: #0d9488;
@@ -165,7 +266,7 @@
       color: #9ca3af;
       line-height: 1.45;
     }
-    .hidden { display: none; }
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
@@ -173,26 +274,31 @@
 
   <div class="settings-card">
     <div class="kicker">Connection</div>
-    <label for="connectionMode">Mode</label>
-    <div class="select-wrap">
-      <select id="connectionMode">
-        <option value="direct">Direct AI / Local Ollama</option>
-        <option value="gateway">Lektor Gateway (Self-Hosted)</option>
-      </select>
-      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
+    <div class="field">
+      <label for="connectionMode">Mode</label>
+      <div class="select-wrap">
+        <select id="connectionMode">
+          <option value="direct">Direct AI / Local Ollama</option>
+          <option value="gateway">Lektor Gateway (Self-Hosted)</option>
+        </select>
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
+      </div>
     </div>
 
-    <div id="gatewayFields">
-      <label for="gatewayUrl">Gateway URL</label>
-      <input id="gatewayUrl" type="url" placeholder="http://127.0.0.1:8090" />
-
-      <label for="apiKey">Bearer API Key (LEKTOR_API_KEY)</label>
-      <input id="apiKey" type="password" placeholder="Optional for local dev" />
+    <div id="gatewayFields" class="stack">
+      <div class="field">
+        <label for="gatewayUrl">Gateway URL</label>
+        <input id="gatewayUrl" type="url" placeholder="http://127.0.0.1:8090" />
+      </div>
+      <div class="field">
+        <label for="apiKey">Bearer API Key (LEKTOR_API_KEY)</label>
+        <input id="apiKey" type="password" placeholder="Optional for local dev" />
+      </div>
     </div>
 
-    <div id="directFields" class="hidden">
+    <div id="directFields" class="stack hidden">
       <div class="row">
-        <div>
+        <div class="field">
           <label for="directPreset">AI Provider</label>
           <div class="select-wrap">
             <select id="directPreset">
@@ -206,24 +312,26 @@
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
           </div>
         </div>
-        <div>
+        <div class="field">
           <label for="directModel">Model</label>
           <input id="directModel" type="text" placeholder="Default" />
         </div>
       </div>
-      <div id="directBaseUrlWrap">
+      <div id="directBaseUrlWrap" class="field">
         <label for="directBaseUrl">Base URL (optional)</label>
         <input id="directBaseUrl" type="url" placeholder="http://127.0.0.1:11434/v1" />
       </div>
-      <label for="directApiKey">API Key (optional for local)</label>
-      <input id="directApiKey" type="password" placeholder="Paste API key if required" />
+      <div class="field">
+        <label for="directApiKey">API Key (optional for local)</label>
+        <input id="directApiKey" type="password" placeholder="Paste API key if required" />
+      </div>
     </div>
   </div>
 
   <div class="settings-card">
-    <div class="kicker">Defaults</div>
+    <div class="kicker">Defaults &amp; Glossary</div>
     <div class="row">
-      <div>
+      <div class="field">
         <label for="mode">Tone</label>
         <div class="select-wrap">
           <select id="mode">
@@ -239,7 +347,7 @@
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
         </div>
       </div>
-      <div>
+      <div class="field">
         <label for="language">Language</label>
         <div class="select-wrap">
           <select id="language">
@@ -253,7 +361,7 @@
     </div>
 
     <div class="row">
-      <div>
+      <div class="field">
         <label for="formality">Formality</label>
         <div class="select-wrap">
           <select id="formality">
@@ -264,7 +372,7 @@
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
         </div>
       </div>
-      <div id="providerWrap">
+      <div id="providerWrap" class="field">
         <label for="provider">AI Provider</label>
         <div class="select-wrap">
           <select id="provider">
@@ -275,12 +383,28 @@
       </div>
     </div>
 
-    <label for="protectedTermsInput">Protected Terms (comma-separated glossary)</label>
-    <input id="protectedTermsInput" type="text" placeholder="Ollama, WireGuard, Proxmox…" />
+    <div class="field">
+      <label for="protectedTermsInput">Protected Terms (comma-separated glossary)</label>
+      <input id="protectedTermsInput" type="text" placeholder="Ollama, WireGuard, Proxmox…" />
+    </div>
 
-    <div class="toggle-row">
-      <label for="rememberPerSiteTone">Remember tone &amp; language per site</label>
-      <input id="rememberPerSiteTone" type="checkbox" checked />
+    <div class="divider"></div>
+
+    <div class="pref-block">
+      <div class="toggle-row">
+        <div class="toggle-copy">
+          <span class="toggle-title">Remember tone per site</span>
+          <span id="siteProfilesSub" class="toggle-sub">Auto-recalls Formal/Casual &amp; language (hostname only)</span>
+        </div>
+        <div class="toggle-controls">
+          <button id="resetSitesBtn" class="secondary btn-compact hidden" type="button">Reset</button>
+          <label class="switch" aria-label="Remember tone per site">
+            <input id="rememberPerSiteTone" type="checkbox" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+      <div id="siteChipsRow" class="chips-row hidden"></div>
     </div>
   </div>
 

@@ -23,10 +23,11 @@ struct PopoverContentView: View {
                     VStack(alignment: .leading, spacing: 11) {
                         primaryTabBar
                         if state.activePrimaryTab == .rewrite {
-                            rewriteStyleStrip
-                                .transition(.opacity.combined(with: .move(edge: .top)))
-                            customInstructionBar
-                                .transition(.opacity.combined(with: .move(edge: .top)))
+                            VStack(spacing: 6) {
+                                rewriteStyleStrip
+                                customInstructionBar
+                            }
+                            .transition(.opacity.combined(with: .move(edge: .top)))
                         }
                         secondaryControlsRow
                         if state.needsAIConnectionNotice {
@@ -330,9 +331,9 @@ struct PopoverContentView: View {
                 .help("Clear instruction")
             }
         }
-        .padding(.horizontal, 9)
-        .frame(height: 28)
-        .background(Color(nsColor: .textBackgroundColor).opacity(0.50))
+        .padding(.horizontal, 10)
+        .frame(height: 30)
+        .background(Color(nsColor: .textBackgroundColor).opacity(0.52))
         .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 7, style: .continuous)

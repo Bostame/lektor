@@ -12,10 +12,11 @@ const DEFAULTS = {
   provider: "",
   protectedTerms: [],
   rememberPerSiteTone: true,
+  siteProfiles: {},
 };
 
 const fields = Object.keys(DEFAULTS).filter(
-  (k) => k !== "protectedTerms" && k !== "rememberPerSiteTone"
+  (k) => k !== "protectedTerms" && k !== "rememberPerSiteTone" && k !== "siteProfiles"
 );
 const statusEl = document.getElementById("status");
 const modeSel = document.getElementById("connectionMode");
@@ -24,10 +25,15 @@ const directFields = document.getElementById("directFields");
 const providerWrap = document.getElementById("providerWrap");
 const protectedTermsInput = document.getElementById("protectedTermsInput");
 const rememberPerSiteTone = document.getElementById("rememberPerSiteTone");
+const siteProfilesSub = document.getElementById("siteProfilesSub");
+const resetSitesBtn = document.getElementById("resetSitesBtn");
+const siteChipsRow = document.getElementById("siteChipsRow");
+
+let currentSiteProfiles = {};
 
 function setStatus(text, isError = false) {
   statusEl.textContent = text;
-  statusEl.style.color = isError ? "#ff6961" : "#30d158";
+  statusEl.style.color = isError ? "#f87171" : "#34d399";
 }
 
 function syncVisibility() {
@@ -35,6 +41,58 @@ function syncVisibility() {
   gatewayFields?.classList.toggle("hidden", isDirect);
   directFields?.classList.toggle("hidden", !isDirect);
   providerWrap?.classList.toggle("hidden", isDirect);
+}
+
+function summarizeSiteProfile(prof) {
+  const parts = [];
+  if (prof?.language && prof.language !== "auto") parts.push(prof.language.toUpperCase());
+  if (prof?.formality === "formal") parts.push("Formal");
+  else if (prof?.formality === "informal") parts.push("Casual");
+  else if (prof?.rewriteStyle && prof.rewriteStyle !== "rephrase") {
+    const map = {
+      improve_clarity: "Clarity",
+      concise: "Concise",
+      professional: "Formal",
+      casual: "Casual",
+      academic: "Academic",
+    };
+    parts.push(map[prof.rewriteStyle] || prof.rewriteStyle);
+  }
+  return parts.length ? parts.join(" · ") : "Auto";
+}
+
+function renderSiteProfiles() {
+  const hosts = Object.keys(currentSiteProfiles || {}).sort();
+  if (siteProfilesSub) {
+    siteProfilesSub.textContent = hosts.length
+      ? `${hosts.length} site${hosts.length === 1 ? "" : "s"} remembered (hostname only)`
+      : "Auto-recalls Formal/Casual & language (hostname only)";
+  }
+  resetSitesBtn?.classList.toggle("hidden", hosts.length === 0);
+  if (!siteChipsRow) return;
+  siteChipsRow.innerHTML = "";
+  siteChipsRow.classList.toggle("hidden", hosts.length === 0);
+  for (const host of hosts.slice(0, 8)) {
+    const chip = document.createElement("span");
+    chip.className = "chip";
+    const label = document.createElement("span");
+    label.textContent = `${host} · ${summarizeSiteProfile(currentSiteProfiles[host])}`;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "chip-x";
+    btn.textContent = "×";
+    btn.title = `Forget ${host}`;
+    btn.addEventListener("click", () => {
+      delete currentSiteProfiles[host];
+      chrome.storage.local.set({ siteProfiles: currentSiteProfiles }, () => {
+        renderSiteProfiles();
+        setStatus(`Cleared ${host}`);
+      });
+    });
+    chip.appendChild(label);
+    chip.appendChild(btn);
+    siteChipsRow.appendChild(chip);
+  }
 }
 
 function loadProviders(selectedProvider = "") {
@@ -109,10 +167,21 @@ chrome.storage.local.get(DEFAULTS, (cfg) => {
   if (rememberPerSiteTone) {
     rememberPerSiteTone.checked = cfg.rememberPerSiteTone !== false;
   }
+  currentSiteProfiles = cfg.siteProfiles && typeof cfg.siteProfiles === "object"
+    ? { ...cfg.siteProfiles }
+    : {};
+  renderSiteProfiles();
   syncVisibility();
   loadProviders(cfg.provider || "");
 });
 
 modeSel.addEventListener("change", syncVisibility);
+resetSitesBtn?.addEventListener("click", () => {
+  currentSiteProfiles = {};
+  chrome.storage.local.set({ siteProfiles: {} }, () => {
+    renderSiteProfiles();
+    setStatus("Cleared remembered sites");
+  });
+});
 document.getElementById("saveBtn").addEventListener("click", () => saveSettings(false));
 document.getElementById("testBtn").addEventListener("click", () => saveSettings(true));

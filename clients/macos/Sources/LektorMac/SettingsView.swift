@@ -206,7 +206,7 @@ struct SettingsView: View {
 
             // Card 2: Preferences & Dictionary
             settingsCard {
-                VStack(alignment: .leading, spacing: 9) {
+                VStack(alignment: .leading, spacing: 10) {
                     HStack(alignment: .center, spacing: 10) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Live AI while typing")
@@ -228,31 +228,69 @@ struct SettingsView: View {
                         .fill(LektorTheme.borderSubtle)
                         .frame(height: 0.75)
 
-                    HStack(alignment: .center, spacing: 10) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Remember tone per app")
-                                .font(.system(size: 12.5, weight: .medium))
-                                .foregroundColor(.primary)
-                            Text(
-                                state.appProfiles.isEmpty
-                                    ? "Auto-recalls Formal/Casual & language per app (stored locally)"
-                                    : "Auto-recalls Formal/Casual & language (\(state.appProfiles.count) app\(state.appProfiles.count == 1 ? "" : "s") remembered)"
-                            )
-                            .font(.system(size: 11))
-                            .foregroundColor(.secondary)
-                        }
-                        Spacer()
-                        if !state.appProfiles.isEmpty {
-                            Button("Reset") {
-                                state.clearAppProfiles()
+                    VStack(alignment: .leading, spacing: 7) {
+                        HStack(alignment: .center, spacing: 10) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Remember tone per app")
+                                    .font(.system(size: 12.5, weight: .medium))
+                                    .foregroundColor(.primary)
+                                Text(
+                                    state.appProfiles.isEmpty
+                                        ? "Auto-recalls Formal/Casual & language per app (stored locally)"
+                                        : "Auto-recalls Formal/Casual & language (\(state.appProfiles.count) app\(state.appProfiles.count == 1 ? "" : "s") remembered)"
+                                )
+                                .font(.system(size: 11))
+                                .foregroundColor(.secondary)
                             }
-                            .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
+                            Spacer()
+                            if !state.appProfiles.isEmpty {
+                                Button("Reset") {
+                                    state.clearAppProfiles()
+                                }
+                                .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
+                            }
+                            Toggle("", isOn: $state.rememberPerAppTone)
+                                .labelsHidden()
+                                .toggleStyle(.switch)
+                                .controlSize(.small)
+                                .tint(LektorTheme.accent)
                         }
-                        Toggle("", isOn: $state.rememberPerAppTone)
-                            .labelsHidden()
-                            .toggleStyle(.switch)
-                            .controlSize(.small)
-                            .tint(LektorTheme.accent)
+
+                        if !state.appProfiles.isEmpty {
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 5) {
+                                    ForEach(state.appProfiles.keys.sorted(), id: \.self) { bundleId in
+                                        if let prof = state.appProfiles[bundleId] {
+                                            let displayName = prof.appName
+                                                ?? bundleId.components(separatedBy: ".").last
+                                                ?? bundleId
+                                            HStack(spacing: 4) {
+                                                Text("\(displayName) · \(prof.summaryBadge)")
+                                                    .font(.system(size: 11, weight: .medium))
+                                                    .foregroundColor(.primary.opacity(0.9))
+                                                Button {
+                                                    state.removeAppProfile(bundleId: bundleId)
+                                                } label: {
+                                                    Image(systemName: "xmark")
+                                                        .font(.system(size: 8.5, weight: .semibold))
+                                                        .foregroundColor(.secondary)
+                                                }
+                                                .buttonStyle(.plain)
+                                                .help("Forget saved preference for \(displayName)")
+                                            }
+                                            .padding(.horizontal, 7.5)
+                                            .frame(height: 22)
+                                            .background(Color.primary.opacity(0.07))
+                                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                            .overlay(
+                                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                                    .stroke(LektorTheme.borderSubtle, lineWidth: 0.75)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     Rectangle()
@@ -282,8 +320,8 @@ struct SettingsView: View {
                             TextField("Add brand or term (e.g. Ollama, WireGuard)…", text: $glossaryDraft.text)
                                 .textFieldStyle(.plain)
                                 .font(.system(size: 12))
-                                .padding(.horizontal, 9)
-                                .frame(height: 26)
+                                .padding(.horizontal, 10)
+                                .frame(height: 28)
                                 .background(Color(nsColor: .textBackgroundColor).opacity(0.52))
                                 .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                                 .overlay(
@@ -322,8 +360,8 @@ struct SettingsView: View {
                                             .buttonStyle(.plain)
                                             .help("Remove \(term)")
                                         }
-                                        .padding(.horizontal, 7)
-                                        .frame(height: 21)
+                                        .padding(.horizontal, 7.5)
+                                        .frame(height: 22)
                                         .background(Color.primary.opacity(0.07))
                                         .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                                         .overlay(

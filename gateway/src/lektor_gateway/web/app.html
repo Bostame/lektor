@@ -198,12 +198,17 @@
     @media (prefers-color-scheme: light) {
       .subpill.active { background: #ffffff; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
     }
+    .rewrite-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
     .inst-row {
       display: flex;
       align-items: center;
       gap: 7px;
       height: 30px;
-      padding: 0 9px;
+      padding: 0 10px;
       background: var(--surface-solid);
       border: 1px solid var(--border);
       border-radius: 7px;
@@ -584,27 +589,122 @@
       background: currentColor;
       flex-shrink: 0;
     }
-    .settings-panel input, .settings-panel select {
+    .settings-panel input[type="text"],
+    .settings-panel input[type="password"],
+    .settings-panel select {
       width: 100%;
+      height: 34px;
       border: 1px solid var(--border);
       background: var(--surface-solid);
       color: var(--text);
-      border-radius: 9px;
-      padding: 9px 11px;
+      border-radius: 7px;
+      padding: 0 11px;
       font: inherit;
-      font-size: 14px;
+      font-size: 13.5px;
       outline: none;
     }
     .settings-panel input:focus, .settings-panel select:focus { border-color: var(--accent); }
     .settings-field {
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 4px;
     }
     .settings-label {
-      font-size: 12px;
-      font-weight: 600;
+      font-size: 11.5px;
+      font-weight: 550;
       color: var(--muted);
+      line-height: 1.45;
+    }
+    .settings-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 1px 0;
+    }
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .toggle-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .toggle-title {
+      font-size: 13px;
+      font-weight: 580;
+      color: var(--text);
+      line-height: 1.35;
+    }
+    .toggle-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .toggle-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .reset-link {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-size: 11.5px;
+      font-weight: 550;
+      padding: 2px 4px;
+      cursor: pointer;
+    }
+    .reset-link:hover { color: var(--text); }
+    .switch {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      width: 32px;
+      height: 18px;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .switch input {
+      position: absolute;
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .switch-track {
+      width: 32px;
+      height: 18px;
+      border-radius: 999px;
+      background: rgba(128, 128, 128, 0.34);
+      border: 1px solid var(--border);
+      transition: background 0.16s ease, border-color 0.16s ease;
+    }
+    .switch-track::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+      transition: transform 0.16s ease;
+    }
+    .switch input:checked + .switch-track {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+    .switch input:checked + .switch-track::after {
+      transform: translateX(14px);
+    }
+    .switch input:focus-visible + .switch-track {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
     }
     .settings-actions {
       display: flex;
@@ -669,7 +769,7 @@
         </div>
 
         <div id="providerSection" class="settings-card hidden">
-          <span class="settings-kicker">AI Engine &amp; Glossary</span>
+          <span class="settings-kicker">AI Engine &amp; Preferences</span>
           <div class="settings-field">
             <label class="settings-label" for="providerSelect">AI Provider</label>
             <div class="select-wrap">
@@ -682,6 +782,20 @@
           <div class="settings-field">
             <label class="settings-label" for="glossaryInput">Protected Terms (comma-separated)</label>
             <input id="glossaryInput" type="text" autocomplete="off" placeholder="Ollama, WireGuard, Proxmox…" />
+          </div>
+          <div class="settings-divider"></div>
+          <div class="toggle-row">
+            <div class="toggle-copy">
+              <span class="toggle-title">Remember last tone &amp; language</span>
+              <span id="rememberToneSub" class="toggle-sub">Recalls your language &amp; rewrite style on reload</span>
+            </div>
+            <div class="toggle-actions">
+              <button id="resetToneBtn" class="reset-link hidden" type="button">Reset</button>
+              <label class="switch" aria-label="Remember last tone and language">
+                <input id="rememberToneChk" type="checkbox" checked />
+                <span class="switch-track"></span>
+              </label>
+            </div>
           </div>
         </div>
 
@@ -707,21 +821,23 @@
         </button>
       </div>
 
-      <div id="rewriteStrip" class="substrip hidden">
-        <button class="subpill active" data-style="rephrase" type="button">Rephrase</button>
-        <button class="subpill" data-style="improve_clarity" type="button">Clarity</button>
-        <button class="subpill" data-style="concise" type="button">Concise</button>
-        <button class="subpill" data-style="professional" type="button">Formal</button>
-        <button class="subpill" data-style="casual" type="button">Casual</button>
-        <button class="subpill" data-style="academic" type="button">Academic</button>
-      </div>
+      <div id="rewriteGroup" class="rewrite-group hidden">
+        <div id="rewriteStrip" class="substrip">
+          <button class="subpill active" data-style="rephrase" type="button">Rephrase</button>
+          <button class="subpill" data-style="improve_clarity" type="button">Clarity</button>
+          <button class="subpill" data-style="concise" type="button">Concise</button>
+          <button class="subpill" data-style="professional" type="button">Formal</button>
+          <button class="subpill" data-style="casual" type="button">Casual</button>
+          <button class="subpill" data-style="academic" type="button">Academic</button>
+        </div>
 
-      <div id="instructionRow" class="inst-row hidden">
-        <svg class="ic-sm" style="color:var(--muted)" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5h11a1 1 0 0 1 1 1v6.2a1 1 0 0 1-1 1H6.5L3 14v-2.3h-.5a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1z"/></svg>
-        <input id="instructionInput" type="text" maxlength="240" placeholder="Optional instruction (e.g. &quot;turn into 3 bullets&quot;)…" />
-        <button id="instructionClearBtn" class="inst-clear hidden" type="button" title="Clear instruction">
-          <svg class="ic-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>
-        </button>
+        <div id="instructionRow" class="inst-row">
+          <svg class="ic-sm" style="color:var(--muted)" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5h11a1 1 0 0 1 1 1v6.2a1 1 0 0 1-1 1H6.5L3 14v-2.3h-.5a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1z"/></svg>
+          <input id="instructionInput" type="text" maxlength="240" placeholder="Optional instruction (e.g. &quot;turn into 3 bullets&quot;)…" />
+          <button id="instructionClearBtn" class="inst-clear hidden" type="button" title="Clear instruction">
+            <svg class="ic-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>
+          </button>
+        </div>
       </div>
 
       <div class="utility">
@@ -813,7 +929,20 @@
       const STORAGE_KEY = "lektor_pwa_api_key";
       const PROVIDER_STORAGE_KEY = "lektor_pwa_provider";
       const GLOSSARY_STORAGE_KEY = "lektor_pwa_glossary";
+      const REMEMBER_TONE_KEY = "lektor_pwa_remember_tone";
+      const LAST_PREFS_KEY = "lektor_pwa_last_prefs";
       const MAX_CHARS = 8000;
+      const VALID_LANGS = new Set(["auto", "en", "de"]);
+      const VALID_TONES = new Set(["auto", "formal", "informal"]);
+      const VALID_STYLES = new Set(["rephrase", "improve_clarity", "concise", "professional", "casual", "academic"]);
+      const STYLE_SHORT = {
+        rephrase: "Rephrase",
+        improve_clarity: "Clarity",
+        concise: "Concise",
+        professional: "Formal",
+        casual: "Casual",
+        academic: "Academic",
+      };
 
       function parseGlossary(raw) {
         const seen = new Set();
@@ -841,6 +970,7 @@
         rewriteStyle: "rephrase",
         language: "auto",
         formality: "auto",
+        rememberTone: localStorage.getItem(REMEMBER_TONE_KEY) !== "0",
         explain: false,
         viewMode: "diff",
         apiKey: localStorage.getItem(STORAGE_KEY) || "",
@@ -851,6 +981,52 @@
         checkTimer: null,
         autoTimer: null,
       };
+
+      function loadRememberedPrefs() {
+        if (!state.rememberTone) return;
+        try {
+          const raw = localStorage.getItem(LAST_PREFS_KEY);
+          if (!raw) return;
+          const saved = JSON.parse(raw);
+          if (saved && VALID_LANGS.has(saved.language)) state.language = saved.language;
+          if (saved && VALID_TONES.has(saved.formality)) state.formality = saved.formality;
+          if (saved && VALID_STYLES.has(saved.rewriteStyle)) state.rewriteStyle = saved.rewriteStyle;
+        } catch {}
+      }
+
+      function saveRememberedPrefs() {
+        if (!state.rememberTone) return;
+        const isDefault = state.language === "auto" && state.formality === "auto" && state.rewriteStyle === "rephrase";
+        if (isDefault) {
+          localStorage.removeItem(LAST_PREFS_KEY);
+        } else {
+          localStorage.setItem(LAST_PREFS_KEY, JSON.stringify({
+            language: state.language,
+            formality: state.formality,
+            rewriteStyle: state.rewriteStyle,
+          }));
+        }
+        syncRememberToneSummary();
+      }
+
+      function syncRememberToneSummary() {
+        const chk = $("rememberToneChk");
+        const sub = $("rememberToneSub");
+        const resetBtn = $("resetToneBtn");
+        if (chk) chk.checked = state.rememberTone;
+        const parts = [];
+        if (state.language !== "auto") parts.push(state.language.toUpperCase());
+        if (state.rewriteStyle !== "rephrase") parts.push(STYLE_SHORT[state.rewriteStyle] || state.rewriteStyle);
+        if (state.formality === "formal") parts.push("Formal (Sie)");
+        else if (state.formality === "informal") parts.push("Casual (du)");
+        const hasSaved = state.rememberTone && parts.length > 0;
+        if (sub) {
+          sub.textContent = hasSaved
+            ? `Saved: ${parts.join(" · ")}`
+            : "Recalls your language & rewrite style on reload";
+        }
+        if (resetBtn) resetBtn.classList.toggle("hidden", !hasSaved);
+      }
 
       const styleLabels = {
         fix_grammar: "AI Fix",
@@ -901,8 +1077,7 @@
         document.querySelectorAll(".pillar").forEach((b) => {
           b.classList.toggle("active", b.dataset.pillar === state.pillar);
         });
-        $("rewriteStrip").classList.toggle("hidden", state.pillar !== "rewrite");
-        $("instructionRow").classList.toggle("hidden", state.pillar !== "rewrite");
+        $("rewriteGroup").classList.toggle("hidden", state.pillar !== "rewrite");
         $("instructionClearBtn").classList.toggle("hidden", !$("instructionInput").value.trim());
         $("toneWrap").classList.toggle("hidden", state.pillar !== "translate");
         document.querySelectorAll(".subpill").forEach((b) =>
@@ -1224,6 +1399,7 @@
       document.querySelectorAll(".subpill").forEach((b) =>
         b.addEventListener("click", () => {
           state.rewriteStyle = b.dataset.style;
+          saveRememberedPrefs();
           syncUI();
           scheduleAutoRunOnControlChange();
         })
@@ -1287,6 +1463,25 @@
         }
         scheduleCheck();
       });
+      $("rememberToneChk").addEventListener("change", () => {
+        state.rememberTone = $("rememberToneChk").checked;
+        localStorage.setItem(REMEMBER_TONE_KEY, state.rememberTone ? "1" : "0");
+        if (state.rememberTone) {
+          saveRememberedPrefs();
+        } else {
+          localStorage.removeItem(LAST_PREFS_KEY);
+          syncRememberToneSummary();
+        }
+      });
+      $("resetToneBtn").addEventListener("click", () => {
+        state.language = "auto";
+        state.formality = "auto";
+        state.rewriteStyle = "rephrase";
+        localStorage.removeItem(LAST_PREFS_KEY);
+        syncRememberToneSummary();
+        syncUI();
+        scheduleCheck();
+      });
       $("instructionInput").addEventListener("input", syncUI);
       $("instructionInput").addEventListener("keydown", (e) => {
         if (e.key === "Enter") {
@@ -1314,6 +1509,7 @@
       document.querySelectorAll("[data-lang]").forEach((b) =>
         b.addEventListener("click", () => {
           state.language = b.dataset.lang;
+          saveRememberedPrefs();
           syncUI();
           scheduleCheck();
           scheduleAutoRunOnControlChange();
@@ -1322,6 +1518,7 @@
       document.querySelectorAll("[data-tone]").forEach((b) =>
         b.addEventListener("click", () => {
           state.formality = b.dataset.tone;
+          saveRememberedPrefs();
           syncUI();
           scheduleAutoRunOnControlChange();
         })
@@ -1370,8 +1567,10 @@
         } catch {}
       }
 
+      loadRememberedPrefs();
       $("apiKeyInput").value = state.apiKey;
       $("glossaryInput").value = localStorage.getItem(GLOSSARY_STORAGE_KEY) || "";
+      syncRememberToneSummary();
       syncUI();
       syncSettingsView();
       loadProviders();

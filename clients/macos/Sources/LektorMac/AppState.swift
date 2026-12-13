@@ -508,6 +508,7 @@ final class AppState: ObservableObject {
             return
         }
         let next = AppProfile(
+            appName: sourceApp?.localizedName ?? bundleId.components(separatedBy: ".").last ?? bundleId,
             language: selectedLanguage,
             formality: selectedFormality,
             rewriteStyle: lastRewriteStyle
@@ -515,6 +516,10 @@ final class AppState: ObservableObject {
         if appProfiles[bundleId] != next {
             appProfiles[bundleId] = next
         }
+    }
+
+    func removeAppProfile(bundleId: String) {
+        appProfiles.removeValue(forKey: bundleId)
     }
 
     func clearAppProfiles() {

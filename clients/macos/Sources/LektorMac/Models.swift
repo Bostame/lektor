@@ -259,9 +259,21 @@ struct DiffOp: Identifiable, Codable {
 }
 
 struct AppProfile: Codable, Equatable {
+    var appName: String? = nil
     var language: LanguageCode
     var formality: FormalityLevel
     var rewriteStyle: RewriteMode
+
+    var summaryBadge: String {
+        var parts: [String] = []
+        if language != .auto { parts.append(language.rawValue.uppercased()) }
+        if formality != .auto {
+            parts.append(formality == .formal ? "Formal" : "Casual")
+        } else if rewriteStyle != .rephrase {
+            parts.append(rewriteStyle.shortLabel)
+        }
+        return parts.isEmpty ? "Auto" : parts.joined(separator: " · ")
+    }
 }
 
 struct RewriteRequestPayload: Codable {

@@ -518,7 +518,13 @@
         }
         .pillar.active svg { color: #2dd4bf; }
 
-        /* Rewrite 6-style Sub-strip */
+        /* Rewrite 6-style Sub-strip + Custom Instruction grouped tightly (6px gap, matches Lektor.app) */
+        .rewrite-group {
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+          margin-bottom: 10px;
+        }
         .substrip {
           display: grid;
           grid-template-columns: repeat(6, 1fr);
@@ -526,7 +532,6 @@
           padding: 2.5px;
           background: rgba(255, 255, 255, 0.04);
           border-radius: 8px;
-          margin-bottom: 10px;
         }
         .sub-btn {
           border: 1px solid transparent;
@@ -546,15 +551,14 @@
           border-color: rgba(255, 255, 255, 0.16);
         }
 
-        /* Custom 1-line Instruction under Rewrite (matches Lektor.app) */
+        /* Custom 1-line Instruction under Rewrite (matches Lektor.app 1:1) */
         .inst-wrap {
           display: flex;
           align-items: center;
-          gap: 6px;
-          height: 28px;
-          padding: 0 8px;
-          margin-bottom: 10px;
-          background: rgba(255, 255, 255, 0.045);
+          gap: 7px;
+          height: 30px;
+          padding: 0 10px;
+          background: rgba(255, 255, 255, 0.05);
           border: 1px solid rgba(255, 255, 255, 0.09);
           border-radius: 7px;
         }
@@ -830,18 +834,20 @@
 
         ${
           uiPillar === "rewrite"
-            ? `<div class="substrip">
-                 <button class="sub-btn ${uiRewriteStyle === "rephrase" ? "active" : ""}" data-style="rephrase">Rephrase</button>
-                 <button class="sub-btn ${uiRewriteStyle === "improve_clarity" ? "active" : ""}" data-style="improve_clarity">Clarity</button>
-                 <button class="sub-btn ${uiRewriteStyle === "concise" ? "active" : ""}" data-style="concise">Concise</button>
-                 <button class="sub-btn ${uiRewriteStyle === "professional" ? "active" : ""}" data-style="professional">Formal</button>
-                 <button class="sub-btn ${uiRewriteStyle === "casual" ? "active" : ""}" data-style="casual">Casual</button>
-                 <button class="sub-btn ${uiRewriteStyle === "academic" ? "active" : ""}" data-style="academic">Academic</button>
-               </div>
-               <div class="inst-wrap">
-                 <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5h11a1 1 0 0 1 1 1v6.2a1 1 0 0 1-1 1H6.5L3 14v-2.3h-.5a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1z"/></svg>
-                 <input class="inst-input" id="lektor-instruction" type="text" maxlength="240" placeholder="Optional instruction (e.g. &quot;turn into 3 bullets&quot;)…" value="${escapeHtml(uiCustomInstruction)}" />
-                 <button class="inst-go" id="lektor-instruction-run" title="Apply instruction">Run</button>
+            ? `<div class="rewrite-group">
+                 <div class="substrip">
+                   <button class="sub-btn ${uiRewriteStyle === "rephrase" ? "active" : ""}" data-style="rephrase">Rephrase</button>
+                   <button class="sub-btn ${uiRewriteStyle === "improve_clarity" ? "active" : ""}" data-style="improve_clarity">Clarity</button>
+                   <button class="sub-btn ${uiRewriteStyle === "concise" ? "active" : ""}" data-style="concise">Concise</button>
+                   <button class="sub-btn ${uiRewriteStyle === "professional" ? "active" : ""}" data-style="professional">Formal</button>
+                   <button class="sub-btn ${uiRewriteStyle === "casual" ? "active" : ""}" data-style="casual">Casual</button>
+                   <button class="sub-btn ${uiRewriteStyle === "academic" ? "active" : ""}" data-style="academic">Academic</button>
+                 </div>
+                 <div class="inst-wrap">
+                   <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5h11a1 1 0 0 1 1 1v6.2a1 1 0 0 1-1 1H6.5L3 14v-2.3h-.5a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1z"/></svg>
+                   <input class="inst-input" id="lektor-instruction" type="text" maxlength="240" placeholder="Optional instruction (e.g. &quot;turn into 3 bullets&quot;)…" value="${escapeHtml(uiCustomInstruction)}" />
+                   <button class="inst-go" id="lektor-instruction-run" title="Apply instruction">Run</button>
+                 </div>
                </div>`
             : ""
         }
