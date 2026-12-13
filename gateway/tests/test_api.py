@@ -126,6 +126,28 @@ def test_rewrite_stream_sse_returns_delta_and_done(client: TestClient) -> None:
     assert "I went to the store yesterday and bought milk." in r.text
 
 
+def test_rewrite_plain_handles_binary_image_and_empty_clipboard_gracefully(
+    client: TestClient,
+) -> None:
+    # PNG screenshot on iOS clipboard must return friendly 400 text, never 500 UnicodeDecodeError
+    png_bytes = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\xc3\x28"
+    r_png = client.post(
+        "/v1/rewrite/plain?mode=fix_grammar&language=auto",
+        headers={**AUTH_HEADERS, "Content-Type": "text/plain"},
+        content=png_bytes,
+    )
+    assert r_png.status_code == 400
+    assert "image or file" in r_png.text
+
+    r_empty = client.post(
+        "/v1/rewrite/plain?mode=fix_grammar&language=auto",
+        headers={**AUTH_HEADERS, "Content-Type": "text/plain"},
+        content=b"   ",
+    )
+    assert r_empty.status_code == 400
+    assert "empty" in r_empty.text.lower()
+
+
 class _OfflineLLMProvider(FakeLLMProvider):
     async def complete(self, *_: object, **__: object) -> str:
         raise UpstreamLLMError("Homelab GPU host is sleeping")

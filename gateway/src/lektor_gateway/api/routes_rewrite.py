@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import PlainTextResponse, StreamingResponse
 
 from lektor_gateway.api.deps import get_provider_registry, get_rewrite_service, verify_api_key
@@ -56,9 +56,39 @@ async def rewrite_stream(
     )
 
 
+_BINARY_PREFIXES = (
+    b"\x89PNG\r\n\x1a\n",  # PNG
+    b"\xff\xd8\xff",  # JPEG
+    b"GIF87a",
+    b"GIF89a",
+    b"%PDF-",
+    b"PK\x03\x04",  # ZIP / Office
+    b"RIFF",  # WebP / WAV
+)
+
+
+def _decode_plain_body(raw: bytes) -> tuple[str | None, str | None]:
+    """Decode raw bytes from iOS Shortcuts safely, rejecting images/binary files cleanly."""
+    if not raw:
+        return None, "Clipboard is empty — copy text first."
+    if raw.startswith(_BINARY_PREFIXES) or (len(raw) >= 12 and raw[4:8] == b"ftyp"):
+        return None, "Clipboard contains an image or file — copy text first."
+    for encoding in ("utf-8-sig", "utf-16", "cp1252"):
+        try:
+            text = raw.decode(encoding)
+            if "\x00" in text:
+                return None, "Clipboard contains binary data — copy text first."
+            if not text.strip():
+                return None, "Clipboard is empty — copy text first."
+            return text, None
+        except UnicodeDecodeError:
+            continue
+    return None, "Clipboard contains unsupported binary data — copy text first."
+
+
 @router.post("/rewrite/plain", response_class=PlainTextResponse)
 async def rewrite_plain(
-    text: Annotated[str, Body(media_type="text/plain", min_length=1)],
+    request: Request,
     service: Annotated[RewriteService, Depends(get_rewrite_service)],
     mode: Annotated[RewriteMode, Query()] = RewriteMode.FIX_GRAMMAR,
     language: Annotated[LanguageCode, Query()] = LanguageCode.AUTO,
@@ -67,6 +97,14 @@ async def rewrite_plain(
     preserve_formatting: Annotated[bool, Query()] = True,
 ) -> PlainTextResponse:
     """Plain-text endpoint optimized for zero-parsing Apple Shortcuts on iPhone."""
+    raw = await request.body()
+    text, err = _decode_plain_body(raw)
+    if err or text is None:
+        return PlainTextResponse(
+            content=err or "Clipboard is empty — copy text first.",
+            status_code=400,
+            media_type="text/plain; charset=utf-8",
+        )
     result = await service.rewrite(
         RewriteRequest(
             text=text,
