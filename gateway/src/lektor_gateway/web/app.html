@@ -543,7 +543,7 @@
       background: currentColor;
       flex-shrink: 0;
     }
-    .settings-panel input {
+    .settings-panel input, .settings-panel select {
       width: 100%;
       border: 1px solid var(--border);
       background: var(--surface-solid);
@@ -554,7 +554,22 @@
       font-size: 14px;
       outline: none;
     }
-    .settings-panel input:focus { border-color: var(--accent); }
+    .settings-panel input:focus, .settings-panel select:focus { border-color: var(--accent); }
+    .settings-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 2px 0;
+    }
+    .settings-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .settings-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
     .settings-actions {
       display: flex;
       align-items: center;
@@ -613,6 +628,13 @@
           <span class="spacer"></span>
           <button id="saveKeyBtn" class="btn primary" type="button">Save &amp; Connect</button>
         </div>
+        <div id="providerSection" class="settings-field hidden">
+          <div class="settings-divider"></div>
+          <label class="settings-label" for="providerSelect">AI Provider</label>
+          <select id="providerSelect" aria-label="AI Provider">
+            <option value="">Auto (Gateway Default)</option>
+          </select>
+        </div>
         <span class="tiny">Stored only in this browser's local storage · Zero telemetry · Zero data retention</span>
       </div>
 
@@ -659,14 +681,6 @@
           <button class="mini-pill" data-tone="formal" type="button">Formal</button>
           <button class="mini-pill" data-tone="informal" type="button">Casual</button>
         </div>
-
-        <span class="chip-wrap" title="AI Provider">
-          <span class="dot-live"></span>
-          <select id="providerSelect" aria-label="AI Provider">
-            <option value="">Auto</option>
-          </select>
-          <svg class="chev" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 4.5l3 3 3-3"/></svg>
-        </span>
       </div>
 
       <textarea id="inputText" placeholder="Paste or type English or German text…"></textarea>
@@ -729,6 +743,7 @@
   <script>
     (() => {
       const STORAGE_KEY = "lektor_pwa_api_key";
+      const PROVIDER_STORAGE_KEY = "lektor_pwa_provider";
       const MAX_CHARS = 8000;
       const $ = (id) => document.getElementById(id);
 
@@ -863,6 +878,7 @@
         pill.classList.toggle("connected", state.connected);
         $("connStatusText").textContent = state.connected ? "Connected" : "Not connected";
         $("disconnectBtn").classList.toggle("hidden", !state.connected && !state.apiKey);
+        $("providerSection").classList.toggle("hidden", !state.connected);
       }
 
       function setSettingsOpen(open, errorMsg = "") {
@@ -900,11 +916,11 @@
           }
           const items = await resp.json();
           const sel = $("providerSelect");
-          const current = sel.value;
-          sel.innerHTML = `<option value="">Auto</option>` + items
+          const savedProv = localStorage.getItem(PROVIDER_STORAGE_KEY) || sel.value || "";
+          sel.innerHTML = `<option value="">Auto (Gateway Default)</option>` + items
             .map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.label)}</option>`)
             .join("");
-          if ([...sel.options].some((o) => o.value === current)) sel.value = current;
+          if ([...sel.options].some((o) => o.value === savedProv)) sel.value = savedProv;
           state.connected = true;
           syncSettingsView();
           return { ok: true, status: 200 };
@@ -1154,13 +1170,22 @@
           saveAndConnect();
         }
       });
+      $("providerSelect").addEventListener("change", () => {
+        const val = $("providerSelect").value;
+        if (val) {
+          localStorage.setItem(PROVIDER_STORAGE_KEY, val);
+        } else {
+          localStorage.removeItem(PROVIDER_STORAGE_KEY);
+        }
+      });
       $("disconnectBtn").addEventListener("click", () => {
         state.apiKey = "";
         state.connected = false;
         state.lastResult = null;
         localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(PROVIDER_STORAGE_KEY);
         $("apiKeyInput").value = "";
-        $("providerSelect").innerHTML = `<option value="">Auto</option>`;
+        $("providerSelect").innerHTML = `<option value="">Auto (Gateway Default)</option>`;
         showError("");
         showSettingsError("");
         syncSettingsView();
