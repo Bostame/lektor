@@ -108,6 +108,18 @@ struct SettingsView: View {
                     .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
                 }
             }
+
+            Divider()
+            HStack {
+                Text("Lektor v\(appVersion) · MIT License")
+                    .font(.caption2)
+                    .foregroundColor(.secondary.opacity(0.8))
+                Spacer()
+            }
         }
+    }
+
+    private var appVersion: String {
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.4.2"
     }
 }

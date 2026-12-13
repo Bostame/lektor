@@ -4,7 +4,8 @@
 **Lektor** is original open-source software licensed under the **MIT License** (see [`LICENSE`](LICENSE)).
 
 - **Copyright Holder:** Md Bayazid Bostame and Lektor Contributors
-- **Authors:** Md Bayazid Bostame (Creator & Maintainer) and Antigravity (Google DeepMind AI Assistant — Co-Author & Engineering Collaborator)
+- **Creator & Maintainer:** Md Bayazid Bostame
+- **Coding Partner:** Antigravity (Google DeepMind AI Assistant)
 
 ---
 

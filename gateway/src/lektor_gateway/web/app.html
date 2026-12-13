@@ -590,7 +590,8 @@
             <option value="">Auto (Gateway Default)</option>
           </select>
         </div>
-        <span class="tiny">Stored only in this browser's local storage · Zero telemetry · Zero data retention</span>
+        <span class="tiny">Key is stored only in this browser's local storage.</span>
+        <span id="appVersionMeta" class="tiny" style="opacity:0.78;">Lektor · MIT License</span>
       </div>
 
       <div id="mainView" class="view-stack">
@@ -1197,10 +1198,22 @@
         onInputChanged();
       });
 
+      async function loadVersion() {
+        try {
+          const resp = await fetch("/health");
+          if (!resp.ok) return;
+          const data = await resp.json();
+          if (data.version) {
+            $("appVersionMeta").textContent = `Lektor v${data.version} · MIT License`;
+          }
+        } catch {}
+      }
+
       $("apiKeyInput").value = state.apiKey;
       syncUI();
       syncSettingsView();
       loadProviders();
+      loadVersion();
     })();
   </script>
 </body>

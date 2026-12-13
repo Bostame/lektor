@@ -89,5 +89,5 @@ See the full production deployment guide in [docs/HOMELAB_DEPLOYMENT.md](docs/HO
 
 ## Authors & License
 
-- **Authors:** **Md Bayazid Bostame** (Creator & Maintainer) and **Antigravity** (Google DeepMind AI Assistant — Co-Author & Engineering Collaborator)
+- **Creator & Maintainer:** **Md Bayazid Bostame** · **Coding Partner:** Antigravity
 - **License:** MIT — see [LICENSE](LICENSE) and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for third-party dependency licenses and trademark notices.
