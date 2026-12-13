@@ -248,7 +248,9 @@ class GrammarCheckService:
             lt_hints = await self._check_languagetool(req.text, req.language)
             if lt_hints is not None:
                 if ignored_lower:
-                    lt_hints = [h for h in lt_hints if h.original.strip().lower() not in ignored_lower]
+                    lt_hints = [
+                        h for h in lt_hints if h.original.strip().lower() not in ignored_lower
+                    ]
                 latency_ms = int((time.perf_counter() - started) * 1000)
                 logger.info(
                     "grammar_check",

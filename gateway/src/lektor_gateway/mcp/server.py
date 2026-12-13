@@ -49,7 +49,9 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                 "preserve_formatting": {"type": "boolean", "default": True},
                 "instruction": {
                     "type": "string",
-                    "description": "Optional short editing instruction (e.g. 'turn into 3 bullets').",
+                    "description": (
+                        "Optional short editing instruction (e.g. 'turn into 3 bullets')."
+                    ),
                 },
                 "protected_terms": {
                     "type": "array",

@@ -78,7 +78,9 @@ class RewriteRequest(BaseModel):
     protected_terms: list[str] = Field(
         default_factory=list,
         max_length=50,
-        description="Brand names or technical terms preserved verbatim (never altered or translated).",
+        description=(
+            "Brand names or technical terms preserved verbatim (never altered or translated)."
+        ),
     )
 
 

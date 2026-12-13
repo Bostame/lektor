@@ -317,7 +317,15 @@ def build_system_prompt(
     )
     prompt = " ".join(
         part
-        for part in [base, spec.instruction, lang_rule, fmt_rule, glossary_rule, inst_rule, explain_rule]
+        for part in [
+            base,
+            spec.instruction,
+            lang_rule,
+            fmt_rule,
+            glossary_rule,
+            inst_rule,
+            explain_rule,
+        ]
         if part
     )
     return prompt, spec.temperature
