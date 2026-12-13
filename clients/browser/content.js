@@ -169,7 +169,8 @@
       try {
         range.setStart(startSeg.node, sOff - startSeg.start);
         range.setEnd(endSeg.node, eOff - endSeg.start);
-        if (h.original && range.toString() !== h.original) continue;
+        const rangeStr = range.toString();
+        if (h.original && rangeStr !== h.original && !h.original.startsWith(rangeStr)) continue;
         for (const r of range.getClientRects()) {
           if (r.width >= 3 && r.height >= 6) {
             results.push({ rect: r, kind: h.kind || "grammar" });
@@ -2060,6 +2061,15 @@
     chrome.runtime.onMessage.addListener((msg) => {
       if (msg.type === "LEKTOR_TRIGGER_SELECTION") {
         triggerAIRewrite(msg.mode);
+      } else if (msg.type === "LEKTOR_SETTINGS_UPDATED") {
+        if (typeof msg.inlineUnderlines === "boolean") {
+          inlineUnderlinesEnabled = msg.inlineUnderlines;
+          if (!inlineUnderlinesEnabled) {
+            removeUnderlines();
+          } else if (focusedEditable) {
+            updateCornerBadge(focusedEditable);
+          }
+        }
       }
     });
     chrome.storage?.onChanged?.addListener((changes, area) => {

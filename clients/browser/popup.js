@@ -188,7 +188,18 @@ chrome.storage.local.get(DEFAULTS, (cfg) => {
 });
 
 inlineUnderlines?.addEventListener("change", () => {
-  chrome.storage.local.set({ inlineUnderlines: Boolean(inlineUnderlines.checked) });
+  const enabled = Boolean(inlineUnderlines.checked);
+  chrome.storage.local.set({ inlineUnderlines: enabled }, () => {
+    setStatus(enabled ? "Inline underlines on" : "Inline underlines off");
+  });
+  chrome.tabs?.query({ active: true, currentWindow: true }, (tabs) => {
+    if (chrome.runtime.lastError || !tabs?.[0]?.id) return;
+    chrome.tabs.sendMessage(
+      tabs[0].id,
+      { type: "LEKTOR_SETTINGS_UPDATED", inlineUnderlines: enabled },
+      () => { void chrome.runtime.lastError; }
+    );
+  });
 });
 modeSel.addEventListener("change", syncVisibility);
 resetSitesBtn?.addEventListener("click", () => {
