@@ -26,26 +26,28 @@ function setStatus(text, isError = false) {
 
 function syncVisibility() {
   const isDirect = modeSel.value === "direct";
-  gatewayFields.classList.toggle("hidden", isDirect);
-  directFields.classList.toggle("hidden", !isDirect);
-  providerWrap.classList.toggle("hidden", isDirect);
+  gatewayFields?.classList.toggle("hidden", isDirect);
+  directFields?.classList.toggle("hidden", !isDirect);
+  providerWrap?.classList.toggle("hidden", isDirect);
 }
 
 function loadProviders(selectedProvider = "") {
   chrome.runtime.sendMessage({ type: "LEKTOR_FETCH_PROVIDERS" }, (resp) => {
-    if (!resp || !resp.ok) {
+    if (chrome.runtime.lastError || !resp || !resp.ok) {
       setStatus(`Gateway unreachable (${resp?.error || "check URL/key"})`, true);
       return;
     }
     const sel = document.getElementById("provider");
-    sel.innerHTML = `<option value="">Default Provider</option>`;
-    for (const p of resp.data) {
-      const opt = document.createElement("option");
-      opt.value = p.id;
-      opt.textContent = `${p.label} (${p.model})`;
-      sel.appendChild(opt);
+    if (sel) {
+      sel.innerHTML = `<option value="">Default Provider</option>`;
+      for (const p of resp.data) {
+        const opt = document.createElement("option");
+        opt.value = p.id;
+        opt.textContent = `${p.label} (${p.model})`;
+        sel.appendChild(opt);
+      }
+      sel.value = selectedProvider;
     }
-    sel.value = selectedProvider;
     setStatus(`Ready • ${resp.data.length} provider(s)`);
   });
 }
