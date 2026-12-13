@@ -5,6 +5,16 @@ All notable changes to **Lektor** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.5] - 2026-12-13
+
+### Changed
+- **Clean Focus When `AI Fix` Output Is Active (`Lektor.app`, `/app` PWA):** Automatically hides the local `Instant Hints` bar while `AI Fix` is streaming or displaying `Suggested Changes` (matching the Browser Extension 1:1); dismissing `Suggested Changes` (`✕`) or editing text restores `Instant Hints` immediately.
+- **Tighter Browser Popup Footer (`clients/browser/popup.html`):** Replaced verbose footer copy with a concise single-line shortcut hint aligned opposite quiet bottom-right `v0.4.5`.
+- **Sequenced Phases 5–8 Roadmap (`ROADMAP.md`):** Documented upcoming milestones covering Homelab CT + LanguageTool, Per-App/Site Register Memory, Protected Glossary, Custom Instructions, Embedded `harper.js` WASM, Store Publishing, and Native Windows/Linux Tray App.
+
+### Fixed
+- **Browser Extension Settings Popup Crash (`clients/browser/popup.html`, `clients/browser/popup.js`):** Restored `<div id="providerWrap">` (`AI Provider` selector for Gateway mode) inside the Defaults card and added defensive DOM & `chrome.runtime.lastError` guards, eliminating `TypeError: Cannot read properties of null (reading 'classList')`.
+
 ## [0.4.4] - 2026-12-13
 
 ### Added

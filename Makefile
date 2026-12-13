@@ -71,7 +71,7 @@ macos-build:
 macos-bundle:
 	bash clients/macos/scripts/bundle-app.sh
 
-VERSION ?= 0.4.4
+VERSION ?= 0.4.5
 
 macos-dmg: macos-bundle
 	bash clients/macos/scripts/package-dmg.sh $(VERSION)
