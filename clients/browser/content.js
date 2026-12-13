@@ -12,6 +12,7 @@
   window.__lektorContentLoaded = true;
 
   let popoverHost = null;
+  let popoverAnchor = null;
   let badgeHost = null;
   let badgePillWidth = 116;
   let badgeShowingConfirmation = false;
@@ -53,6 +54,7 @@
 
   function removePopover() {
     clearPopoverDOM();
+    popoverAnchor = null;
     activeTarget = null;
   }
 
@@ -323,18 +325,29 @@
   }
 
   function renderPopover(rect, state) {
+    const wasOpen = Boolean(popoverHost);
     clearPopoverDOM();
     popoverHost = document.createElement("div");
     popoverHost.id = "lektor-popover-host";
     const shadow = popoverHost.attachShadow({ mode: "open" });
 
     const cardWidth = 456;
-    const estHeight = state.diffHtml || state.cleanHtml ? 310 : 185;
-    let top = rect.bottom + 8;
-    if (top + estHeight > window.innerHeight - 12) {
-      top = Math.max(12, rect.top - estHeight - 8);
+    // Lock (top, left) once on initial open with expanded headroom so switching
+    // Fix ↔ Rewrite ↔ Translate or loading AI results extends smoothly downward without jumping.
+    if (!popoverAnchor) {
+      const headroom = 336;
+      let top = rect.bottom + 8;
+      if (top + headroom > window.innerHeight - 12) {
+        const preferredAbove = rect.top - headroom - 8;
+        top =
+          preferredAbove >= 12
+            ? preferredAbove
+            : Math.max(12, Math.min(rect.top + 8, window.innerHeight - headroom - 12));
+      }
+      const left = Math.min(window.innerWidth - cardWidth - 12, Math.max(12, rect.left));
+      popoverAnchor = { top, left };
     }
-    const left = Math.min(window.innerWidth - cardWidth - 12, Math.max(12, rect.left));
+    const { top, left } = popoverAnchor;
     const isTranslate = uiPillar === "translate";
     const showingClean = uiViewMode === "clean" || state.isTranslation;
     const bodyHtml = showingClean ? state.cleanHtml : state.diffHtml;
@@ -361,6 +374,8 @@
           left: ${left}px;
           width: ${cardWidth}px;
           max-width: calc(100vw - 24px);
+          max-height: calc(100vh - ${Math.round(top) + 12}px);
+          overflow-y: auto;
           background: rgba(22, 24, 28, 0.94);
           backdrop-filter: blur(22px);
           -webkit-backdrop-filter: blur(22px);
@@ -373,7 +388,7 @@
           line-height: 1.5;
           padding: 13px 14px 14px;
           z-index: 2147483647;
-          animation: lektorPopIn 0.16s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+          ${wasOpen ? "" : "animation: lektorPopIn 0.16s cubic-bezier(0.16, 1, 0.3, 1) forwards;"}
         }
         .header {
           display: flex;

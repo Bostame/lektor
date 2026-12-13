@@ -228,11 +228,32 @@ struct SettingsView: View {
                             .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
                         }
                     }
+
+                    Rectangle()
+                        .fill(LektorTheme.borderSubtle)
+                        .frame(height: 0.75)
+
+                    HStack(alignment: .center) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Setup Wizard")
+                                .font(.system(size: 12.5, weight: .medium))
+                                .foregroundColor(.primary)
+                            Text("Re-run onboarding & shortcut permissions")
+                                .font(.system(size: 11))
+                                .foregroundColor(.secondary)
+                        }
+                        Spacer()
+                        Button("Open") {
+                            state.showSettings = false
+                            state.showOnboarding = true
+                        }
+                        .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
+                    }
                 }
             }
 
-            // Quiet Footer Bar: Security & Engine Status + Setup Wizard
-            HStack(alignment: .center, spacing: 8) {
+            // Dedicated Quiet Footer Bar (matches /app PWA & Browser popup 1:1)
+            HStack(alignment: .bottom, spacing: 8) {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 5) {
                         Image(systemName: "lock.shield")
@@ -258,16 +279,9 @@ struct SettingsView: View {
                     }
                 }
                 Spacer()
-                HStack(spacing: 10) {
-                    Text("v\(appVersion)")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundColor(.secondary.opacity(0.75))
-                    Button("Setup Wizard") {
-                        state.showSettings = false
-                        state.showOnboarding = true
-                    }
-                    .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
-                }
+                Text("v\(appVersion)")
+                    .font(.system(size: 11, weight: .medium).monospacedDigit())
+                    .foregroundColor(.secondary.opacity(0.75))
             }
             .padding(.top, 2)
         }
