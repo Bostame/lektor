@@ -34,19 +34,13 @@
       border-radius: 5px;
       display: block;
     }
-    .footer-meta {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-top: 8px;
-      font-size: 11px;
-      color: rgba(156, 163, 175, 0.78);
-    }
     .ver {
+      font-size: 11px;
       font-weight: 500;
+      color: rgba(156, 163, 175, 0.78);
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
+      flex-shrink: 0;
     }
     .settings-card {
       background: rgba(255, 255, 255, 0.04);
@@ -135,13 +129,19 @@
     }
     .secondary:hover { background: rgba(255, 255, 255, 0.14); }
     #status { font-size: 11.5px; color: #34d399; margin-top: 8px; min-height: 16px; }
-    .hint {
-      font-size: 11px;
-      color: #9ca3af;
+    .footer {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
       margin-top: 8px;
       padding-top: 9px;
       border-top: 1px solid rgba(255, 255, 255, 0.08);
-      line-height: 1.48;
+    }
+    .hint {
+      font-size: 11px;
+      color: #9ca3af;
+      line-height: 1.45;
     }
     .hidden { display: none; }
   </style>
@@ -251,12 +251,9 @@
   </div>
   <div id="status"></div>
 
-  <div class="hint">
-    <strong>0 ms local checks</strong> work automatically in text fields. Select text and press <strong>Alt+Shift+L</strong> (or right-click) to Fix, Rewrite, or Translate.
-    <div class="footer-meta">
-      <span>Local-first · Private</span>
-      <span class="ver">v0.4.4</span>
-    </div>
+  <div class="footer">
+    <span class="hint">Press <strong>Alt+Shift+L</strong> or right-click selected text to Fix, Rewrite, or Translate.</span>
+    <span class="ver">v0.4.4</span>
   </div>
   <script src="popup.js"></script>
 </body>
