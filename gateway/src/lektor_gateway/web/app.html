@@ -1001,7 +1001,8 @@
       function scheduleCheck() {
         clearTimeout(state.checkTimer);
         const text = $("inputText").value;
-        if (state.pillar === "translate" || text.trim().length < 6 || text.length > MAX_CHARS) {
+        if (state.pillar !== "fix" || text.trim().length < 6 || text.length > MAX_CHARS) {
+          state.hints = [];
           $("hintsBox").classList.add("hidden");
           return;
         }
@@ -1014,7 +1015,7 @@
             });
             if (!resp.ok) return;
             const data = await resp.json();
-            if ($("inputText").value === text && data.engine !== "none") {
+            if (state.pillar === "fix" && $("inputText").value === text && data.engine !== "none") {
               renderHints(data.engine, data.hints || []);
             } else {
               $("hintsBox").classList.add("hidden");
@@ -1033,6 +1034,7 @@
           scheduleCheck();
           return;
         }
+        scheduleCheck(); // Clears & hides Fix hints immediately on Rewrite / Translate
         const text = $("inputText").value;
         if (!text.trim() || text.length > MAX_CHARS) return;
         state.autoTimer = setTimeout(runAI, 140);

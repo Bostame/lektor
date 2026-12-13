@@ -227,10 +227,10 @@ final class AppState: ObservableObject {
     /// 2) Fast (~180ms debounced) offline deep grammar pass (local Harper CLI and/or Gateway LanguageTool)
     /// 3) Optional 450ms debounced AI rewrite with automatic cancellation of stale requests
     func handleInputChanged(forceAI: Bool = false) {
-        // Speed 1: Instant local spelling/grammar hints (<5ms, zero API calls).
-        // Pause live scanning on massive pastes (>12k chars) to guarantee zero typing lag.
+        // Speed 1: Instant local spelling/grammar hints (<5ms, zero API calls) — strictly on the Fix tab.
+        // Skip on Rewrite/Translate (avoids false hints when translating between EN ⇄ DE) and huge pastes (>12k chars).
         deepCheckTask?.cancel()
-        if inputText.count > LektorLimits.maxLocalCheckChars {
+        if activePrimaryTab != .fix || inputText.count > LektorLimits.maxLocalCheckChars {
             localHints = []
             activeDeepEngine = ""
         } else {
@@ -333,8 +333,8 @@ final class AppState: ObservableObject {
     }
 
     private func scheduleDeepOfflineGrammar(snapshot: String, baseHints: [LocalHint]) {
-        // Skip local grammar subprocesses during Translate so translation starts with zero CPU contention.
-        guard selectedMode != .translate else {
+        // Run offline deep grammar strictly on the Fix tab (never during Rewrite or Translate).
+        guard activePrimaryTab == .fix else {
             activeDeepEngine = ""
             return
         }
@@ -442,11 +442,13 @@ final class AppState: ObservableObject {
         }
         debounceTask?.cancel()
         inputText = clip
-        localHints = LocalChecker.check(
-            text: inputText,
-            language: selectedLanguage,
-            ignoredWords: ignoredWords
-        )
+        localHints = activePrimaryTab == .fix
+            ? LocalChecker.check(
+                text: inputText,
+                language: selectedLanguage,
+                ignoredWords: ignoredWords
+            )
+            : []
         await runRewrite()
     }
 

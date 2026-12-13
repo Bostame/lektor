@@ -32,7 +32,7 @@ struct PopoverContentView: View {
                                 .transition(.opacity.combined(with: .move(edge: .top)))
                         }
                         editorSection
-                        if !state.localHints.isEmpty {
+                        if state.activePrimaryTab == .fix && !state.localHints.isEmpty {
                             localHintsBar
                                 .transition(.opacity.combined(with: .move(edge: .top)))
                         }
