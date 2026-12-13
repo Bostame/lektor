@@ -7,7 +7,7 @@ struct ShortcutGuideView: View {
                 .font(.system(size: 14.5, weight: .semibold))
                 .foregroundColor(.primary)
 
-            // Grouped Shortcuts Card (matches Settings & Onboarding card craft)
+            // Grouped Shortcuts Card (matches Settings card craft)
             VStack(alignment: .leading, spacing: 7) {
                 sectionKicker("GLOBAL CAPTURE")
                 shortcutRow("⌥⌘L", "Capture selected text & open Fix (press again to close)")

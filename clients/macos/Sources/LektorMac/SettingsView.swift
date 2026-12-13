@@ -5,10 +5,22 @@ struct SettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 11) {
-            // Clean Settings Header
-            Text("Settings")
-                .font(.system(size: 14.5, weight: .semibold))
-                .foregroundColor(.primary)
+            // Clean Settings / First-Run Welcome Header
+            if state.showOnboarding {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Welcome to Lektor")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundColor(.primary)
+                    Text("Local checks run 100% offline (0 ms). Choose your AI engine below or start offline anytime.")
+                        .font(.system(size: 11.5))
+                        .foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            } else {
+                Text("Settings")
+                    .font(.system(size: 14.5, weight: .semibold))
+                    .foregroundColor(.primary)
+            }
 
             // Card 1: Connection Mode & AI Engine
             settingsCard {
@@ -235,24 +247,34 @@ struct SettingsView: View {
 
                     HStack(alignment: .center) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Setup Wizard")
+                            Text("Shortcut Permission")
                                 .font(.system(size: 12.5, weight: .medium))
                                 .foregroundColor(.primary)
-                            Text("Re-run onboarding & shortcut permissions")
+                            Text("Global hotkeys ⌥⌘L, ⌃⌥R, ⌃⌥T across all apps")
                                 .font(.system(size: 11))
                                 .foregroundColor(.secondary)
                         }
                         Spacer()
-                        Button("Open") {
-                            state.showSettings = false
-                            state.showOnboarding = true
+                        if GlobalHotkeyManager.hasAccessibilityPermission(prompt: false) {
+                            HStack(spacing: 4) {
+                                Image(systemName: "checkmark.shield")
+                                    .font(.system(size: 10.5))
+                                    .foregroundColor(LektorTheme.suggestion)
+                                Text("Active")
+                                    .font(.system(size: 11.5, weight: .medium))
+                                    .foregroundColor(LektorTheme.suggestion)
+                            }
+                        } else {
+                            Button("Enable") {
+                                _ = GlobalHotkeyManager.hasAccessibilityPermission(prompt: true)
+                            }
+                            .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
                         }
-                        .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
                     }
                 }
             }
 
-            // Dedicated Quiet Footer Bar (matches /app PWA & Browser popup 1:1)
+            // Dedicated Quiet Footer Bar (or first-run Start Writing CTA)
             HStack(alignment: .bottom, spacing: 8) {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 5) {
@@ -279,9 +301,18 @@ struct SettingsView: View {
                     }
                 }
                 Spacer()
-                Text("v\(appVersion)")
-                    .font(.system(size: 11, weight: .medium).monospacedDigit())
-                    .foregroundColor(.secondary.opacity(0.75))
+                if state.showOnboarding {
+                    Button("Start Writing") {
+                        state.showOnboarding = false
+                        state.showSettings = false
+                        Task { await state.refreshProviders() }
+                    }
+                    .buttonStyle(LektorActionButtonStyle(variant: .primary))
+                } else {
+                    Text("v\(appVersion)")
+                        .font(.system(size: 11, weight: .medium).monospacedDigit())
+                        .foregroundColor(.secondary.opacity(0.75))
+                }
             }
             .padding(.top, 2)
         }

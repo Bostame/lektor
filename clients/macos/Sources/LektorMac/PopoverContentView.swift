@@ -13,10 +13,7 @@ struct PopoverContentView: View {
             headerBar
 
             Group {
-                if state.showOnboarding {
-                    OnboardingView(state: state)
-                        .transition(.opacity.combined(with: .move(edge: .top)))
-                } else if state.showSettings {
+                if state.showSettings || state.showOnboarding {
                     SettingsView(state: state)
                         .transition(.opacity.combined(with: .move(edge: .top)))
                 } else if state.showShortcutGuide {
@@ -134,16 +131,24 @@ struct PopoverContentView: View {
                     helpText: "Keyboard Shortcuts"
                 ) {
                     state.showSettings = false
+                    state.showOnboarding = false
                     state.showShortcutGuide.toggle()
                 }
 
+                let isSettingsOpen = state.showSettings || state.showOnboarding
                 LektorToolbarIconButton(
-                    systemName: state.showSettings ? "checkmark.circle" : "gearshape",
+                    systemName: isSettingsOpen ? "checkmark.circle" : "gearshape",
                     isActive: false,
-                    helpText: state.showSettings ? "Done" : "Settings"
+                    helpText: isSettingsOpen ? "Done" : "Settings"
                 ) {
                     state.showShortcutGuide = false
-                    state.showSettings.toggle()
+                    if isSettingsOpen {
+                        state.showSettings = false
+                        state.showOnboarding = false
+                        Task { await state.refreshProviders() }
+                    } else {
+                        state.showSettings = true
+                    }
                 }
 
                 LektorToolbarIconButton(
