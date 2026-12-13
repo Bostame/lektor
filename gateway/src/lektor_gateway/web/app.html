@@ -208,7 +208,7 @@
       align-items: center;
       gap: 7px;
       height: 30px;
-      padding: 0 10px;
+      padding: 0 5px 0 10px;
       background: var(--surface-solid);
       border: 1px solid var(--border);
       border-radius: 7px;
@@ -235,6 +235,22 @@
       justify-content: center;
     }
     .inst-clear:hover { color: var(--text); }
+    .inst-run {
+      border: none;
+      background: var(--accent-soft);
+      color: var(--accent-ink);
+      border-radius: 5px;
+      height: 20px;
+      padding: 0 8px;
+      font: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: filter 0.14s ease, opacity 0.14s ease;
+    }
+    .inst-run:hover:not(:disabled) { filter: brightness(1.12); }
+    .inst-run:disabled { opacity: 0.45; cursor: not-allowed; }
     .utility {
       display: flex;
       flex-wrap: wrap;
@@ -837,6 +853,7 @@
           <button id="instructionClearBtn" class="inst-clear hidden" type="button" title="Clear instruction">
             <svg class="ic-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>
           </button>
+          <button id="instructionRunBtn" class="inst-run" type="button" title="Apply instruction (Enter)">Run</button>
         </div>
       </div>
 
@@ -1103,7 +1120,9 @@
         const cEl = $("counter");
         cEl.textContent = `${words}w · ${chars}c`;
         cEl.className = "counter" + (chars > MAX_CHARS ? " over" : chars > 6500 ? " warn" : "");
-        runBtn.disabled = !text.trim() || chars > MAX_CHARS;
+        const disabled = !text.trim() || chars > MAX_CHARS;
+        runBtn.disabled = disabled;
+        $("instructionRunBtn").disabled = disabled;
       }
 
       function showError(msg) {
@@ -1493,6 +1512,7 @@
         $("instructionInput").value = "";
         syncUI();
       });
+      $("instructionRunBtn").addEventListener("click", runAI);
       $("disconnectBtn").addEventListener("click", () => {
         state.apiKey = "";
         state.connected = false;

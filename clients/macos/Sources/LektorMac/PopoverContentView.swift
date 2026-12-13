@@ -306,18 +306,20 @@ struct PopoverContentView: View {
     /// Optional 1-line custom editing instruction ("Ask Lektor") under Rewrite.
     /// Wrapped inside sanitized <instruction>...</instruction> framing (never logged, prompt-injection safe).
     private var customInstructionBar: some View {
-        HStack(spacing: 7) {
+        let canRun = !state.inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && !state.isLoading
+        return HStack(spacing: 7) {
             Image(systemName: "text.bubble")
                 .font(.system(size: 11, weight: .medium))
                 .foregroundColor(state.customInstruction.isEmpty ? .secondary : LektorTheme.accentInk)
             TextField(
-                "Optional instruction (e.g. \"turn into 3 bullets\", \"mention Friday\")…",
+                "Optional instruction (e.g. \"turn into 3 bullets\")…",
                 text: $state.customInstruction
             )
             .textFieldStyle(.plain)
             .font(.system(size: 12))
             .onSubmit {
-                state.triggerImmediateAI()
+                if canRun { state.triggerImmediateAI() }
             }
             if !state.customInstruction.isEmpty {
                 Button {
@@ -330,8 +332,25 @@ struct PopoverContentView: View {
                 .buttonStyle(.plain)
                 .help("Clear instruction")
             }
+            Button {
+                state.triggerImmediateAI()
+            } label: {
+                Text("Run")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundColor(canRun ? LektorTheme.accentInk : .secondary.opacity(0.6))
+                    .padding(.horizontal, 8)
+                    .frame(height: 20)
+                    .background(
+                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                            .fill(canRun ? LektorTheme.accent.opacity(0.20) : Color.primary.opacity(0.06))
+                    )
+            }
+            .buttonStyle(.plain)
+            .disabled(!canRun)
+            .help("Apply instruction (Enter)")
         }
-        .padding(.horizontal, 10)
+        .padding(.leading, 10)
+        .padding(.trailing, 5)
         .frame(height: 30)
         .background(Color(nsColor: .textBackgroundColor).opacity(0.52))
         .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))

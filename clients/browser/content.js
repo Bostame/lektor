@@ -551,13 +551,13 @@
           border-color: rgba(255, 255, 255, 0.16);
         }
 
-        /* Custom 1-line Instruction under Rewrite (matches Lektor.app 1:1) */
+        /* Custom 1-line Instruction under Rewrite (matches Lektor.app & PWA 1:1) */
         .inst-wrap {
           display: flex;
           align-items: center;
           gap: 7px;
           height: 30px;
-          padding: 0 10px;
+          padding: 0 5px 0 10px;
           background: rgba(255, 255, 255, 0.05);
           border: 1px solid rgba(255, 255, 255, 0.09);
           border-radius: 7px;
@@ -575,13 +575,29 @@
           outline: none;
         }
         .inst-input::placeholder { color: #71717a; }
+        .inst-clear {
+          border: none;
+          background: transparent;
+          color: #9ca3af;
+          width: 18px;
+          height: 18px;
+          padding: 0;
+          border-radius: 50%;
+          cursor: pointer;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+        }
+        .inst-clear:hover { color: #f4f5f7; }
+        .inst-clear.hidden { display: none; }
         .inst-go {
           border: none;
           background: rgba(13, 148, 136, 0.22);
           color: #2dd4bf;
           border-radius: 5px;
           height: 20px;
-          padding: 0 7px;
+          padding: 0 8px;
           font-size: 11px;
           font-weight: 600;
           cursor: pointer;
@@ -846,7 +862,8 @@
                  <div class="inst-wrap">
                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5h11a1 1 0 0 1 1 1v6.2a1 1 0 0 1-1 1H6.5L3 14v-2.3h-.5a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1z"/></svg>
                    <input class="inst-input" id="lektor-instruction" type="text" maxlength="240" placeholder="Optional instruction (e.g. &quot;turn into 3 bullets&quot;)…" value="${escapeHtml(uiCustomInstruction)}" />
-                   <button class="inst-go" id="lektor-instruction-run" title="Apply instruction">Run</button>
+                   <button class="inst-clear ${uiCustomInstruction.trim() ? "" : "hidden"}" id="lektor-instruction-clear" type="button" title="Clear instruction"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></button>
+                   <button class="inst-go" id="lektor-instruction-run" type="button" title="Apply instruction (Enter)">Run</button>
                  </div>
                </div>`
             : ""
@@ -932,9 +949,11 @@
     });
 
     const instInput = shadow.getElementById("lektor-instruction");
+    const instClearBtn = shadow.getElementById("lektor-instruction-clear");
     if (instInput) {
       instInput.addEventListener("input", () => {
         uiCustomInstruction = instInput.value;
+        if (instClearBtn) instClearBtn.classList.toggle("hidden", !uiCustomInstruction.trim());
       });
       instInput.addEventListener("keydown", (e) => {
         e.stopPropagation();
@@ -947,6 +966,14 @@
         }
       });
     }
+    instClearBtn?.addEventListener("click", () => {
+      uiCustomInstruction = "";
+      if (instInput) {
+        instInput.value = "";
+        instInput.focus();
+      }
+      instClearBtn.classList.add("hidden");
+    });
     shadow.getElementById("lektor-instruction-run")?.addEventListener("click", () => {
       if (instInput) uiCustomInstruction = instInput.value;
       runAIRewriteForActiveTarget(uiRewriteStyle || "rephrase");
