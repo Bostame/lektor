@@ -1157,6 +1157,14 @@
         $("connStatusText").textContent = state.connected ? "Connected" : "Not connected";
         $("disconnectBtn").classList.toggle("hidden", !state.connected && !state.apiKey);
         $("providerSection").classList.toggle("hidden", !state.connected);
+        syncSaveKeyButton();
+      }
+
+      function syncSaveKeyButton() {
+        const keyDirty = $("apiKeyInput").value.trim() !== state.apiKey;
+        const showSave = !state.connected || keyDirty;
+        $("saveKeyBtn").classList.toggle("hidden", !showSave);
+        $("saveKeyBtn").textContent = state.connected && keyDirty ? "Update & Connect" : "Save & Connect";
       }
 
       function setSettingsOpen(open, errorMsg = "") {
@@ -1434,12 +1442,20 @@
         }
       }
 
-      $("settingsBtn").addEventListener("click", () => {
-        if (state.showSettings) {
-          persistGlossaryInput();
-          scheduleCheck();
+      $("settingsBtn").addEventListener("click", async () => {
+        if (!state.showSettings) {
+          setSettingsOpen(true);
+          return;
         }
-        setSettingsOpen(!state.showSettings);
+        persistGlossaryInput();
+        const nextKey = $("apiKeyInput").value.trim();
+        const keyChanged = nextKey !== state.apiKey;
+        if (keyChanged || (!state.connected && nextKey)) {
+          await saveAndConnect();
+          return;
+        }
+        scheduleCheck();
+        setSettingsOpen(false);
       });
       $("openKeyFromErr").addEventListener("click", () => setSettingsOpen(true));
 
@@ -1449,6 +1465,7 @@
         btn.disabled = true;
         btn.textContent = "Connecting…";
         showSettingsError("");
+        persistGlossaryInput();
 
         const nextKey = $("apiKeyInput").value.trim();
         state.apiKey = nextKey;
@@ -1456,6 +1473,7 @@
 
         btn.disabled = false;
         btn.textContent = prevText;
+        syncSaveKeyButton();
 
         if (result.ok) {
           if (nextKey) {
@@ -1474,6 +1492,7 @@
       }
 
       $("saveKeyBtn").addEventListener("click", saveAndConnect);
+      $("apiKeyInput").addEventListener("input", syncSaveKeyButton);
       $("apiKeyInput").addEventListener("keydown", (e) => {
         if (e.key === "Enter") {
           e.preventDefault();

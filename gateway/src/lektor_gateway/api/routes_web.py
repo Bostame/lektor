@@ -13,7 +13,10 @@ _ICON_SVG = (_WEB_DIR / "icon.svg").read_text(encoding="utf-8")
 @router.get("/app", response_class=HTMLResponse)
 async def mobile_pwa() -> HTMLResponse:
     """Zero-dependency Mobile & Cross-Platform Web App (PWA) for iOS, Android, Linux & Windows."""
-    return HTMLResponse(content=_APP_HTML)
+    return HTMLResponse(
+        content=_APP_HTML,
+        headers={"Cache-Control": "no-cache, must-revalidate"},
+    )
 
 
 @router.get("/app/manifest.webmanifest")

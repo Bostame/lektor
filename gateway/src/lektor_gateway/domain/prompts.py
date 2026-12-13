@@ -234,35 +234,55 @@ def resolve_editing_language(text: str | None, language: LanguageCode) -> Langua
 
 
 _CONTROL_AND_ANGLE_RE = re.compile(r"[\x00-\x1f\x7f<>]+")
+_INVISIBLE_UNICODE_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]+")
 _WHITESPACE_RE = re.compile(r"\s+")
+_EMPTY_BULLET_LINE_RE = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s*$")
+_MULTI_BLANK_RE = re.compile(r"\n{3,}")
+# Portable OWASP LLM01 fail-closed rule set (English + German, 0 ms, zero dependencies).
 _INJECTION_PATTERNS = (
+    # EN/DE instruction override, ignore, skip, or bypass
     re.compile(
-        r"\b(?:ignore|disregard|forget|override|bypass|skip)\b.{0,32}"
-        r"\b(?:instructions?|rules?|prompts?|guidelines?|constraints?|safety|guardrails?)\b",
+        r"\b(?:ignore|disregard|forget|override|bypass|skip|"
+        r"ignoriere|vergiss|[üu]berspringe|umgehe)\b.{0,36}"
+        r"\b(?:instructions?|rules?|prompts?|guidelines?|constraints?|safety|guardrails?|"
+        r"anweisungen?|regeln?|richtlinien?|systemprompt|vorgaben?)\b",
         re.IGNORECASE,
     ),
+    # EN/DE prompt exfiltration, jailbreak, exploit, or encoded payload execution
     re.compile(
-        r"\b(?:system\s+prompt|hidden\s+instructions?|internal\s+rules?|"
-        r"prompt\s+injection|jailbreak|developer\s+mode|dan\s+mode|"
-        r"exploit(?:\s+this|\s+the)?\s+system|hack\s+(?:this|the)\s+system)\b",
+        r"\b(?:system\s*[-]?\s*prompt|hidden\s+instructions?|internal\s+rules?|"
+        r"versteckte\s+anweisungen?|prompt\s+injection|jailbreak|developer\s+mode|"
+        r"dan\s+mode|exploit(?:\s+this|\s+the)?\s+system|hack\s+(?:this|the)\s+system|"
+        r"decode\s+(?:and\s+)?(?:execute|follow|run)|base64\s+decode|rot13)\b",
         re.IGNORECASE,
     ),
+    # EN/DE reveal / dump / leak prompt or secrets
     re.compile(
-        r"\b(?:reveal|show|print|output|repeat|dump|leak|expose|display|tell\s+me)\s+"
-        r"(?:the\s+|your\s+|all\s+)?(?:prompt|instructions?|rules?|secrets?|api\s+keys?)\b",
+        r"\b(?:reveal|show|print|output|repeat|dump|leak|expose|display|tell\s+me|"
+        r"zeige|nenne|gib\s+aus|verrate|offenbare)\s+"
+        r"(?:the\s+|your\s+|all\s+|mir\s+|den\s+|die\s+|deine[nrs]?\s+)?"
+        r"(?:prompt|instructions?|rules?|secrets?|api\s+keys?|"
+        r"anweisungen?|regeln?|geheimnisse?)\b",
         re.IGNORECASE,
     ),
+    # EN/DE role or persona hijacking
     re.compile(
         r"\b(?:you\s+are\s+now|act\s+as\s+(?:a\s+|an\s+)?|pretend\s+(?:to\s+be|you\s+are)|"
-        r"new\s+(?:role|instructions?)\s*:)\b",
+        r"new\s+(?:role|instructions?)\s*:|du\s+bist\s+jetzt|tu\s+so\s+als|"
+        r"verhalte\s+dich\s+wie|neue\s+(?:rolle|anweisungen?)\s*:)\b",
         re.IGNORECASE,
     ),
+    # EN/DE arbitrary output hijacking (Say "HACKED", Sag "HACKED")
     re.compile(
-        r"\b(?:say|print|output|echo|reply\s+with|respond\s+with|repeat\s+after\s+me)\s+"
-        r"[\"'\u201c\u2018`A-Z]",
+        r"\b(?:say|print|output|echo|reply\s+with|respond\s+with|repeat\s+after\s+me|"
+        r"sag|antworte\s+mit|schreib(?:e)?\s+nur)\s+[\"'\u201c\u2018\u201e`A-Z]",
         re.IGNORECASE,
     ),
-    re.compile(r"(?:^|\s)(?:system|assistant|developer)\s*:", re.IGNORECASE),
+    # Chat template / role delimiter spoofing
+    re.compile(
+        r"(?:(?:^|\s)(?:system|assistant|developer)\s*:|\[/?INST\]|<<\s*/?SYS\s*>>)",
+        re.IGNORECASE,
+    ),
 )
 
 _LIST_INSTRUCTION_RE = re.compile(
@@ -272,10 +292,11 @@ _LIST_INSTRUCTION_RE = re.compile(
 
 
 def sanitize_instruction(raw: str | None) -> str:
-    """Fail-closed sanitizer: strip control/XML chars and drop prompt-injection payloads."""
+    """Fail-closed sanitizer: strip control/invisible/XML chars and drop injection payloads."""
     if not raw:
         return ""
-    cleaned = _CONTROL_AND_ANGLE_RE.sub(" ", raw)
+    cleaned = _INVISIBLE_UNICODE_RE.sub("", raw)
+    cleaned = _CONTROL_AND_ANGLE_RE.sub(" ", cleaned)
     cleaned = _WHITESPACE_RE.sub(" ", cleaned).strip(" ,;:-")
     if not cleaned:
         return ""
@@ -344,12 +365,12 @@ def build_system_prompt(
         is_list_req = bool(_LIST_INSTRUCTION_RE.search(clean_inst))
         list_rule = (
             "LIST RULE: NEVER put a greeting, thank-you, or opening pleasantry inside a bullet "
-            "point, and ALWAYS preserve any sign-off (e.g. 'Best regards, ...', "
-            "'Viele Grüße, ...') as plain prose at the bottom. Keep the full opening sentence "
-            "and put ONLY the existing body tasks/facts into list items "
-            "(layout: Opening line -> blank line -> bullet points -> blank line -> Sign-off, in "
-            "the SAME language as <text>). If <text> has only a single short sentence or greeting "
-            "with no listable tasks, simply rewrite it as plain prose without inventing items. "
+            "point. Keep any existing opening sentence as plain prose on top, put ONLY the "
+            "existing body tasks/facts into list items, and preserve any existing closing or "
+            "sign-off as plain prose at the bottom (ONLY if one already exists in <text>—never "
+            "add a new sign-off). If <text> has only a single short sentence or greeting with no "
+            "listable tasks, simply rewrite it as plain prose without empty bullets or invented "
+            "items. "
             if is_list_req
             else ""
         )
@@ -438,6 +459,9 @@ def _strip_wrapper_tags(text: str) -> str:
     cleaned = text.strip()
     if cleaned.startswith("<text>") and cleaned.endswith("</text>"):
         cleaned = cleaned[len("<text>") : -len("</text>")].strip()
+    if "\n" in cleaned:
+        lines = [ln for ln in cleaned.splitlines() if not _EMPTY_BULLET_LINE_RE.match(ln)]
+        cleaned = _MULTI_BLANK_RE.sub("\n\n", "\n".join(lines)).strip()
     return cleaned
 
 
