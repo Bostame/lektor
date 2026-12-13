@@ -439,12 +439,15 @@
       e.stopPropagation();
       const el = focusedEditable;
       if (!el || !window.__lektorLocal) return;
-      const curText = getElementText(el);
-      const fixed = window.__lektorLocal.applyAllLocalFixes(curText, [h]);
-      applyFullElementText(el, fixed);
+      applyHintsInPlace(el, [h]);
       cachedDeepCheck = { text: "", engine: "none", hints: [] };
       removeWordFixCard();
-      showFixedConfirmation(el);
+      const nextBase = filterProtectedHints(window.__lektorLocal.checkLocalText(getElementText(el), "auto"));
+      if (nextBase.length === 0) {
+        showFixedConfirmation(el);
+      } else {
+        updateCornerBadge(el);
+      }
     });
   }
 
@@ -628,6 +631,95 @@
     }
     el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText" }));
     el.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  function findContentEditableRange(el, start, end, expectedOriginal) {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const segments = [];
+    let offset = 0;
+    let node;
+    while ((node = walker.nextNode())) {
+      const len = node.nodeValue ? node.nodeValue.length : 0;
+      if (len > 0) {
+        segments.push({ node, start: offset, end: offset + len });
+        offset += len;
+      }
+    }
+    if (!segments.length) return null;
+    const startSeg = segments.find((seg) => start >= seg.start && start < seg.end);
+    const endSeg = segments.find((seg) => end > seg.start && end <= seg.end);
+    if (!startSeg || !endSeg) return null;
+    const range = document.createRange();
+    range.setStart(startSeg.node, start - startSeg.start);
+    range.setEnd(endSeg.node, end - endSeg.start);
+    const rangeStr = range.toString();
+    if (expectedOriginal && rangeStr !== expectedOriginal && !expectedOriginal.startsWith(rangeStr)) {
+      return null;
+    }
+    return range;
+  }
+
+  // Surgical in-place hint replacement: preserves Gmail/Notion/Slack rich DOM, signatures,
+  // undo stack, and scroll position (never adds trailing blank lines or jumps the viewport).
+  function applyHintsInPlace(el, hintsToApply) {
+    if (!el || !hintsToApply || !hintsToApply.length || !window.__lektorLocal) return false;
+    const prevScrollTop = el.scrollTop || 0;
+    const prevScrollLeft = el.scrollLeft || 0;
+    const prevWinY = window.scrollY;
+    const isInput = el.tagName === "TEXTAREA" || el.tagName === "INPUT";
+
+    if (isInput) {
+      const currentText = getElementText(el);
+      const fixed = window.__lektorLocal.applyAllLocalFixes(currentText, hintsToApply);
+      applyReplacement(
+        { kind: "input", element: el, start: 0, end: currentText.length, replaceAll: true },
+        fixed
+      );
+      el.scrollTop = prevScrollTop;
+      el.scrollLeft = prevScrollLeft;
+      return true;
+    }
+
+    el.focus({ preventScroll: true });
+    const sorted = [...hintsToApply].sort((a, b) => b.start - a.start);
+    let appliedCount = 0;
+    const sel = window.getSelection();
+
+    for (const h of sorted) {
+      if (typeof h.start !== "number" || typeof h.end !== "number" || h.end <= h.start) continue;
+      const range = findContentEditableRange(el, h.start, h.end, h.original);
+      if (!range) continue;
+      const replacement = typeof h.suggestion === "string" ? h.suggestion : "";
+      if (sel) {
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+      if (document.execCommand("insertText", false, replacement)) {
+        appliedCount++;
+      } else {
+        range.deleteContents();
+        if (replacement) range.insertNode(document.createTextNode(replacement));
+        el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText" }));
+        appliedCount++;
+      }
+    }
+
+    // Rare fallback only if no hint could be mapped to a text-node range
+    if (appliedCount === 0) {
+      const currentText = getElementText(el);
+      const fixed = window.__lektorLocal.applyAllLocalFixes(currentText, hintsToApply);
+      applyReplacement(
+        { kind: "contenteditable", editable: el, start: 0, end: currentText.length, replaceAll: true },
+        fixed
+      );
+    }
+
+    el.scrollTop = prevScrollTop;
+    el.scrollLeft = prevScrollLeft;
+    if (Math.abs(window.scrollY - prevWinY) > 2) {
+      window.scrollTo(window.scrollX, prevWinY);
+    }
+    return true;
   }
 
   function applyReplacement(target, newText) {
@@ -1905,20 +1997,12 @@
 
     const applyAllCornerFixes = () => {
       const currentText = getElementText(el);
-      const latestBase = window.__lektorLocal.checkLocalText(currentText, "auto");
-      const latestDeep = cachedDeepCheck.text === currentText ? cachedDeepCheck.hints : [];
+      const latestBase = filterProtectedHints(window.__lektorLocal.checkLocalText(currentText, "auto"));
+      const latestDeep = cachedDeepCheck.text === currentText ? filterProtectedHints(cachedDeepCheck.hints) : [];
       const latestHints = mergeDeepHints(latestBase, latestDeep);
-      const fixed = window.__lektorLocal.applyAllLocalFixes(currentText, latestHints);
-      const target = {
-        kind: el.tagName === "TEXTAREA" || el.tagName === "INPUT" ? "input" : "contenteditable",
-        element: el,
-        editable: el,
-        start: 0,
-        end: currentText.length,
-        replaceAll: true,
-      };
-      applyReplacement(target, fixed);
+      applyHintsInPlace(el, latestHints);
       cachedDeepCheck = { text: "", engine: "none", hints: [] };
+      removeWordFixCard();
       showFixedConfirmation(el);
     };
 
@@ -1930,19 +2014,10 @@
         const idx = Number(btn.getAttribute("data-pv-idx"));
         const hint = previewSlice[idx];
         if (!hint) return;
-        const currentText = getElementText(el);
-        const fixed = window.__lektorLocal.applyAllLocalFixes(currentText, [hint]);
-        const target = {
-          kind: el.tagName === "TEXTAREA" || el.tagName === "INPUT" ? "input" : "contenteditable",
-          element: el,
-          editable: el,
-          start: 0,
-          end: currentText.length,
-          replaceAll: true,
-        };
-        applyReplacement(target, fixed);
+        applyHintsInPlace(el, [hint]);
         cachedDeepCheck = { text: "", engine: "none", hints: [] };
-        const nextBase = window.__lektorLocal.checkLocalText(getElementText(el), "auto");
+        removeWordFixCard();
+        const nextBase = filterProtectedHints(window.__lektorLocal.checkLocalText(getElementText(el), "auto"));
         if (nextBase.length === 0) {
           showFixedConfirmation(el);
         } else {
