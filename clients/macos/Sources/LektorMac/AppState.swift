@@ -132,7 +132,7 @@ final class AppState: ObservableObject {
         default:
             break
         }
-        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.2"
+        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.3"
         updateStatus = .checking
         Task {
             let result = await UpdateChecker.checkLatest(currentVersion: current)
@@ -152,7 +152,7 @@ final class AppState: ObservableObject {
             NSWorkspace.shared.open(release.url)
             return
         }
-        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.2"
+        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.3"
         updateStatus = .installing(version: release.version)
         Task {
             do {

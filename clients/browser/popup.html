@@ -449,6 +449,21 @@
       padding: 2px 0;
     }
     details.routing-details summary::-webkit-details-marker { display: none; }
+    .routing-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .routing-chev {
+      width: 11px;
+      height: 11px;
+      color: var(--lk-muted);
+      transition: transform 0.16s ease;
+      flex-shrink: 0;
+    }
+    details.routing-details[open] .routing-chev {
+      transform: rotate(90deg);
+    }
     .routing-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -732,7 +747,10 @@
         <div class="divider"></div>
         <details id="routingDetails" class="routing-details">
           <summary>
-            <span>▸ Per-Action Routing</span>
+            <span class="routing-title">
+              <svg class="routing-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg>
+              <span>Per-Action Routing</span>
+            </span>
             <span style="font-size:10.5px;color:#9ca3af;font-weight:500;">Optional</span>
           </summary>
           <div class="routing-grid">
@@ -801,7 +819,7 @@
     <div id="status"></div>
     <div class="footer-meta">
       <span class="hint">Press <strong>Alt+Shift+L</strong> or right-click selected text.</span>
-      <span class="ver">v0.6.2</span>
+      <span class="ver">v0.6.3</span>
     </div>
   </footer>
   <script src="popup.js"></script>

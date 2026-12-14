@@ -206,14 +206,6 @@
     }
   }
 
-  function safeGetIconUrl() {
-    try {
-      return isRuntimeAlive() ? chrome.runtime.getURL("icons/icon-48.png") : "";
-    } catch {
-      return "";
-    }
-  }
-
   function clearPopoverDOM() {
     if (popoverHost) {
       popoverHost.remove();
@@ -1025,8 +1017,7 @@
     const { top, left } = popoverAnchor;
     const isTranslate = uiPillar === "translate";
     const showingClean = uiViewMode === "clean" || state.isTranslation;
-    const iconUrl = safeGetIconUrl();
-    if (!iconUrl) {
+    if (!isRuntimeAlive()) {
       removePopover();
       return;
     }
@@ -2143,11 +2134,6 @@
 
     badgePillWidth = 116;
     const { top, left } = computeBadgePosition(rect, badgePillWidth);
-    const iconUrl = safeGetIconUrl();
-    if (!iconUrl) {
-      removeBadge();
-      return;
-    }
     const openBelow = top < 220;
     const alignLeft = left + badgePillWidth < 308;
     const maxPreviewItems = 6;

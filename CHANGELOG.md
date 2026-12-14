@@ -5,6 +5,21 @@ All notable changes to **Lektor** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.3] - 2026-12-14
+
+### Added
+- **Zero-Scroll Tabbed Extension Dashboard & Pause Controls (`clients/browser/popup.html`, `popup.js`, `background.js`, `content.js`):** Split the MV3 popup into a clean 2-tab bar (**`General`** | **`AI & Routing`**) with pinned **`Save Settings` / `Test`** actions, **`⏸ Pause`** quick toggle in the header, **`Pause on <hostname>`** and **`Pause on all sites`** switches with removable site chips, live underline/pill hiding, and an amber **`II`** toolbar badge while paused.
+- **Transparent Adaptive In-App Brand Mark (`Lektor.app`, Browser HUD & Popup, `/app` PWA, Website):** Replaced the boxed dark tile inside UI headers with a crisp transparent fountain-pen nib + `#38BDF8 → #34D399` underline (adaptive Light/Dark ink), while keeping the solid Editorial Ink squircle icon for OS/browser toolbars and stores.
+- **Expanded 6-Card Website Killer-Feature Showcase (`site/index.html`, `scripts/generate-store-assets.py`):** Added studio-grade renders for 1-click Local AI Auto-Detect + Per-Action Routing (DeepL) and the native macOS HUD + `Why` bullets.
+
+### Changed
+- **Strict Unified Editorial Ink & Teal Theme Parity Across All 4 Surfaces:** Restored calm neutral toolbar hovers (`Pin`, `?`, `Settings ⚙`) with Crimson Red reserved for `Quit ⏻`/`Close ✕` and Emerald/Coral flash strictly for Save/Done outcomes; replaced floating teal links (`Detect Local`) with our declared neutral-glass Secondary button; unified the Browser Extension HUD bar (`[🌐 Auto | EN | DE]` + `[💡]` utility row, Rewrite pen SVG, `💡 Why` card) 1:1 with `Lektor.app` and `/app` PWA; codified strict theme rules in `AGENTS.md`.
+
+### Fixed
+- **Mixed-Language `Auto` Detection & Quoted-Title Guard (`background.js`, `prompts.py`, `HarperOutputParser.swift`, `GatewayClient.swift`):** Strips quoted titles before scoring English vs. German markers so English drafts containing quoted German event titles or umlaut names (`"BAKEA-Präsenztreffen…"`, `München`) stay in English on Rewrite and translate cleanly to German on Translate (`Auto`), while preserving quoted titles in their original language.
+- **Long-Paragraph Browser Word Diffs (`clients/browser/background.js`):** Prefix/suffix token trimming + `250,000`-cell LCS cap eliminates full-block red/green diffs on 120–300+ word paragraphs.
+- **Browser Popup `runtime.lastError` & Privacy Hardening (`popup.js`, `manifest.json`, `manifest.firefox.json`):** Guarded every `chrome.runtime` / `chrome.storage` callback against mid-scan popup close errors, and removed unused `web_accessible_resources` (`icons/*`) so websites cannot probe extension installation.
+
 ## [0.6.2] - 2026-12-14
 
 ### Added

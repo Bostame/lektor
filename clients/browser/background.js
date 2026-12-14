@@ -1104,6 +1104,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
   if (msg.type === "LEKTOR_GET_SITE_CONTEXT") {
     const host = safeHostnameFromUrl(sender?.tab?.url || "");
+    if (sender?.tab?.id) {
+      syncPauseBadgeForTab(sender.tab.id, sender.tab.url || "");
+    }
     getConfig()
       .then((cfg) => {
         const profiles = cfg.siteProfiles || {};
