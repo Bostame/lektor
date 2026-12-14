@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { createRequire } from "node:module";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const { checkLocalText, applyAllLocalFixes, mergeDeepHints } = require("./local_checker.js");
 
 test("detects repeated words in English and German", () => {
@@ -109,4 +113,18 @@ test("enforces least-privilege store-ready MV3 manifests for Chrome and Firefox"
     ["none"],
     "firefox: AMO data_collection_permissions must declare ['none']",
   );
+  const geckoMin = parseFloat(firefoxManifest.browser_specific_settings?.gecko?.strict_min_version || "0");
+  assert.ok(geckoMin >= 140, `firefox: strict_min_version should be >= 140.0 for data_collection_permissions (got ${geckoMin})`);
+  const androidMin = parseFloat(firefoxManifest.browser_specific_settings?.gecko_android?.strict_min_version || "0");
+  assert.ok(androidMin >= 142, `firefox: gecko_android.strict_min_version should be >= 142.0 (got ${androidMin})`);
+});
+
+test("uses zero unsafe HTML DOM sinks across extension scripts (AMO zero-warning compliance)", () => {
+  for (const file of ["background.js", "content.js", "local_checker.js", "popup.js"]) {
+    const src = fs.readFileSync(path.join(__dirname, file), "utf8");
+    assert.ok(
+      !/\b(?:innerHTML|outerHTML|insertAdjacentHTML|DOMParser)\b/.test(src),
+      `${file}: must use pure DOM APIs (createElement/textContent/replaceChildren), never innerHTML/DOMParser`,
+    );
+  }
 });

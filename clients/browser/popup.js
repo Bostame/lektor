@@ -76,7 +76,7 @@ function renderSiteProfiles() {
   }
   resetSitesBtn?.classList.toggle("hidden", hosts.length === 0);
   if (!siteChipsRow) return;
-  siteChipsRow.innerHTML = "";
+  siteChipsRow.replaceChildren();
   siteChipsRow.classList.toggle("hidden", hosts.length === 0);
   for (const host of hosts.slice(0, 8)) {
     const chip = document.createElement("span");
@@ -109,7 +109,10 @@ function loadProviders(selectedProvider = "") {
     }
     const sel = document.getElementById("provider");
     if (sel) {
-      sel.innerHTML = `<option value="">Default Provider</option>`;
+      const defOpt = document.createElement("option");
+      defOpt.value = "";
+      defOpt.textContent = "Default Provider";
+      sel.replaceChildren(defOpt);
       for (const p of resp.data) {
         const opt = document.createElement("option");
         opt.value = p.id;

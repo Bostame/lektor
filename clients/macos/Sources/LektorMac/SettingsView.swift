@@ -491,15 +491,15 @@ struct SettingsView: View {
             }
             .buttonStyle(.plain)
             .help("Click to check again")
-        case let .available(version, url):
+        case let .available(release):
             Button {
-                NSWorkspace.shared.open(url)
+                state.installUpdate(release)
             } label: {
                 HStack(spacing: 4) {
-                    Text("Update v\(version)")
+                    Image(systemName: "arrow.down.circle.fill")
+                        .font(.system(size: 10, weight: .semibold))
+                    Text("Install v\(release.version)")
                         .font(.system(size: 11, weight: .semibold))
-                    Image(systemName: "arrow.up.right")
-                        .font(.system(size: 9.5, weight: .semibold))
                 }
                 .foregroundColor(LektorTheme.accentInk)
                 .padding(.horizontal, 7)
@@ -510,19 +510,43 @@ struct SettingsView: View {
                 )
             }
             .buttonStyle(.plain)
-            .help("Open Lektor v\(version) on GitHub Releases")
-        case .failed:
-            Button("Offline — retry") {
+            .help("Download, verify SHA-256, and install Lektor v\(release.version)")
+        case let .installing(version):
+            HStack(spacing: 4) {
+                ProgressView()
+                    .controlSize(.mini)
+                    .scaleEffect(0.75)
+                Text("Installing v\(version)…")
+                    .font(.system(size: 11))
+                    .foregroundColor(.secondary)
+            }
+        case let .installReady(version, url):
+            Button {
+                NSWorkspace.shared.activateFileViewerSelecting([url])
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "checkmark.seal.fill")
+                        .font(.system(size: 10))
+                    Text("Verified v\(version) in Finder")
+                        .font(.system(size: 11, weight: .medium))
+                }
+                .foregroundColor(LektorTheme.suggestion)
+            }
+            .buttonStyle(.plain)
+            .help("Verified Lektor.app ready to drag into Applications")
+        case let .failed(reason):
+            Button("Retry update") {
                 state.checkForUpdates()
             }
             .buttonStyle(.plain)
             .font(.system(size: 11))
             .foregroundColor(.secondary.opacity(0.8))
+            .help(reason)
         }
     }
 
     private var appVersion: String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.0"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.1"
     }
 
     private func shortConnectionLabel(_ mode: ConnectionMode) -> String {

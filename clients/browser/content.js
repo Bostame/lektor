@@ -11,6 +11,62 @@
   if (window.__lektorContentLoaded) return;
   window.__lektorContentLoaded = true;
 
+  const SVG_NS = "http://www.w3.org/2000/svg";
+
+  function dom(tag, attrs, ...children) {
+    const node = document.createElement(tag);
+    if (attrs) {
+      for (const [k, v] of Object.entries(attrs)) {
+        if (v === undefined || v === null || v === false) continue;
+        if (k === "class") node.className = v;
+        else if (k === "style" && typeof v === "string") node.style.cssText = v;
+        else if (k === "value") node.value = v;
+        else node.setAttribute(k, String(v));
+      }
+    }
+    for (const child of children) {
+      if (child === undefined || child === null || child === false) continue;
+      if (Array.isArray(child)) {
+        for (const item of child) {
+          if (item !== undefined && item !== null && item !== false) {
+            node.appendChild(typeof item === "string" ? document.createTextNode(item) : item);
+          }
+        }
+      } else {
+        node.appendChild(typeof child === "string" ? document.createTextNode(child) : child);
+      }
+    }
+    return node;
+  }
+
+  function styleNode(css) {
+    const st = document.createElement("style");
+    st.textContent = css;
+    return st;
+  }
+
+  function svgEl(attrs, shapes) {
+    const svg = document.createElementNS(SVG_NS, "svg");
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v !== undefined && v !== null) svg.setAttribute(k, String(v));
+    }
+    for (const [tag, shapeAttrs] of shapes) {
+      const sh = document.createElementNS(SVG_NS, tag);
+      for (const [k, v] of Object.entries(shapeAttrs)) {
+        sh.setAttribute(k, String(v));
+      }
+      svg.appendChild(sh);
+    }
+    return svg;
+  }
+
+  function boltSvg(styleCss, cls) {
+    return svgEl(
+      { viewBox: "0 0 16 16", fill: "currentColor", class: cls, style: styleCss },
+      [["path", { d: "M9.2 1.4L3.4 9.1h4.2l-.8 5.5 5.8-7.7H8.4l.8-5.5z" }]]
+    );
+  }
+
   let popoverHost = null;
   let popoverAnchor = null;
   let badgeHost = null;
@@ -329,96 +385,106 @@
     const suggDisplay = displayHintToken(h.suggestion) || "Remove";
     const origDisplay = displayHintToken(h.original);
 
-    wordFixHost.shadowRoot.innerHTML = `
-      <style>
-        * { box-sizing: border-box; }
-        @keyframes wfIn {
-          from { opacity: 0; transform: translateY(${showAbove ? "3px" : "-3px"}) scale(0.98); }
-          to   { opacity: 1; transform: translateY(0) scale(1); }
-        }
-        .wf {
-          position: fixed;
-          top: ${top.toFixed(1)}px;
-          left: ${left.toFixed(1)}px;
-          z-index: 2147483647;
-          min-width: 168px;
-          max-width: 248px;
-          padding: 8px 9px;
-          border-radius: 10px;
-          background: rgba(20, 22, 26, 0.97);
-          backdrop-filter: blur(18px);
-          -webkit-backdrop-filter: blur(18px);
-          border: 1px solid rgba(255, 255, 255, 0.13);
-          box-shadow: 0 12px 30px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-          font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
-          color: #f4f5f7;
-          animation: wfIn 0.12s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-        }
-        .wf-head {
-          display: flex;
-          align-items: center;
-          gap: 6px;
-          font-size: 10.5px;
-          font-weight: 600;
-          color: #9ca3af;
-          margin-bottom: 6px;
-        }
-        .wf-dot {
-          width: 6px;
-          height: 6px;
-          border-radius: 50%;
-          flex-shrink: 0;
-        }
-        .wf-dot.sp { background: #ef4444; }
-        .wf-dot.gr { background: #f59e0b; }
-        .wf-dot.fm { background: #0ea5e9; }
-        .wf-btn {
-          width: 100%;
-          border: 1px solid rgba(255, 255, 255, 0.14);
-          background: #0d9488;
-          color: #ffffff;
-          border-radius: 7px;
-          min-height: 28px;
-          padding: 4px 10px;
-          font: inherit;
-          font-size: 12.5px;
-          font-weight: 600;
-          cursor: pointer;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 8px;
-          text-align: left;
-          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
-          transition: background 0.12s ease;
-        }
-        .wf-btn:hover { background: #0f9f93; }
-        .wf-orig {
-          font-size: 11px;
-          font-weight: 500;
-          opacity: 0.78;
-          text-decoration: line-through;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-        }
-        .wf-sugg {
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
-        }
-      </style>
-      <div class="wf" id="lektor-wf-card">
-        <div class="wf-head">
-          <span class="wf-dot ${cls}"></span>
-          <span>${kindLabel}</span>
-        </div>
-        <button class="wf-btn" id="lektor-wf-apply" type="button" title="${escapeHtml(h.reason || "Click to apply fix")}">
-          <span class="wf-sugg">${escapeHtml(suggDisplay)}</span>
-          <span class="wf-orig">${escapeHtml(origDisplay)}</span>
-        </button>
-      </div>
-    `;
+    const wfStyle = styleNode(`
+      * { box-sizing: border-box; }
+      @keyframes wfIn {
+        from { opacity: 0; transform: translateY(${showAbove ? "3px" : "-3px"}) scale(0.98); }
+        to   { opacity: 1; transform: translateY(0) scale(1); }
+      }
+      .wf {
+        position: fixed;
+        top: ${top.toFixed(1)}px;
+        left: ${left.toFixed(1)}px;
+        z-index: 2147483647;
+        min-width: 168px;
+        max-width: 248px;
+        padding: 8px 9px;
+        border-radius: 10px;
+        background: rgba(20, 22, 26, 0.97);
+        backdrop-filter: blur(18px);
+        -webkit-backdrop-filter: blur(18px);
+        border: 1px solid rgba(255, 255, 255, 0.13);
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+        color: #f4f5f7;
+        animation: wfIn 0.12s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+      .wf-head {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 10.5px;
+        font-weight: 600;
+        color: #9ca3af;
+        margin-bottom: 6px;
+      }
+      .wf-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        flex-shrink: 0;
+      }
+      .wf-dot.sp { background: #ef4444; }
+      .wf-dot.gr { background: #f59e0b; }
+      .wf-dot.fm { background: #0ea5e9; }
+      .wf-btn {
+        width: 100%;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: #0d9488;
+        color: #ffffff;
+        border-radius: 7px;
+        min-height: 28px;
+        padding: 4px 10px;
+        font: inherit;
+        font-size: 12.5px;
+        font-weight: 600;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        text-align: left;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+        transition: background 0.12s ease;
+      }
+      .wf-btn:hover { background: #0f9f93; }
+      .wf-orig {
+        font-size: 11px;
+        font-weight: 500;
+        opacity: 0.78;
+        text-decoration: line-through;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .wf-sugg {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+    `);
+    const wfCard = dom(
+      "div",
+      { class: "wf", id: "lektor-wf-card" },
+      dom(
+        "div",
+        { class: "wf-head" },
+        dom("span", { class: `wf-dot ${cls}` }),
+        dom("span", null, kindLabel)
+      ),
+      dom(
+        "button",
+        {
+          class: "wf-btn",
+          id: "lektor-wf-apply",
+          type: "button",
+          title: h.reason || "Click to apply fix",
+        },
+        dom("span", { class: "wf-sugg" }, suggDisplay),
+        dom("span", { class: "wf-orig" }, origDisplay)
+      )
+    );
+    wordFixHost.shadowRoot.replaceChildren(wfStyle, wfCard);
 
     const card = wordFixHost.shadowRoot.getElementById("lektor-wf-card");
     const applyBtn = wordFixHost.shadowRoot.getElementById("lektor-wf-apply");
@@ -501,40 +567,40 @@
       underlineHost.attachShadow({ mode: "open" });
       document.documentElement.appendChild(underlineHost);
     }
-    const barsHtml = clipped
-      .map((u, idx) => {
-        const cls = u.kind === "spelling" ? "sp" : u.kind === "format" || u.kind === "formatting" ? "fm" : "gr";
-        return `<span class="u ${cls}" data-uidx="${idx}" style="left:${u.left.toFixed(1)}px;top:${u.top.toFixed(1)}px;width:${u.width.toFixed(1)}px"></span>`;
-      })
-      .join("");
-    underlineHost.shadowRoot.innerHTML = `
-      <style>
-        .u {
-          position: fixed;
-          height: 2px;
-          border-radius: 999px;
-          pointer-events: none;
-          opacity: 0.92;
-          transition: height 0.12s ease, opacity 0.12s ease;
-        }
-        .u.hot {
-          height: 2.5px;
-          opacity: 1;
-        }
-        .u.sp { background: #ef4444; }
-        .u.gr { background: #f59e0b; }
-        .u.fm { background: #0ea5e9; }
-        .hl {
-          position: fixed;
-          border-radius: 3px;
-          pointer-events: none;
-        }
-        .hl.sp { background: rgba(239, 68, 68, 0.13); }
-        .hl.gr { background: rgba(245, 158, 11, 0.14); }
-        .hl.fm { background: rgba(14, 165, 233, 0.14); }
-      </style>
-      ${barsHtml}
-    `;
+    const ulStyle = styleNode(`
+      .u {
+        position: fixed;
+        height: 2px;
+        border-radius: 999px;
+        pointer-events: none;
+        opacity: 0.92;
+        transition: height 0.12s ease, opacity 0.12s ease;
+      }
+      .u.hot {
+        height: 2.5px;
+        opacity: 1;
+      }
+      .u.sp { background: #ef4444; }
+      .u.gr { background: #f59e0b; }
+      .u.fm { background: #0ea5e9; }
+      .hl {
+        position: fixed;
+        border-radius: 3px;
+        pointer-events: none;
+      }
+      .hl.sp { background: rgba(239, 68, 68, 0.13); }
+      .hl.gr { background: rgba(245, 158, 11, 0.14); }
+      .hl.fm { background: rgba(14, 165, 233, 0.14); }
+    `);
+    const barNodes = clipped.map((u, idx) => {
+      const cls = u.kind === "spelling" ? "sp" : u.kind === "format" || u.kind === "formatting" ? "fm" : "gr";
+      return dom("span", {
+        class: `u ${cls}`,
+        "data-uidx": idx,
+        style: `left:${u.left.toFixed(1)}px;top:${u.top.toFixed(1)}px;width:${u.width.toFixed(1)}px`,
+      });
+    });
+    underlineHost.shadowRoot.replaceChildren(ulStyle, ...barNodes);
   }
 
   function getVisibleEditableRect(el) {
@@ -856,19 +922,15 @@
     return null;
   }
 
-  function escapeHtml(str) {
-    return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  }
-
-  function formatDiffHtml(diffs) {
-    return diffs
-      .map((op) => {
-        const safe = escapeHtml(op.text);
-        if (op.op === "delete") return `<span class="del">${safe}</span>`;
-        if (op.op === "insert") return `<span class="ins">${safe}</span>`;
-        return safe;
-      })
-      .join("");
+  function buildDiffFragment(diffs) {
+    const frag = document.createDocumentFragment();
+    for (const op of diffs || []) {
+      const txt = String(op.text || "");
+      if (op.op === "delete") frag.appendChild(dom("span", { class: "del" }, txt));
+      else if (op.op === "insert") frag.appendChild(dom("span", { class: "ins" }, txt));
+      else frag.appendChild(document.createTextNode(txt));
+    }
+    return frag;
   }
 
   function pillarForMode(mode) {
@@ -903,15 +965,13 @@
     const { top, left } = popoverAnchor;
     const isTranslate = uiPillar === "translate";
     const showingClean = uiViewMode === "clean" || state.isTranslation;
-    const bodyHtml = showingClean ? state.cleanHtml : state.diffHtml;
     const iconUrl = safeGetIconUrl();
     if (!iconUrl) {
       removePopover();
       return;
     }
 
-    shadow.innerHTML = `
-      <style>
+    const popStyle = styleNode(`
         @keyframes lektorPopIn {
           from { opacity: 0; transform: translateY(-5px) scale(0.985); }
           to   { opacity: 1; transform: translateY(0) scale(1); }
@@ -997,8 +1057,6 @@
           justify-content: center;
         }
         .close:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
-
-        /* 3-Pillar Top Bar (1:1 macOS HUD parity — calm elevated pill + Editorial Teal icon) */
         .pillars {
           display: grid;
           grid-template-columns: repeat(3, 1fr);
@@ -1028,8 +1086,6 @@
           box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
         }
         .pillar.active svg { color: #2dd4bf; }
-
-        /* Rewrite 6-style Sub-strip + Custom Instruction grouped tightly (6px gap, matches Lektor.app) */
         .rewrite-group {
           display: flex;
           flex-direction: column;
@@ -1061,8 +1117,6 @@
           background: rgba(255, 255, 255, 0.13);
           border-color: rgba(255, 255, 255, 0.16);
         }
-
-        /* Custom 1-line Instruction under Rewrite (matches Lektor.app & PWA 1:1) */
         .inst-wrap {
           display: flex;
           align-items: center;
@@ -1115,8 +1169,6 @@
           flex-shrink: 0;
         }
         .inst-go:hover { background: rgba(13, 148, 136, 0.34); }
-
-        /* Translate Utility Row */
         .translate-row {
           display: flex;
           align-items: center;
@@ -1148,8 +1200,6 @@
           color: #fff;
           background: rgba(255, 255, 255, 0.16);
         }
-
-        /* Shimmer Loader */
         .shimmer {
           height: 3.5px;
           border-radius: 999px;
@@ -1158,8 +1208,6 @@
           animation: lektorShimmer 1.1s linear infinite;
           margin: 6px 0 4px;
         }
-
-        /* Result Diff / Clean Box */
         .diff {
           background: rgba(255, 255, 255, 0.035);
           border: 1px solid rgba(255, 255, 255, 0.08);
@@ -1334,99 +1382,209 @@
           justify-content: space-between;
           gap: 10px;
         }
-      </style>
-      <div class="card">
-        <div class="header">
-          <span class="brand"><img class="brand-icon" src="${iconUrl}" alt="" />Lektor</span>
-          <div class="header-right">
-            ${state.meta ? `<span class="meta ${state.isFallback ? "fallback" : ""}">${escapeHtml(state.meta)}</span>` : ""}
-            <button class="close" id="lektor-close" title="Close (Esc)"><svg style="width:12px;height:12px" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
-          </div>
-        </div>
+    `);
 
-        <div class="pillars">
-          <button class="pillar ${uiPillar === "fix" ? "active" : ""}" data-pillar="fix">
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.2"/><path d="M5.4 8.2l1.8 1.8 3.5-3.8"/></svg>
-            Fix
-          </button>
-          <button class="pillar ${uiPillar === "rewrite" ? "active" : ""}" data-pillar="rewrite">
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2.5l4 4L6 14H2v-4L9.5 2.5z"/><path d="M3.5 3.5v2M2.5 4.5h2"/></svg>
-            Rewrite
-          </button>
-          <button class="pillar ${isTranslate ? "active" : ""}" data-pillar="translate">
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5h10M10.5 3L13 5.5 10.5 8M13 10.5H3M5.5 8L3 10.5 5.5 13"/></svg>
-            Translate
-          </button>
-        </div>
+    const closeBtn = dom(
+      "button",
+      { class: "close", id: "lektor-close", title: "Close (Esc)" },
+      svgEl(
+        { style: "width:12px;height:12px", viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", "stroke-width": "1.8", "stroke-linecap": "round" },
+        [["path", { d: "M4 4l8 8M12 4l-8 8" }]]
+      )
+    );
+    const headerEl = dom(
+      "div",
+      { class: "header" },
+      dom("span", { class: "brand" }, dom("img", { class: "brand-icon", src: iconUrl, alt: "" }), "Lektor"),
+      dom(
+        "div",
+        { class: "header-right" },
+        state.meta ? dom("span", { class: `meta${state.isFallback ? " fallback" : ""}` }, state.meta) : null,
+        closeBtn
+      )
+    );
 
-        ${
-          uiPillar === "rewrite"
-            ? `<div class="rewrite-group">
-                 <div class="substrip">
-                   <button class="sub-btn ${uiRewriteStyle === "rephrase" ? "active" : ""}" data-style="rephrase">Rephrase</button>
-                   <button class="sub-btn ${uiRewriteStyle === "improve_clarity" ? "active" : ""}" data-style="improve_clarity">Clarity</button>
-                   <button class="sub-btn ${uiRewriteStyle === "concise" ? "active" : ""}" data-style="concise">Concise</button>
-                   <button class="sub-btn ${uiRewriteStyle === "professional" ? "active" : ""}" data-style="professional">Formal</button>
-                   <button class="sub-btn ${uiRewriteStyle === "casual" ? "active" : ""}" data-style="casual">Casual</button>
-                   <button class="sub-btn ${uiRewriteStyle === "academic" ? "active" : ""}" data-style="academic">Academic</button>
-                 </div>
-                 <div class="inst-wrap">
-                   <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5h11a1 1 0 0 1 1 1v6.2a1 1 0 0 1-1 1H6.5L3 14v-2.3h-.5a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1z"/></svg>
-                   <input class="inst-input" id="lektor-instruction" type="text" maxlength="240" placeholder="Optional instruction (e.g. &quot;turn into 3 bullets&quot;)…" value="${escapeHtml(uiCustomInstruction)}" />
-                   <button class="inst-clear ${uiCustomInstruction.trim() ? "" : "hidden"}" id="lektor-instruction-clear" type="button" title="Clear instruction"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></button>
-                   <button class="inst-go" id="lektor-instruction-run" type="button" title="Apply instruction (Enter)">Run</button>
-                 </div>
-               </div>`
-            : ""
-        }
+    const pillarsEl = dom(
+      "div",
+      { class: "pillars" },
+      dom(
+        "button",
+        { class: `pillar${uiPillar === "fix" ? " active" : ""}`, "data-pillar": "fix" },
+        svgEl(
+          { viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", "stroke-width": "1.6", "stroke-linecap": "round", "stroke-linejoin": "round" },
+          [["circle", { cx: "8", cy: "8", r: "6.2" }], ["path", { d: "M5.4 8.2l1.8 1.8 3.5-3.8" }]]
+        ),
+        "Fix"
+      ),
+      dom(
+        "button",
+        { class: `pillar${uiPillar === "rewrite" ? " active" : ""}`, "data-pillar": "rewrite" },
+        svgEl(
+          { viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" },
+          [["path", { d: "M9.5 2.5l4 4L6 14H2v-4L9.5 2.5z" }], ["path", { d: "M3.5 3.5v2M2.5 4.5h2" }]]
+        ),
+        "Rewrite"
+      ),
+      dom(
+        "button",
+        { class: `pillar${isTranslate ? " active" : ""}`, "data-pillar": "translate" },
+        svgEl(
+          { viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", "stroke-width": "1.6", "stroke-linecap": "round", "stroke-linejoin": "round" },
+          [["path", { d: "M3 5.5h10M10.5 3L13 5.5 10.5 8M13 10.5H3M5.5 8L3 10.5 5.5 13" }]]
+        ),
+        "Translate"
+      )
+    );
 
-        ${
-          isTranslate
-            ? `<div class="translate-row">
-                 <div class="pill-group" title="Target language">
-                   <button class="mini-pill ${uiTranslateLang === "auto" ? "active" : ""}" data-tlang="auto"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="8" cy="8" r="6.2"/><path d="M1.8 8h12.4M8 1.8c1.9 1.9 1.9 10.5 0 12.4M8 1.8c-1.9 1.9-1.9 10.5 0 12.4"/></svg>Auto</button>
-                   <button class="mini-pill ${uiTranslateLang === "en" ? "active" : ""}" data-tlang="en">EN</button>
-                   <button class="mini-pill ${uiTranslateLang === "de" ? "active" : ""}" data-tlang="de">DE</button>
-                 </div>
-                 <div class="pill-group" title="Tone (German Sie / du)">
-                   <button class="mini-pill ${uiTranslateTone === "auto" ? "active" : ""}" data-ttone="auto"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="6" cy="5.5" r="2.2"/><path d="M2.2 13c.4-2.1 1.9-3.2 3.8-3.2s3.4 1.1 3.8 3.2"/><circle cx="11.2" cy="6.2" r="1.7"/><path d="M10.8 9.8c1.4.2 2.5 1.1 2.9 2.7"/></svg>Auto</button>
-                   <button class="mini-pill ${uiTranslateTone === "formal" ? "active" : ""}" data-ttone="formal">Formal</button>
-                   <button class="mini-pill ${uiTranslateTone === "informal" ? "active" : ""}" data-ttone="informal">Casual</button>
-                 </div>
-               </div>`
-            : ""
-        }
+    const rewriteGroupEl =
+      uiPillar === "rewrite"
+        ? dom(
+            "div",
+            { class: "rewrite-group" },
+            dom(
+              "div",
+              { class: "substrip" },
+              ...[
+                ["rephrase", "Rephrase"],
+                ["improve_clarity", "Clarity"],
+                ["concise", "Concise"],
+                ["professional", "Formal"],
+                ["casual", "Casual"],
+                ["academic", "Academic"],
+              ].map(([key, label]) =>
+                dom("button", { class: `sub-btn${uiRewriteStyle === key ? " active" : ""}`, "data-style": key }, label)
+              )
+            ),
+            dom(
+              "div",
+              { class: "inst-wrap" },
+              svgEl(
+                { viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", "stroke-width": "1.4", "stroke-linecap": "round", "stroke-linejoin": "round" },
+                [["path", { d: "M2.5 3.5h11a1 1 0 0 1 1 1v6.2a1 1 0 0 1-1 1H6.5L3 14v-2.3h-.5a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1z" }]]
+              ),
+              dom("input", {
+                class: "inst-input",
+                id: "lektor-instruction",
+                type: "text",
+                maxlength: "240",
+                placeholder: 'Optional instruction (e.g. "turn into 3 bullets")…',
+                value: uiCustomInstruction,
+              }),
+              dom(
+                "button",
+                {
+                  class: `inst-clear${uiCustomInstruction.trim() ? "" : " hidden"}`,
+                  id: "lektor-instruction-clear",
+                  type: "button",
+                  title: "Clear instruction",
+                },
+                svgEl(
+                  { viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", "stroke-width": "1.8", "stroke-linecap": "round" },
+                  [["path", { d: "M4.5 4.5l7 7M11.5 4.5l-7 7" }]]
+                )
+              ),
+              dom("button", { class: "inst-go", id: "lektor-instruction-run", type: "button", title: "Apply instruction (Enter)" }, "Run")
+            )
+          )
+        : null;
 
-        ${
-          uiPillar === "fix" && !state.loading && state.rewrittenText === undefined && !state.error
-            ? renderLocalFixPanelHtml(state.localHints || [], state.localEngine || "")
-            : ""
-        }
+    const translateRowEl = isTranslate
+      ? dom(
+          "div",
+          { class: "translate-row" },
+          dom(
+            "div",
+            { class: "pill-group", title: "Target language" },
+            dom(
+              "button",
+              { class: `mini-pill${uiTranslateLang === "auto" ? " active" : ""}`, "data-tlang": "auto" },
+              svgEl(
+                { viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", "stroke-width": "1.4", "stroke-linecap": "round" },
+                [
+                  ["circle", { cx: "8", cy: "8", r: "6.2" }],
+                  ["path", { d: "M1.8 8h12.4M8 1.8c1.9 1.9 1.9 10.5 0 12.4M8 1.8c-1.9 1.9-1.9 10.5 0 12.4" }],
+                ]
+              ),
+              "Auto"
+            ),
+            dom("button", { class: `mini-pill${uiTranslateLang === "en" ? " active" : ""}`, "data-tlang": "en" }, "EN"),
+            dom("button", { class: `mini-pill${uiTranslateLang === "de" ? " active" : ""}`, "data-tlang": "de" }, "DE")
+          ),
+          dom(
+            "div",
+            { class: "pill-group", title: "Tone (German Sie / du)" },
+            dom(
+              "button",
+              { class: `mini-pill${uiTranslateTone === "auto" ? " active" : ""}`, "data-ttone": "auto" },
+              svgEl(
+                { viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", "stroke-width": "1.4", "stroke-linecap": "round" },
+                [
+                  ["circle", { cx: "6", cy: "5.5", r: "2.2" }],
+                  ["path", { d: "M2.2 13c.4-2.1 1.9-3.2 3.8-3.2s3.4 1.1 3.8 3.2" }],
+                  ["circle", { cx: "11.2", cy: "6.2", r: "1.7" }],
+                  ["path", { d: "M10.8 9.8c1.4.2 2.5 1.1 2.9 2.7" }],
+                ]
+              ),
+              "Auto"
+            ),
+            dom("button", { class: `mini-pill${uiTranslateTone === "formal" ? " active" : ""}`, "data-ttone": "formal" }, "Formal"),
+            dom("button", { class: `mini-pill${uiTranslateTone === "informal" ? " active" : ""}`, "data-ttone": "informal" }, "Casual")
+          )
+        )
+      : null;
 
-        ${state.loading ? `<div class="shimmer"></div>` : ""}
-        ${state.error ? `<div class="err">${escapeHtml(state.error)}</div>` : ""}
-        ${bodyHtml ? `<div class="diff">${bodyHtml}</div>` : ""}
+    const localPanelEl =
+      uiPillar === "fix" && !state.loading && state.rewrittenText === undefined && !state.error
+        ? buildLocalFixPanel(state.localHints || [], state.localEngine || "")
+        : null;
 
-        ${
-          state.rewrittenText !== undefined
-            ? `<div class="actions">
-                <div class="action-left">
-                  ${state.canReplace ? `<button class="btn btn-primary" id="lektor-accept">Accept (Replace)</button>` : ""}
-                  <button class="btn btn-secondary" id="lektor-copy">Copy</button>
-                </div>
-                ${
-                  !state.isTranslation && state.changed
-                    ? `<div class="seg">
-                        <button class="seg-btn ${uiViewMode === "diff" ? "active" : ""}" data-view="diff">Diff</button>
-                        <button class="seg-btn ${uiViewMode === "clean" ? "active" : ""}" data-view="clean">Clean</button>
-                       </div>`
-                    : ""
-                }
-               </div>`
-            : ""
-        }
-      </div>
-    `;
+    let diffBoxEl = null;
+    if (state.rewrittenText !== undefined) {
+      diffBoxEl = dom("div", { class: "diff" });
+      if (showingClean || !state.changed || !Array.isArray(state.diffs)) {
+        diffBoxEl.textContent = String(state.rewrittenText || "");
+      } else {
+        diffBoxEl.appendChild(buildDiffFragment(state.diffs));
+      }
+    }
+
+    const actionsEl =
+      state.rewrittenText !== undefined
+        ? dom(
+            "div",
+            { class: "actions" },
+            dom(
+              "div",
+              { class: "action-left" },
+              state.canReplace ? dom("button", { class: "btn btn-primary", id: "lektor-accept" }, "Accept (Replace)") : null,
+              dom("button", { class: "btn btn-secondary", id: "lektor-copy" }, "Copy")
+            ),
+            !state.isTranslation && state.changed
+              ? dom(
+                  "div",
+                  { class: "seg" },
+                  dom("button", { class: `seg-btn${uiViewMode === "diff" ? " active" : ""}`, "data-view": "diff" }, "Diff"),
+                  dom("button", { class: `seg-btn${uiViewMode === "clean" ? " active" : ""}`, "data-view": "clean" }, "Clean")
+                )
+              : null
+          )
+        : null;
+
+    const cardEl = dom(
+      "div",
+      { class: "card" },
+      headerEl,
+      pillarsEl,
+      rewriteGroupEl,
+      translateRowEl,
+      localPanelEl,
+      state.loading ? dom("div", { class: "shimmer" }) : null,
+      state.error ? dom("div", { class: "err" }, String(state.error)) : null,
+      diffBoxEl,
+      actionsEl
+    );
+
+    shadow.replaceChildren(popStyle, cardEl);
 
     // Prevent buttons from stealing focus/selection from the webpage editor!
     shadow.querySelectorAll("button").forEach((btn) => {
@@ -1659,51 +1817,55 @@
       document.documentElement.appendChild(badgeHost);
     }
     const { top, left } = computeBadgePosition(rect, badgePillWidth);
-    badgeHost.shadowRoot.innerHTML = `
-      <style>
-        @keyframes lektorDoneIn {
-          from { opacity: 0; transform: translateY(3px) scale(0.95); }
-          to   { opacity: 1; transform: translateY(0) scale(1); }
-        }
-        .pill {
-          position: fixed;
-          top: ${top}px;
-          left: ${left}px;
-          display: inline-flex;
-          align-items: center;
-          gap: 5px;
-          background: rgba(20, 22, 26, 0.955);
-          backdrop-filter: blur(14px);
-          -webkit-backdrop-filter: blur(14px);
-          color: #30d158;
-          border: 1px solid rgba(48, 209, 88, 0.36);
-          border-radius: 8px;
-          padding: 4px 10px 4px 8px;
-          font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
-          font-size: 11.5px;
-          font-weight: 600;
-          box-shadow: 0 4px 14px rgba(0, 0, 0, 0.36);
-          z-index: 2147483646;
-          pointer-events: none;
-          animation: lektorDoneIn 0.14s ease-out forwards;
-          transition: opacity 0.22s ease, transform 0.22s ease;
-        }
-        .pill.fading {
-          opacity: 0;
-          transform: translateY(2px) scale(0.96);
-        }
-        .check {
-          width: 13px;
-          height: 13px;
-          display: block;
-          flex-shrink: 0;
-        }
-      </style>
-      <div class="pill" role="status" aria-live="polite">
-        <svg class="check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg>
-        <span>Fixed</span>
-      </div>
-    `;
+    const doneStyle = styleNode(`
+      @keyframes lektorDoneIn {
+        from { opacity: 0; transform: translateY(3px) scale(0.95); }
+        to   { opacity: 1; transform: translateY(0) scale(1); }
+      }
+      .pill {
+        position: fixed;
+        top: ${top}px;
+        left: ${left}px;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        background: rgba(20, 22, 26, 0.955);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        color: #30d158;
+        border: 1px solid rgba(48, 209, 88, 0.36);
+        border-radius: 8px;
+        padding: 4px 10px 4px 8px;
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+        font-size: 11.5px;
+        font-weight: 600;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.36);
+        z-index: 2147483646;
+        pointer-events: none;
+        animation: lektorDoneIn 0.14s ease-out forwards;
+        transition: opacity 0.22s ease, transform 0.22s ease;
+      }
+      .pill.fading {
+        opacity: 0;
+        transform: translateY(2px) scale(0.96);
+      }
+      .check {
+        width: 13px;
+        height: 13px;
+        display: block;
+        flex-shrink: 0;
+      }
+    `);
+    const donePill = dom(
+      "div",
+      { class: "pill", role: "status", "aria-live": "polite" },
+      svgEl(
+        { class: "check", viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", "stroke-width": "2.1", "stroke-linecap": "round", "stroke-linejoin": "round" },
+        [["path", { d: "M3.2 8.4l3.1 3.1 6.5-6.8" }]]
+      ),
+      dom("span", null, "Fixed")
+    );
+    badgeHost.shadowRoot.replaceChildren(doneStyle, donePill);
     badgeFadeTimer = setTimeout(() => {
       const pill = badgeHost?.shadowRoot?.querySelector(".pill");
       if (pill) pill.classList.add("fading");
@@ -1771,22 +1933,20 @@
     const maxPreviewItems = 6;
     const previewSlice = hints.slice(0, maxPreviewItems);
     const overflowCount = Math.max(0, hints.length - previewSlice.length);
-    const boltIcon = `<svg class="bolt" viewBox="0 0 16 16" fill="currentColor"><path d="M9.2 1.4L3.4 9.1h4.2l-.8 5.5 5.8-7.7H8.4l.8-5.5z"/></svg>`;
-    const previewChipsHtml = previewSlice
-      .map((h, i) => {
-        const orig = escapeHtml(displayHintToken(h.original));
-        const sugg = escapeHtml(displayHintToken(h.suggestion));
-        const kindCls = h.kind === "format" ? "format" : h.kind === "spelling" ? "spelling" : "";
-        return `<button class="pv-chip" data-pv-idx="${i}" title="${escapeHtml(h.reason || "Click to apply this fix")}">
-          <span class="pv-orig ${kindCls}">${orig}</span>
-          <span class="pv-arr">→</span>
-          <span class="pv-sugg">${sugg || "✕"}</span>
-        </button>`;
-      })
-      .join("");
+    const previewChips = previewSlice.map((h, i) => {
+      const orig = displayHintToken(h.original);
+      const sugg = displayHintToken(h.suggestion);
+      const kindCls = h.kind === "format" ? "format" : h.kind === "spelling" ? "spelling" : "";
+      return dom(
+        "button",
+        { class: "pv-chip", "data-pv-idx": i, title: h.reason || "Click to apply this fix" },
+        dom("span", { class: `pv-orig${kindCls ? ` ${kindCls}` : ""}` }, orig),
+        dom("span", { class: "pv-arr" }, "→"),
+        dom("span", { class: "pv-sugg" }, sugg || "✕")
+      );
+    });
 
-    badgeHost.shadowRoot.innerHTML = `
-      <style>
+    const badgeStyle = styleNode(`
         * { box-sizing: border-box; }
         .badge-wrap {
           position: fixed;
@@ -1956,27 +2116,49 @@
           background: rgba(255, 255, 255, 0.14);
           border-color: rgba(255, 255, 255, 0.18);
         }
-      </style>
-      <div class="badge-wrap" id="lektor-badge-wrap">
-        <div class="preview" id="lektor-badge-preview" role="dialog" aria-label="Lektor fix preview">
-          <div class="pv-head">
-            <span class="pv-head-left">${boltIcon}<span>${hints.length} instant fix${hints.length === 1 ? "" : "es"} · Local${engineSuffix}</span></span>
-          </div>
-          <div class="pv-list">
-            ${previewChipsHtml}
-            ${overflowCount > 0 ? `<span class="pv-more">+${overflowCount} more</span>` : ""}
-          </div>
-          <div class="pv-actions">
-            <button class="pv-btn pv-btn-primary" id="lektor-pv-fix-all">Fix All (${hints.length})</button>
-            <button class="pv-btn pv-btn-secondary" id="lektor-pv-open">Open Lektor</button>
-          </div>
-        </div>
-        <div class="pill">
-          <button class="fix" id="lektor-fix-local">Fix (${hints.length})</button>
-          <button class="ai" id="lektor-ai-btn" title="Open Lektor (Option+Shift+L)"><img class="badge-icon" src="${iconUrl}" alt="Lektor" /></button>
-        </div>
-      </div>
-    `;
+    `);
+
+    const badgeWrapEl = dom(
+      "div",
+      { class: "badge-wrap", id: "lektor-badge-wrap" },
+      dom(
+        "div",
+        { class: "preview", id: "lektor-badge-preview", role: "dialog", "aria-label": "Lektor fix preview" },
+        dom(
+          "div",
+          { class: "pv-head" },
+          dom(
+            "span",
+            { class: "pv-head-left" },
+            boltSvg(null, "bolt"),
+            dom("span", null, `${hints.length} instant fix${hints.length === 1 ? "" : "es"} · Local${engineSuffix}`)
+          )
+        ),
+        dom(
+          "div",
+          { class: "pv-list" },
+          previewChips,
+          overflowCount > 0 ? dom("span", { class: "pv-more" }, `+${overflowCount} more`) : null
+        ),
+        dom(
+          "div",
+          { class: "pv-actions" },
+          dom("button", { class: "pv-btn pv-btn-primary", id: "lektor-pv-fix-all" }, `Fix All (${hints.length})`),
+          dom("button", { class: "pv-btn pv-btn-secondary", id: "lektor-pv-open" }, "Open Lektor")
+        )
+      ),
+      dom(
+        "div",
+        { class: "pill" },
+        dom("button", { class: "fix", id: "lektor-fix-local" }, `Fix (${hints.length})`),
+        dom(
+          "button",
+          { class: "ai", id: "lektor-ai-btn", title: "Open Lektor (Option+Shift+L)" },
+          dom("img", { class: "badge-icon", src: iconUrl, alt: "Lektor" })
+        )
+      )
+    );
+    badgeHost.shadowRoot.replaceChildren(badgeStyle, badgeWrapEl);
 
     badgeHost.shadowRoot.querySelectorAll("button").forEach((b) => {
       b.addEventListener("mousedown", (e) => e.preventDefault());
@@ -2109,10 +2291,7 @@
             isFallback,
             isTranslation,
             changed: data.changed,
-            diffHtml: data.changed
-              ? formatDiffHtml(data.diffs)
-              : escapeHtml(data.rewritten_text),
-            cleanHtml: escapeHtml(data.rewritten_text),
+            diffs: data.diffs,
             rewrittenText: data.rewritten_text,
             canReplace: target.kind === "input" || target.kind === "contenteditable",
           });
@@ -2134,49 +2313,63 @@
     return s;
   }
 
-  function renderLocalFixPanelHtml(hints, engineName) {
+  function buildLocalFixPanel(hints, engineName) {
     const label = engineName
       ? `Instant Hints (Local + ${engineName})`
       : "Instant Hints (Local • 0 ms)";
     const cleanLabel = engineName
       ? `Local + ${engineName} · No local issues`
       : "Local · No local issues";
-    const boltIcon = `<svg style="width:12px;height:12px;color:#ff9f0a;flex-shrink:0" viewBox="0 0 16 16" fill="currentColor"><path d="M9.2 1.4L3.4 9.1h4.2l-.8 5.5 5.8-7.7H8.4l.8-5.5z"/></svg>`;
-    const aiBtn = `<button class="btn btn-primary" id="lektor-run-ai-fix"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2l1.4 3.6L13 7l-3.6 1.4L8 12l-1.4-3.6L3 7l3.6-1.4L8 2z"/></svg><span>AI Fix</span></button>`;
+    const bolt = boltSvg("width:12px;height:12px;color:#ff9f0a;flex-shrink:0", null);
+    const aiBtn = dom(
+      "button",
+      { class: "btn btn-primary", id: "lektor-run-ai-fix" },
+      svgEl(
+        { viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" },
+        [["path", { d: "M8 2l1.4 3.6L13 7l-3.6 1.4L8 12l-1.4-3.6L3 7l3.6-1.4L8 2z" }]]
+      ),
+      dom("span", null, "AI Fix")
+    );
     if (!hints || !hints.length) {
-      return `
-        <div class="local-panel">
-          <div class="local-clean">
-            <span class="local-head-left">${boltIcon}<span>${escapeHtml(cleanLabel)}</span></span>
-            ${aiBtn}
-          </div>
-        </div>
-      `;
+      return dom(
+        "div",
+        { class: "local-panel" },
+        dom(
+          "div",
+          { class: "local-clean" },
+          dom("span", { class: "local-head-left" }, bolt, dom("span", null, cleanLabel)),
+          aiBtn
+        )
+      );
     }
-    const chips = hints
-      .map((h, i) => {
-        const orig = escapeHtml(displayHintToken(h.original));
-        const sugg = escapeHtml(displayHintToken(h.suggestion));
-        const kindCls = h.kind === "format" ? "format" : h.kind === "spelling" ? "spelling" : "";
-        return `<button class="hint-chip" data-hint-idx="${i}" title="${escapeHtml(h.reason || "")}">
-          <span class="hint-orig ${kindCls}">${orig}</span>
-          <span>→</span>
-          <span class="hint-sugg">${sugg || "✕"}</span>
-        </button>`;
-      })
-      .join("");
-    return `
-      <div class="local-panel">
-        <div class="local-head">
-          <span class="local-head-left">${boltIcon}<span>${escapeHtml(label)}</span></span>
-          <div class="action-left">
-            <button class="btn btn-secondary" id="lektor-popover-fix-all">Fix All (${hints.length})</button>
-            ${aiBtn}
-          </div>
-        </div>
-        <div class="hints-wrap">${chips}</div>
-      </div>
-    `;
+    const chips = hints.map((h, i) => {
+      const orig = displayHintToken(h.original);
+      const sugg = displayHintToken(h.suggestion);
+      const kindCls = h.kind === "format" ? "format" : h.kind === "spelling" ? "spelling" : "";
+      return dom(
+        "button",
+        { class: "hint-chip", "data-hint-idx": i, title: h.reason || "" },
+        dom("span", { class: `hint-orig${kindCls ? ` ${kindCls}` : ""}` }, orig),
+        dom("span", null, "→"),
+        dom("span", { class: "hint-sugg" }, sugg || "✕")
+      );
+    });
+    return dom(
+      "div",
+      { class: "local-panel" },
+      dom(
+        "div",
+        { class: "local-head" },
+        dom("span", { class: "local-head-left" }, bolt, dom("span", null, label)),
+        dom(
+          "div",
+          { class: "action-left" },
+          dom("button", { class: "btn btn-secondary", id: "lektor-popover-fix-all" }, `Fix All (${hints.length})`),
+          aiBtn
+        )
+      ),
+      dom("div", { class: "hints-wrap" }, chips)
+    );
   }
 
   function openLocalFixInPopover() {

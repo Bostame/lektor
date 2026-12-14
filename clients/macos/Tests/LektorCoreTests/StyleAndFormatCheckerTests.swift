@@ -199,12 +199,44 @@ struct LektorCoreTestsMain {
             assertEqual("testUpdateCheckerSameVersionNotNewer", String(UpdateChecker.isNewerVersion("v0.5.0", than: "0.5.0")), "false")
             assertEqual("testUpdateCheckerOlderNotNewer", String(UpdateChecker.isNewerVersion("0.4.5", than: "0.5.0")), "false")
 
-            let validJSON = #"{"tag_name":"v0.6.0","html_url":"https://github.com/Bostame/lektor/releases/tag/v0.6.0","draft":false,"prerelease":false}"#.data(using: .utf8)!
+            let validJSON = #"""
+            {
+              "tag_name":"v0.6.1",
+              "html_url":"https://github.com/Bostame/lektor/releases/tag/v0.6.1",
+              "draft":false,
+              "prerelease":false,
+              "assets":[
+                {"name":"Lektor-macOS-Universal-v0.6.1.zip","browser_download_url":"https://github.com/Bostame/lektor/releases/download/v0.6.1/Lektor-macOS-Universal-v0.6.1.zip"},
+                {"name":"SHA256SUMS.txt","browser_download_url":"https://github.com/Bostame/lektor/releases/download/v0.6.1/SHA256SUMS.txt"},
+                {"name":"Lektor-macOS-Universal-v9.9.9.zip","browser_download_url":"https://evil.example.com/fake.zip"}
+              ]
+            }
+            """#.data(using: .utf8)!
             let parsed = UpdateChecker.parseGitHubReleaseJSON(validJSON)
-            assertEqual("testUpdateCheckerParsesTrustedRelease", parsed?.version ?? "", "0.6.0")
+            assertEqual("testUpdateCheckerParsesTrustedRelease", parsed?.version ?? "", "0.6.1")
+            assertEqual("testUpdateCheckerParsesTrustedZipAsset", parsed?.zipAssetName ?? "", "Lektor-macOS-Universal-v0.6.1.zip")
+            assertEqual("testUpdateCheckerParsesChecksumsAsset", String(parsed?.checksumsURL != nil), "true")
 
             let untrustedJSON = #"{"tag_name":"v9.9.9","html_url":"https://evil.example.com/lektor.dmg","draft":false,"prerelease":false}"#.data(using: .utf8)!
             assertEqual("testUpdateCheckerRejectsUntrustedURL", String(UpdateChecker.parseGitHubReleaseJSON(untrustedJSON) == nil), "true")
+
+            let sampleData = "lektor-verified-payload".data(using: .utf8)!
+            let digest = UpdateChecker.sha256Hex(of: sampleData)
+            assertEqual("testUpdateCheckerSHA256Length", String(digest.count), "64")
+            let sumsText = """
+            \(digest)  Lektor-macOS-Universal-v0.6.1.zip
+            deadbeef  corrupt-short-hash.zip
+            """
+            assertEqual(
+                "testUpdateCheckerParsesExpectedSHA256",
+                UpdateChecker.parseExpectedSHA256(from: sumsText, assetName: "Lektor-macOS-Universal-v0.6.1.zip") ?? "",
+                digest
+            )
+            assertEqual(
+                "testUpdateCheckerRejectsShortHash",
+                String(UpdateChecker.parseExpectedSHA256(from: sumsText, assetName: "corrupt-short-hash.zip") == nil),
+                "true"
+            )
         }
 
         print("\nLektorCoreTests: \(passed) passed, \(failed) failed")

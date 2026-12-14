@@ -5,6 +5,16 @@ All notable changes to **Lektor** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.1] - 2026-12-14
+
+### Added
+- **1-Click SHA-256-Verified In-App Updater (`LektorCore/UpdateChecker.swift`, `AppState.swift`, `SettingsView.swift`):** Upgraded `Lektor.app`'s on-demand `Check for Updates` control from opening a browser tab to downloading `Lektor-macOS-Universal-v*.zip` + `SHA256SUMS.txt` directly from trusted GitHub Release URLs, verifying the exact **CryptoKit SHA-256 digest** (fail-closed on mismatch), extracting via `/usr/bin/ditto`, atomically replacing `Lektor.app`, and relaunching automatically (with Finder reveal fallback when not running from a writable `.app` bundle).
+- **Public Browser Store Submission Kit (`clients/browser/STORE_LISTING.md`, `clients/browser/store-assets/`):** Scoped MV3 `host_permissions` to least-privilege built-in endpoints with on-demand `optional_host_permissions` for custom LAN/VPN servers, added Firefox `data_collection_permissions: { required: ["none"] }`, and generated exact 24-bit opaque PNG screenshots + promo tiles.
+
+### Fixed
+- **Zero-Warning Firefox AMO DOM Hardening (`clients/browser/content.js`, `popup.js`, `manifest.firefox.json`):** Replaced every `.innerHTML` assignment across the extension with pure DOM APIs (`document.createElement` / `createElementNS` / `textContent` / `replaceChildren`), aligned Firefox `strict_min_version` (`140.0` desktop / `142.0` Android), and added automated CI tests enforcing zero unsafe HTML sinks.
+- **iOS Shortcuts `/v1/rewrite/plain` Binary/Image Clipboard Hardening (`gateway/src/lektor_gateway/api/routes_rewrite.py`):** Gracefully decodes UTF-8/UTF-16/CP1252 plain-text bodies and returns a clean `400` plain-text message instead of `500 UnicodeDecodeError` if the iPhone clipboard contains a screenshot or binary file.
+
 ## [0.6.0] - 2026-12-13
 
 ### Added

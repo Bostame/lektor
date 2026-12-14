@@ -96,14 +96,21 @@ final class AppState: ObservableObject {
         case idle
         case checking
         case upToDate
-        case available(version: String, url: URL)
-        case failed
+        case available(ReleaseInfo)
+        case installing(version: String)
+        case installReady(version: String, url: URL)
+        case failed(String)
     }
     @Published var updateStatus: UpdateUIStatus = .idle
 
     func checkForUpdates() {
-        guard updateStatus != .checking else { return }
-        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.0"
+        switch updateStatus {
+        case .checking, .installing:
+            return
+        default:
+            break
+        }
+        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.1"
         updateStatus = .checking
         Task {
             let result = await UpdateChecker.checkLatest(currentVersion: current)
@@ -111,9 +118,53 @@ final class AppState: ObservableObject {
             case .upToDate:
                 updateStatus = .upToDate
             case let .updateAvailable(info):
-                updateStatus = .available(version: info.version, url: info.url)
-            case .failed:
-                updateStatus = .failed
+                updateStatus = .available(info)
+            case let .failed(reason):
+                updateStatus = .failed(reason)
+            }
+        }
+    }
+
+    func installUpdate(_ release: ReleaseInfo) {
+        if release.zipURL == nil || release.checksumsURL == nil {
+            NSWorkspace.shared.open(release.url)
+            return
+        }
+        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.1"
+        updateStatus = .installing(version: release.version)
+        Task {
+            do {
+                let stagedApp = try await UpdateChecker.downloadAndVerifyAppBundle(
+                    release: release,
+                    currentVersion: current
+                )
+                let targetApp = Bundle.main.bundleURL
+                let parentDir = targetApp.deletingLastPathComponent()
+                let isAppBundle = targetApp.pathExtension == "app"
+                if isAppBundle && FileManager.default.isWritableFile(atPath: parentDir.path) {
+                    _ = try FileManager.default.replaceItemAt(
+                        targetApp,
+                        withItemAt: stagedApp,
+                        backupItemName: nil,
+                        options: []
+                    )
+                    // Clean up temporary staging folder (parent of extracted/)
+                    let stagingRoot = stagedApp.deletingLastPathComponent().deletingLastPathComponent()
+                    try? FileManager.default.removeItem(at: stagingRoot)
+
+                    let relaunch = Process()
+                    relaunch.executableURL = URL(fileURLWithPath: "/bin/sh")
+                    relaunch.arguments = ["-c", "sleep 0.4; open -n \"$1\"", "_", targetApp.path]
+                    relaunch.standardOutput = FileHandle.nullDevice
+                    relaunch.standardError = FileHandle.nullDevice
+                    try? relaunch.run()
+                    NSApp.terminate(nil)
+                } else {
+                    NSWorkspace.shared.activateFileViewerSelecting([stagedApp])
+                    updateStatus = .installReady(version: release.version, url: stagedApp)
+                }
+            } catch {
+                updateStatus = .failed(error.localizedDescription)
             }
         }
     }
