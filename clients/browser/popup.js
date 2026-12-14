@@ -101,10 +101,24 @@ function renderSiteProfiles() {
   }
 }
 
-function loadProviders(selectedProvider = "") {
+function flashButtonState(btnId, kind, label, fallbackLabel, ms = 1250) {
+  const btn = document.getElementById(btnId);
+  if (!btn) return;
+  btn.classList.remove("btn-ok", "btn-err");
+  btn.classList.add(kind === "ok" ? "btn-ok" : "btn-err");
+  btn.textContent = label;
+  clearTimeout(btn.__flashTimer);
+  btn.__flashTimer = setTimeout(() => {
+    btn.classList.remove("btn-ok", "btn-err");
+    btn.textContent = fallbackLabel;
+  }, ms);
+}
+
+function loadProviders(selectedProvider = "", fromTest = false) {
   chrome.runtime.sendMessage({ type: "LEKTOR_FETCH_PROVIDERS" }, (resp) => {
     if (chrome.runtime.lastError || !resp || !resp.ok) {
       setStatus(`Gateway unreachable (${resp?.error || "check URL/key"})`, true);
+      if (fromTest) flashButtonState("testBtn", "err", "✕ Failed", "Test");
       return;
     }
     const sel = document.getElementById("provider");
@@ -122,6 +136,7 @@ function loadProviders(selectedProvider = "") {
       sel.value = selectedProvider;
     }
     setStatus(`Ready • ${resp.data.length} provider(s)`);
+    if (fromTest) flashButtonState("testBtn", "ok", "✓ OK", "Test");
   });
 }
 
@@ -184,16 +199,37 @@ function saveSettings(andTest = false) {
   // Least-privilege host access: request optional origin permission only when user configures
   // a custom remote/LAN Gateway or OpenAI-compatible server outside the 6 built-in endpoints.
   const activeUrl = payload.connectionMode === "direct" ? payload.directBaseUrl : payload.gatewayUrl;
+  if (activeUrl) {
+    try {
+      const parsed = new URL(activeUrl);
+      if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("bad protocol");
+    } catch {
+      setStatus("Enter a valid http:// or https:// URL.", true);
+      flashButtonState("saveBtn", "err", "✕ Invalid URL", "Save Settings", 1500);
+      return;
+    }
+  }
   const customOrigin = extractOriginPattern(activeUrl);
   const persist = () => {
     chrome.storage.local.set(payload, () => {
+      if (chrome.runtime.lastError) {
+        setStatus("Could not save settings.", true);
+        flashButtonState("saveBtn", "err", "✕ Failed", "Save Settings", 1500);
+        return;
+      }
       setStatus("Saved!");
-      if (andTest) loadProviders(payload.provider);
+      if (!andTest) flashButtonState("saveBtn", "ok", "✓ Saved", "Save Settings");
+      if (andTest) loadProviders(payload.provider, true);
     });
   };
   if (customOrigin && chrome.permissions?.request) {
-    chrome.permissions.request({ origins: [customOrigin] }, () => {
+    chrome.permissions.request({ origins: [customOrigin] }, (granted) => {
       void chrome.runtime.lastError;
+      if (granted === false) {
+        setStatus("Host permission declined for custom URL.", true);
+        flashButtonState("saveBtn", "err", "✕ Declined", "Save Settings", 1500);
+        return;
+      }
       persist();
     });
   } else {

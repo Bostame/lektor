@@ -169,6 +169,8 @@
     clearPopoverDOM();
     popoverAnchor = null;
     activeTarget = null;
+    uiExplain = false;
+    lastAIParams = null;
   }
 
   function clearBadgeTimers() {
@@ -1630,8 +1632,13 @@
           )
         : null;
 
+    const explainList = Array.isArray(state.explanations)
+      ? state.explanations.filter(Boolean)
+      : state.explanation
+        ? [String(state.explanation)]
+        : [];
     const explainEl =
-      uiExplain && state.explanation
+      uiExplain && explainList.length
         ? dom(
             "div",
             { class: "explain-card" },
@@ -1644,7 +1651,7 @@
               ),
               "Why"
             ),
-            String(state.explanation)
+            ...explainList.map((line) => dom("div", null, `• ${line}`))
           )
         : null;
 
@@ -1674,7 +1681,8 @@
 
     shadow.getElementById("lektor-why")?.addEventListener("click", () => {
       uiExplain = !uiExplain;
-      if (uiExplain && state.rewrittenText !== undefined && !state.explanation && lastAIParams) {
+      const hasExplain = Array.isArray(state.explanations) && state.explanations.length > 0;
+      if (uiExplain && state.rewrittenText !== undefined && !hasExplain && lastAIParams) {
         runAIRewriteForActiveTarget(lastAIParams.mode, lastAIParams.language, lastAIParams.formality);
       } else {
         renderPopover(rect, state);
@@ -2382,7 +2390,7 @@
             isTranslation,
             changed: data.changed,
             diffs: data.diffs,
-            explanation: data.explanation || null,
+            explanations: Array.isArray(data.explanations) ? data.explanations : [],
             rewrittenText: data.rewritten_text,
             canReplace: target.kind === "input" || target.kind === "contenteditable",
           });

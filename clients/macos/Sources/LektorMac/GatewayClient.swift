@@ -724,20 +724,39 @@ final class GatewayClient {
         }
         // Tolerate whitespace or accidental newlines inside the delimiter (e.g. "---\nEXPLAIN---")
         let pattern = #"-{2,}\s*EXPLAIN(?:\s*-{2,}|:)"#
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]),
-              let match = regex.firstMatch(in: raw, range: NSRange(raw.startIndex..., in: raw)),
-              let range = Range(match.range, in: raw) else {
-            return (stripWrapperTags(raw), [])
+        if let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]),
+           let match = regex.firstMatch(in: raw, range: NSRange(raw.startIndex..., in: raw)),
+           let range = Range(match.range, in: raw) {
+            let main = stripWrapperTags(String(raw[..<range.lowerBound]))
+            let tail = String(raw[range.upperBound...])
+            let bullets = tail
+                .components(separatedBy: .newlines)
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty && $0.uppercased() != "---EXPLAIN---" }
+                .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "-*• ")) }
+                .filter { !$0.isEmpty }
+            return (main, Array(bullets.prefix(3)))
         }
-        let main = stripWrapperTags(String(raw[..<range.lowerBound]))
-        let tail = String(raw[range.upperBound...])
-        let bullets = tail
-            .components(separatedBy: .newlines)
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty && $0.uppercased() != "---EXPLAIN---" }
-            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "-*• ")) }
-            .filter { !$0.isEmpty }
-        return (main, Array(bullets.prefix(3)))
+        // Fallback when small local models omit ---EXPLAIN--- and append edit-verb bullets
+        let fbPattern = #"\n\s*\n((?:\s*[-*•]\s+.+(?:\n|$)){1,4})\s*$"#
+        let verbPattern = #"^(?:removed|added|changed|fixed|capitalized|corrected|replaced|improved|tightened|translated|used|updated|adjusted|simplified|kept|preserved|clarified|rephrased|switched|entfernt|hinzugef[üu]gt|ge[äa]ndert|korrigiert|ersetzt|verbessert|[üu]bersetzt)\b"#
+        if let fbRegex = try? NSRegularExpression(pattern: fbPattern, options: []),
+           let match = fbRegex.firstMatch(in: raw, range: NSRange(raw.startIndex..., in: raw)),
+           let fullRange = Range(match.range, in: raw),
+           let groupRange = Range(match.range(at: 1), in: raw) {
+            let head = stripWrapperTags(String(raw[..<fullRange.lowerBound]))
+            let bullets = String(raw[groupRange])
+                .components(separatedBy: .newlines)
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "-*• ")) }
+                .filter { !$0.isEmpty }
+            let looksLikeExplain = bullets.contains {
+                $0.range(of: verbPattern, options: [.regularExpression, .caseInsensitive]) != nil
+            }
+            if !head.isEmpty && looksLikeExplain {
+                return (head, Array(bullets.prefix(3)))
+            }
+        }
+        return (stripWrapperTags(raw), [])
     }
 
     private static func buildDirectPrompt(

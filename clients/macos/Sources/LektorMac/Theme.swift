@@ -103,22 +103,26 @@ struct LektorToolbarIconButton: View {
     let systemName: String
     var isActive: Bool = false
     var isDestructive: Bool = false
+    var feedbackTint: Color? = nil
     let helpText: String
     let action: () -> Void
     @StateObject private var hover = HoverStateBox()
 
     var body: some View {
         let iconColor: Color = {
+            if let tint = feedbackTint { return tint }
             if isActive { return LektorTheme.accentInk }
             if isDestructive && hover.isHovered { return LektorTheme.spelling }
             return hover.isHovered ? LektorTheme.accentInk : .secondary
         }()
         let bgColor: Color = {
+            if let tint = feedbackTint { return tint.opacity(0.15) }
             if isActive { return LektorTheme.accent.opacity(0.18) }
             if isDestructive && hover.isHovered { return LektorTheme.spelling.opacity(0.13) }
             return hover.isHovered ? LektorTheme.accent.opacity(0.11) : .clear
         }()
         let borderColor: Color = {
+            if let tint = feedbackTint { return tint.opacity(0.36) }
             if isActive { return LektorTheme.accent.opacity(0.34) }
             if isDestructive && hover.isHovered { return LektorTheme.spelling.opacity(0.28) }
             return hover.isHovered ? LektorTheme.accent.opacity(0.24) : Color.clear

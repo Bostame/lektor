@@ -114,6 +114,26 @@ def test_anti_chat_guard_and_wrapper_tag_stripping() -> None:
     assert main_text == "Updated text."
     assert why == ["Fixed wording.", "Improved flow."]
 
+    # Local 7B models sometimes omit ---EXPLAIN--- and append edit-verb bullets directly
+    omitted_raw = (
+        "See, Fix, Rewrite, Translate, and Privacy in action.\n\n"
+        "- Removed space before comma.\n"
+        "- Capitalized the first word."
+    )
+    main_fb, why_fb = split_rewritten_and_explanations(omitted_raw, explain=True)
+    assert main_fb == "See, Fix, Rewrite, Translate, and Privacy in action."
+    assert why_fb == ["Removed space before comma.", "Capitalized the first word."]
+
+    # Genuine user bullet list must NOT be stripped when explain=True and no edit verbs appear
+    user_list_raw = (
+        "Hi Sarah, here are the tasks:\n\n"
+        "- Finalize the deployment checklist\n"
+        "- Migrate database backups"
+    )
+    main_list, why_list = split_rewritten_and_explanations(user_list_raw, explain=True)
+    assert "Finalize the deployment checklist" in main_list
+    assert why_list == []
+
 
 def test_translate_auto_resolves_mixed_german_to_english() -> None:
     german_with_loanwords = "Hier ein aktualisierter Link zur Testing Plattform:"

@@ -815,23 +815,58 @@
       position: fixed;
       inset: 0;
       z-index: 200;
-      background: rgba(10, 12, 16, 0.86);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
+      background: rgba(10, 12, 16, 0.88);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
       display: none;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
+      gap: 14px;
       padding: 28px;
       cursor: zoom-out;
     }
     .lightbox.open { display: flex; }
-    .lightbox img {
+    .lightbox-stage {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       max-width: min(1160px, 94vw);
-      max-height: 88vh;
+    }
+    .lightbox img {
+      max-width: min(1160px, 92vw);
+      max-height: 82vh;
       border-radius: 14px;
       border: 1px solid rgba(255, 255, 255, 0.16);
       box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65);
+      cursor: default;
     }
+    .lightbox-caption {
+      color: #d1d5db;
+      font-size: 13.5px;
+      text-align: center;
+      max-width: 68ch;
+      cursor: default;
+    }
+    .lightbox-close, .lightbox-nav {
+      position: fixed;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(20, 22, 26, 0.86);
+      color: #f4f5f7;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+    .lightbox-close { top: 20px; right: 20px; width: 34px; height: 34px; font-size: 16px; }
+    .lightbox-close:hover { background: rgba(239, 68, 68, 0.16); border-color: rgba(239, 68, 68, 0.4); color: #f87171; }
+    .lightbox-nav { top: 50%; transform: translateY(-50%); width: 38px; height: 38px; font-size: 18px; }
+    .lightbox-nav:hover { background: rgba(13, 148, 136, 0.2); border-color: rgba(13, 148, 136, 0.48); color: #2dd4bf; }
+    .lightbox-prev { left: 18px; }
+    .lightbox-next { right: 18px; }
 
     /* Comparison Table */
     .compare-wrap {
@@ -953,14 +988,12 @@
       <a class="brand" href="#">
         <img src="./lektor-icon.svg" alt="Lektor" />
         <span>Lektor</span>
-        <span class="brand-tag">MIT · Open Source</span>
       </a>
       <nav class="nav-links">
         <a href="#gallery" class="hide-sm">Gallery</a>
         <a href="#features" class="hide-sm">Features</a>
         <a href="#compare" class="hide-sm">Compare</a>
-        <a href="#benchmarks" class="hide-sm">Speed</a>
-        <a href="#setup">Run anywhere</a>
+        <a href="#setup">Setup</a>
         <a href="https://github.com/Bostame/lektor">GitHub</a>
         <button class="theme-btn" id="themeToggle" title="Toggle light / dark theme" aria-label="Toggle theme">◐</button>
       </nav>
@@ -970,33 +1003,21 @@
   <main class="container">
     <section class="hero">
       <div class="hero-top">
-        <p class="eyebrow"><span class="eyebrow-dot"></span> Zero Telemetry · Zero Data Retention · English &amp; Deutsch</p>
+        <p class="eyebrow"><span class="eyebrow-dot"></span> Local-First · English &amp; Deutsch</p>
         <h1>A quiet writing studio that belongs to you.</h1>
         <p class="lede">
-          Lektor fixes spelling, punctuation, indentation, and English &amp; German slips locally in
-          <strong>0 ms</strong>. When you want to <strong>Rewrite</strong> or <strong>Translate</strong>,
-          it streams from <strong>any model you choose</strong> — a local model on your laptop, your own
-          server, or your own API key.
+          Offline grammar and inline underlines in <strong>0–4 ms</strong>. When you want to
+          <strong>Rewrite</strong> or <strong>Translate</strong>, connect a local model on your
+          laptop, your own server, or your own API key — with zero telemetry.
         </p>
 
         <div class="actions">
-          <a class="btn btn-primary" href="https://github.com/Bostame/lektor/releases/latest">Download v0.6.1 (.dmg &amp; Extension)</a>
-          <a class="btn btn-ghost" href="#gallery">See UI Gallery</a>
-          <a class="btn btn-ghost" href="#setup">Connect Any Model</a>
-          <a class="btn btn-ghost" href="https://github.com/Bostame/lektor">View Source</a>
+          <a class="btn btn-primary" href="https://github.com/Bostame/lektor/releases/latest">Download v0.6.1</a>
+          <a class="btn btn-ghost" href="#setup">Setup Guide</a>
         </div>
         <p class="install-note">
-          macOS first launch (un-notarized MIT build): <strong>System Settings → Privacy &amp; Security → Open Anyway</strong> (or <code>brew install --cask lektor</code>); future updates install in 1 click with SHA-256 verification. Browser store listings (<a href="https://addons.mozilla.org/en-US/firefox/addon/lektor/">Firefox AMO</a> · Chrome Web Store) currently in review — direct zips available now.
+          macOS Universal (<code>brew install --cask lektor</code> or <code>.dmg</code> — first launch: <strong>Privacy &amp; Security → Open Anyway</strong>) · <a href="https://addons.mozilla.org/en-US/firefox/addon/lektor/">Firefox</a> &amp; Chrome store listings in review.
         </p>
-
-        <div class="compat-strip" aria-label="Supported backends and platforms">
-          <span>macOS Universal (Apple Silicon + Intel)</span>
-          <span>Chrome · Brave · Edge · Firefox</span>
-          <span>Harper &amp; LanguageTool Offline Grammar</span>
-          <span>Ollama · LM Studio · Apple MLX</span>
-          <span>Gemini · Claude · OpenAI · Mistral</span>
-          <span>iOS / Android PWA · Shortcuts · MCP</span>
-        </div>
       </div>
 
       <!-- Authentic Interactive 3-Pillar Lektor HUD Simulator -->
@@ -1050,7 +1071,7 @@
               <span class="hud-chip" style="cursor:default;"><span class="dot-green"></span> <span id="hud-provider-label">Ollama · qwen2.5</span></span>
             </div>
             <div class="hud-util-group">
-              <button class="hud-chip active" id="hud-why-btn" title="Toggle Why explanation bullets"><svg style="width:12px;height:12px" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M5.7 11.4c0-1.1-.6-1.8-1.2-2.6a4.5 4.5 0 1 1 7 0c-.6.8-1.2 1.5-1.2 2.6"/><path d="M6 13.4h4M6.6 11.4h2.8"/></svg> Why</button>
+              <button class="hud-chip" id="hud-why-btn" title="Toggle Why explanation bullets"><svg style="width:12px;height:12px" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M5.7 11.4c0-1.1-.6-1.8-1.2-2.6a4.5 4.5 0 1 1 7 0c-.6.8-1.2 1.5-1.2 2.6"/><path d="M6 13.4h4M6.6 11.4h2.8"/></svg> Why</button>
             </div>
           </div>
 
@@ -1072,160 +1093,125 @@
     </section>
 
     <section id="gallery" class="block">
-      <p class="section-kicker">Visual Showcase</p>
-      <h2>See Fix, Rewrite, Translate, and Privacy in action.</h2>
+      <h2>One interface across macOS, browser, and mobile.</h2>
       <p class="section-intro">
-        One unified Editorial Ink &amp; Teal design language across macOS, Chrome/Firefox, and the built-in mobile web app. Click any screen to inspect full size.
+        Click any screen to view full size.
       </p>
       <div class="gallery-grid">
-        <figure class="shot-card" data-lightbox="./assets/01-inline-underlines.png">
+        <figure class="shot-card" data-lightbox="./assets/01-inline-underlines.png" data-caption="Offline Harper WASM inline underlines & 1-click hover quick-fix card — zero server required.">
           <img src="./assets/01-inline-underlines.png" alt="Offline Harper WASM inline underlines and 1-click hover quick-fix card inside Gmail" loading="lazy" />
           <figcaption class="shot-meta">
-            <p class="shot-kicker">01 · OFFLINE INLINE UNDERLINES</p>
-            <h3>Grammarly-style bars — 100% offline</h3>
-            <p>Flat 2 px editorial underlines (Crimson spelling, Amber grammar, Sky formatting) powered by bundled Harper WASM (~4 ms) with zero DOM mutation and 1-click hover fixes.</p>
+            <h3>Offline inline underlines</h3>
+            <p>Flat 2 px spelling and grammar bars via bundled Harper WASM (~4 ms) with 1-click hover fixes.</p>
           </figcaption>
         </figure>
-        <figure class="shot-card" data-lightbox="./assets/02-rewrite-hud.png">
+        <figure class="shot-card" data-lightbox="./assets/02-rewrite-hud.png" data-caption="3-pillar Rewrite HUD with 6 styles, custom 1-line instructions, word-level diffs, and Why explanations.">
           <img src="./assets/02-rewrite-hud.png" alt="Lektor 3-pillar Rewrite HUD with 6 styles, custom instruction, and word-level diff" loading="lazy" />
           <figcaption class="shot-meta">
-            <p class="shot-kicker">02 · REWRITE + CUSTOM INSTRUCTIONS</p>
-            <h3>6 styles, 1-line instructions &amp; word diffs</h3>
-            <p>Switch styles or type an optional instruction (&ldquo;make this 3 bullet points&rdquo;) protected by fail-closed EN/DE OWASP LLM01 guards, with instant Diff / Clean view and Why bullets.</p>
+            <h3>Rewrite &amp; custom instructions</h3>
+            <p>Six writing styles plus an optional 1-line instruction bar with word-level Diff / Clean view.</p>
           </figcaption>
         </figure>
-        <figure class="shot-card" data-lightbox="./assets/03-bilingual-translate.png">
+        <figure class="shot-card" data-lightbox="./assets/03-bilingual-translate.png" data-caption="Bilingual English ⇄ German translation with explicit Formal (Sie) and Casual (du) register control.">
           <img src="./assets/03-bilingual-translate.png" alt="Bilingual English to German translation with explicit Formal Sie and Casual du register control" loading="lazy" />
           <figcaption class="shot-meta">
-            <p class="shot-kicker">03 · BILINGUAL EN ⇄ DE</p>
-            <h3>Explicit German Sie / du register control</h3>
-            <p>Translate between English and German with one click on Formal (Sie) or Casual (du), while normal Fix &amp; Rewrite modes stay strictly same-language locked.</p>
+            <h3>German Sie / du translation</h3>
+            <p>Explicit Formal (Sie) or Casual (du) control while normal writing modes stay same-language locked.</p>
           </figcaption>
         </figure>
-        <figure class="shot-card" data-lightbox="./assets/04-privacy-settings.png">
+        <figure class="shot-card" data-lightbox="./assets/04-privacy-settings.png" data-caption="Connect local Ollama, LM Studio, Claude, Gemini, OpenAI, Mistral, or your own Gateway — with Protected Terms and hostname-only tone memory.">
           <img src="./assets/04-privacy-settings.png" alt="Lektor Settings showing local Ollama, Protected Terms glossary, inline underlines toggle, and hostname-only tone memory" loading="lazy" />
           <figcaption class="shot-meta">
-            <p class="shot-kicker">04 · YOUR AI, YOUR RULES</p>
-            <h3>Glossary, tone memory &amp; zero lock-in</h3>
-            <p>Connect Ollama, LM Studio, Claude, Gemini, OpenAI, Mistral, or your own Gateway. Protect up to 50 brand terms and auto-recall tone per app or hostname with 1-click Reset.</p>
+            <h3>Your AI, glossary &amp; tone memory</h3>
+            <p>Protect up to 50 brand terms and recall tone per app or hostname — stored strictly on your device.</p>
           </figcaption>
         </figure>
       </div>
     </section>
 
     <section id="features" class="block">
-      <p class="section-kicker">Architecture &amp; Craft</p>
-      <h2>Built for real writing — never upsells or surveillance.</h2>
-      <p class="section-intro">
-        Every design choice prioritizes speed, privacy, and zero vendor lock-in: no forced cloud account,
-        no forced server topology, and zero keystroke telemetry.
-      </p>
-      <div class="grid-3">
+      <h2>Fast by default. Private by design.</h2>
+      <div class="grid-3" style="margin-top:24px;">
         <div class="card">
-          <p class="card-kicker">01 · LOCAL ENGINE</p>
-          <h3>0 ms + deep offline grammar</h3>
+          <h3>0–4 ms offline grammar</h3>
           <p>
-            Spelling, stray indentation, double spaces, punctuation spacing, English articles, and German
-            Duden rules (<code>z. B.</code>, <code>d. h.</code>, <code>im Voraus</code>) run in
-            <code>0 ms</code> — automatically enriched by offline <strong>Harper</strong> (EN) and optional
-            self-hosted <strong>LanguageTool</strong> (EN + DE) with zero AI tokens.
+            Deterministic EN/DE rules (<code>z. B.</code>, <code>d. h.</code>, <code>im Voraus</code>) plus bundled <strong>Harper WASM</strong> catch spelling and grammar with zero network calls.
           </p>
         </div>
         <div class="card">
-          <p class="card-kicker">02 · THREE PILLARS</p>
-          <h3>Fix, Rewrite, or Translate on demand</h3>
+          <h3>Fix, Rewrite, or Translate</h3>
           <p>
-            Pick <strong>Fix</strong>, <strong>Rewrite</strong> (Rephrase, Clarity, Concise, Formal,
-            Casual, Academic + 1-line <strong>Custom Instructions</strong>), or explicit
-            <strong>Translate (EN ⇄ DE)</strong> before spending a single token. Writing modes stay
-            strictly same-language locked.
+            Pick your intent before spending a token: 6 Rewrite styles, 1-line Custom Instructions, explicit <strong>EN ⇄ DE</strong> translation, and opt-in <strong>Why</strong> bullets.
           </p>
         </div>
         <div class="card">
-          <p class="card-kicker">03 · BILINGUAL CARE</p>
-          <h3>Smart German Sie / du &amp; tone memory</h3>
+          <h3>German Sie / du &amp; glossary</h3>
           <p>
-            <strong>Formal</strong> maps naturally to German <code>Sie / Ihr</code> and
-            <strong>Casual</strong> maps to <code>du / ihr</code> — with privacy-first
-            <strong>Per-App &amp; Per-Site Tone Memory</strong> (with removable chips &amp; Reset) and
-            a <strong>Protected Terms Glossary</strong> across every client.
+            Formal maps to <code>Sie</code>, Casual to <code>du</code>, with per-app/hostname tone memory and up to 50 Protected Terms kept untouched.
           </p>
         </div>
         <div class="card">
-          <p class="card-kicker">04 · ZERO LOCK-IN</p>
-          <h3>Local laptop AI or any server</h3>
+          <h3>Bring any model or server</h3>
           <p>
-            Stream live directly from <strong>Ollama</strong>, <strong>LM Studio</strong>,
-            <strong>Apple MLX</strong>, <strong>vLLM</strong>, <strong>LiteLLM</strong>, or direct
-            Gemini / <strong>Anthropic Claude</strong> / OpenAI / Mistral keys — with zero terminal required.
+            Stream directly from <strong>Ollama</strong>, <strong>LM Studio</strong>, <strong>Apple MLX</strong>, any OpenAI-compatible server, or your own Gemini, Claude, OpenAI, or Mistral key.
           </p>
         </div>
         <div class="card">
-          <p class="card-kicker">05 · RESILIENT HOMELAB</p>
-          <h3>2-second automatic failover</h3>
+          <h3>Optional 2-second failover</h3>
           <p>
-            Running the optional 40 MB Docker Gateway on a low-power CT? Prefer your local GPU server
-            and configure <code>LEKTOR_FALLBACK_PROVIDER=gemini</code> so sleeping GPU hosts fail over
-            cleanly in ≤ 2 s without interrupting iOS or macOS.
+            Self-host the 40 MB Docker Gateway on a low-power CT so sleeping GPU servers fail over automatically to a fallback provider in ≤ 2 s.
           </p>
         </div>
         <div class="card">
-          <p class="card-kicker">06 · SECURITY FIRST</p>
-          <h3>Encrypted Keychain &amp; OWASP guards</h3>
+          <h3>Keychain &amp; OWASP guards</h3>
           <p>
-            API keys live encrypted in <strong>macOS Keychain</strong> and isolated Manifest V3
-            background workers. Zero user text in logs, RAM-only undo history, EN/DE OWASP LLM01
-            fail-closed prompt-injection guards, and an 8,000-character input guardrail.
+            Keys live in macOS Keychain or isolated MV3 background workers. Zero text logging, RAM-only undo, EN/DE prompt-injection guards, and SHA-256 verified updates.
           </p>
         </div>
       </div>
     </section>
 
     <section id="compare" class="block">
-      <p class="section-kicker">Why Lektor</p>
-      <h2>Private by architecture — not by privacy policy promises.</h2>
-      <p class="section-intro">
-        Built for engineers, researchers, and bilingual teams who want fast writing polish without shipping every keystroke to a third-party cloud.
-      </p>
+      <h2>How Lektor compares.</h2>
       <div class="compare-wrap">
         <table class="compare-table">
           <thead>
             <tr>
-              <th>Capability</th>
-              <th>Lektor (MIT Open Source)</th>
-              <th>Typical Cloud Grammar Checkers</th>
+              <th></th>
+              <th>Lektor</th>
+              <th>Typical Cloud Checkers</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td>Offline Grammar &amp; Underlines</td>
-              <td class="compare-good">0 ms local rules + bundled Harper WASM (~4 ms, zero network)</td>
-              <td class="compare-muted">Requires cloud round-trip for grammar &amp; style checks</td>
+              <td>Offline Grammar</td>
+              <td class="compare-good">0 ms rules + bundled Harper WASM (~4 ms)</td>
+              <td class="compare-muted">Requires cloud round-trip</td>
             </tr>
             <tr>
-              <td>Telemetry &amp; Data Retention</td>
-              <td class="compare-good">Zero telemetry, zero analytics, zero logs of user text</td>
-              <td class="compare-muted">Cloud accounts, usage telemetry, server-side processing</td>
+              <td>Telemetry &amp; Logs</td>
+              <td class="compare-good">Zero telemetry, zero text logging</td>
+              <td class="compare-muted">Cloud accounts &amp; usage tracking</td>
             </tr>
             <tr>
-              <td>AI Model Choice</td>
-              <td class="compare-good">100% local Ollama / LM Studio / MLX, or your own API key / server</td>
-              <td class="compare-muted">Locked to vendor's proprietary cloud models</td>
+              <td>AI Backend</td>
+              <td class="compare-good">Local Ollama / LM Studio / MLX, or any API key</td>
+              <td class="compare-muted">Locked to vendor's cloud</td>
             </tr>
             <tr>
-              <td>German Sie / du &amp; Language Lock</td>
-              <td class="compare-good">Explicit Formal (Sie) / Casual (du) + strict same-language lock</td>
-              <td class="compare-muted">English-first; often drifts register or language</td>
+              <td>German Sie / du</td>
+              <td class="compare-good">Explicit register + same-language lock</td>
+              <td class="compare-muted">English-first; frequent register drift</td>
             </tr>
             <tr>
               <td>Personalization</td>
-              <td class="compare-good">Local Protected Terms glossary + hostname-only tone memory</td>
+              <td class="compare-good">Local glossary &amp; hostname-only tone memory</td>
               <td class="compare-muted">Synced to vendor cloud profile</td>
             </tr>
             <tr>
-              <td>Updates &amp; Price</td>
-              <td class="compare-good">1-click SHA-256 verified updates · Free forever (MIT)</td>
-              <td class="compare-muted">$12–$30/month subscription paywalls</td>
+              <td>Updates &amp; Cost</td>
+              <td class="compare-good">1-click SHA-256 updates · Free (MIT)</td>
+              <td class="compare-muted">$12–$30/month subscriptions</td>
             </tr>
           </tbody>
         </table>
@@ -1483,7 +1469,13 @@ make ios-setup   # prints ready-to-paste iPhone Shortcut URLs</code></pre>
   </footer>
 
   <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Full-size screenshot preview">
-    <img id="lightbox-img" src="" alt="" />
+    <button class="lightbox-close" id="lightbox-close" type="button" aria-label="Close">✕</button>
+    <button class="lightbox-nav lightbox-prev" id="lightbox-prev" type="button" aria-label="Previous">‹</button>
+    <div class="lightbox-stage">
+      <img id="lightbox-img" src="" alt="" />
+    </div>
+    <p class="lightbox-caption" id="lightbox-caption"></p>
+    <button class="lightbox-nav lightbox-next" id="lightbox-next" type="button" aria-label="Next">›</button>
   </div>
 
   <script>
@@ -1508,7 +1500,7 @@ make ios-setup   # prints ready-to-paste iPhone Shortcut URLs</code></pre>
       lang: "auto",   // auto | en | de
       tone: "formal", // formal | casual
       view: "diff",
-      showWhy: true,
+      showWhy: false,
       useInstruction: false,
     };
 
@@ -1589,7 +1581,7 @@ make ios-setup   # prints ready-to-paste iPhone Shortcut URLs</code></pre>
         diff: 'Kannst du mir bitte noch die neue Präsentation vor dem Meeting morgen schicken? Danke dir vorab!',
         clean: "Kannst du mir bitte noch die neue Präsentation vor dem Meeting morgen schicken? Danke dir vorab!",
         why: "<strong>Source (EN):</strong> &ldquo;Could you please send me the updated deck before tomorrow's meeting? Thanks in advance.&rdquo; → Translated in casual German (du)."
-      }
+      },
       "translate:en": {
         meta: "ollama · 620 ms · DE → EN",
         provider: "Ollama · qwen2.5",
@@ -1666,20 +1658,42 @@ make ios-setup   # prints ready-to-paste iPhone Shortcut URLs</code></pre>
       renderHUD();
     });
 
-    // Lightbox for visual gallery
+    // Lightbox for visual gallery (click + ←/→/Esc navigation)
     const lb = document.getElementById("lightbox");
     const lbImg = document.getElementById("lightbox-img");
-    document.querySelectorAll("[data-lightbox]").forEach((card) => {
-      card.addEventListener("click", () => {
-        const img = card.querySelector("img");
-        lbImg.src = card.dataset.lightbox;
-        lbImg.alt = img ? img.alt : "";
-        lb.classList.add("open");
-      });
+    const lbCap = document.getElementById("lightbox-caption");
+    const lbCards = Array.from(document.querySelectorAll("[data-lightbox]"));
+    let lbIndex = 0;
+
+    function openLightbox(idx) {
+      lbIndex = (idx + lbCards.length) % lbCards.length;
+      const card = lbCards[lbIndex];
+      const img = card.querySelector("img");
+      lbImg.src = card.dataset.lightbox;
+      lbImg.alt = img ? img.alt : "";
+      lbCap.textContent = card.dataset.caption || (img ? img.alt : "");
+      lb.classList.add("open");
+    }
+    lbCards.forEach((card, i) => {
+      card.addEventListener("click", () => openLightbox(i));
+    });
+    lbImg.addEventListener("click", (e) => e.stopPropagation());
+    lbCap.addEventListener("click", (e) => e.stopPropagation());
+    document.getElementById("lightbox-close").addEventListener("click", () => lb.classList.remove("open"));
+    document.getElementById("lightbox-prev").addEventListener("click", (e) => {
+      e.stopPropagation();
+      openLightbox(lbIndex - 1);
+    });
+    document.getElementById("lightbox-next").addEventListener("click", (e) => {
+      e.stopPropagation();
+      openLightbox(lbIndex + 1);
     });
     lb.addEventListener("click", () => lb.classList.remove("open"));
     document.addEventListener("keydown", (e) => {
+      if (!lb.classList.contains("open")) return;
       if (e.key === "Escape") lb.classList.remove("open");
+      else if (e.key === "ArrowLeft") openLightbox(lbIndex - 1);
+      else if (e.key === "ArrowRight") openLightbox(lbIndex + 1);
     });
 
     document.querySelectorAll("[data-hud-lang]").forEach((btn) => {

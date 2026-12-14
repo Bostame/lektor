@@ -128,3 +128,11 @@ test("uses zero unsafe HTML DOM sinks across extension scripts (AMO zero-warning
     );
   }
 });
+
+test("site/index.html inline script parses with zero JS syntax errors", () => {
+  const sitePath = path.join(__dirname, "..", "..", "site", "index.html");
+  const html = fs.readFileSync(sitePath, "utf8");
+  const match = html.match(/<script>([\s\S]*?)<\/script>/);
+  assert.ok(match, "site/index.html must contain an inline <script>");
+  assert.doesNotThrow(() => new Function(match[1]), "site/index.html inline script must be valid JS");
+});

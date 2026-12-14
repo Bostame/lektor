@@ -92,6 +92,11 @@ final class AppState: ObservableObject {
     }
     @Published var selectedProvider: String = ""
 
+    enum SaveFeedback: Equatable {
+        case none, saved, failed
+    }
+    @Published var settingsSaveFeedback: SaveFeedback = .none
+
     enum UpdateUIStatus: Equatable {
         case idle
         case checking

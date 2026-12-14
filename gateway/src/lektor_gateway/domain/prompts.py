@@ -465,21 +465,44 @@ def _strip_wrapper_tags(text: str) -> str:
     return cleaned
 
 
+_TRAILING_EXPLAIN_BULLETS_RE = re.compile(
+    r"\n\s*\n((?:\s*[-*•]\s+.+(?:\n|$)){1,4})\s*$"
+)
+_EXPLAIN_VERB_RE = re.compile(
+    r"^(?:removed|added|changed|fixed|capitalized|corrected|replaced|improved|"
+    r"tightened|translated|used|updated|adjusted|simplified|kept|preserved|"
+    r"clarified|rephrased|switched|entfernt|hinzugef[üu]gt|ge[äa]ndert|"
+    r"korrigiert|ersetzt|verbessert|[üu]bersetzt)\b",
+    re.IGNORECASE,
+)
+
+
 def split_rewritten_and_explanations(raw: str, explain: bool) -> tuple[str, list[str]]:
     """Split rewritten text from optional ---EXPLAIN--- bullets cleanly."""
     if not explain:
         return _strip_wrapper_tags(raw), []
     match = _EXPLAIN_SPLIT_RE.search(raw)
-    if not match:
-        return _strip_wrapper_tags(raw), []
-    text_part = raw[: match.start()]
-    exp_part = raw[match.end() :]
-    bullets = [
-        line.lstrip("-*• ").strip()
-        for line in exp_part.splitlines()
-        if line.strip() and not _EXPLAIN_SPLIT_RE.fullmatch(line.strip())
-    ]
-    return _strip_wrapper_tags(text_part), bullets[:3]
+    if match:
+        text_part = raw[: match.start()]
+        exp_part = raw[match.end() :]
+        bullets = [
+            line.lstrip("-*• ").strip()
+            for line in exp_part.splitlines()
+            if line.strip() and not _EXPLAIN_SPLIT_RE.fullmatch(line.strip())
+        ]
+        return _strip_wrapper_tags(text_part), bullets[:3]
+    # Fallback when small local models omit ---EXPLAIN--- and append edit-verb bullets
+    fb = _TRAILING_EXPLAIN_BULLETS_RE.search(raw)
+    if fb:
+        head = _strip_wrapper_tags(raw[: fb.start()])
+        bullets = [
+            line.lstrip("-*• ").strip()
+            for line in fb.group(1).splitlines()
+            if line.strip()
+        ]
+        if head and bullets and any(_EXPLAIN_VERB_RE.match(b) for b in bullets):
+            return head, bullets[:3]
+    return _strip_wrapper_tags(raw), []
 
 
 def list_mode_info() -> list[ModeInfo]:

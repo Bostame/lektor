@@ -252,12 +252,33 @@ function buildDirectSystemPrompt(
 }
 
 function splitExplanation(rawText, expectExplain) {
-  if (!expectExplain) return { rewritten: rawText, explanation: null };
-  const m = rawText.match(/\s*---\s*EXPLAIN\s*---\s*/i);
-  if (!m || m.index === undefined) return { rewritten: rawText, explanation: null };
-  const rewritten = rawText.slice(0, m.index).trim();
-  const explanation = rawText.slice(m.index + m[0].length).trim() || null;
-  return { rewritten: rewritten || rawText, explanation };
+  if (!expectExplain) return { rewritten: rawText, explanations: [] };
+  const m = rawText.match(/-{2,}\s*EXPLAIN(?:\s*-{2,}|:)/i);
+  if (m && m.index !== undefined) {
+    const rewritten = rawText.slice(0, m.index).trim();
+    const bullets = rawText
+      .slice(m.index + m[0].length)
+      .split("\n")
+      .map((l) => l.trim().replace(/^[-*•]\s*/, "").trim())
+      .filter((l) => l && !/^-{2,}\s*EXPLAIN/i.test(l))
+      .slice(0, 3);
+    return { rewritten: rewritten || rawText, explanations: bullets };
+  }
+  // Fallback: small local models occasionally omit "---EXPLAIN---" and append
+  // explanation bullets after a blank line. Only split when bullets use edit verbs.
+  const fb = rawText.match(/\n\s*\n((?:\s*[-*•]\s+.+(?:\n|$)){1,4})\s*$/);
+  if (fb && fb.index !== undefined) {
+    const head = rawText.slice(0, fb.index).trim();
+    const bullets = fb[1]
+      .split("\n")
+      .map((l) => l.trim().replace(/^[-*•]\s*/, "").trim())
+      .filter(Boolean);
+    const editVerbRe = /^(?:removed|added|changed|fixed|capitalized|corrected|replaced|improved|tightened|translated|used|updated|adjusted|simplified|kept|preserved|clarified|rephrased|switched|entfernt|hinzugef[üu]gt|ge[äa]ndert|korrigiert|ersetzt|verbessert|[üu]bersetzt)\b/i;
+    if (head && bullets.length && bullets.some((b) => editVerbRe.test(b))) {
+      return { rewritten: head, explanations: bullets.slice(0, 3) };
+    }
+  }
+  return { rewritten: rawText, explanations: [] };
 }
 
 function computeWordDiff(original, rewritten) {
@@ -489,7 +510,7 @@ async function callDirectRewrite(
     model,
     original_text: text,
     rewritten_text: rewritten,
-    explanation: parsedExplain.explanation,
+    explanations: parsedExplain.explanations,
     changed: rewritten !== text,
     diffs: computeWordDiff(text, rewritten),
     latency_ms: Date.now() - start,

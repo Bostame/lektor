@@ -142,17 +142,60 @@ struct PopoverContentView: View {
                 }
 
                 let isSettingsOpen = state.showSettings || state.showOnboarding
+                let settingsIcon: String = {
+                    if isSettingsOpen { return "checkmark.circle" }
+                    switch state.settingsSaveFeedback {
+                    case .saved: return "checkmark.circle.fill"
+                    case .failed: return "xmark.circle.fill"
+                    case .none: return "gearshape"
+                    }
+                }()
+                let settingsTint: Color? = {
+                    if isSettingsOpen { return nil }
+                    switch state.settingsSaveFeedback {
+                    case .saved: return LektorTheme.suggestion
+                    case .failed: return LektorTheme.spelling
+                    case .none: return nil
+                    }
+                }()
                 LektorToolbarIconButton(
-                    systemName: isSettingsOpen ? "checkmark.circle" : "gearshape",
+                    systemName: settingsIcon,
                     isActive: false,
-                    helpText: isSettingsOpen ? "Done" : "Settings"
+                    feedbackTint: settingsTint,
+                    helpText: isSettingsOpen ? "Save & Done" : "Settings"
                 ) {
                     state.showShortcutGuide = false
                     if isSettingsOpen {
+                        let invalidURL: Bool = {
+                            if state.connectionMode == .gateway {
+                                let raw = state.gatewayURL.trimmingCharacters(in: .whitespacesAndNewlines)
+                                guard let u = URL(string: raw), let s = u.scheme?.lowercased(), (s == "http" || s == "https"), u.host != nil else {
+                                    return true
+                                }
+                            } else if state.connectionMode == .direct && !state.directBaseURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                let raw = state.directBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+                                guard let u = URL(string: raw), let s = u.scheme?.lowercased(), (s == "http" || s == "https"), u.host != nil else {
+                                    return true
+                                }
+                            }
+                            return false
+                        }()
                         state.showSettings = false
                         state.showOnboarding = false
-                        Task { await state.refreshProviders() }
+                        withAnimation(.easeOut(duration: 0.16)) {
+                            state.settingsSaveFeedback = invalidURL ? .failed : .saved
+                        }
+                        Task {
+                            await state.refreshProviders()
+                            try? await Task.sleep(nanoseconds: 1_200_000_000)
+                            await MainActor.run {
+                                withAnimation(.easeOut(duration: 0.18)) {
+                                    state.settingsSaveFeedback = .none
+                                }
+                            }
+                        }
                     } else {
+                        state.settingsSaveFeedback = .none
                         state.showSettings = true
                     }
                 }
