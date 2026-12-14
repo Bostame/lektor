@@ -85,3 +85,28 @@ test("catches high-frequency English & German spelling typos and contractions of
   const deFixed = applyAllLocalFixes(deInput, checkLocalText(deInput, "de"));
   assert.equal(deFixed, "Das ist vielleicht der Standard Weg, nämlich richtig.");
 });
+
+test("enforces least-privilege store-ready MV3 manifests for Chrome and Firefox", () => {
+  const chromeManifest = require("./manifest.json");
+  const firefoxManifest = require("./manifest.firefox.json");
+
+  assert.equal(chromeManifest.version, firefoxManifest.version);
+  for (const [label, manifest] of [["chrome", chromeManifest], ["firefox", firefoxManifest]]) {
+    assert.equal(manifest.manifest_version, 3, `${label}: MV3 required`);
+    assert.ok(Array.isArray(manifest.host_permissions), `${label}: host_permissions array`);
+    assert.ok(
+      !manifest.host_permissions.some((p) => p.includes("*/*") || p === "<all_urls>"),
+      `${label}: required host_permissions must stay least-privilege (no wildcard host)`,
+    );
+    assert.ok(
+      manifest.optional_host_permissions?.includes("https://*/*") &&
+        manifest.optional_host_permissions?.includes("http://*/*"),
+      `${label}: optional_host_permissions must allow on-demand custom servers`,
+    );
+  }
+  assert.deepEqual(
+    firefoxManifest.browser_specific_settings?.gecko?.data_collection_permissions?.required,
+    ["none"],
+    "firefox: AMO data_collection_permissions must declare ['none']",
+  );
+});

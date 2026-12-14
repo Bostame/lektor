@@ -141,6 +141,27 @@ function parseProtectedTerms(raw) {
   return out;
 }
 
+const BUILTIN_HOST_ORIGINS = new Set([
+  "http://127.0.0.1",
+  "http://localhost",
+  "https://generativelanguage.googleapis.com",
+  "https://api.anthropic.com",
+  "https://api.openai.com",
+  "https://api.mistral.ai",
+]);
+
+function extractOriginPattern(rawUrl) {
+  try {
+    const u = new URL(rawUrl || "");
+    if (u.protocol !== "http:" && u.protocol !== "https:") return "";
+    const baseOrigin = `${u.protocol}//${u.hostname}`;
+    if (BUILTIN_HOST_ORIGINS.has(baseOrigin)) return "";
+    return `${u.origin}/*`;
+  } catch {
+    return "";
+  }
+}
+
 function saveSettings(andTest = false) {
   const payload = {};
   for (const id of fields) {
@@ -157,10 +178,24 @@ function saveSettings(andTest = false) {
   if (inlineUnderlines) {
     payload.inlineUnderlines = Boolean(inlineUnderlines.checked);
   }
-  chrome.storage.local.set(payload, () => {
-    setStatus("Saved!");
-    if (andTest) loadProviders(payload.provider);
-  });
+  // Least-privilege host access: request optional origin permission only when user configures
+  // a custom remote/LAN Gateway or OpenAI-compatible server outside the 6 built-in endpoints.
+  const activeUrl = payload.connectionMode === "direct" ? payload.directBaseUrl : payload.gatewayUrl;
+  const customOrigin = extractOriginPattern(activeUrl);
+  const persist = () => {
+    chrome.storage.local.set(payload, () => {
+      setStatus("Saved!");
+      if (andTest) loadProviders(payload.provider);
+    });
+  };
+  if (customOrigin && chrome.permissions?.request) {
+    chrome.permissions.request({ origins: [customOrigin] }, () => {
+      void chrome.runtime.lastError;
+      persist();
+    });
+  } else {
+    persist();
+  }
 }
 
 chrome.storage.local.get(DEFAULTS, (cfg) => {

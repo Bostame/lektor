@@ -56,8 +56,9 @@ This document is the single source of truth for where **Lektor** stands today an
 - [ ] **Homelab CT Deployment + Optional LanguageTool Container:** Deploy `lektor-gateway` on dedicated CT over WireGuard with local AI host + Gemini fallback and optional self-hosted LanguageTool (`EN` + `DE` offline spelling & grammar for Mac, Browser, and iPhone 24/7).
 
 ### Phase 7 (`v0.7.0`) — Public Store Distribution
-- [ ] **Public Browser Store Publishing (Chrome Web Store & Firefox AMO):** Publish once Phases 5–6 are complete using `clients/browser/STORE_LISTING.md` so general users install in 1 click with zero Developer Mode steps.
-- [ ] **Apple Developer ID Notarization:** Optional paid Developer ID certificate for Gatekeeper-notarized `.dmg` builds.
+- [ ] **Public Browser Store Publishing (Chrome Web Store, Firefox AMO & Microsoft Edge Add-ons):** Store submission kit (`clients/browser/STORE_LISTING.md`), least-privilege MV3 manifests (with on-demand `optional_host_permissions` + Firefox `data_collection_permissions: ["none"]`), and verified 24-bit store PNGs (`clients/browser/store-assets/`) are ready for upload; check off once live in stores.
+- [ ] **Google Play Mobile Distribution (Android PWA / Keyboard):** Planned community release (one-time $25 developer fee) after browser store launch.
+- [ ] **Apple Developer ID Notarization & iOS App Store:** Deferred until sponsored/funded ($99/yr Apple Developer Program).
 
 ### Phase 8 (`v0.8.0+`) — Native Windows/Linux & Community Language Packs
 - [ ] **Native Windows & Linux Companion Tray App (Tauri v2):** Lightweight Rust tray app (embedded `harper-core` + OS credential store + `Ctrl+Alt+L/R/T` global hotkeys) sharing the exact same Direct / Gateway contract and Editorial Ink & Teal design language.
