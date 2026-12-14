@@ -111,12 +111,17 @@ struct LektorToolbarIconButton: View {
         let iconColor: Color = {
             if isActive { return LektorTheme.accentInk }
             if isDestructive && hover.isHovered { return LektorTheme.spelling }
-            return hover.isHovered ? .primary : .secondary
+            return hover.isHovered ? LektorTheme.accentInk : .secondary
         }()
         let bgColor: Color = {
-            if isActive { return LektorTheme.accent.opacity(0.16) }
-            if isDestructive && hover.isHovered { return LektorTheme.spelling.opacity(0.12) }
-            return hover.isHovered ? Color.primary.opacity(0.085) : .clear
+            if isActive { return LektorTheme.accent.opacity(0.18) }
+            if isDestructive && hover.isHovered { return LektorTheme.spelling.opacity(0.13) }
+            return hover.isHovered ? LektorTheme.accent.opacity(0.11) : .clear
+        }()
+        let borderColor: Color = {
+            if isActive { return LektorTheme.accent.opacity(0.34) }
+            if isDestructive && hover.isHovered { return LektorTheme.spelling.opacity(0.28) }
+            return hover.isHovered ? LektorTheme.accent.opacity(0.24) : Color.clear
         }()
 
         Button(action: action) {
@@ -130,10 +135,7 @@ struct LektorToolbarIconButton: View {
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 6.5, style: .continuous)
-                        .stroke(
-                            isActive ? LektorTheme.accent.opacity(0.32) : Color.clear,
-                            lineWidth: 0.75
-                        )
+                        .stroke(borderColor, lineWidth: 0.75)
                 )
                 .contentShape(RoundedRectangle(cornerRadius: 6.5, style: .continuous))
         }

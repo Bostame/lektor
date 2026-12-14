@@ -47,6 +47,11 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                     "description": "Optional provider (homelab, gemini, openai, claude, mistral).",
                 },
                 "preserve_formatting": {"type": "boolean", "default": True},
+                "explain": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "When true, include 1-3 brief bullets explaining key edits.",
+                },
                 "instruction": {
                     "type": "string",
                     "description": (
@@ -137,6 +142,7 @@ class LektorMCPServer:
                 formality=FormalityLevel(args.get("formality", FormalityLevel.AUTO.value)),
                 provider=args.get("provider"),
                 preserve_formatting=bool(args.get("preserve_formatting", True)),
+                explain=bool(args.get("explain", False)),
                 instruction=args.get("instruction"),
                 protected_terms=args.get("protected_terms") or [],
             )

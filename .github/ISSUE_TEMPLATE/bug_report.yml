@@ -1,0 +1,54 @@
+name: Bug Report
+description: Report a reproducible bug in Lektor (macOS, Browser Extension, Mobile PWA, Gateway, or MCP).
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue! Please do **not** include private API keys or sensitive personal text in screenshots or logs.
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Affected Surface
+      options:
+        - macOS App (Lektor.app)
+        - Browser Extension (Chrome / Brave / Edge / Arc)
+        - Browser Extension (Firefox)
+        - Mobile / Web PWA (/app)
+        - iOS Shortcuts (/v1/rewrite/plain)
+        - FastAPI Gateway / Docker
+        - MCP Server (/mcp or stdio)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Lektor Version
+      placeholder: e.g. v0.6.1
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: OS / Browser / AI Provider
+      placeholder: e.g. macOS 15.3 · Chrome 134 · Direct Ollama (qwen2.5:7b-instruct)
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Open ...
+        2. Type / select ...
+        3. Press ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected_actual
+    attributes:
+      label: Expected vs. Actual Behavior
+      placeholder: Describe what you expected to happen and what happened instead.
+    validations:
+      required: true

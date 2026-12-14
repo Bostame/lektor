@@ -1,0 +1,33 @@
+name: Feature Request / Enhancement
+description: Propose a focused improvement aligned with Lektor's privacy-first architecture and ROADMAP.md.
+title: "[Feature]: "
+labels: ["enhancement", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please check [ROADMAP.md](https://github.com/Bostame/lektor/blob/main/ROADMAP.md) first so we keep phases sequenced cleanly.
+        Opening an issue and aligning on design **before** submitting a Pull Request helps avoid wasted effort.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / Use Case
+      description: What writing workflow or gap does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the UX or architectural change clearly.
+    validations:
+      required: true
+  - type: checkboxes
+    id: alignment
+    attributes:
+      label: Architectural Alignment
+      options:
+        - label: Checked ROADMAP.md to confirm this does not duplicate an existing planned phase
+          required: true
+        - label: Preserves zero telemetry, zero PII logging, and local-first 0 ms UX
+          required: true

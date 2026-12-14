@@ -81,10 +81,11 @@ flowchart LR
 - **Concurrency:** `ci-${{ github.ref }}` with `cancel-in-progress: true` prevents runner queue congestion.
 - **Runtime:** Native Node 24 actions (`actions/checkout@v7`, `actions/setup-python@v7`).
 - **Automated Gates on Every Push & PR:**
-  1. **Gateway:** `ruff check src tests` + `pytest -v` (28+ tests, including `/v1/check` & `/app` PWA)
+  1. **Gateway:** `ruff check src tests` + `pytest -v` (32+ tests, including `/v1/check`, `/v1/rewrite/plain`, `/app` PWA & MCP `explain`/`instruction`/`protected_terms`)
   2. **Docker:** `docker build ./gateway` verification
-  3. **Browser Extension:** `node --test clients/browser/local_checker.test.mjs` (8+ tests) + Chrome & Firefox MV3 manifest validation
-  4. **macOS:** `swift run LektorCoreTests` (12+ unit tests) + Universal `swift build -c release --arch arm64 --arch x86_64`
+  3. **Browser Extension:** `node --test clients/browser/local_checker.test.mjs` (11+ tests, including least-privilege MV3 manifests & zero unsafe DOM HTML sinks) + Chrome & Firefox MV3 manifest validation
+  4. **macOS:** `swift run LektorCoreTests` (23+ unit tests, including CryptoKit SHA-256 verified `UpdateChecker`) + Universal `swift build -c release --arch arm64 --arch x86_64`
+- **Repository Governance & Anti-Spam Protections:** `.github/CODEOWNERS` (`* @Bostame`), structured YAML `.github/ISSUE_TEMPLATE/` forms (`blank_issues_enabled: false`), human-review `.github/pull_request_template.md`, `CODE_OF_CONDUCT.md`, and `CONTRIBUTING.md` ("Issue First, PR Second").
 - **Release Artifacts (`make release-artifacts` + `make macos-dmg`):**
   - `Lektor-macOS-Universal-vX.Y.Z.dmg` (drag-to-Applications Universal installer — Apple Silicon + Intel)
   - `Lektor-macOS-Universal-vX.Y.Z.zip`

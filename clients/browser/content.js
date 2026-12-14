@@ -94,6 +94,8 @@
   let uiTranslateLang = "auto";
   let uiTranslateTone = "auto";
   let uiCustomInstruction = "";
+  let uiExplain = false;
+  let lastAIParams = null;
   let uiViewMode = "diff"; // "diff" | "clean"
   let protectedTermsSet = new Set();
 
@@ -1044,19 +1046,60 @@
           border-color: rgba(255, 159, 10, 0.32);
         }
         .close {
-          border: none;
+          border: 1px solid transparent;
           background: transparent;
           color: #a1a1a6;
-          width: 22px;
-          height: 22px;
-          border-radius: 6px;
+          width: 24px;
+          height: 24px;
+          border-radius: 6.5px;
           font-size: 13px;
           cursor: pointer;
           display: inline-flex;
           align-items: center;
           justify-content: center;
+          transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
         }
-        .close:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+        .close:hover { background: rgba(239, 68, 68, 0.13); border-color: rgba(239, 68, 68, 0.28); color: #f87171; }
+        .why-btn {
+          border: 1px solid transparent;
+          background: transparent;
+          color: #a1a1a6;
+          height: 24px;
+          padding: 0 7px;
+          border-radius: 6.5px;
+          font-size: 11px;
+          font-weight: 560;
+          cursor: pointer;
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          white-space: nowrap;
+          transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+        }
+        .why-btn svg { width: 12px; height: 12px; flex-shrink: 0; }
+        .why-btn:hover { background: rgba(13, 148, 136, 0.12); border-color: rgba(13, 148, 136, 0.26); color: #2dd4bf; }
+        .why-btn.active { background: rgba(13, 148, 136, 0.18); border-color: rgba(13, 148, 136, 0.36); color: #2dd4bf; }
+        .explain-card {
+          background: rgba(13, 148, 136, 0.08);
+          border: 1px solid rgba(13, 148, 136, 0.22);
+          border-radius: 9px;
+          padding: 9px 11px;
+          margin-bottom: 10px;
+          font-size: 12px;
+          line-height: 1.5;
+          color: #d1d5db;
+          white-space: pre-wrap;
+        }
+        .explain-head {
+          display: flex;
+          align-items: center;
+          gap: 5px;
+          font-size: 11px;
+          font-weight: 600;
+          color: #2dd4bf;
+          margin-bottom: 4px;
+        }
+        .explain-head svg { width: 12px; height: 12px; flex-shrink: 0; }
         .pillars {
           display: grid;
           grid-template-columns: repeat(3, 1fr);
@@ -1384,6 +1427,22 @@
         }
     `);
 
+    const whyBtn = dom(
+      "button",
+      {
+        class: `why-btn${uiExplain ? " active" : ""}`,
+        id: "lektor-why",
+        type: "button",
+        title: "Explain key edits (Why?)",
+      },
+      svgEl(
+        { viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", "stroke-width": "1.45", "stroke-linecap": "round", "stroke-linejoin": "round" },
+        [
+          ["path", { d: "M6 12.2h4M6.6 14h2.8M5.8 10.2c-.3-1.1-1.8-1.9-1.8-4A4 4 0 0 1 12 6.2c0 2.1-1.5 2.9-1.8 4H5.8z" }],
+        ]
+      ),
+      "Why"
+    );
     const closeBtn = dom(
       "button",
       { class: "close", id: "lektor-close", title: "Close (Esc)" },
@@ -1400,6 +1459,7 @@
         "div",
         { class: "header-right" },
         state.meta ? dom("span", { class: `meta${state.isFallback ? " fallback" : ""}` }, state.meta) : null,
+        whyBtn,
         closeBtn
       )
     );
@@ -1570,6 +1630,24 @@
           )
         : null;
 
+    const explainEl =
+      uiExplain && state.explanation
+        ? dom(
+            "div",
+            { class: "explain-card" },
+            dom(
+              "div",
+              { class: "explain-head" },
+              svgEl(
+                { viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" },
+                [["path", { d: "M6 12.2h4M6.6 14h2.8M5.8 10.2c-.3-1.1-1.8-1.9-1.8-4A4 4 0 0 1 12 6.2c0 2.1-1.5 2.9-1.8 4H5.8z" }]]
+              ),
+              "Why"
+            ),
+            String(state.explanation)
+          )
+        : null;
+
     const cardEl = dom(
       "div",
       { class: "card" },
@@ -1581,6 +1659,7 @@
       state.loading ? dom("div", { class: "shimmer" }) : null,
       state.error ? dom("div", { class: "err" }, String(state.error)) : null,
       diffBoxEl,
+      explainEl,
       actionsEl
     );
 
@@ -1592,6 +1671,15 @@
     });
 
     shadow.getElementById("lektor-close")?.addEventListener("click", removePopover);
+
+    shadow.getElementById("lektor-why")?.addEventListener("click", () => {
+      uiExplain = !uiExplain;
+      if (uiExplain && state.rewrittenText !== undefined && !state.explanation && lastAIParams) {
+        runAIRewriteForActiveTarget(lastAIParams.mode, lastAIParams.language, lastAIParams.formality);
+      } else {
+        renderPopover(rect, state);
+      }
+    });
 
     shadow.querySelectorAll(".pillar").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -2248,6 +2336,7 @@
       });
       return;
     }
+    lastAIParams = { mode, language, formality };
     renderPopover(target.rect, {
       loading: true,
       meta: mode === "translate" ? "Translating…" : "Polishing…",
@@ -2267,6 +2356,7 @@
           mode,
           language,
           formality,
+          explain: uiExplain,
           instruction: uiPillar === "rewrite" ? uiCustomInstruction : "",
         },
         (resp) => {
@@ -2292,6 +2382,7 @@
             isTranslation,
             changed: data.changed,
             diffs: data.diffs,
+            explanation: data.explanation || null,
             rewrittenText: data.rewritten_text,
             canReplace: target.kind === "input" || target.kind === "contenteditable",
           });

@@ -18,8 +18,14 @@ def test_mcp_initialize_and_list_tools(client: TestClient) -> None:
         json={"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}},
     )
     assert tools.status_code == 200
-    tool_names = [t["name"] for t in tools.json()["result"]["tools"]]
+    tool_list = tools.json()["result"]["tools"]
+    tool_names = [t["name"] for t in tool_list]
     assert set(tool_names) == {"lektor_rewrite", "lektor_list_modes", "lektor_list_providers"}
+    rewrite_tool = next(t for t in tool_list if t["name"] == "lektor_rewrite")
+    props = rewrite_tool["inputSchema"]["properties"]
+    assert "explain" in props
+    assert "instruction" in props
+    assert "protected_terms" in props
 
 
 def test_mcp_call_lektor_rewrite_german_with_gemini(client: TestClient) -> None:
