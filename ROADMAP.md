@@ -62,6 +62,7 @@ This document is the single source of truth for where **Lektor** stands today an
 ### Phase 7 (`v0.7.0`) — Public Store Distribution
 - [ ] **Public Browser Store Publishing (Chrome Web Store, Firefox AMO & Microsoft Edge Add-ons):** Submitted to Firefox AMO (`Awaiting Review`) and Chrome Web Store (`Pending review`); add official 1-click store badges to `README.md` & website once approved (plus optional free Edge Add-ons upload).
 - [ ] **Mobile `/app` PWA Settings Parity:** Add a `Reset` button next to `Remember last tone & language` (matching `Lektor.app` & Browser Extension) and optional read-only indicator of active server-side Per-Action Routing (e.g., DeepL for Translate).
+- [ ] **macOS Keychain UX Polish:** Set friendly `kSecAttrLabel` (`"Lektor API Keys"`) instead of raw `"dev.lektor.mac"`, consolidate Gateway/Direct/DeepL secrets into a single Keychain item (1 prompt instead of multiple on ad-hoc updates), and add a calm 1-line `Always Allow` tip in the updater.
 - [ ] **Google Play Mobile Distribution (Android PWA / Keyboard):** Planned community release (one-time $25 developer fee) after browser store launch.
 - [ ] **Apple Developer ID Notarization & iOS App Store:** Deferred until sponsored/funded ($99/yr Apple Developer Program).
 
