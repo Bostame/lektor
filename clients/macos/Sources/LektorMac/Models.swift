@@ -85,6 +85,60 @@ enum DirectProviderPreset: String, CaseIterable, Identifiable, Codable {
     }
 }
 
+/// Optional per-pillar routing override (keeps default single-provider UX simple
+/// while allowing power users to split Fix / Rewrite / Translate — e.g. Local Ollama
+/// for Fix, Claude for Rewrite, DeepL API for Translate).
+enum ActionRoute: String, CaseIterable, Identifiable, Codable {
+    case inherit = "default"
+    case offline = "offline"
+    case deepl = "deepl"
+    case ollama = "ollama"
+    case gemini = "gemini"
+    case claude = "claude"
+    case openai = "openai"
+    case mistral = "mistral"
+    case custom = "custom"
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .inherit: return "Default Provider"
+        case .offline: return "Offline Only (0 ms)"
+        case .deepl: return "DeepL Translate API"
+        case .ollama: return "Local Ollama"
+        case .gemini: return "Google Gemini"
+        case .claude: return "Anthropic Claude"
+        case .openai: return "OpenAI"
+        case .mistral: return "Mistral AI"
+        case .custom: return "Custom Server / API"
+        }
+    }
+
+    var directPreset: DirectProviderPreset? {
+        switch self {
+        case .ollama: return .ollama
+        case .gemini: return .gemini
+        case .claude: return .claude
+        case .openai: return .openai
+        case .mistral: return .mistral
+        case .custom: return .custom
+        default: return nil
+        }
+    }
+
+    static func options(for tab: PrimaryTab) -> [ActionRoute] {
+        switch tab {
+        case .fix:
+            return [.inherit, .offline, .ollama, .gemini, .claude, .openai, .mistral, .custom]
+        case .rewrite:
+            return [.inherit, .ollama, .gemini, .claude, .openai, .mistral, .custom]
+        case .translate:
+            return [.inherit, .deepl, .ollama, .gemini, .claude, .openai, .mistral, .custom]
+        }
+    }
+}
+
 enum PrimaryTab: String, CaseIterable, Identifiable {
     case fix = "fix"
     case rewrite = "rewrite"

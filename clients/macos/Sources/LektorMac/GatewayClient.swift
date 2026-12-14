@@ -839,6 +839,115 @@ final class GatewayClient {
         return "\(base) \(modeRule) \(langRule) \(formRule)\(glossaryRule)\(instRule)\(explainRule)"
     }
 
+    /// Native DeepL API v2 translation supporting Free (`:fx` key) & Pro endpoints,
+    /// German `Sie`/`du` formality (`prefer_more` / `prefer_less`), and `<keep>` glossary tags.
+    func translateDeepL(
+        apiKey: String,
+        text: String,
+        language: LanguageCode,
+        formality: FormalityLevel,
+        protectedTerms: [String] = []
+    ) async throws -> RewriteResponsePayload {
+        let trimmedKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedKey.isEmpty else {
+            throw GatewayError.invalidURL
+        }
+        let endpoint = trimmedKey.hasSuffix(":fx")
+            ? "https://api-free.deepl.com/v2/translate"
+            : "https://api.deepl.com/v2/translate"
+        guard let url = URL(string: endpoint) else {
+            throw GatewayError.invalidURL
+        }
+
+        let targetLang: String = {
+            if language == .en { return "EN-US" }
+            if language == .de { return "DE" }
+            return HarperOutputParser.looksLikelyGerman(text) ? "EN-US" : "DE"
+        }()
+
+        let cleanTerms = Self.sanitizeProtectedTerms(protectedTerms)
+        var payloadText = text
+        var useXML = false
+        if !cleanTerms.isEmpty {
+            payloadText = text
+                .replacingOccurrences(of: "&", with: "&amp;")
+                .replacingOccurrences(of: "<", with: "&lt;")
+                .replacingOccurrences(of: ">", with: "&gt;")
+            for term in cleanTerms {
+                let escaped = NSRegularExpression.escapedPattern(for: term)
+                if let re = try? NSRegularExpression(pattern: "\\b\(escaped)\\b", options: []) {
+                    let range = NSRange(payloadText.startIndex..., in: payloadText)
+                    payloadText = re.stringByReplacingMatches(
+                        in: payloadText,
+                        options: [],
+                        range: range,
+                        withTemplate: "<keep>$0</keep>"
+                    )
+                    useXML = true
+                }
+            }
+        }
+
+        var bodyObj: [String: Any] = [
+            "text": [payloadText],
+            "target_lang": targetLang,
+            "preserve_formatting": true,
+        ]
+        if targetLang == "DE" {
+            if formality == .formal {
+                bodyObj["formality"] = "prefer_more"
+            } else if formality == .informal {
+                bodyObj["formality"] = "prefer_less"
+            }
+        }
+        if useXML {
+            bodyObj["tag_handling"] = "xml"
+            bodyObj["ignore_tags"] = ["keep"]
+        }
+
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue("DeepL-Auth-Key \(trimmedKey)", forHTTPHeaderField: "Authorization")
+        req.httpBody = try JSONSerialization.data(withJSONObject: bodyObj)
+
+        let started = Date()
+        let (data, resp) = try await session.data(for: req)
+        try validate(resp: resp, data: data)
+
+        struct DeepLItem: Decodable { let text: String }
+        struct DeepLResp: Decodable { let translations: [DeepLItem] }
+        let decoded = try JSONDecoder().decode(DeepLResp.self, from: data)
+        var translated = (decoded.translations.first?.text ?? text)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if useXML {
+            translated = translated
+                .replacingOccurrences(of: "<keep>", with: "")
+                .replacingOccurrences(of: "</keep>", with: "")
+                .replacingOccurrences(of: "&lt;", with: "<")
+                .replacingOccurrences(of: "&gt;", with: ">")
+                .replacingOccurrences(of: "&amp;", with: "&")
+        }
+        let latencyMs = Int(Date().timeIntervalSince(started) * 1000)
+        let diffs = WordDiff.compute(original: text, rewritten: translated).map {
+            DiffOp(op: $0.op, text: $0.text)
+        }
+        return RewriteResponsePayload(
+            requestId: UUID().uuidString,
+            mode: RewriteMode.translate.rawValue,
+            language: targetLang == "DE" ? "de" : "en",
+            provider: "deepl",
+            fallbackFrom: nil,
+            model: trimmedKey.hasSuffix(":fx") ? "deepl-free" : "deepl-pro",
+            originalText: text,
+            rewrittenText: translated,
+            changed: translated != text,
+            diffs: diffs,
+            explanations: [],
+            latencyMs: latencyMs
+        )
+    }
+
     private func validate(resp: URLResponse, data: Data) throws {
         guard let http = resp as? HTTPURLResponse else { return }
         guard (200..<300).contains(http.statusCode) else {

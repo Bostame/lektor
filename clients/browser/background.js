@@ -22,6 +22,10 @@ const DEFAULTS = {
   rememberPerSiteTone: true,
   inlineUnderlines: true,
   siteProfiles: {},
+  fixRoute: "default",
+  rewriteRoute: "default",
+  translateRoute: "default",
+  deeplApiKey: "",
 };
 
 const DIRECT_PRESETS = {
@@ -517,6 +521,145 @@ async function callDirectRewrite(
   };
 }
 
+async function translateDeepL(apiKey, text, language = "auto", formality = "auto", protectedTerms = []) {
+  const trimmedKey = String(apiKey || "").trim();
+  if (!trimmedKey) {
+    throw new Error("Add your DeepL API key in Lektor extension Settings → Per-Action Routing.");
+  }
+  const isFree = trimmedKey.endsWith(":fx");
+  const endpoint = isFree
+    ? "https://api-free.deepl.com/v2/translate"
+    : "https://api.deepl.com/v2/translate";
+  const targetLang =
+    language === "en"
+      ? "EN-US"
+      : language === "de"
+        ? "DE"
+        : looksLikelyGerman(text)
+          ? "EN-US"
+          : "DE";
+
+  const cleanTerms = sanitizeProtectedTerms(protectedTerms);
+  let payloadText = text;
+  let useXml = false;
+  if (cleanTerms.length) {
+    payloadText = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    for (const term of cleanTerms) {
+      const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      payloadText = payloadText.replace(new RegExp(`\\b${escaped}\\b`, "g"), "<keep>$&</keep>");
+      useXml = true;
+    }
+  }
+
+  const reqBody = {
+    text: [payloadText],
+    target_lang: targetLang,
+    preserve_formatting: true,
+  };
+  if (targetLang === "DE") {
+    if (formality === "formal") reqBody.formality = "prefer_more";
+    else if (formality === "informal") reqBody.formality = "prefer_less";
+  }
+  if (useXml) {
+    reqBody.tag_handling = "xml";
+    reqBody.ignore_tags = ["keep"];
+  }
+
+  const start = Date.now();
+  let resp;
+  try {
+    resp = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `DeepL-Auth-Key ${trimmedKey}`,
+      },
+      body: JSON.stringify(reqBody),
+    });
+  } catch (err) {
+    throw new Error(formatNetworkError(err, "DeepL API"));
+  }
+  if (!resp.ok) {
+    const errText = await resp.text();
+    throw new Error(formatApiError(resp.status, errText, false, "DeepL API"));
+  }
+  const data = await resp.json();
+  let translated = String(data?.translations?.[0]?.text || text).trim();
+  if (useXml) {
+    translated = translated
+      .replace(/<\/?keep>/g, "")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&amp;/g, "&");
+  }
+  return {
+    mode: "translate",
+    provider: "deepl",
+    model: isFree ? "deepl-free" : "deepl-pro",
+    original_text: text,
+    rewritten_text: translated,
+    explanations: [],
+    changed: translated !== text,
+    diffs: computeWordDiff(text, translated),
+    latency_ms: Date.now() - start,
+  };
+}
+
+const EMBED_MODEL_RE = /(?:embed|bge-|minilm|rerank)/i;
+const PREFERRED_LOCAL_MODELS = ["qwen2.5", "qwen3", "gemma3", "gemma2", "mistral", "ministral", "llama3", "phi4"];
+
+function pickRecommendedLocalModel(models) {
+  if (!models.length) return "";
+  for (const pref of PREFERRED_LOCAL_MODELS) {
+    const hit = models.find((m) => m.toLowerCase().includes(pref));
+    if (hit) return hit;
+  }
+  return models[0];
+}
+
+async function detectLocalAIServers() {
+  const probes = [
+    { id: "ollama", label: "Ollama", preset: "ollama", probeUrl: "http://127.0.0.1:11434/api/tags", baseUrl: "http://127.0.0.1:11434/v1", isOllama: true },
+    { id: "lmstudio", label: "LM Studio", preset: "custom", probeUrl: "http://127.0.0.1:1234/v1/models", baseUrl: "http://127.0.0.1:1234/v1", isOllama: false },
+    { id: "mlx", label: "Local MLX / llama.cpp", preset: "custom", probeUrl: "http://127.0.0.1:8080/v1/models", baseUrl: "http://127.0.0.1:8080/v1", isOllama: false },
+  ];
+  const results = await Promise.all(
+    probes.map(async (p) => {
+      try {
+        const resp = await fetch(p.probeUrl, {
+          method: "GET",
+          signal: AbortSignal.timeout(750),
+        });
+        if (!resp.ok) return null;
+        const data = await resp.json();
+        const rawNames = p.isOllama
+          ? (data?.models || []).map((m) => m?.name)
+          : (data?.data || []).map((m) => m?.id);
+        const seen = new Set();
+        const models = [];
+        for (const item of rawNames) {
+          const name = String(item || "").trim();
+          if (!name || EMBED_MODEL_RE.test(name) || seen.has(name)) continue;
+          seen.add(name);
+          models.push(name);
+        }
+        if (!models.length) return null;
+        return {
+          id: p.id,
+          label: p.label,
+          preset: p.preset,
+          baseUrl: p.baseUrl,
+          models,
+          recommendedModel: pickRecommendedLocalModel(models),
+        };
+      } catch {
+        return null;
+      }
+    })
+  );
+  return results.filter(Boolean);
+}
+
 async function callGatewayRewrite(
   text,
   modeOverride = null,
@@ -531,6 +674,44 @@ async function callGatewayRewrite(
     );
   }
   const cfg = await getConfig();
+  const effectiveMode = modeOverride || cfg.mode || "fix_grammar";
+  const actionRoute =
+    effectiveMode === "fix_grammar"
+      ? cfg.fixRoute || "default"
+      : effectiveMode === "translate"
+        ? cfg.translateRoute || "default"
+        : cfg.rewriteRoute || "default";
+
+  if (actionRoute === "offline") {
+    throw new Error("Fix is set to Offline Only (0 ms + Harper) in Settings → Per-Action Routing.");
+  }
+  if (actionRoute === "deepl") {
+    return translateDeepL(
+      cfg.deeplApiKey,
+      text,
+      langOverride || cfg.language || "auto",
+      formalityOverride || cfg.formality || "auto",
+      cfg.protectedTerms || []
+    );
+  }
+  if (actionRoute !== "default" && DIRECT_PRESETS[actionRoute]) {
+    const isSame = cfg.connectionMode === "direct" && cfg.directPreset === actionRoute;
+    const overrideCfg = {
+      ...cfg,
+      directPreset: actionRoute,
+      directBaseUrl: isSame ? cfg.directBaseUrl : DIRECT_PRESETS[actionRoute].baseUrl,
+      directModel: isSame ? cfg.directModel : DIRECT_PRESETS[actionRoute].model,
+    };
+    return callDirectRewrite(
+      overrideCfg,
+      text,
+      modeOverride,
+      langOverride,
+      formalityOverride,
+      instructionOverride,
+      explainOverride
+    );
+  }
   if (cfg.connectionMode === "direct") {
     return callDirectRewrite(
       cfg,
@@ -803,6 +984,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     fetchProviders()
       .then((data) => sendResponse({ ok: true, data }))
       .catch((err) => sendResponse({ ok: false, error: err.message }));
+    return true;
+  }
+  if (msg.type === "LEKTOR_DETECT_LOCAL_AI") {
+    detectLocalAIServers()
+      .then((servers) => sendResponse({ ok: true, servers }))
+      .catch(() => sendResponse({ ok: true, servers: [] }));
     return true;
   }
   if (msg.type === "LEKTOR_DEEP_CHECK") {

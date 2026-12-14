@@ -1,14 +1,25 @@
 import json
 import logging
+import re
 import time
 from collections.abc import AsyncIterator
+
+import httpx
 
 from lektor_gateway.config import Settings
 from lektor_gateway.core.errors import InputTooLongError, UpstreamLLMError
 from lektor_gateway.core.logging import request_id_ctx
-from lektor_gateway.domain.models import RewriteRequest, RewriteResponse
+from lektor_gateway.domain.models import (
+    FormalityLevel,
+    LanguageCode,
+    RewriteMode,
+    RewriteRequest,
+    RewriteResponse,
+)
 from lektor_gateway.domain.prompts import (
     build_system_prompt,
+    resolve_translation_target,
+    sanitize_protected_terms,
     split_rewritten_and_explanations,
     wrap_user_text,
 )
@@ -25,6 +36,106 @@ class RewriteService:
         self._registry = registry
         self._settings = settings
 
+    def _resolve_provider_id(self, req: RewriteRequest) -> str | None:
+        """Resolve explicit request pin -> optional per-pillar override -> default."""
+        if req.provider:
+            return req.provider.strip().lower()
+        if req.mode == RewriteMode.FIX_GRAMMAR and self._settings.fix_provider:
+            return self._settings.fix_provider.strip().lower()
+        if req.mode == RewriteMode.TRANSLATE and self._settings.translate_provider:
+            return self._settings.translate_provider.strip().lower()
+        if (
+            req.mode not in (RewriteMode.FIX_GRAMMAR, RewriteMode.TRANSLATE)
+            and self._settings.rewrite_provider
+        ):
+            return self._settings.rewrite_provider.strip().lower()
+        return None
+
+    async def _translate_deepl(self, req: RewriteRequest) -> RewriteResponse:
+        secret = self._settings.deepl_api_key
+        key = secret.get_secret_value().strip() if secret else ""
+        if not key:
+            raise UpstreamLLMError("LEKTOR_DEEPL_API_KEY is not configured on the gateway.")
+        is_free = key.endswith(":fx")
+        endpoint = (
+            "https://api-free.deepl.com/v2/translate"
+            if is_free
+            else "https://api.deepl.com/v2/translate"
+        )
+        target = resolve_translation_target(req.text, req.language)
+        target_lang = "EN-US" if target == LanguageCode.EN else "DE"
+
+        clean_terms = sanitize_protected_terms(req.protected_terms)
+        payload_text = req.text
+        use_xml = False
+        if clean_terms:
+            payload_text = (
+                req.text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            )
+            for term in clean_terms:
+                payload_text = re.sub(
+                    rf"\b{re.escape(term)}\b",
+                    lambda m: f"<keep>{m.group(0)}</keep>",
+                    payload_text,
+                )
+                use_xml = True
+
+        body: dict[str, object] = {
+            "text": [payload_text],
+            "target_lang": target_lang,
+            "preserve_formatting": True,
+        }
+        if target_lang == "DE":
+            if req.formality == FormalityLevel.FORMAL:
+                body["formality"] = "prefer_more"
+            elif req.formality == FormalityLevel.INFORMAL:
+                body["formality"] = "prefer_less"
+        if use_xml:
+            body["tag_handling"] = "xml"
+            body["ignore_tags"] = ["keep"]
+
+        start = time.perf_counter()
+        try:
+            async with httpx.AsyncClient(timeout=self._settings.llm_timeout_seconds) as hc:
+                resp = await hc.post(
+                    endpoint,
+                    headers={
+                        "Authorization": f"DeepL-Auth-Key {key}",
+                        "Content-Type": "application/json",
+                    },
+                    json=body,
+                )
+        except httpx.HTTPError as exc:
+            raise UpstreamLLMError(f"DeepL request failed: {exc}") from exc
+        if resp.status_code >= 400:
+            raise UpstreamLLMError(f"DeepL returned HTTP {resp.status_code}")
+        data = resp.json()
+        translated = str((data.get("translations") or [{}])[0].get("text") or req.text).strip()
+        if use_xml:
+            translated = (
+                translated.replace("<keep>", "")
+                .replace("</keep>", "")
+                .replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .replace("&amp;", "&")
+            )
+        latency_ms = int((time.perf_counter() - start) * 1000)
+        diffs = compute_word_diff(req.text, translated)
+        return RewriteResponse(
+            request_id=request_id_ctx.get(),
+            mode=req.mode,
+            language=target,
+            provider="deepl",
+            fallback_from=None,
+            model="deepl-free" if is_free else "deepl-pro",
+            original_text=req.text,
+            rewritten_text=translated,
+            changed=translated != req.text,
+            diffs=diffs,
+            explanations=[],
+            latency_ms=latency_ms,
+        )
+
     def _get_fallback_provider(self, req: RewriteRequest, primary_id: str) -> LLMProvider | None:
         """Return optional fallback provider only when caller did not pin an explicit provider."""
         fallback_id = (self._settings.fallback_provider or "").strip().lower()
@@ -39,7 +150,11 @@ class RewriteService:
         if len(req.text) > self._settings.max_input_chars:
             raise InputTooLongError(self._settings.max_input_chars)
 
-        provider = self._registry.get(req.provider)
+        resolved_id = self._resolve_provider_id(req)
+        if resolved_id == "deepl":
+            return await self._translate_deepl(req)
+
+        provider = self._registry.get(resolved_id)
         system_prompt, temperature = build_system_prompt(
             mode=req.mode,
             preserve_formatting=req.preserve_formatting,
@@ -120,7 +235,17 @@ class RewriteService:
         if len(req.text) > self._settings.max_input_chars:
             raise InputTooLongError(self._settings.max_input_chars)
 
-        provider = self._registry.get(req.provider)
+        resolved_id = self._resolve_provider_id(req)
+        if resolved_id == "deepl":
+            final_payload = await self._translate_deepl(req)
+            yield (
+                f"event: delta\ndata: "
+                f"{json.dumps({'delta': final_payload.rewritten_text}, ensure_ascii=False)}\n\n"
+            )
+            yield f"event: done\ndata: {final_payload.model_dump_json()}\n\n"
+            return
+
+        provider = self._registry.get(resolved_id)
         system_prompt, temperature = build_system_prompt(
             mode=req.mode,
             preserve_formatting=req.preserve_formatting,

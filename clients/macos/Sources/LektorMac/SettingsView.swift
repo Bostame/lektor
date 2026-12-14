@@ -77,9 +77,29 @@ struct SettingsView: View {
                     )
 
                     if state.connectionMode == .direct {
-                        // Full-width dark-glass AI Provider selector (ZStack pins right chevron outside Menu so macOS never collapses or reorders it)
+                        // Full-width dark-glass AI Provider selector + 1-click Local AI Auto-Detect
                         VStack(alignment: .leading, spacing: 4) {
-                            fieldLabel("AI Provider")
+                            HStack {
+                                fieldLabel("AI Provider")
+                                Spacer()
+                                Button {
+                                    state.detectLocalAI(autoApply: true)
+                                } label: {
+                                    HStack(spacing: 4) {
+                                        if state.isDetectingLocalAI {
+                                            ProgressView().controlSize(.mini).scaleEffect(0.65)
+                                        } else {
+                                            Image(systemName: "magnifyingglass")
+                                                .font(.system(size: 9.5, weight: .semibold))
+                                        }
+                                        Text(state.isDetectingLocalAI ? "Scanning…" : "Detect Local AI")
+                                            .font(.system(size: 10.5, weight: .medium))
+                                    }
+                                    .foregroundColor(LektorTheme.accentInk)
+                                }
+                                .buttonStyle(.plain)
+                                .help("Auto-detect local Ollama, LM Studio, or MLX on 127.0.0.1")
+                            }
                             ZStack(alignment: .trailing) {
                                 Menu {
                                     ForEach(DirectProviderPreset.allCases) { preset in
@@ -131,13 +151,33 @@ struct SettingsView: View {
                                     )
                                 }
                                 VStack(alignment: .leading, spacing: 4) {
-                                    fieldLabel("Model")
+                                    HStack {
+                                        fieldLabel("Model")
+                                        Spacer()
+                                        if !state.detectedLocalModels.isEmpty {
+                                            Menu {
+                                                ForEach(state.detectedLocalModels, id: \.self) { m in
+                                                    Button(m) { state.directModel = m }
+                                                }
+                                            } label: {
+                                                Text("Pick (\(state.detectedLocalModels.count))")
+                                                    .font(.system(size: 10.5, weight: .medium))
+                                                    .foregroundColor(LektorTheme.accentInk)
+                                            }
+                                            .menuStyle(.borderlessButton)
+                                        }
+                                    }
                                     styledTextField(
                                         state.directPreset.defaultModel,
                                         text: $state.directModel
                                     )
                                 }
                                 .frame(width: 176)
+                            }
+                            if !state.localAIStatusText.isEmpty {
+                                Text(state.localAIStatusText)
+                                    .font(.system(size: 10.5))
+                                    .foregroundColor(state.discoveredLocalServers.isEmpty ? .secondary : LektorTheme.suggestion)
                             }
                         } else {
                             VStack(alignment: .leading, spacing: 4) {
@@ -200,6 +240,57 @@ struct SettingsView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         .padding(.vertical, 2)
+                    }
+
+                    // Collapsed-by-default Per-Action Routing (keeps default UX 100% clean)
+                    Rectangle()
+                        .fill(LektorTheme.borderSubtle)
+                        .frame(height: 0.75)
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        Button {
+                            withAnimation(.easeOut(duration: 0.16)) {
+                                state.showPerActionRouting.toggle()
+                            }
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: state.showPerActionRouting ? "chevron.down" : "chevron.right")
+                                    .font(.system(size: 9.5, weight: .semibold))
+                                    .foregroundColor(.secondary)
+                                Text("Per-Action Routing")
+                                    .font(.system(size: 11.5, weight: .medium))
+                                    .foregroundColor(.primary)
+                                if state.hasCustomActionRoutes {
+                                    Text("Custom")
+                                        .font(.system(size: 10, weight: .semibold))
+                                        .foregroundColor(LektorTheme.accentInk)
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 1.5)
+                                        .background(LektorTheme.accent.opacity(0.16))
+                                        .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                                }
+                                Spacer()
+                                Text("Optional")
+                                    .font(.system(size: 10.5))
+                                    .foregroundColor(.secondary)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+
+                        if state.showPerActionRouting {
+                            HStack(spacing: 8) {
+                                routeMenu(title: "Fix", selection: $state.fixRoute, options: ActionRoute.options(for: .fix))
+                                routeMenu(title: "Rewrite", selection: $state.rewriteRoute, options: ActionRoute.options(for: .rewrite))
+                                routeMenu(title: "Translate", selection: $state.translateRoute, options: ActionRoute.options(for: .translate))
+                            }
+                            if state.translateRoute == .deepl {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    fieldLabel("DeepL API Key (Free :fx or Pro)")
+                                    styledSecureField("Paste DeepL auth key…", text: $state.deeplAPIKey)
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -546,7 +637,7 @@ struct SettingsView: View {
     }
 
     private var appVersion: String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.1"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.2"
     }
 
     private func shortConnectionLabel(_ mode: ConnectionMode) -> String {
@@ -561,6 +652,52 @@ struct SettingsView: View {
         Text(text)
             .font(.system(size: 11, weight: .medium))
             .foregroundColor(.secondary)
+    }
+
+    private func routeMenu(title: String, selection: Binding<ActionRoute>, options: [ActionRoute]) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            fieldLabel(title)
+            ZStack(alignment: .trailing) {
+                Menu {
+                    ForEach(options) { opt in
+                        Button {
+                            selection.wrappedValue = opt
+                        } label: {
+                            HStack {
+                                Text(opt.label)
+                                if selection.wrappedValue == opt {
+                                    Image(systemName: "checkmark")
+                                }
+                            }
+                        }
+                    }
+                } label: {
+                    Text(selection.wrappedValue.label)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundColor(.primary)
+                        .lineLimit(1)
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, 8)
+                .padding(.trailing, 20)
+                .frame(height: 26)
+
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.system(size: 8.5, weight: .semibold))
+                    .foregroundColor(.secondary)
+                    .padding(.trailing, 7)
+                    .allowsHitTesting(false)
+            }
+            .background(Color(nsColor: .textBackgroundColor).opacity(0.52))
+            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .stroke(LektorTheme.borderControl, lineWidth: 0.75)
+            )
+        }
+        .frame(maxWidth: .infinity)
     }
 
     private func settingsCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {

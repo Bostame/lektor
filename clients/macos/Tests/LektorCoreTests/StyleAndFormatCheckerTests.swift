@@ -239,6 +239,18 @@ struct LektorCoreTestsMain {
             )
         }
 
+        // 14. LocalAIDiscovery JSON parsing, embedding filtering & bilingual model ranking
+        do {
+            let ollamaJSON = #"{"models":[{"name":"nomic-embed-text:latest"},{"name":"llama3.2:3b"},{"name":"qwen2.5:7b-instruct"}]}"#.data(using: .utf8)!
+            let ollamaModels = LocalAIDiscovery.parseOllamaTagsJSON(ollamaJSON)
+            assertEqual("testLocalAIDiscoveryFiltersEmbeddings", ollamaModels.joined(separator: ","), "llama3.2:3b,qwen2.5:7b-instruct")
+            assertEqual("testLocalAIDiscoveryPrefersQwenBilingual", LocalAIDiscovery.pickRecommendedModel(from: ollamaModels), "qwen2.5:7b-instruct")
+
+            let lmStudioJSON = #"{"data":[{"id":"bge-large-en"},{"id":"mistral-small-24b"}]}"#.data(using: .utf8)!
+            let lmModels = LocalAIDiscovery.parseOpenAIModelsJSON(lmStudioJSON)
+            assertEqual("testLocalAIDiscoveryParsesOpenAIModels", lmModels.joined(separator: ","), "mistral-small-24b")
+        }
+
         print("\nLektorCoreTests: \(passed) passed, \(failed) failed")
         if failed > 0 {
             exit(1)

@@ -1066,18 +1066,21 @@
           border: 1px solid transparent;
           background: transparent;
           color: #a1a1a6;
+          min-width: 24px;
           height: 24px;
-          padding: 0 7px;
+          padding: 0 5px;
           border-radius: 6.5px;
           font-size: 11px;
           font-weight: 560;
           cursor: pointer;
           display: inline-flex;
           align-items: center;
+          justify-content: center;
           gap: 4px;
           white-space: nowrap;
-          transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+          transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, padding 0.14s ease;
         }
+        .why-btn.active { padding: 0 7px; }
         .why-btn svg { width: 12px; height: 12px; flex-shrink: 0; }
         .why-btn:hover { background: rgba(13, 148, 136, 0.12); border-color: rgba(13, 148, 136, 0.26); color: #2dd4bf; }
         .why-btn.active { background: rgba(13, 148, 136, 0.18); border-color: rgba(13, 148, 136, 0.36); color: #2dd4bf; }
@@ -1443,7 +1446,7 @@
           ["path", { d: "M6 12.2h4M6.6 14h2.8M5.8 10.2c-.3-1.1-1.8-1.9-1.8-4A4 4 0 0 1 12 6.2c0 2.1-1.5 2.9-1.8 4H5.8z" }],
         ]
       ),
-      "Why"
+      uiExplain ? "Why" : null
     );
     const closeBtn = dom(
       "button",

@@ -244,14 +244,22 @@
 
     /* Interactive Authentic Lektor 3-Pillar HUD Showcase */
     .hud-stage {
-      background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 9%, var(--surface-muted)), color-mix(in srgb, #38bdf8 6%, var(--surface-muted)));
-      border: 1px solid var(--rule);
-      border-radius: 20px;
-      padding: 28px 20px;
+      position: relative;
+      padding: 16px 0 8px;
       display: flex;
       justify-content: center;
     }
+    .hud-stage::before {
+      content: "";
+      position: absolute;
+      inset: 0 12% 0 12%;
+      background: radial-gradient(ellipse at 50% 45%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 68%);
+      pointer-events: none;
+      z-index: 0;
+    }
     .hud-window {
+      position: relative;
+      z-index: 1;
       width: 100%;
       max-width: 640px;
       background: var(--hud-bg);
@@ -1012,7 +1020,7 @@
         </p>
 
         <div class="actions">
-          <a class="btn btn-primary" href="https://github.com/Bostame/lektor/releases/latest">Download v0.6.1</a>
+          <a class="btn btn-primary" href="https://github.com/Bostame/lektor/releases/latest">Download v0.6.2</a>
           <a class="btn btn-ghost" href="#setup">Setup Guide</a>
         </div>
         <p class="install-note">
@@ -1071,7 +1079,7 @@
               <span class="hud-chip" style="cursor:default;"><span class="dot-green"></span> <span id="hud-provider-label">Ollama · qwen2.5</span></span>
             </div>
             <div class="hud-util-group">
-              <button class="hud-chip" id="hud-why-btn" title="Toggle Why explanation bullets"><svg style="width:12px;height:12px" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M5.7 11.4c0-1.1-.6-1.8-1.2-2.6a4.5 4.5 0 1 1 7 0c-.6.8-1.2 1.5-1.2 2.6"/><path d="M6 13.4h4M6.6 11.4h2.8"/></svg> Why</button>
+              <button class="hud-chip" id="hud-why-btn" title="Explain changes (Why)"><svg style="width:12px;height:12px" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M5.7 11.4c0-1.1-.6-1.8-1.2-2.6a4.5 4.5 0 1 1 7 0c-.6.8-1.2 1.5-1.2 2.6"/><path d="M6 13.4h4M6.6 11.4h2.8"/></svg><span id="hud-why-label" class="hidden">Why</span></button>
             </div>
           </div>
 
@@ -1151,9 +1159,9 @@
           </p>
         </div>
         <div class="card">
-          <h3>Bring any model or server</h3>
+          <h3>Auto-detected local AI &amp; per-action routing</h3>
           <p>
-            Stream directly from <strong>Ollama</strong>, <strong>LM Studio</strong>, <strong>Apple MLX</strong>, any OpenAI-compatible server, or your own Gemini, Claude, OpenAI, or Mistral key.
+            1-click loopback scan finds <strong>Ollama</strong>, <strong>LM Studio</strong>, or <strong>Apple MLX</strong> models with zero copy-paste — or route Fix, Rewrite, and Translate independently (including native <strong>DeepL</strong>).
           </p>
         </div>
         <div class="card">
@@ -1195,7 +1203,7 @@
             </tr>
             <tr>
               <td>AI Backend</td>
-              <td class="compare-good">Local Ollama / LM Studio / MLX, or any API key</td>
+              <td class="compare-good">Auto-detected Ollama / LM Studio / MLX + per-action routing (incl. DeepL)</td>
               <td class="compare-muted">Locked to vendor's cloud</td>
             </tr>
             <tr>
@@ -1713,6 +1721,7 @@ make ios-setup   # prints ready-to-paste iPhone Shortcut URLs</code></pre>
     document.getElementById("hud-why-btn").addEventListener("click", (e) => {
       state.showWhy = !state.showWhy;
       e.currentTarget.classList.toggle("active", state.showWhy);
+      document.getElementById("hud-why-label").classList.toggle("hidden", !state.showWhy);
       renderHUD();
     });
 

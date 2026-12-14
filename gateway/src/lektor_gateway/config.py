@@ -31,6 +31,12 @@ class Settings(BaseSettings):
     # Never triggers if the caller explicitly pins a specific provider on the request.
     fallback_provider: str | None = None
 
+    # Optional per-pillar default routing overrides (e.g. local for Fix, Claude for Rewrite,
+    # DeepL for Translate). Request-level `provider` still takes precedence when explicitly set.
+    fix_provider: str | None = None
+    rewrite_provider: str | None = None
+    translate_provider: str | None = None
+
     # Common HTTP settings for all AI providers
     llm_timeout_seconds: float = Field(default=25.0, gt=0.5, le=120.0)
     llm_connect_timeout_seconds: float = Field(default=2.0, gt=0.2, le=30.0)
@@ -60,6 +66,9 @@ class Settings(BaseSettings):
     mistral_api_key: SecretStr | None = None
     mistral_base_url: str = "https://api.mistral.ai/v1"
     mistral_model: str = "mistral-small-latest"
+
+    # 6. DeepL Translate API (optional dedicated EN <-> DE translator; Free :fx or Pro key)
+    deepl_api_key: SecretStr | None = None
 
     # Guardrails
     max_input_chars: int = Field(default=8000, ge=100, le=50000)

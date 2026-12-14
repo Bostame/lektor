@@ -5,6 +5,17 @@ All notable changes to **Lektor** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.2] - 2026-12-14
+
+### Added
+- **1-Click Local AI Auto-Discovery (`LektorCore/LocalAIDiscovery.swift`, `SettingsView.swift`, `clients/browser/background.js`, `popup.html`, `popup.js`):** Strictly loopback (`127.0.0.1`, `750 ms` timeout, zero LAN scanning, zero extra browser permissions) parallel scanner auto-detects locally running **Ollama (`:11434`)**, **LM Studio (`:1234`)**, and **Apple MLX / llama.cpp (`:8080`)**, filters out embedding models, ranks bilingual EN+DE models (`qwen2.5` / `gemma` / `mistral` / `llama3`), and populates an installed-model picker with zero copy-paste.
+- **Per-Action AI Routing & Native DeepL Translate API (`Lektor.app`, Browser Extension, Gateway):** Collapsed-by-default **Per-Action Routing** in Settings (and `LEKTOR_FIX_PROVIDER` / `LEKTOR_REWRITE_PROVIDER` / `LEKTOR_TRANSLATE_PROVIDER` + `LEKTOR_DEEPL_API_KEY` on Gateway) lets power users split **Fix** (including `Offline Only`), **Rewrite**, and **Translate** across different engines — including native **DeepL API v2** (auto-detecting Free `:fx` vs Pro endpoints, German `prefer_more`/`prefer_less` `Sie`/`du` formality, `<keep>` Protected Terms preservation, macOS Keychain storage, and on-demand Browser `optional_host_permissions`).
+- **4-Surface `Why` (`explain`) & Tactile Save Feedback Parity:** Added `Why` (`explain`) to Browser Extension & MCP (`lektor_rewrite`) with unified icon-only `[💡]` (off) → `[💡 Why]` (on) collapse across all 4 surfaces, hardened edit-verb trailing-bullet fallback in `splitExplanation` across Swift/Python/JS, added unified Editorial Teal hover tints on non-destructive toolbar icons, and added restrained emerald `✓ Saved` / coral `✕ Failed` Save feedback across `Lektor.app`, Browser Popup, and `/app` PWA.
+- **Industry-Standard Open-Source Governance:** Added `.github/CODEOWNERS`, YAML Issue Forms (`blank_issues_enabled: false`), human-review PR template, `CODE_OF_CONDUCT.md`, and anti-spam `CONTRIBUTING.md` ("Issue First, PR Second").
+
+### Changed
+- **Refined Editorial Website (`site/index.html`):** Fixed inline script syntax (and added automated CI syntax check), added working Dark Mode toggle, interactive 3-pillar Custom Instruction playground, 4-screen lightbox gallery with `←`/`→`/`Esc` navigation, privacy comparison table, and decluttered editorial copy.
+
 ## [0.6.1] - 2026-12-14
 
 ### Added

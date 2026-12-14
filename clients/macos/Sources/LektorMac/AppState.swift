@@ -19,6 +19,23 @@ final class AppState: ObservableObject {
     @Published var directModel: String {
         didSet { UserDefaults.standard.set(directModel, forKey: "lektor.directModel") }
     }
+    /// Optional per-pillar routing overrides (all default to `.inherit` so basic Settings stays simple).
+    @Published var fixRoute: ActionRoute {
+        didSet { UserDefaults.standard.set(fixRoute.rawValue, forKey: "lektor.route.fix") }
+    }
+    @Published var rewriteRoute: ActionRoute {
+        didSet { UserDefaults.standard.set(rewriteRoute.rawValue, forKey: "lektor.route.rewrite") }
+    }
+    @Published var translateRoute: ActionRoute {
+        didSet { UserDefaults.standard.set(translateRoute.rawValue, forKey: "lektor.route.translate") }
+    }
+    @Published var deeplAPIKey: String {
+        didSet { KeychainStore.save(deeplAPIKey, account: "deepl_api_key") }
+    }
+    @Published var discoveredLocalServers: [DiscoveredLocalServer] = []
+    @Published var isDetectingLocalAI: Bool = false
+    @Published var localAIStatusText: String = ""
+    @Published var showPerActionRouting: Bool = false
     @Published var showOnboarding: Bool {
         didSet { UserDefaults.standard.set(!showOnboarding, forKey: "lektor.onboarded") }
     }
@@ -115,7 +132,7 @@ final class AppState: ObservableObject {
         default:
             break
         }
-        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.1"
+        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.2"
         updateStatus = .checking
         Task {
             let result = await UpdateChecker.checkLatest(currentVersion: current)
@@ -135,7 +152,7 @@ final class AppState: ObservableObject {
             NSWorkspace.shared.open(release.url)
             return
         }
-        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.1"
+        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.2"
         updateStatus = .installing(version: release.version)
         Task {
             do {
@@ -313,6 +330,10 @@ final class AppState: ObservableObject {
         self.directAPIKey = savedDirectKey
         self.directBaseURL = UserDefaults.standard.string(forKey: "lektor.directBaseURL") ?? ""
         self.directModel = UserDefaults.standard.string(forKey: "lektor.directModel") ?? ""
+        self.fixRoute = ActionRoute(rawValue: UserDefaults.standard.string(forKey: "lektor.route.fix") ?? "") ?? .inherit
+        self.rewriteRoute = ActionRoute(rawValue: UserDefaults.standard.string(forKey: "lektor.route.rewrite") ?? "") ?? .inherit
+        self.translateRoute = ActionRoute(rawValue: UserDefaults.standard.string(forKey: "lektor.route.translate") ?? "") ?? .inherit
+        self.deeplAPIKey = KeychainStore.loadOrMigrate(account: "deepl_api_key", legacyDefaultsKey: "lektor.deeplAPIKey")
 
         if let data = UserDefaults.standard.data(forKey: "lektor.customPresets"),
            let decoded = try? JSONDecoder().decode([StylePreset].self, from: data) {
@@ -665,6 +686,47 @@ final class AppState: ObservableObject {
         await runRewrite()
     }
 
+    func routeForTab(_ tab: PrimaryTab) -> ActionRoute {
+        switch tab {
+        case .fix: return fixRoute
+        case .rewrite: return rewriteRoute
+        case .translate: return translateRoute
+        }
+    }
+
+    var hasCustomActionRoutes: Bool {
+        fixRoute != .inherit || rewriteRoute != .inherit || translateRoute != .inherit
+    }
+
+    var detectedLocalModels: [String] {
+        discoveredLocalServers.flatMap(\.models)
+    }
+
+    func detectLocalAI(autoApply: Bool = true) {
+        guard !isDetectingLocalAI else { return }
+        isDetectingLocalAI = true
+        localAIStatusText = "Scanning 127.0.0.1…"
+        Task {
+            let found = await LocalAIDiscovery.discoverLocalServers()
+            discoveredLocalServers = found
+            isDetectingLocalAI = false
+            guard let first = found.first else {
+                localAIStatusText = "No local Ollama / LM Studio / MLX detected"
+                return
+            }
+            if autoApply {
+                connectionMode = .direct
+                directPreset = first.id == "ollama" ? .ollama : .custom
+                directBaseURL = first.baseURL
+                if !first.recommendedModel.isEmpty {
+                    directModel = first.recommendedModel
+                }
+            }
+            let count = first.models.count
+            localAIStatusText = "Found \(first.label) (\(count) model\(count == 1 ? "" : "s"))"
+        }
+    }
+
     func runRewrite() async {
         let snapshot = inputText
         let trimmed = snapshot.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -680,7 +742,59 @@ final class AppState: ObservableObject {
             return
         }
 
-        if connectionMode == .direct,
+        let activeRoute = routeForTab(activePrimaryTab)
+        if activeRoute == .offline {
+            if !localHints.isEmpty {
+                fixAllLocal()
+            } else {
+                errorMessage = "Fix is set to Offline Only (0 ms + Harper) in Settings → Per-Action Routing."
+            }
+            return
+        }
+
+        if activeRoute == .deepl {
+            let key = deeplAPIKey.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !key.isEmpty else {
+                errorMessage = "Add your DeepL API key in Settings → Per-Action Routing to translate with DeepL."
+                return
+            }
+            isLoading = true
+            errorMessage = nil
+            streamingText = ""
+            defer {
+                isLoading = false
+                streamingText = ""
+            }
+            do {
+                let res = try await client.translateDeepL(
+                    apiKey: key,
+                    text: snapshot,
+                    language: selectedLanguage,
+                    formality: effectiveFormality,
+                    protectedTerms: protectedTerms
+                )
+                if inputText == snapshot {
+                    if let prev = lastResult {
+                        history.insert(prev, at: 0)
+                        if history.count > 5 { history = Array(history.prefix(5)) }
+                    }
+                    showCleanResult = true
+                    lastResult = res
+                    lastRewrittenInput = trimmed
+                }
+            } catch is CancellationError {
+                return
+            } catch {
+                errorMessage = "DeepL translation failed (\(error.localizedDescription)). Check your DeepL API key."
+            }
+            return
+        }
+
+        let effectivePreset = activeRoute.directPreset ?? directPreset
+        let usingDirectOverride = (activeRoute.directPreset != nil)
+
+        if !usingDirectOverride,
+           connectionMode == .direct,
            directPreset.showsAPIKeyInput,
            directPreset != .custom,
            directAPIKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -704,12 +818,23 @@ final class AppState: ObservableObject {
 
         do {
             let res: RewriteResponsePayload
-            if connectionMode == .direct {
+            if usingDirectOverride || connectionMode == .direct {
+                let isSameAsPrimary = (effectivePreset == directPreset)
+                let routeBaseURL = isSameAsPrimary ? directBaseURL : effectivePreset.defaultBaseURL
+                let routeModel: String = {
+                    if isSameAsPrimary && !directModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        return directModel
+                    }
+                    if effectivePreset == .ollama, let firstOllama = discoveredLocalServers.first(where: { $0.id == "ollama" }), !firstOllama.recommendedModel.isEmpty {
+                        return firstOllama.recommendedModel
+                    }
+                    return effectivePreset.defaultModel
+                }()
                 res = try await client.rewriteDirectStream(
-                    preset: directPreset,
-                    baseURL: directBaseURL,
+                    preset: effectivePreset,
+                    baseURL: routeBaseURL,
                     apiKey: directAPIKey,
-                    model: directModel,
+                    model: routeModel,
                     text: snapshot,
                     mode: selectedMode,
                     language: selectedLanguage,

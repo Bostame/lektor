@@ -193,3 +193,43 @@ def test_fallback_provider_used_when_default_is_unreachable() -> None:
         )
         assert pinned.status_code == 502
         assert pinned.json()["type"] == "urn:lektor:error:upstream-llm"
+
+
+def test_per_pillar_provider_routing_overrides_default() -> None:
+    providers = {
+        "homelab": FakeLLMProvider(
+            provider_id="homelab",
+            label="Homelab AI",
+            model="qwen2.5:7b-instruct",
+            reply="Local fixed text.",
+        ),
+        "gemini": FakeLLMProvider(
+            provider_id="gemini",
+            label="Google Gemini",
+            model="gemini-3.5-flash-lite",
+            reply="Cloud rewritten text.",
+        ),
+    }
+    settings = Settings(
+        api_key=SecretStr("test-secret-key"),
+        default_provider="homelab",
+        fix_provider="homelab",
+        rewrite_provider="gemini",
+    )
+    registry = ProviderRegistry(providers=providers, default_id="homelab")
+    with TestClient(create_app(settings=settings, registry=registry)) as c:
+        r_fix = c.post(
+            "/v1/rewrite",
+            headers=AUTH_HEADERS,
+            json={"text": "Raw draft.", "mode": "fix_grammar"},
+        )
+        assert r_fix.status_code == 200
+        assert r_fix.json()["provider"] == "homelab"
+
+        r_rewrite = c.post(
+            "/v1/rewrite",
+            headers=AUTH_HEADERS,
+            json={"text": "Raw draft.", "mode": "rephrase"},
+        )
+        assert r_rewrite.status_code == 200
+        assert r_rewrite.json()["provider"] == "gemini"

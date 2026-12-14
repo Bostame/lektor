@@ -14,6 +14,10 @@ const DEFAULTS = {
   rememberPerSiteTone: true,
   inlineUnderlines: true,
   siteProfiles: {},
+  fixRoute: "default",
+  rewriteRoute: "default",
+  translateRoute: "default",
+  deeplApiKey: "",
 };
 
 const fields = Object.keys(DEFAULTS).filter(
@@ -34,6 +38,11 @@ const inlineUnderlines = document.getElementById("inlineUnderlines");
 const siteProfilesSub = document.getElementById("siteProfilesSub");
 const resetSitesBtn = document.getElementById("resetSitesBtn");
 const siteChipsRow = document.getElementById("siteChipsRow");
+const detectLocalBtn = document.getElementById("detectLocalBtn");
+const detectedModelsWrap = document.getElementById("detectedModelsWrap");
+const detectedModelSelect = document.getElementById("detectedModelSelect");
+const translateRouteSel = document.getElementById("translateRoute");
+const deeplKeyWrap = document.getElementById("deeplKeyWrap");
 
 let currentSiteProfiles = {};
 
@@ -47,6 +56,7 @@ function syncVisibility() {
   gatewayFields?.classList.toggle("hidden", isDirect);
   directFields?.classList.toggle("hidden", !isDirect);
   providerWrap?.classList.toggle("hidden", isDirect);
+  deeplKeyWrap?.classList.toggle("hidden", translateRouteSel?.value !== "deepl");
 }
 
 function summarizeSiteProfile(prof) {
@@ -209,7 +219,13 @@ function saveSettings(andTest = false) {
       return;
     }
   }
+  const customOrigins = [];
   const customOrigin = extractOriginPattern(activeUrl);
+  if (customOrigin) customOrigins.push(customOrigin);
+  if (payload.translateRoute === "deepl") {
+    const isFree = String(payload.deeplApiKey || "").endsWith(":fx");
+    customOrigins.push(isFree ? "https://api-free.deepl.com/*" : "https://api.deepl.com/*");
+  }
   const persist = () => {
     chrome.storage.local.set(payload, () => {
       if (chrome.runtime.lastError) {
@@ -222,8 +238,8 @@ function saveSettings(andTest = false) {
       if (andTest) loadProviders(payload.provider, true);
     });
   };
-  if (customOrigin && chrome.permissions?.request) {
-    chrome.permissions.request({ origins: [customOrigin] }, (granted) => {
+  if (customOrigins.length && chrome.permissions?.request) {
+    chrome.permissions.request({ origins: customOrigins }, (granted) => {
       void chrome.runtime.lastError;
       if (granted === false) {
         setStatus("Host permission declined for custom URL.", true);
@@ -276,6 +292,53 @@ inlineUnderlines?.addEventListener("change", () => {
   });
 });
 modeSel.addEventListener("change", syncVisibility);
+translateRouteSel?.addEventListener("change", syncVisibility);
+detectLocalBtn?.addEventListener("click", () => {
+  detectLocalBtn.textContent = "Scanning…";
+  chrome.runtime.sendMessage({ type: "LEKTOR_DETECT_LOCAL_AI" }, (resp) => {
+    detectLocalBtn.textContent = "Detect Local";
+    const servers = resp?.ok && Array.isArray(resp.servers) ? resp.servers : [];
+    if (!servers.length) {
+      detectedModelsWrap?.classList.add("hidden");
+      setStatus("No local Ollama / LM Studio / MLX found on 127.0.0.1", true);
+      return;
+    }
+    const primary = servers[0];
+    const presetEl = document.getElementById("directPreset");
+    const urlEl = document.getElementById("directBaseUrl");
+    const modelEl = document.getElementById("directModel");
+    if (presetEl) presetEl.value = primary.preset;
+    if (urlEl) urlEl.value = primary.baseUrl;
+    if (modelEl && primary.recommendedModel) modelEl.value = primary.recommendedModel;
+
+    if (detectedModelSelect && detectedModelsWrap) {
+      const opts = [];
+      for (const srv of servers) {
+        for (const m of srv.models) {
+          const opt = document.createElement("option");
+          opt.value = `${srv.preset}|${srv.baseUrl}|${m}`;
+          opt.textContent = `${srv.label} · ${m}`;
+          opts.push(opt);
+        }
+      }
+      detectedModelSelect.replaceChildren(...opts);
+      detectedModelsWrap.classList.toggle("hidden", opts.length === 0);
+    }
+    setStatus(`Found ${primary.label} (${primary.models.length} model${primary.models.length === 1 ? "" : "s"})`);
+  });
+});
+detectedModelSelect?.addEventListener("change", () => {
+  const parts = String(detectedModelSelect.value || "").split("|");
+  if (parts.length === 3) {
+    const [preset, baseUrl, model] = parts;
+    const presetEl = document.getElementById("directPreset");
+    const urlEl = document.getElementById("directBaseUrl");
+    const modelEl = document.getElementById("directModel");
+    if (presetEl) presetEl.value = preset;
+    if (urlEl) urlEl.value = baseUrl;
+    if (modelEl) modelEl.value = model;
+  }
+});
 resetSitesBtn?.addEventListener("click", () => {
   currentSiteProfiles = {};
   chrome.storage.local.set({ siteProfiles: {} }, () => {
