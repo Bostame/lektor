@@ -999,20 +999,24 @@
     const shadow = popoverHost.attachShadow({ mode: "open" });
 
     const cardWidth = Math.round(Math.min(540, Math.max(430, window.innerWidth * 0.34)));
-    // Lock (top, left) once on initial open with expanded headroom so switching
-    // Fix ↔ Rewrite ↔ Translate or loading AI results extends smoothly downward without jumping.
+    // Lock (top, left) once on initial open with generous headroom so switching
+    // Fix ↔ Rewrite ↔ Translate or loading AI results never jumps or clips the bottom actions.
     if (!popoverAnchor) {
-      const headroom = 336;
-      let top = rect.bottom + 8;
-      if (top + headroom > window.innerHeight - 12) {
-        const preferredAbove = rect.top - headroom - 8;
-        top =
-          preferredAbove >= 12
-            ? preferredAbove
-            : Math.max(12, Math.min(rect.top + 8, window.innerHeight - headroom - 12));
+      const headroom = Math.min(420, window.innerHeight - 24);
+      const spaceBelow = window.innerHeight - rect.bottom - 20;
+      const spaceAbove = rect.top - 20;
+      let top;
+      if (spaceBelow >= headroom) {
+        top = rect.bottom + 8;
+      } else if (spaceAbove >= headroom) {
+        top = Math.max(12, rect.top - headroom - 8);
+      } else if (spaceBelow >= spaceAbove && spaceBelow >= 260) {
+        top = rect.bottom + 8;
+      } else {
+        top = Math.max(12, Math.min(rect.top - 8, window.innerHeight - headroom - 12));
       }
       const left = Math.min(window.innerWidth - cardWidth - 12, Math.max(12, rect.left));
-      popoverAnchor = { top, left };
+      popoverAnchor = { top: Math.round(top), left: Math.round(left) };
     }
     const { top, left } = popoverAnchor;
     const isTranslate = uiPillar === "translate";
@@ -1024,6 +1028,7 @@
 
     const popStyle = styleNode(`
         :host {
+          color-scheme: dark;
           --lk-panel: rgba(20, 22, 26, 0.965);
           --lk-surface-quiet: rgba(255, 255, 255, 0.045);
           --lk-surface-elevated: rgba(255, 255, 255, 0.125);
@@ -1055,7 +1060,9 @@
           width: ${cardWidth}px;
           max-width: calc(100vw - 24px);
           max-height: calc(100vh - ${Math.round(top) + 12}px);
-          overflow-y: auto;
+          display: flex;
+          flex-direction: column;
+          overflow: hidden;
           background: var(--lk-panel);
           backdrop-filter: blur(22px);
           -webkit-backdrop-filter: blur(22px);
@@ -1069,6 +1076,9 @@
           padding: 14px 15px 15px;
           z-index: 2147483647;
           ${wasOpen ? "" : "animation: lektorPopIn 0.16s cubic-bezier(0.16, 1, 0.3, 1) forwards;"}
+        }
+        .header, .pillars, .rewrite-group, .utility-row, .explain-card, .actions, .err, .shimmer {
+          flex-shrink: 0;
         }
         .header {
           display: flex;
@@ -1339,16 +1349,29 @@
           margin: 6px 0 4px;
         }
         .diff {
+          flex: 1 1 auto;
+          min-height: 54px;
+          max-height: 220px;
+          overflow-y: auto;
+          scrollbar-width: thin;
+          scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
           background: rgba(255, 255, 255, 0.035);
           border: 1px solid var(--lk-border-subtle);
           border-radius: 9px;
           padding: 11px 12px;
-          max-height: 190px;
-          overflow-y: auto;
           white-space: pre-wrap;
           margin-bottom: 10px;
           font-size: 13.5px;
           line-height: 1.56;
+        }
+        .diff::-webkit-scrollbar, .local-panel::-webkit-scrollbar { width: 5px; }
+        .diff::-webkit-scrollbar-track, .local-panel::-webkit-scrollbar-track { background: transparent; }
+        .diff::-webkit-scrollbar-thumb, .local-panel::-webkit-scrollbar-thumb {
+          background: rgba(255, 255, 255, 0.18);
+          border-radius: 999px;
+        }
+        .diff::-webkit-scrollbar-thumb:hover, .local-panel::-webkit-scrollbar-thumb:hover {
+          background: rgba(255, 255, 255, 0.30);
         }
         .del {
           color: #fca5a5;
