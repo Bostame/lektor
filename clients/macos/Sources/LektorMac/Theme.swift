@@ -97,8 +97,9 @@ private struct LektorActionButtonBody: View {
     }
 }
 
-/// Tactile 26×26 pt top-bar icon button with smooth pointer hover, active Teal highlight,
-/// and subtle destructive coral hover for Quit.
+/// Tactile 26×26 pt top-bar icon button with calm neutral pointer hover,
+/// active Editorial Teal highlight, destructive Crimson Red hover for Quit,
+/// and emerald/coral flash reserved strictly for Save/Done outcomes.
 struct LektorToolbarIconButton: View {
     let systemName: String
     var isActive: Bool = false
@@ -113,19 +114,19 @@ struct LektorToolbarIconButton: View {
             if let tint = feedbackTint { return tint }
             if isActive { return LektorTheme.accentInk }
             if isDestructive && hover.isHovered { return LektorTheme.spelling }
-            return hover.isHovered ? LektorTheme.accentInk : .secondary
+            return hover.isHovered ? .primary : .secondary
         }()
         let bgColor: Color = {
             if let tint = feedbackTint { return tint.opacity(0.15) }
             if isActive { return LektorTheme.accent.opacity(0.18) }
             if isDestructive && hover.isHovered { return LektorTheme.spelling.opacity(0.13) }
-            return hover.isHovered ? LektorTheme.accent.opacity(0.11) : .clear
+            return hover.isHovered ? Color.primary.opacity(0.085) : .clear
         }()
         let borderColor: Color = {
             if let tint = feedbackTint { return tint.opacity(0.36) }
             if isActive { return LektorTheme.accent.opacity(0.34) }
             if isDestructive && hover.isHovered { return LektorTheme.spelling.opacity(0.28) }
-            return hover.isHovered ? LektorTheme.accent.opacity(0.24) : Color.clear
+            return Color.clear
         }()
 
         Button(action: action) {

@@ -77,110 +77,138 @@ struct SettingsView: View {
                     )
 
                     if state.connectionMode == .direct {
-                        // Full-width dark-glass AI Provider selector + 1-click Local AI Auto-Detect
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack {
-                                fieldLabel("AI Provider")
-                                Spacer()
-                                Button {
-                                    state.detectLocalAI(autoApply: true)
-                                } label: {
-                                    HStack(spacing: 4) {
-                                        if state.isDetectingLocalAI {
-                                            ProgressView().controlSize(.mini).scaleEffect(0.65)
-                                        } else {
-                                            Image(systemName: "magnifyingglass")
-                                                .font(.system(size: 9.5, weight: .semibold))
-                                        }
-                                        Text(state.isDetectingLocalAI ? "Scanning…" : "Detect Local AI")
-                                            .font(.system(size: 10.5, weight: .medium))
-                                    }
-                                    .foregroundColor(LektorTheme.accentInk)
-                                }
-                                .buttonStyle(.plain)
-                                .help("Auto-detect local Ollama, LM Studio, or MLX on 127.0.0.1")
-                            }
-                            ZStack(alignment: .trailing) {
-                                Menu {
-                                    ForEach(DirectProviderPreset.allCases) { preset in
-                                        Button {
-                                            state.directPreset = preset
-                                        } label: {
-                                            HStack {
-                                                Text("\(preset.label) (\(preset.defaultModel))")
-                                                if state.directPreset == preset {
-                                                    Image(systemName: "checkmark")
+                        // AI Provider selector + unified Secondary Neutral Glass Detect Local button
+                        VStack(alignment: .leading, spacing: 5) {
+                            fieldLabel("AI Provider")
+                            HStack(spacing: 8) {
+                                ZStack(alignment: .trailing) {
+                                    Menu {
+                                        ForEach(DirectProviderPreset.allCases) { preset in
+                                            Button {
+                                                state.directPreset = preset
+                                            } label: {
+                                                HStack {
+                                                    Text("\(preset.label) (\(preset.defaultModel))")
+                                                    if state.directPreset == preset {
+                                                        Image(systemName: "checkmark")
+                                                    }
                                                 }
                                             }
                                         }
+                                    } label: {
+                                        Text(state.directPreset.label)
+                                            .font(.system(size: 12.5, weight: .medium))
+                                            .foregroundColor(.primary)
+                                            .lineLimit(1)
                                     }
-                                } label: {
-                                    Text(state.directPreset.label)
-                                        .font(.system(size: 12.5, weight: .medium))
-                                        .foregroundColor(.primary)
-                                        .lineLimit(1)
-                                }
-                                .menuStyle(.borderlessButton)
-                                .menuIndicator(.hidden)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.leading, 10)
-                                .padding(.trailing, 26)
-                                .frame(height: 30)
+                                    .menuStyle(.borderlessButton)
+                                    .menuIndicator(.hidden)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.leading, 10)
+                                    .padding(.trailing, 26)
+                                    .frame(height: 30)
 
-                                Image(systemName: "chevron.up.chevron.down")
-                                    .font(.system(size: 10, weight: .semibold))
-                                    .foregroundColor(.secondary)
-                                    .padding(.trailing, 10)
-                                    .allowsHitTesting(false)
+                                    Image(systemName: "chevron.up.chevron.down")
+                                        .font(.system(size: 10, weight: .semibold))
+                                        .foregroundColor(.secondary)
+                                        .padding(.trailing, 10)
+                                        .allowsHitTesting(false)
+                                }
+                                .background(Color(nsColor: .textBackgroundColor).opacity(0.52))
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .stroke(LektorTheme.borderControl, lineWidth: 0.75)
+                                )
+
+                                Button {
+                                    state.detectLocalAI(autoApply: true)
+                                } label: {
+                                    HStack(spacing: 5) {
+                                        if state.isDetectingLocalAI {
+                                            ProgressView().controlSize(.mini).scaleEffect(0.7)
+                                        } else {
+                                            Image(systemName: "magnifyingglass")
+                                                .font(.system(size: 10.5, weight: .medium))
+                                        }
+                                        Text(state.isDetectingLocalAI ? "Scanning…" : "Detect Local")
+                                    }
+                                }
+                                .buttonStyle(LektorActionButtonStyle(variant: .secondary))
+                                .disabled(state.isDetectingLocalAI)
+                                .help("Auto-detect local Ollama, LM Studio, or MLX on 127.0.0.1")
                             }
-                            .background(Color(nsColor: .textBackgroundColor).opacity(0.52))
-                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .stroke(LektorTheme.borderControl, lineWidth: 0.75)
-                            )
                         }
 
                         if state.directPreset.requiresBaseURLInput {
                             HStack(spacing: 8) {
-                                VStack(alignment: .leading, spacing: 4) {
+                                VStack(alignment: .leading, spacing: 5) {
                                     fieldLabel("Base URL")
                                     styledTextField(
                                         state.directPreset.defaultBaseURL,
                                         text: $state.directBaseURL
                                     )
                                 }
-                                VStack(alignment: .leading, spacing: 4) {
-                                    HStack {
-                                        fieldLabel("Model")
-                                        Spacer()
+                                VStack(alignment: .leading, spacing: 5) {
+                                    fieldLabel("Model")
+                                    ZStack(alignment: .trailing) {
+                                        TextField(state.directPreset.defaultModel, text: $state.directModel)
+                                            .textFieldStyle(.plain)
+                                            .font(.system(size: 12.5))
+                                            .padding(.leading, 10)
+                                            .padding(.trailing, state.detectedLocalModels.isEmpty ? 10 : 28)
+                                            .frame(height: 30)
+
                                         if !state.detectedLocalModels.isEmpty {
                                             Menu {
                                                 ForEach(state.detectedLocalModels, id: \.self) { m in
-                                                    Button(m) { state.directModel = m }
+                                                    Button {
+                                                        state.directModel = m
+                                                    } label: {
+                                                        HStack {
+                                                            Text(m)
+                                                            if state.directModel == m {
+                                                                Image(systemName: "checkmark")
+                                                            }
+                                                        }
+                                                    }
                                                 }
                                             } label: {
-                                                Text("Pick (\(state.detectedLocalModels.count))")
-                                                    .font(.system(size: 10.5, weight: .medium))
-                                                    .foregroundColor(LektorTheme.accentInk)
+                                                Image(systemName: "chevron.up.chevron.down")
+                                                    .font(.system(size: 9.5, weight: .semibold))
+                                                    .foregroundColor(.secondary)
+                                                    .frame(width: 24, height: 24)
+                                                    .contentShape(Rectangle())
                                             }
                                             .menuStyle(.borderlessButton)
+                                            .menuIndicator(.hidden)
+                                            .fixedSize()
+                                            .padding(.trailing, 3)
+                                            .help("Pick from \(state.detectedLocalModels.count) detected local model(s)")
                                         }
                                     }
-                                    styledTextField(
-                                        state.directPreset.defaultModel,
-                                        text: $state.directModel
+                                    .background(Color(nsColor: .textBackgroundColor).opacity(0.52))
+                                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                            .stroke(LektorTheme.borderControl, lineWidth: 0.75)
                                     )
                                 }
-                                .frame(width: 176)
+                                .frame(width: 184)
                             }
                             if !state.localAIStatusText.isEmpty {
-                                Text(state.localAIStatusText)
-                                    .font(.system(size: 10.5))
-                                    .foregroundColor(state.discoveredLocalServers.isEmpty ? .secondary : LektorTheme.suggestion)
+                                HStack(spacing: 5) {
+                                    Circle()
+                                        .fill(state.discoveredLocalServers.isEmpty ? Color.secondary.opacity(0.5) : LektorTheme.suggestion)
+                                        .frame(width: 5.5, height: 5.5)
+                                    Text(state.localAIStatusText)
+                                        .font(.system(size: 11))
+                                        .foregroundColor(.secondary)
+                                }
+                                .padding(.top, 1)
                             }
                         } else {
-                            VStack(alignment: .leading, spacing: 4) {
+                            VStack(alignment: .leading, spacing: 5) {
                                 fieldLabel("Model")
                                 styledTextField(
                                     state.directPreset.defaultModel,

@@ -129,6 +129,26 @@ test("uses zero unsafe HTML DOM sinks across extension scripts (AMO zero-warning
   }
 });
 
+test("computeWordDiff preserves granular word-level diffs on 150+ word paragraphs", () => {
+  const bgSrc = fs.readFileSync(path.join(__dirname, "background.js"), "utf8");
+  const fnMatch = bgSrc.match(/function computeWordDiff\([\s\S]*?\n\}/);
+  assert.ok(fnMatch, "background.js must define computeWordDiff");
+  const computeWordDiff = new Function(`${fnMatch[0]}; return computeWordDiff;`)();
+
+  const filler = "This sentence stays completely identical across the entire paragraph for diff verification. ";
+  const original = `${filler.repeat(6)}We should follow the unified theme and not ramdomly implemetent new features. ${filler.repeat(6)}`;
+  const rewritten = `${filler.repeat(6)}We should follow the unified theme and not randomly implement new features. ${filler.repeat(6)}`;
+
+  const ops = computeWordDiff(original, rewritten);
+  const equalText = ops.filter((o) => o.op === "equal").map((o) => o.text).join("");
+  const deletedTokens = ops.filter((o) => o.op === "delete").map((o) => o.text);
+  const insertedTokens = ops.filter((o) => o.op === "insert").map((o) => o.text);
+
+  assert.ok(equalText.length > original.length * 0.9, "unchanged 90%+ of 150-word paragraph must remain equal ops");
+  assert.deepEqual(deletedTokens, ["ramdomly", "implemetent"]);
+  assert.deepEqual(insertedTokens, ["randomly", "implement"]);
+});
+
 test("site/index.html inline script parses with zero JS syntax errors", () => {
   const sitePath = path.join(__dirname, "..", "..", "site", "index.html");
   const html = fs.readFileSync(sitePath, "utf8");

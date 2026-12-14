@@ -101,6 +101,7 @@ function renderSiteProfiles() {
     btn.addEventListener("click", () => {
       delete currentSiteProfiles[host];
       chrome.storage.local.set({ siteProfiles: currentSiteProfiles }, () => {
+        if (chrome.runtime.lastError) return;
         renderSiteProfiles();
         setStatus(`Cleared ${host}`);
       });
@@ -254,6 +255,7 @@ function saveSettings(andTest = false) {
 }
 
 chrome.storage.local.get(DEFAULTS, (cfg) => {
+  if (chrome.runtime.lastError || !cfg) return;
   for (const id of fields) {
     const el = document.getElementById(id);
     if (el) el.value = cfg[id] ?? "";
@@ -280,6 +282,7 @@ chrome.storage.local.get(DEFAULTS, (cfg) => {
 inlineUnderlines?.addEventListener("change", () => {
   const enabled = Boolean(inlineUnderlines.checked);
   chrome.storage.local.set({ inlineUnderlines: enabled }, () => {
+    if (chrome.runtime.lastError) return;
     setStatus(enabled ? "Inline underlines on" : "Inline underlines off");
   });
   chrome.tabs?.query({ active: true, currentWindow: true }, (tabs) => {
@@ -294,9 +297,12 @@ inlineUnderlines?.addEventListener("change", () => {
 modeSel.addEventListener("change", syncVisibility);
 translateRouteSel?.addEventListener("change", syncVisibility);
 detectLocalBtn?.addEventListener("click", () => {
+  detectLocalBtn.disabled = true;
   detectLocalBtn.textContent = "Scanning…";
   chrome.runtime.sendMessage({ type: "LEKTOR_DETECT_LOCAL_AI" }, (resp) => {
+    detectLocalBtn.disabled = false;
     detectLocalBtn.textContent = "Detect Local";
+    if (chrome.runtime.lastError) return;
     const servers = resp?.ok && Array.isArray(resp.servers) ? resp.servers : [];
     if (!servers.length) {
       detectedModelsWrap?.classList.add("hidden");
@@ -342,6 +348,7 @@ detectedModelSelect?.addEventListener("change", () => {
 resetSitesBtn?.addEventListener("click", () => {
   currentSiteProfiles = {};
   chrome.storage.local.set({ siteProfiles: {} }, () => {
+    if (chrome.runtime.lastError) return;
     renderSiteProfiles();
     setStatus("Cleared remembered sites");
   });

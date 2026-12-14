@@ -158,36 +158,45 @@ struct PopoverContentView: View {
                     case .none: return nil
                     }
                 }()
+                let settingsHelpText: String = {
+                    if isSettingsOpen { return "Save & Done" }
+                    switch state.settingsSaveFeedback {
+                    case .saved: return "Settings saved"
+                    case .failed: return state.errorMessage ?? "Settings could not be saved — check URL"
+                    case .none: return "Settings"
+                    }
+                }()
                 LektorToolbarIconButton(
                     systemName: settingsIcon,
                     isActive: false,
                     feedbackTint: settingsTint,
-                    helpText: isSettingsOpen ? "Save & Done" : "Settings"
+                    helpText: settingsHelpText
                 ) {
                     state.showShortcutGuide = false
                     if isSettingsOpen {
-                        let invalidURL: Bool = {
+                        let validationError: String? = {
                             if state.connectionMode == .gateway {
                                 let raw = state.gatewayURL.trimmingCharacters(in: .whitespacesAndNewlines)
                                 guard let u = URL(string: raw), let s = u.scheme?.lowercased(), (s == "http" || s == "https"), u.host != nil else {
-                                    return true
+                                    return "Invalid Gateway URL — enter a valid http:// or https:// address in Settings."
                                 }
                             } else if state.connectionMode == .direct && !state.directBaseURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                                 let raw = state.directBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
                                 guard let u = URL(string: raw), let s = u.scheme?.lowercased(), (s == "http" || s == "https"), u.host != nil else {
-                                    return true
+                                    return "Invalid Base URL — enter a valid http:// or https:// address in Settings."
                                 }
                             }
-                            return false
+                            return nil
                         }()
                         state.showSettings = false
                         state.showOnboarding = false
+                        state.errorMessage = validationError
                         withAnimation(.easeOut(duration: 0.16)) {
-                            state.settingsSaveFeedback = invalidURL ? .failed : .saved
+                            state.settingsSaveFeedback = validationError != nil ? .failed : .saved
                         }
                         Task {
                             await state.refreshProviders()
-                            try? await Task.sleep(nanoseconds: 1_200_000_000)
+                            try? await Task.sleep(nanoseconds: 1_800_000_000)
                             await MainActor.run {
                                 withAnimation(.easeOut(duration: 0.18)) {
                                     state.settingsSaveFeedback = .none

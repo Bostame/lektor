@@ -227,15 +227,41 @@
       padding: 0 13px;
       font-size: 12.5px;
       font-weight: 580;
+      font-family: inherit;
       cursor: pointer;
       white-space: nowrap;
+      outline: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
       transition: background 0.14s ease, border-color 0.14s ease;
+    }
+    button:focus-visible {
+      border-color: rgba(255, 255, 255, 0.34);
     }
     .btn-compact {
       height: 24px;
       padding: 0 9px;
       font-size: 11px;
       border-radius: 7px;
+    }
+    .btn-input {
+      height: 30px;
+      padding: 0 11px;
+      font-size: 11.5px;
+      font-weight: 560;
+      border-radius: 7px;
+      flex-shrink: 0;
+    }
+    .inline-action-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .inline-action-row .select-wrap {
+      flex: 1;
+      min-width: 0;
     }
     .primary {
       background: #0d9488;
@@ -255,23 +281,6 @@
       border-color: rgba(248, 113, 113, 0.45) !important;
       color: #f87171 !important;
     }
-    .label-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-    }
-    .link-btn {
-      border: none;
-      background: transparent;
-      color: #2dd4bf;
-      font-size: 11px;
-      font-weight: 600;
-      padding: 0;
-      height: auto;
-      cursor: pointer;
-    }
-    .link-btn:hover { opacity: 0.85; }
     details.routing-details {
       margin-top: 2px;
     }
@@ -350,12 +359,9 @@
     </div>
 
     <div id="directFields" class="stack hidden">
-      <div class="row">
-        <div class="field">
-          <div class="label-row">
-            <label for="directPreset">AI Provider</label>
-            <button id="detectLocalBtn" class="link-btn" type="button" title="Auto-detect Ollama, LM Studio, or MLX on 127.0.0.1">Detect Local</button>
-          </div>
+      <div class="field">
+        <label for="directPreset">AI Provider</label>
+        <div class="inline-action-row">
           <div class="select-wrap">
             <select id="directPreset">
               <option value="ollama">Local Ollama</option>
@@ -367,8 +373,15 @@
             </select>
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
           </div>
+          <button id="detectLocalBtn" class="secondary btn-input" type="button" title="Auto-detect Ollama, LM Studio, or MLX on 127.0.0.1">Detect Local</button>
         </div>
-        <div class="field">
+      </div>
+      <div class="row">
+        <div id="directBaseUrlWrap" class="field" style="flex:1.2;">
+          <label for="directBaseUrl">Base URL</label>
+          <input id="directBaseUrl" type="url" placeholder="http://127.0.0.1:11434/v1" />
+        </div>
+        <div class="field" style="flex:1;">
           <label for="directModel">Model</label>
           <input id="directModel" type="text" placeholder="Default" />
         </div>
@@ -379,10 +392,6 @@
           <select id="detectedModelSelect"></select>
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
         </div>
-      </div>
-      <div id="directBaseUrlWrap" class="field">
-        <label for="directBaseUrl">Base URL (optional)</label>
-        <input id="directBaseUrl" type="url" placeholder="http://127.0.0.1:11434/v1" />
       </div>
       <div class="field">
         <label for="directApiKey">API Key (optional for local)</label>
