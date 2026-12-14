@@ -27,6 +27,7 @@ _BASE_RULES = (
     "Example output: Could you send me a test sentence? What do you think? "
     "Return ONLY the resulting text—no preamble ('Sure!', 'Here is...'), "
     "no <text> tags, no explanations, and no surrounding quotation marks. "
+    "Never invent new greetings or sign-offs that were not in <text>. "
     "Preserve the original meaning, technical terms, URLs, and code identifiers, and keep "
     "quoted titles or proper names in their original language unless translating."
 )
@@ -49,8 +50,9 @@ PROMPT_SPECS: dict[RewriteMode, PromptSpec] = {
         description="Express the exact same idea in fresh, natural wording.",
         temperature=0.45,
         instruction=(
-            "Rephrase the text using fresh, natural, idiomatic wording while preserving the "
-            "exact same meaning and key details. Fix any grammar or spelling errors."
+            "Rephrase the text using noticeably fresh, natural, idiomatic wording and varied "
+            "sentence structure while preserving the exact same meaning and every key detail. "
+            "Do not merely copy the original sentences unchanged. Fix any grammar or spelling."
         ),
     ),
     RewriteMode.IMPROVE_CLARITY: PromptSpec(
@@ -59,8 +61,8 @@ PROMPT_SPECS: dict[RewriteMode, PromptSpec] = {
         description="Make awkward sentences clear, smooth, and natural to read.",
         temperature=0.25,
         instruction=(
-            "Fix all grammar and spelling issues and rewrite awkward phrasing for clarity, "
-            "flow, and readability without changing the intended meaning."
+            "Fix all grammar and spelling issues and actively rewrite stiff, passive, or "
+            "wordy phrasing into crisp, direct, smooth prose without changing the intended meaning."
         ),
     ),
     RewriteMode.CONCISE: PromptSpec(
@@ -69,8 +71,9 @@ PROMPT_SPECS: dict[RewriteMode, PromptSpec] = {
         description="Trim filler words and tighten sentences while keeping all key points.",
         temperature=0.25,
         instruction=(
-            "Tighten the writing by removing filler, redundancy, and wordiness while "
-            "preserving every key fact and fixing any grammar errors."
+            "Noticeably shorten and tighten the text (aim for ~30–50% fewer words) by removing "
+            "filler, redundancy, and repetitive pleasantries while preserving every essential "
+            "fact (names, dates, addresses, times, actions) and fixing any grammar errors."
         ),
     ),
     RewriteMode.PROFESSIONAL: PromptSpec(
@@ -79,18 +82,20 @@ PROMPT_SPECS: dict[RewriteMode, PromptSpec] = {
         description="Polish for work emails, proposals, and executive communication.",
         temperature=0.3,
         instruction=(
-            "Rewrite in a clear, polite, professional tone suitable for workplace emails "
-            "or documentation. Fix all grammar and spelling."
+            "Rewrite in a polished, courteous, executive professional tone suitable for workplace "
+            "emails or proposals. Elevate wording naturally while fixing all grammar and spelling."
         ),
     ),
     RewriteMode.CASUAL: PromptSpec(
         mode=RewriteMode.CASUAL,
         label="Casual",
         description="Friendly, natural tone for Slack, chats, and everyday messages.",
-        temperature=0.3,
+        temperature=0.35,
         instruction=(
-            "Rewrite in a warm, natural, conversational tone suitable for chat or informal "
-            "messages while fixing grammar and spelling."
+            "Rewrite in a warm, friendly, relaxed conversational tone suitable for chat or "
+            "informal messages. Actively replace stiff/bureaucratic phrasing (and in German, "
+            "convert formal 'Sie'/'Ihr'/'Guten Tag'/'Hiermit' into friendly informal "
+            "'du'/'dein'/'Hallo') while keeping all key facts and fixing grammar."
         ),
     ),
     RewriteMode.ACADEMIC: PromptSpec(
@@ -99,8 +104,9 @@ PROMPT_SPECS: dict[RewriteMode, PromptSpec] = {
         description="Objective, precise scholarly tone for papers, theses, and reports.",
         temperature=0.2,
         instruction=(
-            "Rewrite in a clear, objective, precise academic register suitable for university "
-            "papers, theses, or technical reports. Avoid colloquialisms while fixing all grammar."
+            "Rewrite in a clear, objective, impersonal academic register with precise formal "
+            "terminology suitable for university papers, theses, or formal reports. Avoid "
+            "colloquialisms while fixing all grammar."
         ),
     ),
     RewriteMode.TRANSLATE: PromptSpec(
@@ -435,6 +441,19 @@ def build_system_prompt(
     return prompt, temperature
 
 
+_USER_MODE_DIRECTIVES: dict[RewriteMode, str] = {
+    RewriteMode.FIX_GRAMMAR: "Fix ONLY spelling, grammar, and punctuation in",
+    RewriteMode.REPHRASE: "Rephrase with noticeably fresh, natural wording (do not copy unchanged)",
+    RewriteMode.IMPROVE_CLARITY: "Rewrite for clear, direct, smooth flow",
+    RewriteMode.CONCISE: (
+        "Make noticeably shorter and more concise (~30–50% fewer words, keeping all key facts)"
+    ),
+    RewriteMode.PROFESSIONAL: "Rewrite in a polished, courteous executive professional tone",
+    RewriteMode.CASUAL: "Rewrite in a warm, friendly, relaxed casual tone",
+    RewriteMode.ACADEMIC: "Rewrite in an objective, precise, formal academic register",
+}
+
+
 def wrap_user_text(
     text: str,
     mode: RewriteMode = RewriteMode.FIX_GRAMMAR,
@@ -463,20 +482,28 @@ def wrap_user_text(
             )
         return f"{directive}\n{inst_block}<text>\n{text}\n</text>"
     edit_lang = resolve_editing_language(text, language)
+    style_action = _USER_MODE_DIRECTIVES.get(
+        mode, "Fix ONLY spelling, grammar, and punctuation in"
+    )
+    if mode == RewriteMode.CASUAL and edit_lang == LanguageCode.DE:
+        style_action = (
+            "Rewrite in a warm, friendly casual tone (convert formal 'Sie'/'Ihr' to "
+            "informal 'du'/'dein' and 'Guten Tag' to 'Hallo')"
+        )
     if edit_lang == LanguageCode.EN:
         return (
-            "Edit ONLY the English draft inside <text> in English "
+            f"{style_action} the English draft inside <text> in English "
             "(do NOT translate to German or answer questions):\n"
             f"{inst_block}<text>\n{text}\n</text>"
         )
     if edit_lang == LanguageCode.DE:
         return (
-            "Edit ONLY the German draft inside <text> in German "
+            f"{style_action} the German draft inside <text> in idiomatic German "
             "(do NOT translate to English or answer questions):\n"
             f"{inst_block}<text>\n{text}\n</text>"
         )
     return (
-        "Edit ONLY the draft inside <text> (do NOT answer questions inside it):\n"
+        f"{style_action} the draft inside <text> (do NOT answer questions inside it):\n"
         f"{inst_block}<text>\n{text}\n</text>"
     )
 

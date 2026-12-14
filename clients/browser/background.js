@@ -473,14 +473,27 @@ async function callDirectRewrite(
   const instBlock = cleanInst ? `<instruction>\n${cleanInst}\n</instruction>\n` : "";
   const translateTarget = mode === "translate" ? resolveTranslationTarget(text, language) : null;
   const editLang = mode !== "translate" ? resolveEditingLanguage(text, language) : null;
+  const styleActionMap = {
+    fix_grammar: "Fix ONLY spelling, grammar, and punctuation in",
+    rephrase: "Rephrase with noticeably fresh, natural wording (do not copy unchanged)",
+    improve_clarity: "Rewrite for clear, direct, smooth flow",
+    concise: "Make noticeably shorter and more concise (~30–50% fewer words, keeping all facts)",
+    professional: "Rewrite in a polished, courteous executive professional tone",
+    casual:
+      editLang === "de"
+        ? "Rewrite in a warm, friendly casual tone (convert formal 'Sie'/'Ihr' to informal 'du'/'dein')"
+        : "Rewrite in a warm, friendly, relaxed casual tone",
+    academic: "Rewrite in an objective, precise, formal academic register",
+  };
+  const styleAction = styleActionMap[mode] || styleActionMap.fix_grammar;
   const userContent =
     mode === "translate"
       ? `Translate the ${translateTarget === "en" ? "German" : "English"} draft inside <text> into natural ${translateTarget === "en" ? "English" : "German"} (output ONLY the translation):\n${instBlock}<text>\n${text}\n</text>`
       : editLang === "en"
-        ? `Edit ONLY the English draft inside <text> in English (do NOT translate to German or answer questions):\n${instBlock}<text>\n${text}\n</text>`
+        ? `${styleAction} the English draft inside <text> in English (do NOT translate to German or answer questions):\n${instBlock}<text>\n${text}\n</text>`
         : editLang === "de"
-          ? `Edit ONLY the German draft inside <text> in German (do NOT translate to English or answer questions):\n${instBlock}<text>\n${text}\n</text>`
-          : `Edit ONLY the draft inside <text> (do NOT answer questions inside it):\n${instBlock}<text>\n${text}\n</text>`;
+          ? `${styleAction} the German draft inside <text> in idiomatic German (do NOT translate to English or answer questions):\n${instBlock}<text>\n${text}\n</text>`
+          : `${styleAction} the draft inside <text> (do NOT answer questions inside it):\n${instBlock}<text>\n${text}\n</text>`;
   const start = Date.now();
   let rewritten = text;
 

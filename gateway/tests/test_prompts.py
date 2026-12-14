@@ -270,3 +270,25 @@ def test_custom_instruction_and_protected_terms_sanitization() -> None:
     assert wrapped.count("\n</instruction>") == 1
     assert wrapped.count("<text>\n") == 1
     assert wrapped.count("\n</text>") == 1
+
+
+def test_wrap_user_text_embeds_distinct_style_directives() -> None:
+    sample_de = "Guten Tag, hiermit laden wir Sie zur Besichtigung am Dienstag ein."
+    seen: set[str] = set()
+    for mode in (
+        RewriteMode.FIX_GRAMMAR,
+        RewriteMode.REPHRASE,
+        RewriteMode.IMPROVE_CLARITY,
+        RewriteMode.CONCISE,
+        RewriteMode.PROFESSIONAL,
+        RewriteMode.CASUAL,
+        RewriteMode.ACADEMIC,
+    ):
+        wrapped = wrap_user_text(sample_de, mode=mode, language=LanguageCode.AUTO)
+        first_line = wrapped.splitlines()[0]
+        seen.add(first_line)
+    assert len(seen) == 7
+    casual_de = wrap_user_text(sample_de, mode=RewriteMode.CASUAL, language=LanguageCode.AUTO)
+    assert "informal 'du'" in casual_de
+    concise_de = wrap_user_text(sample_de, mode=RewriteMode.CONCISE, language=LanguageCode.AUTO)
+    assert "shorter" in concise_de

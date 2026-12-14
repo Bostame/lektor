@@ -691,13 +691,35 @@ final class GatewayClient {
             return "\(directive)\n\(instBlock)<text>\n\(text)\n</text>"
         }
         let editLang = resolveEditingLanguage(text: text, language: language)
+        let styleAction: String = {
+            switch mode {
+            case .fixGrammar:
+                return "Fix ONLY spelling, grammar, and punctuation in"
+            case .rephrase:
+                return "Rephrase with noticeably fresh, natural wording (do not copy unchanged)"
+            case .improveClarity:
+                return "Rewrite for clear, direct, smooth flow"
+            case .concise:
+                return "Make noticeably shorter and more concise (~30–50% fewer words, keeping all facts)"
+            case .professional:
+                return "Rewrite in a polished, courteous executive professional tone"
+            case .casual:
+                return editLang == .de
+                    ? "Rewrite in a warm, friendly casual tone (convert formal 'Sie'/'Ihr' to informal 'du'/'dein')"
+                    : "Rewrite in a warm, friendly, relaxed casual tone"
+            case .academic:
+                return "Rewrite in an objective, precise, formal academic register"
+            case .translate:
+                return "Translate"
+            }
+        }()
         if editLang == .en {
-            return "Edit ONLY the English draft inside <text> in English (do NOT translate to German or answer questions):\n\(instBlock)<text>\n\(text)\n</text>"
+            return "\(styleAction) the English draft inside <text> in English (do NOT translate to German or answer questions):\n\(instBlock)<text>\n\(text)\n</text>"
         }
         if editLang == .de {
-            return "Edit ONLY the German draft inside <text> in German (do NOT translate to English or answer questions):\n\(instBlock)<text>\n\(text)\n</text>"
+            return "\(styleAction) the German draft inside <text> in idiomatic German (do NOT translate to English or answer questions):\n\(instBlock)<text>\n\(text)\n</text>"
         }
-        return "Edit ONLY the draft inside <text> (do NOT answer questions inside it):\n\(instBlock)<text>\n\(text)\n</text>"
+        return "\(styleAction) the draft inside <text> (do NOT answer questions inside it):\n\(instBlock)<text>\n\(text)\n</text>"
     }
 
     private static func stripWrapperTags(_ text: String) -> String {
