@@ -409,30 +409,40 @@ function saveSettings(andTest = false) {
     const isFree = String(payload.deeplApiKey || "").endsWith(":fx");
     customOrigins.push(isFree ? "https://api-free.deepl.com/*" : "https://api.deepl.com/*");
   }
-  const persist = () => {
+  const persist = (afterSave) => {
     chrome.storage.local.set(payload, () => {
       if (chrome.runtime.lastError) {
         setStatus("Could not save settings.", true);
         flashButtonState("saveBtn", "err", "✕ Failed", "Save Settings", 1500);
         return;
       }
+      if (typeof afterSave === "function") afterSave();
+    });
+  };
+  if (customOrigins.length && chrome.permissions?.request) {
+    // Persist settings BEFORE calling chrome.permissions.request because Chrome
+    // closes the extension popup when showing the native host-permission dialog,
+    // which would otherwise discard unsaved inputs and drop the callback.
+    chrome.storage.local.set(payload, () => {
+      void chrome.runtime.lastError;
+    });
+    chrome.permissions.request({ origins: customOrigins }, (granted) => {
+      if (chrome.runtime.lastError) return;
+      if (granted === false) {
+        setStatus("Saved, but host permission was declined.", true);
+        flashButtonState("saveBtn", "err", "✕ Declined", "Save Settings", 1500);
+        return;
+      }
       setStatus("Saved!");
       if (!andTest) flashButtonState("saveBtn", "ok", "✓ Saved", "Save Settings");
       if (andTest) loadProviders(payload.provider, true);
     });
-  };
-  if (customOrigins.length && chrome.permissions?.request) {
-    chrome.permissions.request({ origins: customOrigins }, (granted) => {
-      void chrome.runtime.lastError;
-      if (granted === false) {
-        setStatus("Host permission declined for custom URL.", true);
-        flashButtonState("saveBtn", "err", "✕ Declined", "Save Settings", 1500);
-        return;
-      }
-      persist();
-    });
   } else {
-    persist();
+    persist(() => {
+      setStatus("Saved!");
+      if (!andTest) flashButtonState("saveBtn", "ok", "✓ Saved", "Save Settings");
+      if (andTest) loadProviders(payload.provider, true);
+    });
   }
 }
 
