@@ -99,13 +99,8 @@ struct PopoverContentView: View {
     private var headerBar: some View {
         HStack(spacing: 8) {
             HStack(spacing: 7) {
-                if let appIcon = NSApp.applicationIconImage {
-                    Image(nsImage: appIcon)
-                        .resizable()
-                        .interpolation(.high)
-                        .frame(width: 20, height: 20)
-                        .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
-                }
+                LektorBrandMark()
+                    .frame(width: 19, height: 19)
                 Text("Lektor")
                     .font(.system(size: 15.5, weight: .semibold))
                     .foregroundColor(.primary)
@@ -1231,6 +1226,54 @@ private struct AutoSizingWindowBridge: NSViewRepresentable {
         frame.origin.x = min(max(frame.origin.x, visibleFrame.minX + 10), visibleFrame.maxX - neededFrame.width - 10)
         frame.origin.y = max(visibleFrame.minY + 12, topY - neededFrame.height)
         window.setFrame(frame, display: true, animate: false)
+    }
+}
+
+/// Transparent adaptive Lektor fountain-pen mark (matches Browser HUD, Extension Popup, /app PWA, and Website).
+/// Uses `.primary` ink + knockout slit so it stays crisp over frosted glass in both Light and Dark Mode.
+private struct LektorBrandMark: View {
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width / 32.0
+            let h = geo.size.height / 32.0
+            ZStack {
+                ZStack {
+                    Path { p in
+                        p.move(to: CGPoint(x: 16 * w, y: 3.5 * h))
+                        p.addLine(to: CGPoint(x: 23 * w, y: 15.2 * h))
+                        p.addLine(to: CGPoint(x: 19.4 * w, y: 23.8 * h))
+                        p.addLine(to: CGPoint(x: 12.6 * w, y: 23.8 * h))
+                        p.addLine(to: CGPoint(x: 9 * w, y: 15.2 * h))
+                        p.closeSubpath()
+                    }
+                    .fill(Color.primary)
+
+                    Path { p in
+                        p.move(to: CGPoint(x: 16 * w, y: 3.5 * h))
+                        p.addLine(to: CGPoint(x: 16 * w, y: 14.2 * h))
+                    }
+                    .stroke(style: StrokeStyle(lineWidth: 1.7 * w, lineCap: .round))
+                    .blendMode(.destinationOut)
+
+                    Circle()
+                        .frame(width: 3.6 * w, height: 3.6 * h)
+                        .position(x: 16 * w, y: 15.2 * h)
+                        .blendMode(.destinationOut)
+                }
+                .compositingGroup()
+
+                RoundedRectangle(cornerRadius: 1.2 * h, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [LektorTheme.format, LektorTheme.suggestion],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
+                    .frame(width: 17 * w, height: 2.4 * h)
+                    .position(x: 16 * w, y: 27.5 * h)
+            }
+        }
     }
 }
 

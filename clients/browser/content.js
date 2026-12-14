@@ -67,12 +67,59 @@
     );
   }
 
+  let brandGradCounter = 0;
+  function brandMarkSvg(cls = "brand-icon") {
+    const gid = `lk-ul-${++brandGradCounter}`;
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("viewBox", "0 0 32 32");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("class", cls);
+    svg.setAttribute("aria-hidden", "true");
+
+    const defs = document.createElementNS(SVG_NS, "defs");
+    const grad = document.createElementNS(SVG_NS, "linearGradient");
+    grad.setAttribute("id", gid);
+    grad.setAttribute("x1", "0%");
+    grad.setAttribute("y1", "0%");
+    grad.setAttribute("x2", "100%");
+    grad.setAttribute("y2", "0%");
+    const s1 = document.createElementNS(SVG_NS, "stop");
+    s1.setAttribute("offset", "0%");
+    s1.setAttribute("stop-color", "#38BDF8");
+    const s2 = document.createElementNS(SVG_NS, "stop");
+    s2.setAttribute("offset", "100%");
+    s2.setAttribute("stop-color", "#34D399");
+    grad.appendChild(s1);
+    grad.appendChild(s2);
+    defs.appendChild(grad);
+    svg.appendChild(defs);
+
+    const shapes = [
+      ["path", { d: "M16 3.5L23 15.2L19.4 23.8H12.6L9 15.2L16 3.5Z", fill: "#F8FAFC" }],
+      ["path", { d: "M16 3.5V14.2", stroke: "#14161A", "stroke-width": "1.7", "stroke-linecap": "round" }],
+      ["circle", { cx: "16", cy: "15.2", r: "1.8", fill: "#14161A" }],
+      ["rect", { x: "7.5", y: "26.3", width: "17", height: "2.4", rx: "1.2", fill: `url(#${gid})` }],
+    ];
+    for (const [tag, attrs] of shapes) {
+      const sh = document.createElementNS(SVG_NS, tag);
+      for (const [k, v] of Object.entries(attrs)) sh.setAttribute(k, v);
+      svg.appendChild(sh);
+    }
+    return svg;
+  }
+
   let popoverHost = null;
   let popoverAnchor = null;
   let badgeHost = null;
   let underlineHost = null;
   let wordFixHost = null;
   let inlineUnderlinesEnabled = true;
+  let isPausedAll = false;
+  let isPausedSite = false;
+  const currentPageHost = (window.location?.hostname || "").toLowerCase();
+  function isCheckingPaused() {
+    return isPausedAll || isPausedSite;
+  }
   let lastRenderedHints = [];
   let renderedUnderlineItems = [];
   let hoveredUnderlineIdx = -1;
@@ -114,6 +161,15 @@
         }
         if (typeof resp.inlineUnderlines === "boolean") {
           inlineUnderlinesEnabled = resp.inlineUnderlines;
+        }
+        if (typeof resp.pausedAll === "boolean") {
+          isPausedAll = resp.pausedAll;
+        }
+        if (typeof resp.pausedSite === "boolean") {
+          isPausedSite = resp.pausedSite;
+        }
+        if (isCheckingPaused()) {
+          removeBadge();
         }
         if (resp.profile) {
           if (resp.profile.language) uiTranslateLang = resp.profile.language;
@@ -1504,7 +1560,7 @@
     const headerEl = dom(
       "div",
       { class: "header" },
-      dom("span", { class: "brand" }, dom("img", { class: "brand-icon", src: iconUrl, alt: "" }), "Lektor"),
+      dom("span", { class: "brand" }, brandMarkSvg("brand-icon"), "Lektor"),
       dom(
         "div",
         { class: "header-right" },
@@ -2040,7 +2096,7 @@
   }
 
   function updateCornerBadge(el) {
-    if (!isRuntimeAlive()) {
+    if (!isRuntimeAlive() || isCheckingPaused()) {
       removeBadge();
       return;
     }
@@ -2318,7 +2374,7 @@
         dom(
           "button",
           { class: "ai", id: "lektor-ai-btn", title: "Open Lektor (Option+Shift+L)" },
-          dom("img", { class: "badge-icon", src: iconUrl, alt: "Lektor" })
+          brandMarkSvg("badge-icon")
         )
       )
     );
@@ -2785,30 +2841,48 @@
       } else if (msg.type === "LEKTOR_SETTINGS_UPDATED") {
         if (typeof msg.inlineUnderlines === "boolean") {
           inlineUnderlinesEnabled = msg.inlineUnderlines;
-          if (!inlineUnderlinesEnabled) {
-            removeUnderlines();
-          } else if (focusedEditable) {
-            updateCornerBadge(focusedEditable);
-          }
+        }
+        if (typeof msg.pausedAll === "boolean") {
+          isPausedAll = msg.pausedAll;
+        }
+        if (Array.isArray(msg.pausedSites)) {
+          isPausedSite = Boolean(currentPageHost && msg.pausedSites.includes(currentPageHost));
+        }
+        if (isCheckingPaused()) {
+          removeBadge();
+        } else if (!inlineUnderlinesEnabled) {
+          removeUnderlines();
+        } else if (focusedEditable) {
+          updateCornerBadge(focusedEditable);
         }
       }
     });
     chrome.storage?.onChanged?.addListener((changes, area) => {
       if (area !== "local") return;
+      if (changes.pausedAll) {
+        isPausedAll = Boolean(changes.pausedAll.newValue);
+      }
+      if (changes.pausedSites) {
+        const list = Array.isArray(changes.pausedSites.newValue) ? changes.pausedSites.newValue : [];
+        isPausedSite = Boolean(currentPageHost && list.includes(currentPageHost));
+      }
       if (changes.inlineUnderlines) {
         inlineUnderlinesEnabled = changes.inlineUnderlines.newValue !== false;
-        if (!inlineUnderlinesEnabled) {
-          removeUnderlines();
-        } else if (focusedEditable) {
-          updateCornerBadge(focusedEditable);
-        }
       }
       if (changes.protectedTerms) {
         const nextTerms = changes.protectedTerms.newValue;
         protectedTermsSet = new Set(
           Array.isArray(nextTerms) ? nextTerms.map((t) => String(t).toLowerCase()) : []
         );
-        if (focusedEditable) updateCornerBadge(focusedEditable);
+      }
+      if (changes.pausedAll || changes.pausedSites || changes.inlineUnderlines || changes.protectedTerms) {
+        if (isCheckingPaused()) {
+          removeBadge();
+        } else if (!inlineUnderlinesEnabled) {
+          removeUnderlines();
+        } else if (focusedEditable) {
+          updateCornerBadge(focusedEditable);
+        }
       }
     });
   }

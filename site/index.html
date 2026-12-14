@@ -994,7 +994,21 @@
   <header>
     <div class="container nav">
       <a class="brand" href="#">
-        <img src="./lektor-icon.svg" alt="Lektor" />
+        <svg style="width:22px;height:22px;display:block;flex-shrink:0" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <defs>
+            <mask id="navNibMask">
+              <rect width="32" height="32" fill="#fff"/>
+              <path d="M16 3.5V14.2" stroke="#000" stroke-width="1.8" stroke-linecap="round"/>
+              <circle cx="16" cy="15.2" r="1.9" fill="#000"/>
+            </mask>
+            <linearGradient id="navUnderline" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#38BDF8"/>
+              <stop offset="100%" stop-color="#34D399"/>
+            </linearGradient>
+          </defs>
+          <path d="M16 3.5L23 15.2L19.4 23.8H12.6L9 15.2L16 3.5Z" fill="currentColor" mask="url(#navNibMask)"/>
+          <rect x="7.5" y="26.3" width="17" height="2.4" rx="1.2" fill="url(#navUnderline)"/>
+        </svg>
         <span>Lektor</span>
       </a>
       <nav class="nav-links">
@@ -1033,7 +1047,21 @@
         <div class="hud-window">
           <div class="hud-header">
             <span class="hud-brand">
-              <img src="./lektor-icon.svg" alt="" />
+              <svg style="width:19px;height:19px;display:block;flex-shrink:0" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                <defs>
+                  <mask id="hudNibMask">
+                    <rect width="32" height="32" fill="#fff"/>
+                    <path d="M16 3.5V14.2" stroke="#000" stroke-width="1.8" stroke-linecap="round"/>
+                    <circle cx="16" cy="15.2" r="1.9" fill="#000"/>
+                  </mask>
+                  <linearGradient id="hudUnderline" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#38BDF8"/>
+                    <stop offset="100%" stop-color="#34D399"/>
+                  </linearGradient>
+                </defs>
+                <path d="M16 3.5L23 15.2L19.4 23.8H12.6L9 15.2L16 3.5Z" fill="#F8FAFC" mask="url(#hudNibMask)"/>
+                <rect x="7.5" y="26.3" width="17" height="2.4" rx="1.2" fill="url(#hudUnderline)"/>
+              </svg>
               Lektor
             </span>
             <span class="hud-badge" id="hud-meta">Local + Harper</span>

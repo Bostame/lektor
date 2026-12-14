@@ -1,8 +1,10 @@
+const SVG_NS = "http://www.w3.org/2000/svg";
+
 const DEFAULTS = {
-  connectionMode: "gateway",
+  connectionMode: "direct",
   gatewayUrl: "http://127.0.0.1:8090",
   apiKey: "",
-  directPreset: "gemini",
+  directPreset: "ollama",
   directBaseUrl: "",
   directApiKey: "",
   directModel: "",
@@ -14,6 +16,8 @@ const DEFAULTS = {
   rememberPerSiteTone: true,
   inlineUnderlines: true,
   siteProfiles: {},
+  pausedAll: false,
+  pausedSites: [],
   fixRoute: "default",
   rewriteRoute: "default",
   translateRoute: "default",
@@ -25,13 +29,21 @@ const fields = Object.keys(DEFAULTS).filter(
     k !== "protectedTerms" &&
     k !== "rememberPerSiteTone" &&
     k !== "inlineUnderlines" &&
-    k !== "siteProfiles"
+    k !== "siteProfiles" &&
+    k !== "pausedAll" &&
+    k !== "pausedSites"
 );
+
 const statusEl = document.getElementById("status");
 const modeSel = document.getElementById("connectionMode");
+const modeDirectBtn = document.getElementById("modeDirectBtn");
+const modeGatewayBtn = document.getElementById("modeGatewayBtn");
+const directPresetSel = document.getElementById("directPreset");
+const directBaseUrlWrap = document.getElementById("directBaseUrlWrap");
+const directApiKeyWrap = document.getElementById("directApiKeyWrap");
+const directApiKeyLabel = document.getElementById("directApiKeyLabel");
 const gatewayFields = document.getElementById("gatewayFields");
 const directFields = document.getElementById("directFields");
-const providerWrap = document.getElementById("providerWrap");
 const protectedTermsInput = document.getElementById("protectedTermsInput");
 const rememberPerSiteTone = document.getElementById("rememberPerSiteTone");
 const inlineUnderlines = document.getElementById("inlineUnderlines");
@@ -44,19 +56,184 @@ const detectedModelSelect = document.getElementById("detectedModelSelect");
 const translateRouteSel = document.getElementById("translateRoute");
 const deeplKeyWrap = document.getElementById("deeplKeyWrap");
 
+const tabGeneralBtn = document.getElementById("tabGeneral");
+const tabAiBtn = document.getElementById("tabAi");
+const panelGeneral = document.getElementById("panelGeneral");
+const panelAi = document.getElementById("panelAi");
+
+const quickPauseBtn = document.getElementById("quickPauseBtn");
+const quickPauseIcon = document.getElementById("quickPauseIcon");
+const quickPauseLabel = document.getElementById("quickPauseLabel");
+const pauseSiteRow = document.getElementById("pauseSiteRow");
+const pauseSiteTitle = document.getElementById("pauseSiteTitle");
+const pauseSiteToggle = document.getElementById("pauseSiteToggle");
+const pauseAllToggle = document.getElementById("pauseAllToggle");
+const pausedSitesSub = document.getElementById("pausedSitesSub");
+const clearPausedBtn = document.getElementById("clearPausedBtn");
+const pausedChipsRow = document.getElementById("pausedChipsRow");
+
 let currentSiteProfiles = {};
+let currentPausedSites = [];
+let currentPausedAll = false;
+let activeTabId = null;
+let activeTabHost = "";
 
 function setStatus(text, isError = false) {
+  if (!statusEl) return;
   statusEl.textContent = text;
   statusEl.style.color = isError ? "#f87171" : "#34d399";
 }
 
+function setActiveTab(tab) {
+  const isAi = tab === "ai";
+  tabGeneralBtn?.classList.toggle("active", !isAi);
+  tabAiBtn?.classList.toggle("active", isAi);
+  tabGeneralBtn?.setAttribute("aria-selected", String(!isAi));
+  tabAiBtn?.setAttribute("aria-selected", String(isAi));
+  panelGeneral?.classList.toggle("hidden", isAi);
+  panelAi?.classList.toggle("hidden", !isAi);
+}
+
+function setSvgShapes(svgNode, shapes) {
+  if (!svgNode) return;
+  const nodes = shapes.map(([tag, attrs]) => {
+    const el = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      el.setAttribute(k, String(v));
+    }
+    return el;
+  });
+  svgNode.replaceChildren(...nodes);
+}
+
+function safeHostFromUrl(rawUrl) {
+  try {
+    const u = new URL(rawUrl || "");
+    if (u.protocol !== "http:" && u.protocol !== "https:") return "";
+    return (u.hostname || "").toLowerCase().slice(0, 128);
+  } catch {
+    return "";
+  }
+}
+
 function syncVisibility() {
   const isDirect = modeSel.value === "direct";
+  modeDirectBtn?.classList.toggle("active", isDirect);
+  modeGatewayBtn?.classList.toggle("active", !isDirect);
   gatewayFields?.classList.toggle("hidden", isDirect);
   directFields?.classList.toggle("hidden", !isDirect);
-  providerWrap?.classList.toggle("hidden", isDirect);
   deeplKeyWrap?.classList.toggle("hidden", translateRouteSel?.value !== "deepl");
+
+  const preset = directPresetSel?.value || "ollama";
+  const needsBaseUrl = preset === "ollama" || preset === "custom";
+  const showsApiKey = preset !== "ollama";
+  directBaseUrlWrap?.classList.toggle("hidden", !needsBaseUrl);
+  directApiKeyWrap?.classList.toggle("hidden", !showsApiKey);
+  if (directApiKeyLabel) {
+    directApiKeyLabel.textContent =
+      preset === "custom" ? "API Key (optional)" : "API Key";
+  }
+}
+
+function renderPauseUI() {
+  const isSitePaused = Boolean(activeTabHost && currentPausedSites.includes(activeTabHost));
+  const isEffectivePaused = currentPausedAll || isSitePaused;
+
+  if (pauseSiteRow) {
+    pauseSiteRow.classList.toggle("hidden", !activeTabHost);
+  }
+  if (pauseSiteTitle) {
+    pauseSiteTitle.textContent = activeTabHost
+      ? `Pause on ${activeTabHost}`
+      : "Pause on this site";
+  }
+  if (pauseSiteToggle) {
+    pauseSiteToggle.checked = isSitePaused;
+  }
+  if (pauseAllToggle) {
+    pauseAllToggle.checked = currentPausedAll;
+  }
+
+  if (quickPauseBtn && quickPauseLabel) {
+    quickPauseBtn.classList.toggle("paused", isEffectivePaused);
+    quickPauseLabel.textContent = isEffectivePaused ? "Paused" : "Pause";
+    quickPauseBtn.title = currentPausedAll
+      ? "Paused on all sites — click to resume"
+      : isSitePaused
+        ? `Paused on ${activeTabHost} — click to resume`
+        : activeTabHost
+          ? `Pause Lektor on ${activeTabHost}`
+          : "Pause Lektor on all sites";
+    if (isEffectivePaused) {
+      setSvgShapes(quickPauseIcon, [["path", { d: "M4.5 2.8l8.8 5.2-8.8 5.2V2.8z" }]]);
+    } else {
+      setSvgShapes(quickPauseIcon, [
+        ["rect", { x: "3.5", y: "2.5", width: "3", height: "11", rx: "1" }],
+        ["rect", { x: "9.5", y: "2.5", width: "3", height: "11", rx: "1" }],
+      ]);
+    }
+  }
+
+  const pausedCount = currentPausedSites.length;
+  if (pausedSitesSub) {
+    pausedSitesSub.textContent = currentPausedAll
+      ? "Automatic checks paused everywhere"
+      : pausedCount
+        ? `${pausedCount} site${pausedCount === 1 ? "" : "s"} paused (hostname only)`
+        : "Temporarily hide underlines & corner pill everywhere";
+  }
+  clearPausedBtn?.classList.toggle("hidden", !currentPausedAll && pausedCount === 0);
+
+  if (pausedChipsRow) {
+    pausedChipsRow.replaceChildren();
+    pausedChipsRow.classList.toggle("hidden", pausedCount === 0);
+    for (const host of currentPausedSites.slice(0, 8)) {
+      const chip = document.createElement("span");
+      chip.className = "chip";
+      const label = document.createElement("span");
+      label.textContent = host;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "chip-x";
+      btn.textContent = "×";
+      btn.title = `Resume on ${host}`;
+      btn.addEventListener("click", () => {
+        currentPausedSites = currentPausedSites.filter((h) => h !== host);
+        persistPauseState(`Resumed on ${host}`);
+      });
+      chip.appendChild(label);
+      chip.appendChild(btn);
+      pausedChipsRow.appendChild(chip);
+    }
+  }
+}
+
+function notifyActiveTabSettings(patch) {
+  if (!activeTabId || !chrome.tabs?.sendMessage) return;
+  chrome.tabs.sendMessage(
+    activeTabId,
+    { type: "LEKTOR_SETTINGS_UPDATED", ...patch },
+    () => { void chrome.runtime.lastError; }
+  );
+}
+
+function persistPauseState(message) {
+  chrome.storage.local.set(
+    { pausedAll: currentPausedAll, pausedSites: currentPausedSites },
+    () => {
+      if (chrome.runtime.lastError) return;
+      renderPauseUI();
+      setStatus(message);
+      notifyActiveTabSettings({
+        pausedAll: currentPausedAll,
+        pausedSites: currentPausedSites,
+      });
+      chrome.runtime.sendMessage(
+        { type: "LEKTOR_SYNC_BADGE" },
+        () => { void chrome.runtime.lastError; }
+      );
+    }
+  );
 }
 
 function summarizeSiteProfile(prof) {
@@ -88,7 +265,7 @@ function renderSiteProfiles() {
   if (!siteChipsRow) return;
   siteChipsRow.replaceChildren();
   siteChipsRow.classList.toggle("hidden", hosts.length === 0);
-  for (const host of hosts.slice(0, 8)) {
+  for (const host of hosts.slice(0, 6)) {
     const chip = document.createElement("span");
     chip.className = "chip";
     const label = document.createElement("span");
@@ -128,8 +305,10 @@ function flashButtonState(btnId, kind, label, fallbackLabel, ms = 1250) {
 function loadProviders(selectedProvider = "", fromTest = false) {
   chrome.runtime.sendMessage({ type: "LEKTOR_FETCH_PROVIDERS" }, (resp) => {
     if (chrome.runtime.lastError || !resp || !resp.ok) {
-      setStatus(`Gateway unreachable (${resp?.error || "check URL/key"})`, true);
-      if (fromTest) flashButtonState("testBtn", "err", "✕ Failed", "Test");
+      if (fromTest) {
+        setStatus(`Backend unreachable (${resp?.error || "check URL/key"})`, true);
+        flashButtonState("testBtn", "err", "✕ Failed", "Test");
+      }
       return;
     }
     const sel = document.getElementById("provider");
@@ -146,8 +325,10 @@ function loadProviders(selectedProvider = "", fromTest = false) {
       }
       sel.value = selectedProvider;
     }
-    setStatus(`Ready • ${resp.data.length} provider(s)`);
-    if (fromTest) flashButtonState("testBtn", "ok", "✓ OK", "Test");
+    if (fromTest) {
+      setStatus(`Ready • ${resp.data.length} provider(s)`);
+      flashButtonState("testBtn", "ok", "✓ OK", "Test");
+    }
   });
 }
 
@@ -207,8 +388,9 @@ function saveSettings(andTest = false) {
   if (inlineUnderlines) {
     payload.inlineUnderlines = Boolean(inlineUnderlines.checked);
   }
-  // Least-privilege host access: request optional origin permission only when user configures
-  // a custom remote/LAN Gateway or OpenAI-compatible server outside the 6 built-in endpoints.
+  payload.pausedAll = currentPausedAll;
+  payload.pausedSites = currentPausedSites;
+
   const activeUrl = payload.connectionMode === "direct" ? payload.directBaseUrl : payload.gatewayUrl;
   if (activeUrl) {
     try {
@@ -254,6 +436,16 @@ function saveSettings(andTest = false) {
   }
 }
 
+// Query active tab hostname for "Pause on <hostname>"
+if (chrome.tabs?.query) {
+  chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+    if (chrome.runtime.lastError || !tabs?.[0]) return;
+    activeTabId = tabs[0].id ?? null;
+    activeTabHost = safeHostFromUrl(tabs[0].url || "");
+    renderPauseUI();
+  });
+}
+
 chrome.storage.local.get(DEFAULTS, (cfg) => {
   if (chrome.runtime.lastError || !cfg) return;
   for (const id of fields) {
@@ -271,12 +463,74 @@ chrome.storage.local.get(DEFAULTS, (cfg) => {
   if (inlineUnderlines) {
     inlineUnderlines.checked = cfg.inlineUnderlines !== false;
   }
-  currentSiteProfiles = cfg.siteProfiles && typeof cfg.siteProfiles === "object"
-    ? { ...cfg.siteProfiles }
-    : {};
+  currentSiteProfiles =
+    cfg.siteProfiles && typeof cfg.siteProfiles === "object" ? { ...cfg.siteProfiles } : {};
+  currentPausedAll = Boolean(cfg.pausedAll);
+  currentPausedSites = Array.isArray(cfg.pausedSites)
+    ? cfg.pausedSites.map((s) => String(s).toLowerCase()).filter(Boolean)
+    : [];
   renderSiteProfiles();
+  renderPauseUI();
   syncVisibility();
   loadProviders(cfg.provider || "");
+});
+
+tabGeneralBtn?.addEventListener("click", () => setActiveTab("general"));
+tabAiBtn?.addEventListener("click", () => setActiveTab("ai"));
+
+modeDirectBtn?.addEventListener("click", () => {
+  modeSel.value = "direct";
+  syncVisibility();
+});
+modeGatewayBtn?.addEventListener("click", () => {
+  modeSel.value = "gateway";
+  syncVisibility();
+});
+directPresetSel?.addEventListener("change", syncVisibility);
+translateRouteSel?.addEventListener("change", syncVisibility);
+
+quickPauseBtn?.addEventListener("click", () => {
+  if (currentPausedAll) {
+    currentPausedAll = false;
+    persistPauseState("Resumed on all sites");
+    return;
+  }
+  if (activeTabHost) {
+    if (currentPausedSites.includes(activeTabHost)) {
+      currentPausedSites = currentPausedSites.filter((h) => h !== activeTabHost);
+      persistPauseState(`Resumed on ${activeTabHost}`);
+    } else {
+      currentPausedSites = [...currentPausedSites, activeTabHost].slice(-100);
+      persistPauseState(`Paused on ${activeTabHost}`);
+    }
+  } else {
+    currentPausedAll = !currentPausedAll;
+    persistPauseState(currentPausedAll ? "Paused on all sites" : "Resumed");
+  }
+});
+
+pauseSiteToggle?.addEventListener("change", () => {
+  if (!activeTabHost) return;
+  if (pauseSiteToggle.checked) {
+    if (!currentPausedSites.includes(activeTabHost)) {
+      currentPausedSites = [...currentPausedSites, activeTabHost].slice(-100);
+    }
+    persistPauseState(`Paused on ${activeTabHost}`);
+  } else {
+    currentPausedSites = currentPausedSites.filter((h) => h !== activeTabHost);
+    persistPauseState(`Resumed on ${activeTabHost}`);
+  }
+});
+
+pauseAllToggle?.addEventListener("change", () => {
+  currentPausedAll = Boolean(pauseAllToggle.checked);
+  persistPauseState(currentPausedAll ? "Paused on all sites" : "Resumed");
+});
+
+clearPausedBtn?.addEventListener("click", () => {
+  currentPausedAll = false;
+  currentPausedSites = [];
+  persistPauseState("Resumed on all sites");
 });
 
 inlineUnderlines?.addEventListener("change", () => {
@@ -285,17 +539,9 @@ inlineUnderlines?.addEventListener("change", () => {
     if (chrome.runtime.lastError) return;
     setStatus(enabled ? "Inline underlines on" : "Inline underlines off");
   });
-  chrome.tabs?.query({ active: true, currentWindow: true }, (tabs) => {
-    if (chrome.runtime.lastError || !tabs?.[0]?.id) return;
-    chrome.tabs.sendMessage(
-      tabs[0].id,
-      { type: "LEKTOR_SETTINGS_UPDATED", inlineUnderlines: enabled },
-      () => { void chrome.runtime.lastError; }
-    );
-  });
+  notifyActiveTabSettings({ inlineUnderlines: enabled });
 });
-modeSel.addEventListener("change", syncVisibility);
-translateRouteSel?.addEventListener("change", syncVisibility);
+
 detectLocalBtn?.addEventListener("click", () => {
   detectLocalBtn.disabled = true;
   detectLocalBtn.textContent = "Scanning…";
@@ -316,6 +562,7 @@ detectLocalBtn?.addEventListener("click", () => {
     if (presetEl) presetEl.value = primary.preset;
     if (urlEl) urlEl.value = primary.baseUrl;
     if (modelEl && primary.recommendedModel) modelEl.value = primary.recommendedModel;
+    syncVisibility();
 
     if (detectedModelSelect && detectedModelsWrap) {
       const opts = [];
@@ -330,9 +577,12 @@ detectLocalBtn?.addEventListener("click", () => {
       detectedModelSelect.replaceChildren(...opts);
       detectedModelsWrap.classList.toggle("hidden", opts.length === 0);
     }
-    setStatus(`Found ${primary.label} (${primary.models.length} model${primary.models.length === 1 ? "" : "s"})`);
+    setStatus(
+      `Found ${primary.label} (${primary.models.length} model${primary.models.length === 1 ? "" : "s"})`
+    );
   });
 });
+
 detectedModelSelect?.addEventListener("change", () => {
   const parts = String(detectedModelSelect.value || "").split("|");
   if (parts.length === 3) {
@@ -343,8 +593,10 @@ detectedModelSelect?.addEventListener("change", () => {
     if (presetEl) presetEl.value = preset;
     if (urlEl) urlEl.value = baseUrl;
     if (modelEl) modelEl.value = model;
+    syncVisibility();
   }
 });
+
 resetSitesBtn?.addEventListener("click", () => {
   currentSiteProfiles = {};
   chrome.storage.local.set({ siteProfiles: {} }, () => {
@@ -353,5 +605,6 @@ resetSitesBtn?.addEventListener("click", () => {
     setStatus("Cleared remembered sites");
   });
 });
-document.getElementById("saveBtn").addEventListener("click", () => saveSettings(false));
-document.getElementById("testBtn").addEventListener("click", () => saveSettings(true));
+
+document.getElementById("saveBtn")?.addEventListener("click", () => saveSettings(false));
+document.getElementById("testBtn")?.addEventListener("click", () => saveSettings(true));

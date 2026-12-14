@@ -5,6 +5,7 @@
   <title>Lektor Settings</title>
   <style>
     :root {
+      color-scheme: dark;
       --lk-bg: #14161a;
       --lk-surface-quiet: rgba(255, 255, 255, 0.045);
       --lk-surface-elevated: rgba(255, 255, 255, 0.125);
@@ -21,76 +22,210 @@
       --lk-format: #38bdf8;
     }
     * { box-sizing: border-box; }
-    body {
-      width: 364px;
+    html, body {
       margin: 0;
-      padding: 13px;
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
-      font-size: 13px;
-      line-height: 1.45;
+      padding: 0;
+      width: 380px;
       background: var(--lk-bg);
       color: var(--lk-text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      font-size: 13px;
+      line-height: 1.42;
+      overflow-x: hidden;
     }
-    h1 {
-      font-size: 15px;
-      font-weight: 650;
-      margin: 0 0 10px;
+    body {
+      display: flex;
+      flex-direction: column;
+      max-height: 584px;
+    }
+    /* Subtle dark scrollbar only if user expands Per-Action Routing */
+    .scroll-body {
+      padding: 0 13px 10px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+    }
+    .scroll-body::-webkit-scrollbar { width: 5px; }
+    .scroll-body::-webkit-scrollbar-track { background: transparent; }
+    .scroll-body::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+    }
+    .scroll-body::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.28);
+    }
+
+    .topbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      letter-spacing: -0.01em;
+      gap: 8px;
+      padding: 10px 13px 8px;
+      flex-shrink: 0;
     }
     .brand-row {
       display: inline-flex;
       align-items: center;
       gap: 7px;
+      font-size: 15px;
+      font-weight: 650;
+      letter-spacing: -0.015em;
     }
-    .brand-icon {
+    .brand-mark {
       width: 19px;
       height: 19px;
-      border-radius: 5px;
       display: block;
-    }
-    .ver {
-      font-size: 11px;
-      font-weight: 500;
-      color: rgba(156, 163, 175, 0.78);
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
       flex-shrink: 0;
     }
-    .settings-card {
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.08);
+    .pause-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 26px;
+      padding: 0 9px;
+      border-radius: 7px;
+      border: 1px solid var(--lk-border-subtle);
+      background: var(--lk-surface-quiet);
+      color: var(--lk-muted);
+      font-size: 11.5px;
+      font-weight: 560;
+      font-family: inherit;
+      cursor: pointer;
+      outline: none;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+    .pause-pill svg { width: 11.5px; height: 11.5px; flex-shrink: 0; }
+    .pause-pill:hover {
+      background: rgba(255, 255, 255, 0.09);
+      color: var(--lk-text);
+    }
+    .pause-pill.paused {
+      background: rgba(251, 191, 36, 0.14);
+      border-color: rgba(251, 191, 36, 0.34);
+      color: var(--lk-grammar);
+    }
+    .pause-pill.paused:hover {
+      background: rgba(251, 191, 36, 0.20);
+    }
+    .pause-pill:focus-visible { border-color: rgba(255, 255, 255, 0.34); }
+
+    .tab-bar {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 3px;
+      padding: 3px;
+      margin: 0 13px 8px;
+      background: var(--lk-surface-quiet);
+      border: 1px solid var(--lk-border-subtle);
       border-radius: 10px;
-      padding: 11px 12px;
-      margin-bottom: 9px;
+      flex-shrink: 0;
+    }
+    .tab-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--lk-muted);
+      border-radius: 7.5px;
+      height: 28px;
+      padding: 0 8px;
+      font-size: 12px;
+      font-weight: 550;
+      font-family: inherit;
+      cursor: pointer;
+      outline: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+    .tab-btn svg { width: 12.5px; height: 12.5px; flex-shrink: 0; }
+    .tab-btn:hover { color: var(--lk-text); }
+    .tab-btn.active {
+      background: var(--lk-surface-elevated);
+      border-color: var(--lk-border-control);
+      color: var(--lk-text);
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.20);
+    }
+    .tab-btn.active svg { color: var(--lk-accent-ink); }
+
+    .seg2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 3px;
+      padding: 3px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--lk-border-subtle);
+      border-radius: 9px;
+    }
+    .seg2-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--lk-muted);
+      border-radius: 7px;
+      height: 26px;
+      padding: 0 8px;
+      font-size: 12px;
+      font-weight: 550;
+      font-family: inherit;
+      cursor: pointer;
+      outline: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+    .seg2-btn:hover { color: var(--lk-text); }
+    .seg2-btn.active {
+      background: var(--lk-surface-elevated);
+      border-color: var(--lk-border-control);
+      color: var(--lk-text);
+      font-weight: 600;
+    }
+    .seg2-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: transparent;
+      flex-shrink: 0;
+    }
+    .seg2-btn.active .seg2-dot { background: var(--lk-accent-ink); }
+
+    .settings-card {
+      background: var(--lk-surface-quiet);
+      border: 1px solid var(--lk-border-subtle);
+      border-radius: 10px;
+      padding: 9px 11px;
+      margin-bottom: 8px;
       display: flex;
       flex-direction: column;
-      gap: 9px;
+      gap: 7.5px;
     }
+    .settings-card:last-child { margin-bottom: 0; }
     .stack {
       display: flex;
       flex-direction: column;
-      gap: 9px;
+      gap: 8px;
     }
     .kicker {
       font-size: 10px;
       font-weight: 650;
       letter-spacing: 0.06em;
       text-transform: uppercase;
-      color: #9ca3af;
+      color: var(--lk-muted);
       line-height: 1.2;
     }
     .field {
       display: flex;
       flex-direction: column;
       gap: 4px;
+      min-width: 0;
     }
     label {
       display: block;
       font-size: 11px;
-      color: #9ca3af;
+      color: var(--lk-muted);
       font-weight: 500;
       line-height: 1.3;
     }
@@ -101,21 +236,21 @@
     }
     .select-wrap svg {
       position: absolute;
-      right: 9px;
+      right: 8px;
       width: 11px;
       height: 11px;
-      color: #9ca3af;
+      color: var(--lk-muted);
       pointer-events: none;
     }
     input[type="text"], input[type="url"], input[type="password"], select {
       width: 100%;
-      height: 30px;
-      padding: 0 10px;
+      height: 29px;
+      padding: 0 9px;
       border-radius: 7px;
       border: 1px solid rgba(255, 255, 255, 0.11);
       background: rgba(255, 255, 255, 0.048);
-      color: #f4f5f7;
-      font-size: 12.5px;
+      color: var(--lk-text);
+      font-size: 12px;
       font-family: inherit;
       outline: none;
       transition: border-color 0.14s ease, background 0.14s ease;
@@ -123,12 +258,20 @@
     select {
       appearance: none;
       -webkit-appearance: none;
-      padding-right: 26px;
+      padding-right: 24px;
       cursor: pointer;
     }
     input:focus, select:focus { border-color: var(--lk-accent); }
     .row { display: flex; gap: 8px; }
     .row > div { flex: 1; min-width: 0; }
+    .row3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .row3 select { font-size: 11.5px; padding: 0 21px 0 7px; }
+    .inline-action-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .inline-action-row .select-wrap { flex: 1; min-width: 0; }
     .divider {
       height: 1px;
       background: rgba(255, 255, 255, 0.075);
@@ -147,18 +290,21 @@
     .toggle-copy {
       display: flex;
       flex-direction: column;
-      gap: 2px;
+      gap: 1.5px;
       min-width: 0;
     }
     .toggle-title {
       font-size: 12px;
-      font-weight: 550;
-      color: #f4f5f7;
+      font-weight: 560;
+      color: var(--lk-text);
       line-height: 1.3;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
     .toggle-sub {
-      font-size: 11px;
-      color: #9ca3af;
+      font-size: 10.5px;
+      color: var(--lk-muted);
       line-height: 1.35;
     }
     .toggle-controls {
@@ -167,7 +313,6 @@
       gap: 7px;
       flex-shrink: 0;
     }
-    /* Crisp Editorial Teal switch matching macOS Toggle(.switch) 1:1 */
     .switch {
       position: relative;
       display: inline-block;
@@ -201,12 +346,10 @@
       box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
       transition: transform 0.16s ease;
     }
-    .switch input:checked + .slider {
-      background: var(--lk-accent);
-    }
-    .switch input:checked + .slider::before {
-      transform: translateX(14px);
-    }
+    .switch input:checked + .slider { background: var(--lk-accent); }
+    .switch.amber input:checked + .slider { background: #d97706; }
+    .switch input:checked + .slider::before { transform: translateX(14px); }
+
     .chips-row {
       display: flex;
       flex-wrap: wrap;
@@ -227,7 +370,7 @@
     .chip-x {
       border: none;
       background: transparent;
-      color: #9ca3af;
+      color: var(--lk-muted);
       padding: 0;
       height: auto;
       font-size: 12px;
@@ -235,7 +378,7 @@
       cursor: pointer;
     }
     .chip-x:hover { color: #ffffff; }
-    .actions { display: flex; gap: 8px; margin-top: 12px; align-items: center; }
+
     button {
       border: 1px solid transparent;
       border-radius: 8px;
@@ -253,31 +396,20 @@
       gap: 5px;
       transition: background 0.14s ease, border-color 0.14s ease;
     }
-    button:focus-visible {
-      border-color: rgba(255, 255, 255, 0.34);
-    }
+    button:focus-visible { border-color: rgba(255, 255, 255, 0.34); }
     .btn-compact {
-      height: 24px;
-      padding: 0 9px;
+      height: 23px;
+      padding: 0 8px;
       font-size: 11px;
       border-radius: 7px;
     }
     .btn-input {
-      height: 30px;
-      padding: 0 11px;
+      height: 29px;
+      padding: 0 10px;
       font-size: 11.5px;
       font-weight: 560;
       border-radius: 7px;
       flex-shrink: 0;
-    }
-    .inline-action-row {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-    }
-    .inline-action-row .select-wrap {
-      flex: 1;
-      min-width: 0;
     }
     .primary {
       background: var(--lk-accent);
@@ -287,6 +419,12 @@
       flex: 1;
     }
     .primary:hover { background: var(--lk-accent-hover); }
+    .secondary {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: var(--lk-border-control);
+      color: var(--lk-text);
+    }
+    .secondary:hover { background: rgba(255, 255, 255, 0.13); }
     .btn-ok {
       background: rgba(52, 211, 153, 0.16) !important;
       border-color: rgba(52, 211, 153, 0.42) !important;
@@ -297,9 +435,8 @@
       border-color: rgba(248, 113, 113, 0.42) !important;
       color: var(--lk-spelling) !important;
     }
-    details.routing-details {
-      margin-top: 2px;
-    }
+
+    details.routing-details { margin-top: 1px; }
     details.routing-details summary {
       list-style: none;
       cursor: pointer;
@@ -321,269 +458,352 @@
     .routing-grid select {
       font-size: 11px;
       height: 27px;
-      padding: 0 22px 0 7px;
+      padding: 0 20px 0 7px;
     }
-    .secondary {
-      background: rgba(255, 255, 255, 0.08);
-      border-color: rgba(255, 255, 255, 0.12);
-      color: #f4f5f7;
+
+    .pinned-foot {
+      padding: 9px 13px 10px;
+      border-top: 1px solid var(--lk-border-subtle);
+      background: var(--lk-bg);
+      flex-shrink: 0;
     }
-    .secondary:hover { background: rgba(255, 255, 255, 0.14); }
-    #status { font-size: 11.5px; color: #34d399; margin-top: 8px; min-height: 16px; }
-    .footer {
+    .actions { display: flex; gap: 8px; align-items: center; }
+    #status {
+      font-size: 11px;
+      color: var(--lk-suggestion);
+      margin-top: 5px;
+      line-height: 1.35;
+    }
+    #status:empty { display: none; }
+    .footer-meta {
       display: flex;
-      align-items: flex-end;
+      align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      margin-top: 8px;
-      padding-top: 9px;
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      gap: 10px;
+      margin-top: 7px;
     }
     .hint {
-      font-size: 11px;
-      color: #9ca3af;
-      line-height: 1.45;
+      font-size: 10.5px;
+      color: var(--lk-muted);
+      line-height: 1.35;
+    }
+    .ver {
+      font-size: 10.5px;
+      font-weight: 500;
+      color: rgba(156, 163, 175, 0.78);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
     .hidden { display: none !important; }
   </style>
 </head>
 <body>
-  <h1><span class="brand-row"><img class="brand-icon" src="icons/icon-48.png" alt="Lektor" />Lektor</span></h1>
+  <header class="topbar">
+    <span class="brand-row">
+      <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="lkUnderline" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#38BDF8"/>
+            <stop offset="100%" stop-color="#34D399"/>
+          </linearGradient>
+        </defs>
+        <path d="M16 3.5L23 15.2L19.4 23.8H12.6L9 15.2L16 3.5Z" fill="#F8FAFC"/>
+        <path d="M16 3.5V14.2" stroke="#14161A" stroke-width="1.7" stroke-linecap="round"/>
+        <circle cx="16" cy="15.2" r="1.8" fill="#14161A"/>
+        <rect x="7.5" y="26.3" width="17" height="2.4" rx="1.2" fill="url(#lkUnderline)"/>
+      </svg>
+      <span>Lektor</span>
+    </span>
+    <button id="quickPauseBtn" class="pause-pill" type="button" title="Pause or resume Lektor on this site">
+      <svg id="quickPauseIcon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+        <rect x="3.5" y="2.5" width="3" height="11" rx="1"/>
+        <rect x="9.5" y="2.5" width="3" height="11" rx="1"/>
+      </svg>
+      <span id="quickPauseLabel">Pause</span>
+    </button>
+  </header>
 
-  <div class="settings-card">
-    <div class="kicker">Connection</div>
-    <div class="field">
-      <label for="connectionMode">Mode</label>
-      <div class="select-wrap">
-        <select id="connectionMode">
-          <option value="direct">Direct AI / Local Ollama</option>
-          <option value="gateway">Lektor Gateway (Self-Hosted)</option>
+  <nav class="tab-bar" role="tablist" aria-label="Lektor Settings Tabs">
+    <button id="tabGeneral" class="tab-btn active" type="button" role="tab" aria-selected="true" data-tab="general">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="2.2"/><path d="M13 8a5 5 0 0 0-.08-.85l1.3-1.02-1.22-2.12-1.56.62a4.9 4.9 0 0 0-1.48-.85L9.72 2.1H7.28l-.24 1.68a4.9 4.9 0 0 0-1.48.85L4 4.01 2.78 6.13l1.3 1.02a5 5 0 0 0 0 1.7l-1.3 1.02L4 11.99l1.56-.62c.44.36.94.64 1.48.85l.24 1.68h2.44l.24-1.68c.54-.21 1.04-.49 1.48-.85l1.56.62 1.22-2.12-1.3-1.02c.05-.28.08-.56.08-.85z"/></svg>
+      <span>General</span>
+    </button>
+    <button id="tabAi" class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="ai">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2l1.4 3.6L13 7l-3.6 1.4L8 12l-1.4-3.6L3 7l3.6-1.4L8 2z"/></svg>
+      <span>AI &amp; Routing</span>
+    </button>
+  </nav>
+
+  <main class="scroll-body">
+    <!-- TAB 1: GENERAL (Zero-scroll) -->
+    <section id="panelGeneral" class="stack">
+      <div class="settings-card">
+        <div class="kicker">Site &amp; Pause</div>
+        <div id="pauseSiteRow" class="toggle-row">
+          <div class="toggle-copy">
+            <span id="pauseSiteTitle" class="toggle-title">Pause on this site</span>
+            <span class="toggle-sub">Hide inline underlines &amp; corner pill on this hostname</span>
+          </div>
+          <div class="toggle-controls">
+            <label class="switch amber" aria-label="Pause on this site">
+              <input id="pauseSiteToggle" type="checkbox" />
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+        <div class="divider"></div>
+        <div class="pref-block">
+          <div class="toggle-row">
+            <div class="toggle-copy">
+              <span class="toggle-title">Pause on all sites</span>
+              <span id="pausedSitesSub" class="toggle-sub">Temporarily disable automatic checks everywhere</span>
+            </div>
+            <div class="toggle-controls">
+              <button id="clearPausedBtn" class="secondary btn-compact hidden" type="button">Resume All</button>
+              <label class="switch amber" aria-label="Pause on all sites">
+                <input id="pauseAllToggle" type="checkbox" />
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+          <div id="pausedChipsRow" class="chips-row hidden"></div>
+        </div>
+      </div>
+
+      <div class="settings-card">
+        <div class="kicker">Writing &amp; Glossary</div>
+        <div class="toggle-row">
+          <div class="toggle-copy">
+            <span class="toggle-title">Inline underlines</span>
+            <span class="toggle-sub">Editorial bars &amp; 1-click hover quick-fix inside fields</span>
+          </div>
+          <div class="toggle-controls">
+            <label class="switch" aria-label="Inline underlines">
+              <input id="inlineUnderlines" type="checkbox" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="pref-block">
+          <div class="toggle-row">
+            <div class="toggle-copy">
+              <span class="toggle-title">Remember tone per site</span>
+              <span id="siteProfilesSub" class="toggle-sub">Recalls Formal/Casual &amp; language per host</span>
+            </div>
+            <div class="toggle-controls">
+              <button id="resetSitesBtn" class="secondary btn-compact hidden" type="button">Reset</button>
+              <label class="switch" aria-label="Remember tone per site">
+                <input id="rememberPerSiteTone" type="checkbox" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+          <div id="siteChipsRow" class="chips-row hidden"></div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="field">
+          <label for="protectedTermsInput">Protected Terms (comma-separated glossary)</label>
+          <input id="protectedTermsInput" type="text" placeholder="Ollama, WireGuard, Proxmox…" />
+        </div>
+
+        <div class="row3">
+          <div class="field">
+            <label for="mode">Default Tone</label>
+            <div class="select-wrap">
+              <select id="mode">
+                <option value="fix_grammar">Fix</option>
+                <option value="rephrase">Rephrase</option>
+                <option value="improve_clarity">Clarity</option>
+                <option value="concise">Concise</option>
+                <option value="professional">Formal</option>
+                <option value="casual">Casual</option>
+                <option value="academic">Academic</option>
+                <option value="translate">Translate</option>
+              </select>
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
+            </div>
+          </div>
+          <div class="field">
+            <label for="language">Language</label>
+            <div class="select-wrap">
+              <select id="language">
+                <option value="auto">Auto</option>
+                <option value="en">English</option>
+                <option value="de">Deutsch</option>
+              </select>
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
+            </div>
+          </div>
+          <div class="field">
+            <label for="formality">Formality</label>
+            <div class="select-wrap">
+              <select id="formality">
+                <option value="auto">Auto</option>
+                <option value="formal">Formal</option>
+                <option value="informal">Casual</option>
+              </select>
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: AI & ROUTING (Zero-scroll) -->
+    <section id="panelAi" class="stack hidden">
+      <div class="settings-card">
+        <div class="kicker">Connection</div>
+        <select id="connectionMode" class="hidden" aria-hidden="true">
+          <option value="direct">Direct AI</option>
+          <option value="gateway">Gateway</option>
         </select>
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
-      </div>
-    </div>
+        <div class="seg2" role="group" aria-label="Connection Mode">
+          <button id="modeDirectBtn" class="seg2-btn active" type="button" data-mode="direct"><span class="seg2-dot"></span><span>Direct AI</span></button>
+          <button id="modeGatewayBtn" class="seg2-btn" type="button" data-mode="gateway"><span class="seg2-dot"></span><span>Gateway</span></button>
+        </div>
 
-    <div id="gatewayFields" class="stack">
-      <div class="field">
-        <label for="gatewayUrl">Gateway URL</label>
-        <input id="gatewayUrl" type="url" placeholder="http://127.0.0.1:8090" />
-      </div>
-      <div class="field">
-        <label for="apiKey">Bearer API Key (LEKTOR_API_KEY)</label>
-        <input id="apiKey" type="password" placeholder="Optional for local dev" />
-      </div>
-    </div>
-
-    <div id="directFields" class="stack hidden">
-      <div class="field">
-        <label for="directPreset">AI Provider</label>
-        <div class="inline-action-row">
-          <div class="select-wrap">
-            <select id="directPreset">
-              <option value="ollama">Local Ollama</option>
-              <option value="custom">Custom Server</option>
-              <option value="gemini">Google Gemini</option>
-              <option value="claude">Anthropic Claude</option>
-              <option value="openai">OpenAI</option>
-              <option value="mistral">Mistral AI</option>
-            </select>
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
+        <div id="gatewayFields" class="stack hidden">
+          <div class="field">
+            <label for="gatewayUrl">Gateway URL</label>
+            <input id="gatewayUrl" type="url" placeholder="http://127.0.0.1:8090" />
           </div>
-          <button id="detectLocalBtn" class="secondary btn-input" type="button" title="Auto-detect Ollama, LM Studio, or MLX on 127.0.0.1">Detect Local</button>
-        </div>
-      </div>
-      <div class="row">
-        <div id="directBaseUrlWrap" class="field" style="flex:1.2;">
-          <label for="directBaseUrl">Base URL</label>
-          <input id="directBaseUrl" type="url" placeholder="http://127.0.0.1:11434/v1" />
-        </div>
-        <div class="field" style="flex:1;">
-          <label for="directModel">Model</label>
-          <input id="directModel" type="text" placeholder="Default" />
-        </div>
-      </div>
-      <div id="detectedModelsWrap" class="field hidden">
-        <label for="detectedModelSelect">Installed Local Models</label>
-        <div class="select-wrap">
-          <select id="detectedModelSelect"></select>
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
-        </div>
-      </div>
-      <div class="field">
-        <label for="directApiKey">API Key (optional for local)</label>
-        <input id="directApiKey" type="password" placeholder="Paste API key if required" />
-      </div>
-    </div>
-
-    <div class="divider"></div>
-    <details id="routingDetails" class="routing-details">
-      <summary>
-        <span>▸ Per-Action Routing</span>
-        <span style="font-size:10.5px;color:#9ca3af;font-weight:500;">Optional</span>
-      </summary>
-      <div class="routing-grid">
-        <div class="field">
-          <label for="fixRoute">Fix</label>
-          <div class="select-wrap">
-            <select id="fixRoute">
-              <option value="default">Default</option>
-              <option value="offline">Offline Only</option>
-              <option value="ollama">Ollama</option>
-              <option value="gemini">Gemini</option>
-              <option value="claude">Claude</option>
-              <option value="openai">OpenAI</option>
-              <option value="mistral">Mistral</option>
-              <option value="custom">Custom</option>
-            </select>
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
+          <div class="field">
+            <label for="apiKey">Bearer API Key (LEKTOR_API_KEY)</label>
+            <input id="apiKey" type="password" placeholder="Optional for local dev" />
+          </div>
+          <div id="providerWrap" class="field">
+            <label for="provider">AI Provider</label>
+            <div class="select-wrap">
+              <select id="provider">
+                <option value="">Default Provider</option>
+              </select>
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
+            </div>
           </div>
         </div>
-        <div class="field">
-          <label for="rewriteRoute">Rewrite</label>
-          <div class="select-wrap">
-            <select id="rewriteRoute">
-              <option value="default">Default</option>
-              <option value="ollama">Ollama</option>
-              <option value="gemini">Gemini</option>
-              <option value="claude">Claude</option>
-              <option value="openai">OpenAI</option>
-              <option value="mistral">Mistral</option>
-              <option value="custom">Custom</option>
-            </select>
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
+
+        <div id="directFields" class="stack">
+          <div class="field">
+            <label for="directPreset">AI Provider</label>
+            <div class="inline-action-row">
+              <div class="select-wrap">
+                <select id="directPreset">
+                  <option value="ollama">Local Ollama</option>
+                  <option value="custom">Custom Server</option>
+                  <option value="gemini">Google Gemini</option>
+                  <option value="claude">Anthropic Claude</option>
+                  <option value="openai">OpenAI</option>
+                  <option value="mistral">Mistral AI</option>
+                </select>
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
+              </div>
+              <button id="detectLocalBtn" class="secondary btn-input" type="button" title="Auto-detect Ollama, LM Studio, or MLX on 127.0.0.1">Detect Local</button>
+            </div>
+          </div>
+          <div class="row">
+            <div id="directBaseUrlWrap" class="field" style="flex:1.25;">
+              <label for="directBaseUrl">Base URL</label>
+              <input id="directBaseUrl" type="url" placeholder="http://127.0.0.1:11434/v1" />
+            </div>
+            <div class="field" style="flex:1;">
+              <label for="directModel">Model</label>
+              <input id="directModel" type="text" placeholder="Default" />
+            </div>
+          </div>
+          <div id="detectedModelsWrap" class="field hidden">
+            <label for="detectedModelSelect">Installed Local Models</label>
+            <div class="select-wrap">
+              <select id="detectedModelSelect"></select>
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
+            </div>
+          </div>
+          <div id="directApiKeyWrap" class="field">
+            <label id="directApiKeyLabel" for="directApiKey">API Key</label>
+            <input id="directApiKey" type="password" placeholder="Paste API key…" />
           </div>
         </div>
-        <div class="field">
-          <label for="translateRoute">Translate</label>
-          <div class="select-wrap">
-            <select id="translateRoute">
-              <option value="default">Default</option>
-              <option value="deepl">DeepL API</option>
-              <option value="ollama">Ollama</option>
-              <option value="gemini">Gemini</option>
-              <option value="claude">Claude</option>
-              <option value="openai">OpenAI</option>
-              <option value="mistral">Mistral</option>
-              <option value="custom">Custom</option>
-            </select>
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
+
+        <div class="divider"></div>
+        <details id="routingDetails" class="routing-details">
+          <summary>
+            <span>▸ Per-Action Routing</span>
+            <span style="font-size:10.5px;color:#9ca3af;font-weight:500;">Optional</span>
+          </summary>
+          <div class="routing-grid">
+            <div class="field">
+              <label for="fixRoute">Fix</label>
+              <div class="select-wrap">
+                <select id="fixRoute">
+                  <option value="default">Default</option>
+                  <option value="offline">Offline Only</option>
+                  <option value="ollama">Ollama</option>
+                  <option value="gemini">Gemini</option>
+                  <option value="claude">Claude</option>
+                  <option value="openai">OpenAI</option>
+                  <option value="mistral">Mistral</option>
+                  <option value="custom">Custom</option>
+                </select>
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
+              </div>
+            </div>
+            <div class="field">
+              <label for="rewriteRoute">Rewrite</label>
+              <div class="select-wrap">
+                <select id="rewriteRoute">
+                  <option value="default">Default</option>
+                  <option value="ollama">Ollama</option>
+                  <option value="gemini">Gemini</option>
+                  <option value="claude">Claude</option>
+                  <option value="openai">OpenAI</option>
+                  <option value="mistral">Mistral</option>
+                  <option value="custom">Custom</option>
+                </select>
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
+              </div>
+            </div>
+            <div class="field">
+              <label for="translateRoute">Translate</label>
+              <div class="select-wrap">
+                <select id="translateRoute">
+                  <option value="default">Default</option>
+                  <option value="deepl">DeepL API</option>
+                  <option value="ollama">Ollama</option>
+                  <option value="gemini">Gemini</option>
+                  <option value="claude">Claude</option>
+                  <option value="openai">OpenAI</option>
+                  <option value="mistral">Mistral</option>
+                  <option value="custom">Custom</option>
+                </select>
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
+              </div>
+            </div>
           </div>
-        </div>
+          <div id="deeplKeyWrap" class="field hidden" style="margin-top:8px;">
+            <label for="deeplApiKey">DeepL API Key (Free :fx or Pro)</label>
+            <input id="deeplApiKey" type="password" placeholder="Paste DeepL auth key…" />
+          </div>
+        </details>
       </div>
-      <div id="deeplKeyWrap" class="field hidden" style="margin-top:8px;">
-        <label for="deeplApiKey">DeepL API Key (Free :fx or Pro)</label>
-        <input id="deeplApiKey" type="password" placeholder="Paste DeepL auth key…" />
-      </div>
-    </details>
-  </div>
+    </section>
+  </main>
 
-  <div class="settings-card">
-    <div class="kicker">Defaults &amp; Glossary</div>
-    <div class="row">
-      <div class="field">
-        <label for="mode">Tone</label>
-        <div class="select-wrap">
-          <select id="mode">
-            <option value="fix_grammar">Fix Grammar</option>
-            <option value="rephrase">Rephrase</option>
-            <option value="improve_clarity">Clarity</option>
-            <option value="concise">Concise</option>
-            <option value="professional">Formal</option>
-            <option value="casual">Casual</option>
-            <option value="academic">Academic</option>
-            <option value="translate">Translate (EN ⇄ DE)</option>
-          </select>
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
-        </div>
-      </div>
-      <div class="field">
-        <label for="language">Language</label>
-        <div class="select-wrap">
-          <select id="language">
-            <option value="auto">Auto (EN / DE)</option>
-            <option value="en">English</option>
-            <option value="de">Deutsch</option>
-          </select>
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
-        </div>
-      </div>
+  <footer class="pinned-foot">
+    <div class="actions">
+      <button id="saveBtn" class="primary" type="button">Save Settings</button>
+      <button id="testBtn" class="secondary" type="button">Test</button>
     </div>
-
-    <div class="row">
-      <div class="field">
-        <label for="formality">Formality</label>
-        <div class="select-wrap">
-          <select id="formality">
-            <option value="auto">Auto</option>
-            <option value="formal">Formal (Sie)</option>
-            <option value="informal">Casual (du)</option>
-          </select>
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
-        </div>
-      </div>
-      <div id="providerWrap" class="field">
-        <label for="provider">AI Provider</label>
-        <div class="select-wrap">
-          <select id="provider">
-            <option value="">Default Provider</option>
-          </select>
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
-        </div>
-      </div>
+    <div id="status"></div>
+    <div class="footer-meta">
+      <span class="hint">Press <strong>Alt+Shift+L</strong> or right-click selected text.</span>
+      <span class="ver">v0.6.2</span>
     </div>
-
-    <div class="field">
-      <label for="protectedTermsInput">Protected Terms (comma-separated glossary)</label>
-      <input id="protectedTermsInput" type="text" placeholder="Ollama, WireGuard, Proxmox…" />
-    </div>
-
-    <div class="divider"></div>
-
-    <div class="pref-block">
-      <div class="toggle-row">
-        <div class="toggle-copy">
-          <span class="toggle-title">Inline underlines</span>
-          <span class="toggle-sub">Clean editorial bars &amp; hover quick-fix inside text fields</span>
-        </div>
-        <div class="toggle-controls">
-          <label class="switch" aria-label="Inline underlines">
-            <input id="inlineUnderlines" type="checkbox" checked />
-            <span class="slider"></span>
-          </label>
-        </div>
-      </div>
-    </div>
-
-    <div class="divider"></div>
-
-    <div class="pref-block">
-      <div class="toggle-row">
-        <div class="toggle-copy">
-          <span class="toggle-title">Remember tone per site</span>
-          <span id="siteProfilesSub" class="toggle-sub">Auto-recalls Formal/Casual &amp; language (hostname only)</span>
-        </div>
-        <div class="toggle-controls">
-          <button id="resetSitesBtn" class="secondary btn-compact hidden" type="button">Reset</button>
-          <label class="switch" aria-label="Remember tone per site">
-            <input id="rememberPerSiteTone" type="checkbox" checked />
-            <span class="slider"></span>
-          </label>
-        </div>
-      </div>
-      <div id="siteChipsRow" class="chips-row hidden"></div>
-    </div>
-  </div>
-
-  <div class="actions">
-    <button id="saveBtn" class="primary">Save Settings</button>
-    <button id="testBtn" class="secondary">Test</button>
-  </div>
-  <div id="status"></div>
-
-  <div class="footer">
-    <span class="hint">Press <strong>Alt+Shift+L</strong> or right-click selected text to Fix, Rewrite, or Translate.</span>
-    <span class="ver">v0.6.2</span>
-  </div>
+  </footer>
   <script src="popup.js"></script>
 </body>
 </html>

@@ -27,7 +27,8 @@ _BASE_RULES = (
     "Example output: Could you send me a test sentence? What do you think? "
     "Return ONLY the resulting text—no preamble ('Sure!', 'Here is...'), "
     "no <text> tags, no explanations, and no surrounding quotation marks. "
-    "Preserve the original meaning, technical terms, URLs, and code identifiers."
+    "Preserve the original meaning, technical terms, URLs, and code identifiers, and keep "
+    "quoted titles or proper names in their original language unless translating."
 )
 
 PROMPT_SPECS: dict[RewriteMode, PromptSpec] = {
