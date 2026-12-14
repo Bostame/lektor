@@ -670,7 +670,7 @@ struct PopoverContentView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "text.badge.xmark")
                         .font(.caption)
-                        .foregroundColor(.orange)
+                        .foregroundColor(LektorTheme.grammar)
                     Text("Long text (\(state.charCount) / \(LektorLimits.maxAIInputChars) chars) — select a shorter section for fast, accurate AI results.")
                         .font(.caption)
                         .foregroundColor(.secondary)
@@ -679,7 +679,7 @@ struct PopoverContentView: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.orange.opacity(0.11))
+                .background(LektorTheme.grammar.opacity(0.11))
                 .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
             }
 
@@ -765,7 +765,7 @@ struct PopoverContentView: View {
             HStack(spacing: 6) {
                 Image(systemName: "bolt.fill")
                     .font(.caption2)
-                    .foregroundColor(.orange)
+                    .foregroundColor(LektorTheme.grammar)
                 Text(
                     state.activeDeepEngine.isEmpty
                         ? "Instant Hints (Local • 0 ms)"
@@ -906,7 +906,7 @@ struct PopoverContentView: View {
             HStack(alignment: .top, spacing: 8) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.callout)
-                    .foregroundColor(.red.opacity(0.9))
+                    .foregroundColor(LektorTheme.spelling)
                 Text(error)
                     .font(.callout)
                     .foregroundColor(.primary.opacity(0.92))
@@ -1103,24 +1103,28 @@ struct PopoverContentView: View {
             )
 
             if let bullets = result.explanations, !bullets.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Why:")
-                        .font(.caption.bold())
-                        .foregroundColor(.secondary)
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(spacing: 5) {
+                        Image(systemName: "lightbulb")
+                            .font(.system(size: 11, weight: .semibold))
+                        Text("Why")
+                            .font(.system(size: 11.5, weight: .semibold))
+                    }
+                    .foregroundColor(LektorTheme.accentInk)
                     ForEach(bullets, id: \.self) { bullet in
                         Text("• \(bullet)")
                             .font(.caption)
-                            .foregroundColor(.secondary)
+                            .foregroundColor(.primary.opacity(0.86))
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .padding(9)
+                .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(LektorTheme.accent.opacity(0.08))
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .stroke(LektorTheme.accent.opacity(0.18), lineWidth: 0.75)
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .stroke(LektorTheme.accent.opacity(0.22), lineWidth: 0.75)
                 )
             }
 

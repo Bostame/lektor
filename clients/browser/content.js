@@ -428,9 +428,9 @@
         border-radius: 50%;
         flex-shrink: 0;
       }
-      .wf-dot.sp { background: #ef4444; }
-      .wf-dot.gr { background: #f59e0b; }
-      .wf-dot.fm { background: #0ea5e9; }
+      .wf-dot.sp { background: #f87171; }
+      .wf-dot.gr { background: #fbbf24; }
+      .wf-dot.fm { background: #38bdf8; }
       .wf-btn {
         width: 100%;
         border: 1px solid rgba(255, 255, 255, 0.14);
@@ -976,6 +976,22 @@
     }
 
     const popStyle = styleNode(`
+        :host {
+          --lk-panel: rgba(20, 22, 26, 0.965);
+          --lk-surface-quiet: rgba(255, 255, 255, 0.045);
+          --lk-surface-elevated: rgba(255, 255, 255, 0.125);
+          --lk-border-subtle: rgba(255, 255, 255, 0.08);
+          --lk-border-control: rgba(255, 255, 255, 0.12);
+          --lk-text: #f4f5f7;
+          --lk-muted: #9ca3af;
+          --lk-accent: #0d9488;
+          --lk-accent-hover: #0f9f93;
+          --lk-accent-ink: #2dd4bf;
+          --lk-suggestion: #34d399;
+          --lk-spelling: #f87171;
+          --lk-grammar: #fbbf24;
+          --lk-format: #38bdf8;
+        }
         @keyframes lektorPopIn {
           from { opacity: 0; transform: translateY(-5px) scale(0.985); }
           to   { opacity: 1; transform: translateY(0) scale(1); }
@@ -993,17 +1009,17 @@
           max-width: calc(100vw - 24px);
           max-height: calc(100vh - ${Math.round(top) + 12}px);
           overflow-y: auto;
-          background: rgba(20, 22, 26, 0.965);
+          background: var(--lk-panel);
           backdrop-filter: blur(22px);
           -webkit-backdrop-filter: blur(22px);
-          color: #f4f5f7;
-          border: 1px solid rgba(255, 255, 255, 0.10);
+          color: var(--lk-text);
+          border: 1px solid var(--lk-border-control);
           border-radius: 14px;
           box-shadow: 0 22px 54px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.06);
           font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
           font-size: 13.5px;
           line-height: 1.5;
-          padding: 13px 14px 14px;
+          padding: 14px 15px 15px;
           z-index: 2147483647;
           ${wasOpen ? "" : "animation: lektorPopIn 0.16s cubic-bezier(0.16, 1, 0.3, 1) forwards;"}
         }
@@ -1012,20 +1028,21 @@
           align-items: center;
           justify-content: space-between;
           gap: 8px;
-          margin-bottom: 10px;
+          margin-bottom: 11px;
         }
         .brand {
-          font-weight: 650;
-          font-size: 13.5px;
-          letter-spacing: -0.01em;
+          font-weight: 640;
+          font-size: 15px;
+          letter-spacing: -0.015em;
+          color: var(--lk-text);
           display: inline-flex;
           align-items: center;
           gap: 7px;
         }
         .brand-icon {
-          width: 17px;
-          height: 17px;
-          border-radius: 4px;
+          width: 19px;
+          height: 19px;
+          border-radius: 5px;
           display: block;
         }
         .header-right {
@@ -1033,26 +1050,36 @@
           align-items: center;
           gap: 6px;
         }
+        .header-sep {
+          width: 1px;
+          height: 14px;
+          background: rgba(255, 255, 255, 0.10);
+          margin: 0 1px;
+        }
         .meta {
           font-size: 11px;
-          color: #a1a1a6;
-          background: rgba(255, 255, 255, 0.06);
-          border: 1px solid rgba(255, 255, 255, 0.10);
-          padding: 2.5px 7.5px;
+          color: var(--lk-muted);
+          background: var(--lk-surface-quiet);
+          border: 1px solid var(--lk-border-subtle);
+          height: 24px;
+          padding: 0 8px;
           border-radius: 6px;
           font-weight: 500;
+          display: inline-flex;
+          align-items: center;
+          white-space: nowrap;
         }
         .meta.fallback {
-          color: #ffb340;
-          background: rgba(255, 159, 10, 0.14);
-          border-color: rgba(255, 159, 10, 0.32);
+          color: var(--lk-grammar);
+          background: rgba(251, 191, 36, 0.14);
+          border-color: rgba(251, 191, 36, 0.28);
         }
         .close {
           border: 1px solid transparent;
           background: transparent;
-          color: #a1a1a6;
-          width: 24px;
-          height: 24px;
+          color: var(--lk-muted);
+          width: 26px;
+          height: 26px;
           border-radius: 6.5px;
           font-size: 13px;
           cursor: pointer;
@@ -1061,17 +1088,31 @@
           justify-content: center;
           transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
         }
-        .close:hover { background: rgba(239, 68, 68, 0.13); border-color: rgba(239, 68, 68, 0.28); color: #f87171; }
+        .close:hover { background: rgba(248, 113, 113, 0.13); border-color: rgba(248, 113, 113, 0.28); color: var(--lk-spelling); }
+        .utility-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 6px;
+          margin-bottom: 10px;
+          flex-wrap: wrap;
+        }
+        .utility-left {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          flex-wrap: wrap;
+        }
         .why-btn {
-          border: 1px solid transparent;
-          background: transparent;
-          color: #a1a1a6;
-          min-width: 24px;
+          border: 1px solid var(--lk-border-subtle);
+          background: var(--lk-surface-quiet);
+          color: var(--lk-muted);
+          min-width: 26px;
           height: 24px;
-          padding: 0 5px;
-          border-radius: 6.5px;
+          padding: 0 7px;
+          border-radius: 7px;
           font-size: 11px;
-          font-weight: 560;
+          font-weight: 600;
           cursor: pointer;
           display: inline-flex;
           align-items: center;
@@ -1080,10 +1121,11 @@
           white-space: nowrap;
           transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, padding 0.14s ease;
         }
-        .why-btn.active { padding: 0 7px; }
-        .why-btn svg { width: 12px; height: 12px; flex-shrink: 0; }
-        .why-btn:hover { background: rgba(13, 148, 136, 0.12); border-color: rgba(13, 148, 136, 0.26); color: #2dd4bf; }
-        .why-btn.active { background: rgba(13, 148, 136, 0.18); border-color: rgba(13, 148, 136, 0.36); color: #2dd4bf; }
+        .why-btn.active { padding: 0 8.5px; }
+        .why-btn svg { width: 11.5px; height: 11.5px; flex-shrink: 0; }
+        .why-btn:hover { background: rgba(255, 255, 255, 0.085); color: var(--lk-text); }
+        .why-btn.active { background: rgba(13, 148, 136, 0.16); border-color: rgba(13, 148, 136, 0.34); color: var(--lk-accent-ink); }
+        .why-btn.active:hover { background: rgba(13, 148, 136, 0.22); color: var(--lk-accent-ink); }
         .explain-card {
           background: rgba(13, 148, 136, 0.08);
           border: 1px solid rgba(13, 148, 136, 0.22);
@@ -1101,7 +1143,7 @@
           gap: 5px;
           font-size: 11px;
           font-weight: 600;
-          color: #2dd4bf;
+          color: var(--lk-accent-ink);
           margin-bottom: 4px;
         }
         .explain-head svg { width: 12px; height: 12px; flex-shrink: 0; }
@@ -1110,30 +1152,31 @@
           grid-template-columns: repeat(3, 1fr);
           gap: 3px;
           padding: 3px;
-          background: rgba(255, 255, 255, 0.045);
-          border: 1px solid rgba(255, 255, 255, 0.08);
+          background: var(--lk-surface-quiet);
+          border: 1px solid var(--lk-border-subtle);
           border-radius: 10px;
-          margin-bottom: 9px;
+          margin-bottom: 10px;
         }
         .pillar {
           border: 1px solid transparent;
           border-radius: 7.5px;
-          padding: 6px 8px;
-          font-size: 12px;
+          padding: 6.5px 8px;
+          font-size: 12.5px;
           font-weight: 550;
-          color: #a1a7b3;
+          color: var(--lk-muted);
           background: transparent;
           cursor: pointer;
           transition: all 0.15s ease;
         }
-        .pillar:hover { color: #f4f5f7; background: rgba(255, 255, 255, 0.045); }
+        .pillar:hover { color: var(--lk-text); background: rgba(255, 255, 255, 0.045); }
         .pillar.active {
-          color: #f8fafc;
-          background: rgba(255, 255, 255, 0.12);
-          border-color: rgba(255, 255, 255, 0.13);
-          box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+          color: var(--lk-text);
+          background: var(--lk-surface-elevated);
+          border-color: var(--lk-border-control);
+          font-weight: 600;
+          box-shadow: 0 1px 2px rgba(0, 0, 0, 0.20);
         }
-        .pillar.active svg { color: #2dd4bf; }
+        .pillar.active svg { color: var(--lk-accent-ink); }
         .rewrite-group {
           display: flex;
           flex-direction: column;
@@ -1143,7 +1186,7 @@
         .substrip {
           display: grid;
           grid-template-columns: repeat(6, 1fr);
-          gap: 2px;
+          gap: 3px;
           padding: 2.5px;
           background: rgba(255, 255, 255, 0.04);
           border-radius: 8px;
@@ -1154,16 +1197,17 @@
           padding: 4.5px 3px;
           font-size: 11px;
           font-weight: 500;
-          color: #a1a1a6;
+          color: var(--lk-muted);
           background: transparent;
           cursor: pointer;
           transition: all 0.14s ease;
         }
-        .sub-btn:hover { color: #fff; }
+        .sub-btn:hover { color: var(--lk-text); }
         .sub-btn.active {
-          color: #fff;
-          background: rgba(255, 255, 255, 0.13);
-          border-color: rgba(255, 255, 255, 0.16);
+          color: var(--lk-text);
+          font-weight: 600;
+          background: rgba(255, 255, 255, 0.12);
+          border-color: rgba(255, 255, 255, 0.14);
         }
         .inst-wrap {
           display: flex;
@@ -1171,18 +1215,18 @@
           gap: 7px;
           height: 30px;
           padding: 0 5px 0 10px;
-          background: rgba(255, 255, 255, 0.05);
-          border: 1px solid rgba(255, 255, 255, 0.09);
+          background: var(--lk-surface-quiet);
+          border: 1px solid var(--lk-border-subtle);
           border-radius: 7px;
         }
-        .inst-wrap:focus-within { border-color: rgba(13, 148, 136, 0.55); }
-        .inst-wrap svg { width: 12px; height: 12px; color: #9ca3af; flex-shrink: 0; }
+        .inst-wrap:focus-within { border-color: rgba(13, 148, 136, 0.45); }
+        .inst-wrap svg { width: 12px; height: 12px; color: var(--lk-muted); flex-shrink: 0; }
         .inst-input {
           flex: 1;
           min-width: 0;
           border: none;
           background: transparent;
-          color: #f4f5f7;
+          color: var(--lk-text);
           font-size: 12px;
           font-family: inherit;
           outline: none;
@@ -1191,7 +1235,7 @@
         .inst-clear {
           border: none;
           background: transparent;
-          color: #9ca3af;
+          color: var(--lk-muted);
           width: 18px;
           height: 18px;
           padding: 0;
@@ -1202,12 +1246,12 @@
           justify-content: center;
           flex-shrink: 0;
         }
-        .inst-clear:hover { color: #f4f5f7; }
+        .inst-clear:hover { color: var(--lk-text); }
         .inst-clear.hidden { display: none; }
         .inst-go {
           border: none;
-          background: rgba(13, 148, 136, 0.22);
-          color: #2dd4bf;
+          background: rgba(13, 148, 136, 0.20);
+          color: var(--lk-accent-ink);
           border-radius: 5px;
           height: 20px;
           padding: 0 8px;
@@ -1216,37 +1260,34 @@
           cursor: pointer;
           flex-shrink: 0;
         }
-        .inst-go:hover { background: rgba(13, 148, 136, 0.34); }
-        .translate-row {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 6px;
-          margin-bottom: 10px;
-          flex-wrap: wrap;
-        }
+        .inst-go:hover { background: rgba(13, 148, 136, 0.32); }
         .pill-group {
           display: inline-flex;
+          align-items: center;
           gap: 2px;
           padding: 2px;
-          background: rgba(255, 255, 255, 0.05);
-          border: 1px solid rgba(255, 255, 255, 0.09);
+          height: 24px;
+          background: var(--lk-surface-quiet);
+          border: 1px solid var(--lk-border-subtle);
           border-radius: 7px;
         }
         .mini-pill {
           border: none;
           border-radius: 5px;
-          padding: 3px 8px;
+          height: 20px;
+          padding: 0 7.5px;
           font-size: 11px;
           font-weight: 500;
-          color: #a1a1a6;
+          color: var(--lk-muted);
           background: transparent;
           cursor: pointer;
+          transition: background 0.14s ease, color 0.14s ease;
         }
-        .mini-pill:hover { color: #fff; }
+        .mini-pill:hover { color: var(--lk-text); }
         .mini-pill.active {
-          color: #fff;
-          background: rgba(255, 255, 255, 0.16);
+          color: var(--lk-text);
+          font-weight: 600;
+          background: rgba(255, 255, 255, 0.14);
         }
         .shimmer {
           height: 3.5px;
@@ -1258,7 +1299,7 @@
         }
         .diff {
           background: rgba(255, 255, 255, 0.035);
-          border: 1px solid rgba(255, 255, 255, 0.08);
+          border: 1px solid var(--lk-border-subtle);
           border-radius: 9px;
           padding: 11px 12px;
           max-height: 190px;
@@ -1284,8 +1325,8 @@
           border-radius: 3px;
         }
         .err {
-          background: rgba(248, 113, 113, 0.11);
-          border: 1px solid rgba(248, 113, 113, 0.25);
+          background: rgba(248, 113, 113, 0.10);
+          border: 1px solid rgba(248, 113, 113, 0.24);
           color: #fca5a5;
           border-radius: 8px;
           padding: 9px 11px;
@@ -1303,28 +1344,30 @@
         .btn {
           border: 1px solid transparent;
           border-radius: 8px;
-          height: 30px;
+          height: 28px;
           padding: 0 12px;
           font-size: 12.5px;
           font-weight: 580;
           line-height: 1;
           cursor: pointer;
+          outline: none;
           transition: opacity 0.14s ease, background 0.14s ease, border-color 0.14s ease;
         }
+        .btn:focus-visible { border-color: rgba(255, 255, 255, 0.34); }
         .btn-primary {
-          background: #0d9488;
+          background: var(--lk-accent);
           border-color: rgba(255, 255, 255, 0.14);
           box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
           color: #ffffff;
         }
-        .btn-primary:hover { background: #0f9f93; }
+        .btn-primary:hover { background: var(--lk-accent-hover); }
         .btn-secondary {
           background: rgba(255, 255, 255, 0.08);
-          border-color: rgba(255, 255, 255, 0.12);
-          color: #f4f5f7;
+          border-color: var(--lk-border-control);
+          color: var(--lk-text);
         }
         .btn-secondary:hover {
-          background: rgba(255, 255, 255, 0.14);
+          background: rgba(255, 255, 255, 0.12);
           border-color: rgba(255, 255, 255, 0.18);
         }
         .seg {
@@ -1334,25 +1377,31 @@
           height: 24px;
           align-items: center;
           border-radius: 7px;
-          background: rgba(255, 255, 255, 0.05);
-          border: 1px solid rgba(255, 255, 255, 0.085);
+          background: var(--lk-surface-quiet);
+          border: 1px solid var(--lk-border-subtle);
         }
         .seg-btn {
           border: none;
           background: transparent;
-          color: #a1a1a6;
+          color: var(--lk-muted);
           font-size: 11px;
           font-weight: 550;
-          height: 18px;
-          padding: 0 8.5px;
+          height: 20px;
+          padding: 0 9px;
           border-radius: 5px;
           cursor: pointer;
           transition: background 0.14s ease, color 0.14s ease;
         }
-        .seg-btn.active { background: rgba(255, 255, 255, 0.16); color: #fff; font-weight: 600; }
-        .pillar svg, .btn svg, .mini-pill svg {
-          width: 13px;
-          height: 13px;
+        .seg-btn:hover { color: var(--lk-text); }
+        .seg-btn.active { background: rgba(255, 255, 255, 0.14); color: var(--lk-text); font-weight: 600; }
+        .pillar svg, .btn svg {
+          width: 12.5px;
+          height: 12.5px;
+          flex-shrink: 0;
+        }
+        .mini-pill svg {
+          width: 11px;
+          height: 11px;
           flex-shrink: 0;
         }
         .pillar, .btn, .mini-pill, .sub-btn, .seg-btn {
@@ -1365,9 +1414,10 @@
           justify-content: center;
           gap: 5px;
         }
+        .mini-pill { gap: 4px; }
         .local-panel {
           background: rgba(255, 255, 255, 0.035);
-          border: 1px solid rgba(255, 255, 255, 0.075);
+          border: 1px solid var(--lk-border-subtle);
           border-radius: 9px;
           padding: 9px 11px;
           margin-bottom: 10px;
@@ -1381,7 +1431,7 @@
           margin-bottom: 7px;
           font-size: 11.5px;
           font-weight: 600;
-          color: #c7c7cc;
+          color: var(--lk-muted);
         }
         .local-head-left {
           display: inline-flex;
@@ -1392,9 +1442,9 @@
           line-height: 1.35;
         }
         .local-head .btn, .local-clean .btn {
-          height: 28px;
+          height: 26px;
           padding: 0 10px;
-          font-size: 12px;
+          font-size: 11.5px;
         }
         .hints-wrap {
           display: flex;
@@ -1405,9 +1455,9 @@
           display: inline-flex;
           align-items: center;
           gap: 4px;
-          border: 1px solid rgba(255, 255, 255, 0.09);
-          background: rgba(255, 255, 255, 0.05);
-          color: #f4f5f7;
+          border: 1px solid var(--lk-border-subtle);
+          background: var(--lk-surface-quiet);
+          color: var(--lk-text);
           border-radius: 7px;
           padding: 3.5px 8.5px;
           font-size: 11.5px;
@@ -1415,16 +1465,16 @@
           transition: background 0.12s ease, border-color 0.12s ease;
         }
         .hint-chip:hover {
-          background: rgba(45, 212, 191, 0.11);
-          border-color: rgba(45, 212, 191, 0.28);
+          background: rgba(255, 255, 255, 0.10);
+          border-color: var(--lk-border-control);
         }
-        .hint-orig { color: #fbbf24; text-decoration: line-through; }
-        .hint-orig.format { color: #38bdf8; }
-        .hint-orig.spelling { color: #f87171; }
-        .hint-sugg { color: #34d399; font-weight: 600; }
+        .hint-orig { color: var(--lk-grammar); text-decoration: line-through; }
+        .hint-orig.format { color: var(--lk-format); }
+        .hint-orig.spelling { color: var(--lk-spelling); }
+        .hint-sugg { color: var(--lk-suggestion); font-weight: 600; }
         .local-clean {
           font-size: 12px;
-          color: #a1a1a6;
+          color: var(--lk-muted);
           display: flex;
           align-items: center;
           justify-content: space-between;
@@ -1438,12 +1488,13 @@
         class: `why-btn${uiExplain ? " active" : ""}`,
         id: "lektor-why",
         type: "button",
-        title: "Explain key edits (Why?)",
+        title: "Explain key edits (Why)",
       },
       svgEl(
         { viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", "stroke-width": "1.45", "stroke-linecap": "round", "stroke-linejoin": "round" },
         [
-          ["path", { d: "M6 12.2h4M6.6 14h2.8M5.8 10.2c-.3-1.1-1.8-1.9-1.8-4A4 4 0 0 1 12 6.2c0 2.1-1.5 2.9-1.8 4H5.8z" }],
+          ["path", { d: "M5.7 11.4c0-1.1-.6-1.8-1.2-2.6a4.5 4.5 0 1 1 7 0c-.6.8-1.2 1.5-1.2 2.6" }],
+          ["path", { d: "M6 13.4h4M6.6 11.4h2.8" }],
         ]
       ),
       uiExplain ? "Why" : null
@@ -1464,7 +1515,7 @@
         "div",
         { class: "header-right" },
         state.meta ? dom("span", { class: `meta${state.isFallback ? " fallback" : ""}` }, state.meta) : null,
-        whyBtn,
+        state.meta ? dom("span", { class: "header-sep", "aria-hidden": "true" }) : null,
         closeBtn
       )
     );
@@ -1486,7 +1537,7 @@
         { class: `pillar${uiPillar === "rewrite" ? " active" : ""}`, "data-pillar": "rewrite" },
         svgEl(
           { viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" },
-          [["path", { d: "M9.5 2.5l4 4L6 14H2v-4L9.5 2.5z" }], ["path", { d: "M3.5 3.5v2M2.5 4.5h2" }]]
+          [["path", { d: "M11.2 2.4l2.4 2.4-7.4 7.4-3 .6.6-3 7.4-7.4z" }], ["path", { d: "M9.6 4l2.4 2.4" }]]
         ),
         "Rewrite"
       ),
@@ -1553,50 +1604,60 @@
           )
         : null;
 
-    const translateRowEl = isTranslate
-      ? dom(
+    // Unified Utility Row matching Lektor.app & /app PWA 1:1:
+    // Left: [🌐 Auto | EN | DE] (+ [👥 Auto | Formal | Casual] on Translate) · Right: [💡] / [💡 Why]
+    const utilityRowEl = dom(
+      "div",
+      { class: "utility-row" },
+      dom(
+        "div",
+        { class: "utility-left" },
+        dom(
           "div",
-          { class: "translate-row" },
+          {
+            class: "pill-group",
+            title: isTranslate ? "Target language (Auto flips EN ⇄ DE)" : "Input language (Auto never translates)",
+          },
           dom(
-            "div",
-            { class: "pill-group", title: "Target language" },
-            dom(
-              "button",
-              { class: `mini-pill${uiTranslateLang === "auto" ? " active" : ""}`, "data-tlang": "auto" },
-              svgEl(
-                { viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", "stroke-width": "1.4", "stroke-linecap": "round" },
-                [
-                  ["circle", { cx: "8", cy: "8", r: "6.2" }],
-                  ["path", { d: "M1.8 8h12.4M8 1.8c1.9 1.9 1.9 10.5 0 12.4M8 1.8c-1.9 1.9-1.9 10.5 0 12.4" }],
-                ]
-              ),
-              "Auto"
+            "button",
+            { class: `mini-pill${uiTranslateLang === "auto" ? " active" : ""}`, "data-tlang": "auto" },
+            svgEl(
+              { viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", "stroke-width": "1.4", "stroke-linecap": "round" },
+              [
+                ["circle", { cx: "8", cy: "8", r: "6.2" }],
+                ["path", { d: "M1.8 8h12.4M8 1.8c1.9 1.9 1.9 10.5 0 12.4M8 1.8c-1.9 1.9-1.9 10.5 0 12.4" }],
+              ]
             ),
-            dom("button", { class: `mini-pill${uiTranslateLang === "en" ? " active" : ""}`, "data-tlang": "en" }, "EN"),
-            dom("button", { class: `mini-pill${uiTranslateLang === "de" ? " active" : ""}`, "data-tlang": "de" }, "DE")
+            "Auto"
           ),
-          dom(
-            "div",
-            { class: "pill-group", title: "Tone (German Sie / du)" },
-            dom(
-              "button",
-              { class: `mini-pill${uiTranslateTone === "auto" ? " active" : ""}`, "data-ttone": "auto" },
-              svgEl(
-                { viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", "stroke-width": "1.4", "stroke-linecap": "round" },
-                [
-                  ["circle", { cx: "6", cy: "5.5", r: "2.2" }],
-                  ["path", { d: "M2.2 13c.4-2.1 1.9-3.2 3.8-3.2s3.4 1.1 3.8 3.2" }],
-                  ["circle", { cx: "11.2", cy: "6.2", r: "1.7" }],
-                  ["path", { d: "M10.8 9.8c1.4.2 2.5 1.1 2.9 2.7" }],
-                ]
+          dom("button", { class: `mini-pill${uiTranslateLang === "en" ? " active" : ""}`, "data-tlang": "en" }, "EN"),
+          dom("button", { class: `mini-pill${uiTranslateLang === "de" ? " active" : ""}`, "data-tlang": "de" }, "DE")
+        ),
+        isTranslate
+          ? dom(
+              "div",
+              { class: "pill-group", title: "Translation tone (German Sie / du)" },
+              dom(
+                "button",
+                { class: `mini-pill${uiTranslateTone === "auto" ? " active" : ""}`, "data-ttone": "auto" },
+                svgEl(
+                  { viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", "stroke-width": "1.4", "stroke-linecap": "round" },
+                  [
+                    ["circle", { cx: "6", cy: "5.5", r: "2.2" }],
+                    ["path", { d: "M2.2 13c.4-2.1 1.9-3.2 3.8-3.2s3.4 1.1 3.8 3.2" }],
+                    ["circle", { cx: "11.2", cy: "6.2", r: "1.7" }],
+                    ["path", { d: "M10.8 9.8c1.4.2 2.5 1.1 2.9 2.7" }],
+                  ]
+                ),
+                "Auto"
               ),
-              "Auto"
-            ),
-            dom("button", { class: `mini-pill${uiTranslateTone === "formal" ? " active" : ""}`, "data-ttone": "formal" }, "Formal"),
-            dom("button", { class: `mini-pill${uiTranslateTone === "informal" ? " active" : ""}`, "data-ttone": "informal" }, "Casual")
-          )
-        )
-      : null;
+              dom("button", { class: `mini-pill${uiTranslateTone === "formal" ? " active" : ""}`, "data-ttone": "formal" }, "Formal"),
+              dom("button", { class: `mini-pill${uiTranslateTone === "informal" ? " active" : ""}`, "data-ttone": "informal" }, "Casual")
+            )
+          : null
+      ),
+      whyBtn
+    );
 
     const localPanelEl =
       uiPillar === "fix" && !state.loading && state.rewrittenText === undefined && !state.error
@@ -1650,7 +1711,10 @@
               { class: "explain-head" },
               svgEl(
                 { viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" },
-                [["path", { d: "M6 12.2h4M6.6 14h2.8M5.8 10.2c-.3-1.1-1.8-1.9-1.8-4A4 4 0 0 1 12 6.2c0 2.1-1.5 2.9-1.8 4H5.8z" }]]
+                [
+                  ["path", { d: "M5.7 11.4c0-1.1-.6-1.8-1.2-2.6a4.5 4.5 0 1 1 7 0c-.6.8-1.2 1.5-1.2 2.6" }],
+                  ["path", { d: "M6 13.4h4M6.6 11.4h2.8" }],
+                ]
               ),
               "Why"
             ),
@@ -1664,7 +1728,7 @@
       headerEl,
       pillarsEl,
       rewriteGroupEl,
-      translateRowEl,
+      utilityRowEl,
       localPanelEl,
       state.loading ? dom("div", { class: "shimmer" }) : null,
       state.error ? dom("div", { class: "err" }, String(state.error)) : null,
@@ -1700,7 +1764,7 @@
           openLocalFixInPopover();
         } else if (nextPillar === "rewrite") {
           // Matches Lektor.app: switching to Rewrite immediately runs Rephrase (or active style)!
-          runAIRewriteForActiveTarget(uiRewriteStyle || "rephrase");
+          runAIRewriteForActiveTarget(uiRewriteStyle || "rephrase", uiTranslateLang);
         } else {
           // Matches Lektor.app: switching to Translate immediately runs Auto EN ⇄ DE translation!
           runAIRewriteForActiveTarget("translate", uiTranslateLang, uiTranslateTone);
@@ -1712,7 +1776,7 @@
       btn.addEventListener("click", () => {
         uiRewriteStyle = btn.getAttribute("data-style");
         saveSiteProfile();
-        runAIRewriteForActiveTarget(uiRewriteStyle);
+        runAIRewriteForActiveTarget(uiRewriteStyle, uiTranslateLang);
       });
     });
 
@@ -1728,7 +1792,7 @@
         if (e.key === "Enter") {
           e.preventDefault();
           uiCustomInstruction = instInput.value;
-          runAIRewriteForActiveTarget(uiRewriteStyle || "rephrase");
+          runAIRewriteForActiveTarget(uiRewriteStyle || "rephrase", uiTranslateLang);
         } else if (e.key === "Escape") {
           removePopover();
         }
@@ -1744,14 +1808,22 @@
     });
     shadow.getElementById("lektor-instruction-run")?.addEventListener("click", () => {
       if (instInput) uiCustomInstruction = instInput.value;
-      runAIRewriteForActiveTarget(uiRewriteStyle || "rephrase");
+      runAIRewriteForActiveTarget(uiRewriteStyle || "rephrase", uiTranslateLang);
     });
 
     shadow.querySelectorAll("[data-tlang]").forEach((btn) => {
       btn.addEventListener("click", () => {
         uiTranslateLang = btn.getAttribute("data-tlang");
         saveSiteProfile();
-        runAIRewriteForActiveTarget("translate", uiTranslateLang, uiTranslateTone);
+        if (uiPillar === "translate") {
+          runAIRewriteForActiveTarget("translate", uiTranslateLang, uiTranslateTone);
+        } else if (uiPillar === "rewrite") {
+          runAIRewriteForActiveTarget(uiRewriteStyle || "rephrase", uiTranslateLang);
+        } else if (state.rewrittenText !== undefined) {
+          runAIRewriteForActiveTarget("fix_grammar", uiTranslateLang);
+        } else {
+          openLocalFixInPopover();
+        }
       });
     });
 
@@ -1764,7 +1836,7 @@
     });
 
     shadow.getElementById("lektor-run-ai-fix")?.addEventListener("click", () => {
-      runAIRewriteForActiveTarget("fix_grammar");
+      runAIRewriteForActiveTarget("fix_grammar", uiTranslateLang);
     });
 
     shadow.getElementById("lektor-popover-fix-all")?.addEventListener("click", () => {
@@ -1931,8 +2003,8 @@
         background: rgba(20, 22, 26, 0.955);
         backdrop-filter: blur(14px);
         -webkit-backdrop-filter: blur(14px);
-        color: #30d158;
-        border: 1px solid rgba(48, 209, 88, 0.36);
+        color: #34d399;
+        border: 1px solid rgba(52, 211, 153, 0.36);
         border-radius: 8px;
         padding: 4px 10px 4px 8px;
         font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
@@ -2141,7 +2213,7 @@
           align-items: center;
           gap: 5px;
         }
-        .bolt { width: 11.5px; height: 11.5px; color: #ff9f0a; flex-shrink: 0; }
+        .bolt { width: 11.5px; height: 11.5px; color: #fbbf24; flex-shrink: 0; }
         .pv-list {
           display: flex;
           flex-wrap: wrap;
@@ -2163,8 +2235,8 @@
           transition: background 0.12s ease, border-color 0.12s ease;
         }
         .pv-chip:hover {
-          background: rgba(45, 212, 191, 0.11);
-          border-color: rgba(45, 212, 191, 0.28);
+          background: rgba(255, 255, 255, 0.10);
+          border-color: rgba(255, 255, 255, 0.16);
         }
         .pv-orig { color: #fbbf24; text-decoration: line-through; }
         .pv-orig.spelling { color: #f87171; }
@@ -2422,7 +2494,7 @@
     const cleanLabel = engineName
       ? `Local + ${engineName} · No local issues`
       : "Local · No local issues";
-    const bolt = boltSvg("width:12px;height:12px;color:#ff9f0a;flex-shrink:0", null);
+    const bolt = boltSvg("width:12px;height:12px;color:#fbbf24;flex-shrink:0", null);
     const aiBtn = dom(
       "button",
       { class: "btn btn-primary", id: "lektor-run-ai-fix" },
@@ -2479,8 +2551,9 @@
     if (!target) return;
     uiPillar = "fix";
     const text = target.text || "";
+    const activeLang = uiTranslateLang || "auto";
     const baseHints = filterProtectedHints(
-      window.__lektorLocal ? window.__lektorLocal.checkLocalText(text, "auto") : []
+      window.__lektorLocal ? window.__lektorLocal.checkLocalText(text, activeLang) : []
     );
     const cachedDeep = filterProtectedHints(cachedDeepCheck.text === text ? cachedDeepCheck.hints : []);
     const merged = mergeDeepHints(baseHints, cachedDeep);

@@ -134,13 +134,13 @@
     .icon-btn:hover { background: var(--surface-soft); border-color: transparent; color: var(--text); }
     .icon-btn.active { background: var(--accent-soft); border-color: rgba(13,148,136,0.38); color: var(--accent-ink); }
     .btn-flash-ok {
-      background: rgba(16, 185, 129, 0.16) !important;
-      border-color: rgba(52, 211, 153, 0.45) !important;
-      color: #34d399 !important;
+      background: rgba(52, 211, 153, 0.16) !important;
+      border-color: rgba(52, 211, 153, 0.42) !important;
+      color: var(--green) !important;
     }
     .btn-flash-err {
-      background: rgba(239, 68, 68, 0.15) !important;
-      border-color: rgba(248, 113, 113, 0.45) !important;
+      background: rgba(248, 113, 113, 0.15) !important;
+      border-color: rgba(248, 113, 113, 0.42) !important;
       color: #f87171 !important;
     }
     .pillars {
@@ -423,8 +423,8 @@
       transition: background 0.12s ease, border-color 0.12s ease;
     }
     .hint-pill:hover {
-      background: var(--accent-soft);
-      border-color: rgba(13, 148, 136, 0.32);
+      background: var(--surface-elevated);
+      border-color: var(--border-strong);
     }
     .hint-pill .del { color: var(--amber); text-decoration: line-through; }
     .hint-pill .del.spelling { color: var(--red); }
@@ -496,20 +496,30 @@
       padding: 0 2px;
     }
     .why-box {
-      background: var(--accent-soft);
-      border-radius: 8px;
+      background: rgba(13, 148, 136, 0.08);
+      border: 1px solid rgba(13, 148, 136, 0.22);
+      border-radius: 9px;
       padding: 9px 11px;
       font-size: 12.5px;
       color: var(--muted);
     }
-    .why-box ul { margin: 4px 0 0 16px; padding: 0; }
+    .why-head {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--accent-ink);
+      margin-bottom: 4px;
+    }
+    .why-box ul { margin: 2px 0 0 16px; padding: 0; }
     .why-box li { margin: 2.5px 0; color: var(--text); }
     .banner {
       border-radius: 9px;
       padding: 9px 11px;
       font-size: 12.5px;
       background: var(--red-bg);
-      border: 1px solid rgba(255,69,58,0.28);
+      border: 1px solid rgba(248, 113, 113, 0.28);
       color: var(--red);
       display: flex;
       align-items: center;
@@ -606,7 +616,7 @@
     .status-pill.connected {
       color: var(--green);
       background: var(--green-bg);
-      border-color: rgba(48, 209, 88, 0.35);
+      border-color: rgba(52, 211, 153, 0.35);
     }
     .status-dot {
       width: 6px;
@@ -675,17 +685,6 @@
       gap: 8px;
       flex-shrink: 0;
     }
-    .reset-link {
-      border: none;
-      background: transparent;
-      color: var(--muted);
-      font: inherit;
-      font-size: 11.5px;
-      font-weight: 550;
-      padding: 2px 4px;
-      cursor: pointer;
-    }
-    .reset-link:hover { color: var(--text); }
     .switch {
       position: relative;
       display: inline-flex;
@@ -742,7 +741,7 @@
     .btn.danger {
       color: var(--red);
       background: var(--red-bg);
-      border-color: rgba(255, 69, 58, 0.28);
+      border-color: rgba(248, 113, 113, 0.28);
     }
     .btn.danger:hover { filter: brightness(1.08); }
     .tiny { font-size: 11.5px; color: var(--muted); line-height: 1.45; }
@@ -816,7 +815,7 @@
               <span id="rememberToneSub" class="toggle-sub">Recalls your language &amp; rewrite style on reload</span>
             </div>
             <div class="toggle-actions">
-              <button id="resetToneBtn" class="reset-link hidden" type="button">Reset</button>
+              <button id="resetToneBtn" class="btn compact hidden" type="button">Reset</button>
               <label class="switch" aria-label="Remember last tone and language">
                 <input id="rememberToneChk" type="checkbox" checked />
                 <span class="switch-track"></span>
@@ -939,7 +938,10 @@
       </div>
       <div id="outputBox" class="output"></div>
       <div id="whyBox" class="why-box hidden">
-        <strong>Why:</strong>
+        <div class="why-head">
+          <svg class="ic-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.7 11.4c0-1.1-.6-1.8-1.2-2.6a4.5 4.5 0 1 1 7 0c-.6.8-1.2 1.5-1.2 2.6"/><path d="M6 13.4h4M6.6 11.4h2.8"/></svg>
+          <span>Why</span>
+        </div>
         <ul id="whyList"></ul>
       </div>
       <div class="actions">
