@@ -221,7 +221,11 @@ struct PopoverContentView: View {
             Menu {
                 Button("Default Provider") { state.selectedProvider = "" }
                 ForEach(state.providers) { p in
-                    Button("\(p.label) (\(p.model))") { state.selectedProvider = p.id }
+                    let key = p.id.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                    let menuLabel = (key == "homelab" || key == "self-hosted" || key == "self_hosted")
+                        ? "Self-Hosted AI"
+                        : p.label
+                    Button("\(menuLabel) (\(p.model))") { state.selectedProvider = p.id }
                 }
             } label: {
                 providerChipContent(text: activeProviderLabel, connected: !state.providers.isEmpty)
@@ -568,17 +572,41 @@ struct PopoverContentView: View {
         }
     }
 
+    private func shortModelName(_ model: String) -> String {
+        let base = model.trimmingCharacters(in: .whitespacesAndNewlines)
+            .split(separator: "/")
+            .last
+            .map(String.init) ?? ""
+        guard !base.isEmpty else { return "" }
+        let pattern = #"(:latest|-(instruct|chat|latest|preview|it|q[0-9][a-z0-9_]*|fp16|bf16))+$"#
+        return base
+            .replacingOccurrences(of: pattern, with: "", options: [.regularExpression, .caseInsensitive])
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func formatProviderBadge(provider: String, model: String) -> String {
+        let key = provider.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if key == "self-hosted" || key == "self_hosted" || key == "homelab" {
+            let short = shortModelName(model)
+            return short.isEmpty ? "Self-Hosted" : "Self-Hosted (\(short))"
+        }
+        return provider
+    }
+
     private var activeProviderLabel: String {
-        let raw: String = {
+        let active: ProviderInfo? = {
             if let found = state.providers.first(where: { $0.id == state.selectedProvider }) {
-                return found.label
+                return found
             }
-            if let def = state.providers.first(where: { $0.isDefault }) {
-                return def.label
-            }
-            return "Gateway"
+            return state.providers.first(where: { $0.isDefault })
         }()
-        return raw
+        guard let provider = active else { return "Gateway" }
+        let key = provider.id.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if key == "self-hosted" || key == "self_hosted" || key == "homelab" {
+            let short = shortModelName(provider.model)
+            return short.isEmpty ? "Self-Hosted" : "Self-Hosted (\(short))"
+        }
+        return provider.label
             .replacingOccurrences(of: "Google ", with: "")
             .replacingOccurrences(of: "Anthropic ", with: "")
             .replacingOccurrences(of: " AI", with: "")
@@ -995,9 +1023,10 @@ struct PopoverContentView: View {
     private func diffResultSection(_ result: RewriteResponsePayload) -> some View {
         let isFallback = (result.fallbackFrom?.isEmpty == false)
         let isTranslation = (result.mode == RewriteMode.translate.rawValue)
+        let providerLabel = formatProviderBadge(provider: result.provider, model: result.model)
         let badgeText = isFallback
-            ? "\(result.provider) (fallback) • \(result.latencyMs) ms"
-            : "\(result.provider) • \(result.latencyMs) ms"
+            ? "\(providerLabel) (fallback) • \(result.latencyMs) ms"
+            : "\(providerLabel) • \(result.latencyMs) ms"
 
         return VStack(alignment: .leading, spacing: 10) {
             Divider()

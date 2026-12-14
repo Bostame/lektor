@@ -2512,9 +2512,20 @@
           }
           const data = resp.data;
           const isFallback = Boolean(data.fallback_from);
+          const shortModel = (() => {
+            const base = String(data.model || "").trim().split("/").pop() || "";
+            return base
+              .replace(/(:latest|-(instruct|chat|latest|preview|it|q[0-9][a-z0-9_]*|fp16|bf16))+$/gi, "")
+              .trim();
+          })();
+          const provKey = String(data.provider || "").trim().toLowerCase();
+          const baseProvider =
+            provKey === "self-hosted" || provKey === "self_hosted" || provKey === "homelab"
+              ? (shortModel ? `Self-Hosted (${shortModel})` : "Self-Hosted")
+              : data.provider;
           const providerTag = isFallback
-            ? `${data.provider} (fallback)`
-            : data.provider;
+            ? `${baseProvider} (fallback)`
+            : baseProvider;
           const isTranslation = mode === "translate" || data.mode === "translate";
           uiViewMode = isTranslation ? "clean" : "diff";
           renderPopover(target.rect, {

@@ -30,7 +30,7 @@ async def get_modes() -> list[ModeInfo]:
 async def get_providers(
     registry: Annotated[ProviderRegistry, Depends(get_provider_registry)],
 ) -> list[ProviderInfo]:
-    """List configured AI providers (homelab, gemini, openai, claude, mistral)."""
+    """List configured AI providers (self-hosted, gemini, openai, claude, mistral)."""
     return registry.list_info()
 
 

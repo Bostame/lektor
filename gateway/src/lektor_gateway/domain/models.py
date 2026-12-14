@@ -60,7 +60,7 @@ class RewriteRequest(BaseModel):
     )
     provider: str | None = Field(
         default=None,
-        description="Optional provider override (homelab, gemini, openai, claude, mistral).",
+        description="Optional provider override (self-hosted, gemini, openai, claude, mistral).",
     )
     preserve_formatting: bool = Field(
         default=True,

@@ -307,16 +307,29 @@ class AnthropicProvider(LLMProvider):
             await self._client.aclose()
 
 
+_PROVIDER_ALIASES: dict[str, str] = {
+    "homelab": "self-hosted",
+    "self_hosted": "self-hosted",
+}
+
+
+def canonical_provider_id(provider_id: str) -> str:
+    """Normalize provider IDs and map legacy aliases (e.g. 'homelab' -> 'self-hosted')."""
+    normalized = provider_id.strip().lower()
+    return _PROVIDER_ALIASES.get(normalized, normalized)
+
+
 class ProviderRegistry:
     """Manages multiple named AI providers and routes requests dynamically."""
 
     def __init__(self, providers: dict[str, LLMProvider], default_id: str) -> None:
         if not providers:
             raise ValueError("At least one AI provider must be configured.")
-        if default_id not in providers:
-            default_id = next(iter(providers))
+        resolved_default = canonical_provider_id(default_id)
+        if resolved_default not in providers:
+            resolved_default = default_id if default_id in providers else next(iter(providers))
         self._providers = providers
-        self._default_id = default_id
+        self._default_id = resolved_default
 
     @property
     def default_id(self) -> str:
@@ -325,6 +338,9 @@ class ProviderRegistry:
     def get(self, provider_id: str | None = None) -> LLMProvider:
         target = provider_id or self._default_id
         provider = self._providers.get(target)
+        if provider is None:
+            canonical = canonical_provider_id(target)
+            provider = self._providers.get(canonical)
         if provider is None:
             raise UnknownProviderError(target, list(self._providers.keys()))
         return provider
@@ -348,17 +364,18 @@ class ProviderRegistry:
 def build_provider_registry(settings: Settings) -> ProviderRegistry:
     """Build the provider registry from environment settings."""
     has_fallback = bool((settings.fallback_provider or "").strip())
+    default_id = canonical_provider_id(settings.default_provider)
     providers: dict[str, LLMProvider] = {
-        "homelab": OpenAICompatibleProvider(
-            provider_id="homelab",
-            label="Homelab AI",
+        "self-hosted": OpenAICompatibleProvider(
+            provider_id="self-hosted",
+            label="Self-Hosted AI",
             base_url=settings.llm_base_url,
             api_key=settings.llm_api_key.get_secret_value(),
             model=settings.llm_model,
             timeout_seconds=settings.llm_timeout_seconds,
             connect_timeout_seconds=settings.llm_connect_timeout_seconds,
             max_retries=settings.llm_max_retries,
-            fail_fast_on_connect=(has_fallback and settings.default_provider == "homelab"),
+            fail_fast_on_connect=(has_fallback and default_id == "self-hosted"),
         )
     }
 

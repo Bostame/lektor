@@ -44,7 +44,9 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                 },
                 "provider": {
                     "type": "string",
-                    "description": "Optional provider (homelab, gemini, openai, claude, mistral).",
+                    "description": (
+                        "Optional provider (self-hosted, gemini, openai, claude, mistral)."
+                    ),
                 },
                 "preserve_formatting": {"type": "boolean", "default": True},
                 "explain": {

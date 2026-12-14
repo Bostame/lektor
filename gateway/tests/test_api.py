@@ -22,7 +22,7 @@ def test_health_and_readiness(client: TestClient) -> None:
     ready = client.get("/readyz")
     assert ready.status_code == 200
     assert ready.json()["upstream_llm"] == "reachable"
-    assert ready.json()["default_provider"] == "homelab"
+    assert ready.json()["default_provider"] == "self-hosted"
 
 
 def test_auth_required_on_v1(client: TestClient) -> None:
@@ -36,7 +36,7 @@ def test_list_providers(client: TestClient) -> None:
     assert r.status_code == 200
     providers = r.json()
     ids = [p["id"] for p in providers]
-    assert ids == ["homelab", "gemini"]
+    assert ids == ["self-hosted", "gemini"]
     assert providers[0]["is_default"] is True
 
 
@@ -51,7 +51,7 @@ def test_rewrite_json_default_provider(client: TestClient) -> None:
     )
     assert r.status_code == 200
     data = r.json()
-    assert data["provider"] == "homelab"
+    assert data["provider"] == "self-hosted"
     assert data["changed"] is True
     assert data["rewritten_text"] == "I went to the store yesterday and bought milk."
     assert any(d["op"] == "delete" and "buyed" in d["text"] for d in data["diffs"])
@@ -150,14 +150,14 @@ def test_rewrite_plain_handles_binary_image_and_empty_clipboard_gracefully(
 
 class _OfflineLLMProvider(FakeLLMProvider):
     async def complete(self, *_: object, **__: object) -> str:
-        raise UpstreamLLMError("Homelab GPU host is sleeping")
+        raise UpstreamLLMError("Self-hosted GPU host is sleeping")
 
 
 def test_fallback_provider_used_when_default_is_unreachable() -> None:
     providers = {
-        "homelab": _OfflineLLMProvider(
-            provider_id="homelab",
-            label="Homelab AI",
+        "self-hosted": _OfflineLLMProvider(
+            provider_id="self-hosted",
+            label="Self-Hosted AI",
             model="qwen2.5:7b-instruct",
         ),
         "gemini": FakeLLMProvider(
@@ -169,10 +169,10 @@ def test_fallback_provider_used_when_default_is_unreachable() -> None:
     }
     settings = Settings(
         api_key=SecretStr("test-secret-key"),
-        default_provider="homelab",
+        default_provider="self-hosted",
         fallback_provider="gemini",
     )
-    registry = ProviderRegistry(providers=providers, default_id="homelab")
+    registry = ProviderRegistry(providers=providers, default_id="self-hosted")
     with TestClient(create_app(settings=settings, registry=registry)) as c:
         # 1. Default request (no explicit provider pin) falls back cleanly to gemini
         r = c.post(
@@ -182,14 +182,14 @@ def test_fallback_provider_used_when_default_is_unreachable() -> None:
         )
         assert r.status_code == 200
         assert r.json()["provider"] == "gemini"
-        assert r.json()["fallback_from"] == "homelab"
+        assert r.json()["fallback_from"] == "self-hosted"
         assert r.json()["rewritten_text"] == "I went to the store yesterday and bought milk."
 
-        # 2. Explicit pin to 'homelab' MUST NOT silently leak to cloud fallback
+        # 2. Explicit pin to 'self-hosted' MUST NOT silently leak to cloud fallback
         pinned = c.post(
             "/v1/rewrite",
             headers=AUTH_HEADERS,
-            json={"text": "I buyed milk.", "mode": "fix_grammar", "provider": "homelab"},
+            json={"text": "I buyed milk.", "mode": "fix_grammar", "provider": "self-hosted"},
         )
         assert pinned.status_code == 502
         assert pinned.json()["type"] == "urn:lektor:error:upstream-llm"
@@ -197,9 +197,9 @@ def test_fallback_provider_used_when_default_is_unreachable() -> None:
 
 def test_per_pillar_provider_routing_overrides_default() -> None:
     providers = {
-        "homelab": FakeLLMProvider(
-            provider_id="homelab",
-            label="Homelab AI",
+        "self-hosted": FakeLLMProvider(
+            provider_id="self-hosted",
+            label="Self-Hosted AI",
             model="qwen2.5:7b-instruct",
             reply="Local fixed text.",
         ),
@@ -212,11 +212,11 @@ def test_per_pillar_provider_routing_overrides_default() -> None:
     }
     settings = Settings(
         api_key=SecretStr("test-secret-key"),
-        default_provider="homelab",
-        fix_provider="homelab",
+        default_provider="self-hosted",
+        fix_provider="self-hosted",
         rewrite_provider="gemini",
     )
-    registry = ProviderRegistry(providers=providers, default_id="homelab")
+    registry = ProviderRegistry(providers=providers, default_id="self-hosted")
     with TestClient(create_app(settings=settings, registry=registry)) as c:
         r_fix = c.post(
             "/v1/rewrite",
@@ -224,7 +224,7 @@ def test_per_pillar_provider_routing_overrides_default() -> None:
             json={"text": "Raw draft.", "mode": "fix_grammar"},
         )
         assert r_fix.status_code == 200
-        assert r_fix.json()["provider"] == "homelab"
+        assert r_fix.json()["provider"] == "self-hosted"
 
         r_rewrite = c.post(
             "/v1/rewrite",
@@ -233,3 +233,13 @@ def test_per_pillar_provider_routing_overrides_default() -> None:
         )
         assert r_rewrite.status_code == 200
         assert r_rewrite.json()["provider"] == "gemini"
+
+
+def test_legacy_homelab_provider_alias_resolves_to_self_hosted(client: TestClient) -> None:
+    r = client.post(
+        "/v1/rewrite",
+        headers=AUTH_HEADERS,
+        json={"text": "I buyed milk.", "mode": "fix_grammar", "provider": "homelab"},
+    )
+    assert r.status_code == 200
+    assert r.json()["provider"] == "self-hosted"

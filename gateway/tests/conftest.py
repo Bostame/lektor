@@ -10,8 +10,8 @@ from lektor_gateway.services.llm_client import LLMProvider, ProviderRegistry
 class FakeLLMProvider(LLMProvider):
     def __init__(
         self,
-        provider_id: str = "homelab",
-        label: str = "Homelab AI",
+        provider_id: str = "self-hosted",
+        label: str = "Self-Hosted AI",
         model: str = "fake-7b",
         reply: str = "I went to the store yesterday and bought milk.",
         healthy: bool = True,
@@ -53,9 +53,9 @@ class FakeLLMProvider(LLMProvider):
 @pytest.fixture
 def fake_providers() -> dict[str, FakeLLMProvider]:
     return {
-        "homelab": FakeLLMProvider(
-            provider_id="homelab",
-            label="Homelab AI",
+        "self-hosted": FakeLLMProvider(
+            provider_id="self-hosted",
+            label="Self-Hosted AI",
             model="qwen2.5:7b-instruct",
             reply="I went to the store yesterday and bought milk.",
         ),
@@ -75,7 +75,7 @@ def client(fake_providers: dict[str, FakeLLMProvider]) -> TestClient:
         max_input_chars=500,
         rate_limit_rpm=100,
     )
-    registry = ProviderRegistry(providers=fake_providers, default_id="homelab")
+    registry = ProviderRegistry(providers=fake_providers, default_id="self-hosted")
     app = create_app(settings=settings, registry=registry)
     with TestClient(app) as c:
         yield c

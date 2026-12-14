@@ -25,8 +25,9 @@ class Settings(BaseSettings):
         description="Bearer token for /v1/* and /mcp. None disables auth (local dev only).",
     )
 
-    # Active default provider ("homelab", "gemini", "openai", "claude", "mistral")
-    default_provider: str = "homelab"
+    # Active default provider ("self-hosted", "gemini", "openai", "claude", "mistral")
+    # Note: legacy "homelab" is accepted as an alias for "self-hosted".
+    default_provider: str = "self-hosted"
     # Optional fallback provider when default_provider is unreachable (e.g., sleeping GPU host).
     # Never triggers if the caller explicitly pins a specific provider on the request.
     fallback_provider: str | None = None
@@ -42,7 +43,7 @@ class Settings(BaseSettings):
     llm_connect_timeout_seconds: float = Field(default=2.0, gt=0.2, le=30.0)
     llm_max_retries: int = Field(default=2, ge=0, le=5)
 
-    # 1. Homelab AI (Ollama / vLLM / llama.cpp — OpenAI-compatible)
+    # 1. Self-Hosted AI (Ollama / vLLM / llama.cpp — OpenAI-compatible)
     llm_base_url: str = "http://localhost:11434/v1"
     llm_api_key: SecretStr = SecretStr("ollama")
     llm_model: str = "qwen2.5:7b-instruct"

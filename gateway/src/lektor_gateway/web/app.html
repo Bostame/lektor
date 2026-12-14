@@ -1230,7 +1230,15 @@
           const sel = $("providerSelect");
           const savedProv = localStorage.getItem(PROVIDER_STORAGE_KEY) || sel.value || "";
           sel.innerHTML = `<option value="">Auto (Gateway Default)</option>` + items
-            .map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.label)}</option>`)
+            .map((p) => {
+              const key = String(p.id || "").trim().toLowerCase();
+              const label =
+                key === "homelab" || key === "self-hosted" || key === "self_hosted"
+                  ? "Self-Hosted AI"
+                  : p.label;
+              const suffix = p.model ? ` (${p.model})` : "";
+              return `<option value="${escapeHtml(p.id)}">${escapeHtml(label + suffix)}</option>`;
+            })
             .join("");
           if ([...sel.options].some((o) => o.value === savedProv)) sel.value = savedProv;
           state.connected = true;
@@ -1353,7 +1361,19 @@
         $("cleanTab").classList.toggle("active", state.viewMode === "clean");
         const meta = $("metaPill");
         const isFb = Boolean(res.fallback_from);
-        meta.textContent = `${res.provider}${isFb ? " (fallback)" : ""} · ${res.latency_ms} ms`;
+        const shortModel = (m) => {
+          const base = String(m || "").trim().split("/").pop() || "";
+          return base
+            .replace(/(:latest|-(instruct|chat|latest|preview|it|q[0-9][a-z0-9_]*|fp16|bf16))+$/gi, "")
+            .trim();
+        };
+        const provKey = String(res.provider || "").trim().toLowerCase();
+        const sm = shortModel(res.model);
+        const provLabel =
+          provKey === "self-hosted" || provKey === "self_hosted" || provKey === "homelab"
+            ? (sm ? `Self-Hosted (${sm})` : "Self-Hosted")
+            : res.provider;
+        meta.textContent = `${provLabel}${isFb ? " (fallback)" : ""} · ${res.latency_ms} ms`;
         meta.className = "meta-pill" + (isFb ? " fallback" : "");
 
         if (state.viewMode === "clean" || !res.changed) {

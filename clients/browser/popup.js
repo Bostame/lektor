@@ -320,7 +320,12 @@ function loadProviders(selectedProvider = "", fromTest = false) {
       for (const p of resp.data) {
         const opt = document.createElement("option");
         opt.value = p.id;
-        opt.textContent = `${p.label} (${p.model})`;
+        const key = String(p.id || "").trim().toLowerCase();
+        const label =
+          key === "homelab" || key === "self-hosted" || key === "self_hosted"
+            ? "Self-Hosted AI"
+            : p.label;
+        opt.textContent = `${label} (${p.model})`;
         sel.appendChild(opt);
       }
       sel.value = selectedProvider;
