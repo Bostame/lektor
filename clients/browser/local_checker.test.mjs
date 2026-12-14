@@ -149,6 +149,27 @@ test("computeWordDiff preserves granular word-level diffs on 150+ word paragraph
   assert.deepEqual(insertedTokens, ["randomly", "implement"]);
 });
 
+test("looksLikelyGerman keeps English prose with quoted German titles as English", () => {
+  const bgSrc = fs.readFileSync(path.join(__dirname, "background.js"), "utf8");
+  const blockMatch = bgSrc.match(/const GERMAN_MARKERS =[\s\S]*?function looksLikelyGerman\([\s\S]*?\n\}/);
+  assert.ok(blockMatch, "background.js must define looksLikelyGerman");
+  const looksLikelyGerman = new Function(`${blockMatch[0]}; return looksLikelyGerman;`)();
+
+  const enWithGermanQuote =
+    'We have a new Event in Pretix, the "BAKEA-Präsenztreffen - Exportkontrollen zwischen Regulierung und Praxis - Herausforderungen gemeinsam begegnen" and we need the Stripe Connection again.';
+  assert.equal(looksLikelyGerman(enWithGermanQuote), false);
+
+  const enWithUmlautCity = "Hi Müller, we have a meeting in München tomorrow and we need the report.";
+  assert.equal(looksLikelyGerman(enWithUmlautCity), false);
+
+  const deWithEnglishQuote =
+    'Wir haben ein neues Ticket erstellt für "Stripe Connection Timeout" und brauchen bitte eine Rückmeldung.';
+  assert.equal(looksLikelyGerman(deWithEnglishQuote), true);
+
+  const shortGerman = "Viele Grüße!";
+  assert.equal(looksLikelyGerman(shortGerman), true);
+});
+
 test("site/index.html inline script parses with zero JS syntax errors", () => {
   const sitePath = path.join(__dirname, "..", "..", "site", "index.html");
   const html = fs.readFileSync(sitePath, "utf8");

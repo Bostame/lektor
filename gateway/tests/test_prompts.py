@@ -153,6 +153,28 @@ def test_translate_auto_resolves_mixed_german_to_english() -> None:
     assert "into natural English" in wrapped
 
 
+def test_english_prose_with_quoted_german_title_stays_english() -> None:
+    en_with_de_title = (
+        'We have a new Event in Pretix, the "BAKEA-Präsenztreffen - Exportkontrollen '
+        'zwischen Regulierung und Praxis - Herausforderungen gemeinsam begegnen" '
+        "and we need the Stripe Connection again."
+    )
+    rewrite_prompt, _ = build_system_prompt(
+        mode=RewriteMode.REPHRASE,
+        preserve_formatting=True,
+        language=LanguageCode.AUTO,
+        source_text=en_with_de_title,
+    )
+    assert "strictly in natural, idiomatic English" in rewrite_prompt
+    translate_prompt, _ = build_system_prompt(
+        mode=RewriteMode.TRANSLATE,
+        preserve_formatting=True,
+        language=LanguageCode.AUTO,
+        source_text=en_with_de_title,
+    )
+    assert "Neue deutsche Rechtschreibung" in translate_prompt
+
+
 def test_formal_rewrite_on_english_omits_german_sie_trigger() -> None:
     english_draft = "Authenticate your browser via email"
     prompt, _ = build_system_prompt(

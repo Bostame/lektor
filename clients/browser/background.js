@@ -98,14 +98,38 @@ const GERMAN_MARKERS = new Set([
   "aus", "bei", "nach", "von", "zum", "zur", "ist", "sind", "der", "die", "das",
   "dass", "den", "dem", "des", "ein", "eine", "einen", "einem", "einer", "es",
   "hier", "im", "am", "zu", "für", "über", "diese", "dieser", "dieses",
+  "mein", "meine", "unser", "unsere", "brauchen", "wieder", "zwischen", "sowie",
+]);
+const ENGLISH_MARKERS = new Set([
+  "the", "and", "is", "are", "was", "were", "have", "has", "had", "we", "you",
+  "they", "this", "that", "these", "those", "with", "from", "for", "not", "can",
+  "could", "would", "should", "will", "need", "please", "thanks", "thank", "our",
+  "your", "their", "about", "again", "new", "here", "there", "what", "when",
+  "where", "which", "who", "how", "but", "because",
 ]);
 
 function looksLikelyGerman(text) {
-  if (/[ßäöüÄÖÜ]/.test(text)) return true;
-  const tokens = (text.toLowerCase().match(/[a-zäöüß]+/g) || []);
-  if (!tokens.length) return false;
-  const hits = tokens.filter((t) => GERMAN_MARKERS.has(t)).length;
-  return hits >= 2 && hits / tokens.length >= 0.18;
+  if (!text || !text.trim()) return false;
+  // Strip quoted titles/phrases when enough surrounding prose exists so a quoted
+  // German event title inside an English sentence (or vice versa) never flips language.
+  const withoutQuotes = text.replace(/["“„«][^"”«»\n]{2,160}["”»]/g, " ");
+  const unquotedTokens = withoutQuotes.toLowerCase().match(/[a-zäöüß]+/g) || [];
+  const sample = unquotedTokens.length >= 4 ? withoutQuotes : text;
+  const tokens = sample.toLowerCase().match(/[a-zäöüß]+/g) || [];
+  if (!tokens.length) return /[ßäöüÄÖÜ]/.test(sample);
+
+  let deHits = 0;
+  let enHits = 0;
+  let umlautTokens = 0;
+  for (const t of tokens) {
+    if (GERMAN_MARKERS.has(t)) deHits++;
+    if (ENGLISH_MARKERS.has(t)) enHits++;
+    if (/[ßäöü]/.test(t)) umlautTokens++;
+  }
+  if (enHits >= 2 && enHits > deHits + umlautTokens) return false;
+  if (umlautTokens > 0 && enHits === 0) return true;
+  if (umlautTokens > 0 && deHits >= 1 && deHits + umlautTokens > enHits) return true;
+  return deHits >= 2 && deHits > enHits && deHits / tokens.length >= 0.16;
 }
 
 function resolveTranslationTarget(text, language) {

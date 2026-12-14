@@ -1050,12 +1050,6 @@
           align-items: center;
           gap: 6px;
         }
-        .header-sep {
-          width: 1px;
-          height: 14px;
-          background: rgba(255, 255, 255, 0.10);
-          margin: 0 1px;
-        }
         .meta {
           font-size: 11px;
           color: var(--lk-muted);
@@ -1515,7 +1509,6 @@
         "div",
         { class: "header-right" },
         state.meta ? dom("span", { class: `meta${state.isFallback ? " fallback" : ""}` }, state.meta) : null,
-        state.meta ? dom("span", { class: "header-sep", "aria-hidden": "true" }) : null,
         closeBtn
       )
     );

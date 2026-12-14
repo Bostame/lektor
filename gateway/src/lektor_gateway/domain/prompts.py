@@ -180,6 +180,8 @@ def _language_rule(language: LanguageCode, formality: FormalityLevel, mode: Rewr
 EXPLAIN_DELIMITER = "---EXPLAIN---"
 _EXPLAIN_SPLIT_RE = re.compile(r"-{2,}\s*EXPLAIN(?:\s*-{2,}|:)", re.IGNORECASE)
 _WORD_RE = re.compile(r"[A-Za-zÄÖÜäöüß]+")
+_QUOTED_SPAN_RE = re.compile(r'["“„«][^"”«»\n]{2,160}["”»]')
+_UMLAUT_CHARS = frozenset("ßäöüÄÖÜ")
 _GERMAN_MARKERS = frozenset(
     {
         "ich", "und", "nicht", "bitte", "danke", "wir", "sie", "haben", "kann",
@@ -188,6 +190,16 @@ _GERMAN_MARKERS = frozenset(
         "sind", "der", "die", "das", "dass", "den", "dem", "des", "ein", "eine",
         "einen", "einem", "einer", "es", "hier", "im", "am", "zu", "für", "über",
         "diese", "dieser", "dieses", "mein", "meine", "unser", "unsere",
+        "brauchen", "wieder", "zwischen", "sowie",
+    }
+)
+_ENGLISH_MARKERS = frozenset(
+    {
+        "the", "and", "is", "are", "was", "were", "have", "has", "had", "we", "you",
+        "they", "this", "that", "these", "those", "with", "from", "for", "not", "can",
+        "could", "would", "should", "will", "need", "please", "thanks", "thank", "our",
+        "your", "their", "about", "again", "new", "here", "there", "what", "when",
+        "where", "which", "who", "how", "but", "because",
     }
 )
 
@@ -205,14 +217,27 @@ _TRANSLATE_BASE_RULES = (
 
 
 def looks_likely_german_text(text: str) -> bool:
-    """Fast deterministic check to resolve Auto translation direction accurately on small LLMs."""
-    if any(ch in text for ch in "ßäöüÄÖÜ"):
-        return True
-    tokens = [m.group(0).lower() for m in _WORD_RE.finditer(text)]
-    if not tokens:
+    """Fast deterministic check that resists quoted titles and foreign proper nouns."""
+    if not text or not text.strip():
         return False
-    hits = sum(1 for tok in tokens if tok in _GERMAN_MARKERS)
-    return hits >= 2 and (hits / len(tokens)) >= 0.18
+    without_quotes = _QUOTED_SPAN_RE.sub(" ", text)
+    unquoted_tokens = [m.group(0).lower() for m in _WORD_RE.finditer(without_quotes)]
+    sample = without_quotes if len(unquoted_tokens) >= 4 else text
+    tokens = [m.group(0).lower() for m in _WORD_RE.finditer(sample)]
+    if not tokens:
+        return any(ch in _UMLAUT_CHARS for ch in sample)
+
+    de_hits = sum(1 for tok in tokens if tok in _GERMAN_MARKERS)
+    en_hits = sum(1 for tok in tokens if tok in _ENGLISH_MARKERS)
+    umlaut_tokens = sum(1 for tok in tokens if any(ch in _UMLAUT_CHARS for ch in tok))
+
+    if en_hits >= 2 and en_hits > de_hits + umlaut_tokens:
+        return False
+    if umlaut_tokens > 0 and en_hits == 0:
+        return True
+    if umlaut_tokens > 0 and de_hits >= 1 and (de_hits + umlaut_tokens) > en_hits:
+        return True
+    return de_hits >= 2 and de_hits > en_hits and (de_hits / len(tokens)) >= 0.16
 
 
 def resolve_translation_target(text: str | None, language: LanguageCode) -> LanguageCode:

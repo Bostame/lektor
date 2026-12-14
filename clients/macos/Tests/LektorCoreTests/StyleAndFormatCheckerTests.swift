@@ -251,6 +251,15 @@ struct LektorCoreTestsMain {
             assertEqual("testLocalAIDiscoveryParsesOpenAIModels", lmModels.joined(separator: ","), "mistral-small-24b")
         }
 
+        // 15. Mixed-language bilingual heuristic (quoted German titles inside English prose stay EN)
+        do {
+            let enWithGermanQuote = #"We have a new Event in Pretix, the "BAKEA-Präsenztreffen - Exportkontrollen zwischen Regulierung und Praxis - Herausforderungen gemeinsam begegnen" and we need the Stripe Connection again."#
+            assertEqual("testMixedLanguageQuotedGermanTitleStaysEnglish", String(HarperOutputParser.looksLikelyGerman(enWithGermanQuote)), "false")
+
+            let deWithEnglishQuote = #"Wir haben ein neues Ticket für "Stripe Connection Timeout" und brauchen bitte eine Rückmeldung."#
+            assertEqual("testGermanWithEnglishQuoteStaysGerman", String(HarperOutputParser.looksLikelyGerman(deWithEnglishQuote)), "true")
+        }
+
         print("\nLektorCoreTests: \(passed) passed, \(failed) failed")
         if failed > 0 {
             exit(1)

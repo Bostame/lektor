@@ -31,16 +31,35 @@ public enum HarperOutputParser {
         }
     }
 
-    /// Lightweight heuristic so `language=auto` does not run English-only Harper rules on German prose.
+    /// Lightweight heuristic that resists quoted titles and foreign proper nouns
+    /// (e.g., an English email mentioning "München" or a quoted German event title stays EN).
     public static func looksLikelyGerman(_ text: String) -> Bool {
-        if text.contains("ß") || text.contains("ä") || text.contains("ö") || text.contains("ü")
-            || text.contains("Ä") || text.contains("Ö") || text.contains("Ü") {
-            return true
-        }
-        let tokens = text.lowercased()
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return false }
+
+        let umlauts = CharacterSet(charactersIn: "ßäöüÄÖÜ")
+        let withoutQuotes: String = {
+            if let regex = try? NSRegularExpression(pattern: #"["“„«][^"”«»\n]{2,160}["”»]"#) {
+                let ns = trimmed as NSString
+                return regex.stringByReplacingMatches(
+                    in: trimmed,
+                    range: NSRange(location: 0, length: ns.length),
+                    withTemplate: " "
+                )
+            }
+            return trimmed
+        }()
+        let unquotedTokens = withoutQuotes.lowercased()
             .components(separatedBy: CharacterSet.alphanumerics.inverted)
             .filter { !$0.isEmpty }
-        guard !tokens.isEmpty else { return false }
+        let sample = unquotedTokens.count >= 4 ? withoutQuotes : trimmed
+        let tokens = sample.lowercased()
+            .components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .filter { !$0.isEmpty }
+        guard !tokens.isEmpty else {
+            return sample.rangeOfCharacter(from: umlauts) != nil
+        }
+
         let germanMarkers: Set<String> = [
             "ich", "und", "nicht", "bitte", "danke", "wir", "sie", "haben",
             "kann", "können", "werden", "würde", "sehr", "auch", "noch", "schon",
@@ -48,9 +67,28 @@ public enum HarperOutputParser {
             "ist", "sind", "der", "die", "das", "dass", "den", "dem", "des",
             "ein", "eine", "einen", "einem", "einer", "es", "hier", "im", "am", "zu",
             "für", "über", "diese", "dieser", "dieses", "mein", "meine", "unser", "unsere",
+            "brauchen", "wieder", "zwischen", "sowie",
         ]
-        let hits = tokens.filter { germanMarkers.contains($0) }.count
-        return hits >= 2 && Double(hits) / Double(tokens.count) >= 0.18
+        let englishMarkers: Set<String> = [
+            "the", "and", "is", "are", "was", "were", "have", "has", "had", "we", "you",
+            "they", "this", "that", "these", "those", "with", "from", "for", "not", "can",
+            "could", "would", "should", "will", "need", "please", "thanks", "thank", "our",
+            "your", "their", "about", "again", "new", "here", "there", "what", "when",
+            "where", "which", "who", "how", "but", "because",
+        ]
+
+        var deHits = 0
+        var enHits = 0
+        var umlautTokens = 0
+        for tok in tokens {
+            if germanMarkers.contains(tok) { deHits += 1 }
+            if englishMarkers.contains(tok) { enHits += 1 }
+            if tok.rangeOfCharacter(from: umlauts) != nil { umlautTokens += 1 }
+        }
+        if enHits >= 2 && enHits > deHits + umlautTokens { return false }
+        if umlautTokens > 0 && enHits == 0 { return true }
+        if umlautTokens > 0 && deHits >= 1 && (deHits + umlautTokens) > enHits { return true }
+        return deHits >= 2 && deHits > enHits && Double(deHits) / Double(tokens.count) >= 0.16
     }
 
     /// Parses `harper-cli lint --format json` output into exact UTF-16 `NSRange` hints.
