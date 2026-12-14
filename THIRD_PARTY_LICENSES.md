@@ -34,16 +34,17 @@
 ## 3. Optional External Tools (Not Bundled or Linked)
 Lektor can optionally communicate with the following independent tools if you choose to install or host them separately. None of these tools are bundled, linked, or redistributed with Lektor:
 
-| External Tool | License | Integration Method |
+| External Tool / Service | License / Terms | Integration Method |
 | --- | --- | --- |
 | **Harper (`harper-cli`)** | Apache-2.0 License | Optional external CLI subprocess invoked when installed by the user |
 | **LanguageTool** | LGPL-2.1 License | Optional user-hosted HTTP server (`LEKTOR_LANGUAGETOOL_URL`); never linked or redistributed |
-| **Ollama** | MIT License | Optional user-hosted HTTP server (`localhost:11434` or LAN/WireGuard) |
+| **Ollama / LM Studio / Apple MLX** | MIT / Vendor Terms | Optional user-hosted local OpenAI-compatible HTTP server (`127.0.0.1` or private network) |
+| **DeepL API v2** | DeepL API Terms | Optional user-configured HTTPS API (`api-free.deepl.com` / `api.deepl.com`) using the user's own API key |
 
 ---
 
 ## 4. Trademark & Affiliation Notice
-Lektor is an independent open-source project and is **not affiliated with, endorsed by, or sponsored by** Apple, Google, Anthropic, OpenAI, Mistral AI, Grammarly, Ollama, Harper, LanguageTool, Mozilla, or any other third-party company or service mentioned in documentation. All product names, logos, and trademarks are the property of their respective owners.
+Lektor is an independent open-source project and is **not affiliated with, endorsed by, or sponsored by** Apple, Google, Anthropic, OpenAI, Mistral AI, DeepL, Grammarly, Ollama, LM Studio, Harper, LanguageTool, Mozilla, Microsoft, Proxmox, WireGuard, Homebrew, GitHub, or any other third-party company or service mentioned in documentation. All product names, logos, and trademarks are the property of their respective owners and are used strictly for descriptive compatibility and interoperability reference.
 
-## 5. Warranty & User Responsibility
-As stated in the MIT License, Lektor is provided **"AS IS"**, without warranty of any kind. Users are responsible for complying with the terms of service, privacy policies, and applicable laws for any third-party AI API or self-hosted model they choose to connect.
+## 5. Warranty, AI Output & User Responsibility
+As stated in the MIT License, Lektor is provided **"AS IS"**, without warranty of any kind. AI-generated rewrites, grammar edits, and translations may occasionally contain inaccuracies; users are solely responsible for reviewing output before sending or publishing it and for complying with the terms of service, privacy policies, and applicable laws (including GDPR) for any third-party AI API or self-hosted model they choose to connect.

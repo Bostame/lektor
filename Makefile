@@ -88,13 +88,13 @@ browser-harper:
 browser-package:
 	mkdir -p dist
 	rm -f dist/lektor-browser-extension.zip
-	cd clients/browser && zip -qr ../../dist/lektor-browser-extension.zip manifest.json background.js content.js local_checker.js popup.html popup.js icons/ $$(test -d vendor/harper && echo vendor/harper/) -x "*.DS_Store"
+	tmp_dir=$$(mktemp -d) && cp -R clients/browser/manifest.json clients/browser/background.js clients/browser/content.js clients/browser/local_checker.js clients/browser/popup.html clients/browser/popup.js clients/browser/icons "$$tmp_dir/" && (test -d clients/browser/vendor/harper && mkdir -p "$$tmp_dir/vendor" && cp -R clients/browser/vendor/harper "$$tmp_dir/vendor/" || true) && cp LICENSE THIRD_PARTY_LICENSES.md "$$tmp_dir/" && (cd "$$tmp_dir" && zip -qr "$(CURDIR)/dist/lektor-browser-extension.zip" . -x "*.DS_Store") && rm -rf "$$tmp_dir"
 	@echo "✓ Created dist/lektor-browser-extension.zip"
 
 browser-package-firefox:
 	mkdir -p dist
 	rm -f dist/lektor-browser-extension-firefox.zip
-	tmp_dir=$$(mktemp -d) && cp -R clients/browser/background.js clients/browser/content.js clients/browser/local_checker.js clients/browser/popup.html clients/browser/popup.js clients/browser/icons "$$tmp_dir/" && (test -d clients/browser/vendor/harper && mkdir -p "$$tmp_dir/vendor" && cp -R clients/browser/vendor/harper "$$tmp_dir/vendor/" || true) && cp clients/browser/manifest.firefox.json "$$tmp_dir/manifest.json" && (cd "$$tmp_dir" && zip -qr "$(CURDIR)/dist/lektor-browser-extension-firefox.zip" .) && rm -rf "$$tmp_dir"
+	tmp_dir=$$(mktemp -d) && cp -R clients/browser/background.js clients/browser/content.js clients/browser/local_checker.js clients/browser/popup.html clients/browser/popup.js clients/browser/icons "$$tmp_dir/" && (test -d clients/browser/vendor/harper && mkdir -p "$$tmp_dir/vendor" && cp -R clients/browser/vendor/harper "$$tmp_dir/vendor/" || true) && cp clients/browser/manifest.firefox.json "$$tmp_dir/manifest.json" && cp LICENSE THIRD_PARTY_LICENSES.md "$$tmp_dir/" && (cd "$$tmp_dir" && zip -qr "$(CURDIR)/dist/lektor-browser-extension-firefox.zip" . -x "*.DS_Store") && rm -rf "$$tmp_dir"
 	@echo "✓ Created dist/lektor-browser-extension-firefox.zip"
 
 release-artifacts: macos-bundle browser-package browser-package-firefox

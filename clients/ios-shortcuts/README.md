@@ -24,25 +24,34 @@ It prints your exact host URL (`http://<LAN_OR_WG_IP>:8090/v1/rewrite/plain?...`
 
 ---
 
-## Step 2: Create the "Lektor Rewrite" Shortcut (3 Actions)
+## Step 2: Create One Multi-Action "Lektor" Shortcut (All Modes via Menu)
 
-Open the **Shortcuts** app on your iPhone or iPad → tap **`+`** → name it **Lektor Fix** (and enable **Show in Share Sheet** under the `ⓘ` info button, accepting **Text**):
+Open the **Shortcuts** app on your iPhone or iPad → tap **`+`** → name it **Lektor** (tap `ⓘ` → enable **Show in Share Sheet**, accepting **Text**):
 
-1. **Action 1 — Get Input:**
-   - If using via **Share Sheet**: `Shortcut Input` is already available.
-   - *(Optional fallback for Back Tap)*: Add **Get Clipboard** if `Shortcut Input` has no value.
-2. **Action 2 — Get Contents of URL:**
-   - **URL:** `http://<YOUR_GATEWAY_IP>:8090/v1/rewrite/plain?mode=fix_grammar&language=auto&formality=auto`
-     - *Tip:* Swap `mode=` to `rephrase`, `professional`, `concise`, `improve_clarity`, `casual`, or `academic`.
-     - *Tip:* Add `&provider=gemini` (or `homelab`, `mistral`, `claude`, `openai`) to force a specific AI backend!
-     - *Tip:* For German emails, add `&language=de&formality=formal` (`Sie`) or `&formality=informal` (`du`).
+1. **Action 1 — Get Input (works for both Share Sheet & Back Tap):**
+   - **If** `Shortcut Input` *has any value* → **Set Variable** `Draft` to `Shortcut Input`
+   - **Otherwise** → **Get Clipboard** → **Set Variable** `Draft` to `Clipboard`
+   - *(If you only use Back Tap, you can skip the `If` and just use **Get Clipboard**.)*
+2. **Action 2 — Choose from Menu** (Prompt: `Lektor`), adding one **Text** action inside each option:
+   - **Fix** → `fix_grammar&formality=auto`
+   - **Rephrase** → `rephrase&formality=auto`
+   - **Clarity** → `improve_clarity&formality=auto`
+   - **Concise** → `concise&formality=auto`
+   - **Formal (Sie)** → `professional&formality=formal`
+   - **Casual (du)** → `casual&formality=informal`
+   - **Translate (EN ⇄ DE)** → `translate&formality=auto`
+   - **Academic** *(optional)* → `academic&formality=auto`
+3. **Action 3 — Get Contents of URL** *(placed **after** `End Menu`)*:
+   - **URL:** `https://<YOUR_GATEWAY_HOST>/v1/rewrite/plain?mode=` + **`Menu Result`** + `&language=auto`
+     - *Tip:* Add `&provider=self-hosted` (or `gemini`, `deepl`, `mistral`, `claude`, `openai`) to force a specific backend.
    - **Method:** `POST`
    - **Headers:**
      - `Authorization`: `Bearer <YOUR_LEKTOR_API_KEY>`
      - `Content-Type`: `text/plain`
-   - **Request Body:** `File` → select `Shortcut Input` (or `Clipboard`).
-3. **Action 3 — Copy to Clipboard** (and optionally **Show Notification** `"Lektor: Ready to paste"`):
-   - Input: `Contents of URL`.
+   - **Request Body:** `File` → select `Draft` (or `Clipboard`).
+4. **Action 4 — Copy to Clipboard** (`Contents of URL`) + optional **Show Notification** `"Lektor: Ready to paste"`.
+
+> **Sharing with family devices (e.g. another iPhone):** Long-press your finished **Lektor** shortcut → **Share → AirDrop** directly (avoid public iCloud links since the shortcut contains your private Bearer token). On iPhone 15 Pro / 16+, you can also bind **Lektor** directly to the physical **Action Button**.
 
 ---
 
