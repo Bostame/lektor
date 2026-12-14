@@ -991,6 +991,47 @@
     return "rewrite";
   }
 
+  /**
+   * Smart non-overlapping HUD placement:
+   * 1) Side-by-side Right (centered emails, forms, docs)
+   * 2) Side-by-side Left (Gmail bottom-right compose, right-docked panes)
+   * 3) Below target (short top-of-page inputs with comfortable headroom)
+   * 4) Above target (bottom chat inputs: Slack, WhatsApp, ChatGPT)
+   * 5) Top-right floating HUD fallback (full-width editors, mirrors macOS Lektor.app)
+   */
+  function computePopoverPosition(rect, cardWidth, vw, vh) {
+    const margin = 14;
+    const gap = 12;
+    const minComfortH = Math.min(400, vh - margin * 2);
+    const clampTop = (y) => Math.round(Math.max(margin, Math.min(vh - minComfortH - margin, y)));
+    const clampLeft = (x) => Math.round(Math.max(margin, Math.min(vw - cardWidth - margin, x)));
+
+    const spaceRight = vw - rect.right - gap - margin;
+    const spaceLeft = rect.left - gap - margin;
+    const spaceBelow = vh - rect.bottom - gap - margin;
+    const spaceAbove = rect.top - gap - margin;
+
+    if (spaceRight >= cardWidth) {
+      return { top: clampTop(rect.top), left: Math.round(rect.right + gap) };
+    }
+    if (spaceLeft >= cardWidth) {
+      return { top: clampTop(rect.top), left: Math.round(rect.left - cardWidth - gap) };
+    }
+    if (spaceBelow >= minComfortH) {
+      return { top: Math.round(rect.bottom + gap), left: clampLeft(rect.left) };
+    }
+    if (spaceAbove >= minComfortH) {
+      return {
+        top: Math.max(margin, Math.round(rect.top - minComfortH - gap)),
+        left: clampLeft(rect.left),
+      };
+    }
+    return {
+      top: 20,
+      left: clampLeft(vw - cardWidth - 20),
+    };
+  }
+
   function renderPopover(rect, state) {
     const wasOpen = Boolean(popoverHost);
     clearPopoverDOM();
@@ -999,24 +1040,10 @@
     const shadow = popoverHost.attachShadow({ mode: "open" });
 
     const cardWidth = Math.round(Math.min(540, Math.max(430, window.innerWidth * 0.34)));
-    // Lock (top, left) once on initial open with generous headroom so switching
+    // Lock (top, left) once on initial open (or after user drag) so switching
     // Fix ↔ Rewrite ↔ Translate or loading AI results never jumps or clips the bottom actions.
     if (!popoverAnchor) {
-      const headroom = Math.min(420, window.innerHeight - 24);
-      const spaceBelow = window.innerHeight - rect.bottom - 20;
-      const spaceAbove = rect.top - 20;
-      let top;
-      if (spaceBelow >= headroom) {
-        top = rect.bottom + 8;
-      } else if (spaceAbove >= headroom) {
-        top = Math.max(12, rect.top - headroom - 8);
-      } else if (spaceBelow >= spaceAbove && spaceBelow >= 260) {
-        top = rect.bottom + 8;
-      } else {
-        top = Math.max(12, Math.min(rect.top - 8, window.innerHeight - headroom - 12));
-      }
-      const left = Math.min(window.innerWidth - cardWidth - 12, Math.max(12, rect.left));
-      popoverAnchor = { top: Math.round(top), left: Math.round(left) };
+      popoverAnchor = computePopoverPosition(rect, cardWidth, window.innerWidth, window.innerHeight);
     }
     const { top, left } = popoverAnchor;
     const isTranslate = uiPillar === "translate";
@@ -1086,6 +1113,12 @@
           justify-content: space-between;
           gap: 8px;
           margin-bottom: 11px;
+          cursor: grab;
+          user-select: none;
+          -webkit-user-select: none;
+        }
+        .header.dragging {
+          cursor: grabbing;
         }
         .brand {
           font-weight: 640;
@@ -1808,6 +1841,55 @@
     });
 
     shadow.getElementById("lektor-close")?.addEventListener("click", removePopover);
+
+    // Draggable header bar: lets users reposition the floating HUD anywhere on screen
+    headerEl.title = "Drag to move";
+    headerEl.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      if (e.target && e.target.closest && e.target.closest("button")) return;
+      e.preventDefault();
+      headerEl.classList.add("dragging");
+      try {
+        headerEl.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore if pointer capture is unavailable
+      }
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const origLeft = popoverAnchor ? popoverAnchor.left : left;
+      const origTop = popoverAnchor ? popoverAnchor.top : top;
+
+      const onMove = (mv) => {
+        const w = cardEl.offsetWidth || cardWidth;
+        const h = cardEl.offsetHeight || 360;
+        const nextLeft = Math.round(
+          Math.max(12, Math.min(window.innerWidth - w - 12, origLeft + (mv.clientX - startX)))
+        );
+        const nextTop = Math.round(
+          Math.max(12, Math.min(window.innerHeight - h - 12, origTop + (mv.clientY - startY)))
+        );
+        popoverAnchor = { top: nextTop, left: nextLeft };
+        cardEl.style.left = `${nextLeft}px`;
+        cardEl.style.top = `${nextTop}px`;
+        cardEl.style.maxHeight = `calc(100vh - ${nextTop + 12}px)`;
+      };
+
+      const onUp = (up) => {
+        headerEl.classList.remove("dragging");
+        headerEl.removeEventListener("pointermove", onMove);
+        headerEl.removeEventListener("pointerup", onUp);
+        headerEl.removeEventListener("pointercancel", onUp);
+        try {
+          headerEl.releasePointerCapture(up.pointerId);
+        } catch {
+          // Ignore
+        }
+      };
+
+      headerEl.addEventListener("pointermove", onMove);
+      headerEl.addEventListener("pointerup", onUp);
+      headerEl.addEventListener("pointercancel", onUp);
+    });
 
     shadow.getElementById("lektor-why")?.addEventListener("click", () => {
       uiExplain = !uiExplain;

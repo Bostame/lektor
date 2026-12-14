@@ -177,3 +177,33 @@ test("site/index.html inline script parses with zero JS syntax errors", () => {
   assert.ok(match, "site/index.html must contain an inline <script>");
   assert.doesNotThrow(() => new Function(match[1]), "site/index.html inline script must be valid JS");
 });
+
+test("computePopoverPosition places HUD side-by-side without covering text or clipping", () => {
+  const src = fs.readFileSync(path.join(__dirname, "content.js"), "utf8");
+  const fnMatch = src.match(/function computePopoverPosition\([\s\S]*?\n  \}/);
+  assert.ok(fnMatch, "content.js must define computePopoverPosition");
+  const computePopoverPosition = new Function(`${fnMatch[0]}; return computePopoverPosition;`)();
+
+  const cardW = 490;
+  // 1. Centered email pane -> places cleanly to the RIGHT (zero overlap)
+  const rightPos = computePopoverPosition({ top: 140, bottom: 620, left: 260, right: 860 }, cardW, 1440, 900);
+  assert.ok(rightPos.left >= 872, `expected right side placement, got left=${rightPos.left}`);
+  assert.equal(rightPos.top, 140);
+
+  // 2. Gmail bottom-right compose -> places cleanly to the LEFT (zero overlap)
+  const leftPos = computePopoverPosition({ top: 360, bottom: 880, left: 870, right: 1420 }, cardW, 1440, 900);
+  assert.ok(leftPos.left + cardW <= 860, `expected left side placement, got left=${leftPos.left}`);
+
+  // 3. Wide top input -> places cleanly BELOW
+  const belowPos = computePopoverPosition({ top: 60, bottom: 130, left: 100, right: 1340 }, cardW, 1440, 900);
+  assert.equal(belowPos.top, 142);
+
+  // 4. Wide bottom chat bar -> places cleanly ABOVE
+  const abovePos = computePopoverPosition({ top: 760, bottom: 840, left: 100, right: 1340 }, cardW, 1440, 900);
+  assert.ok(abovePos.top + 400 <= 760, `expected above placement, got top=${abovePos.top}`);
+
+  // 5. Full-screen document/email -> docks cleanly Top-Right (mirrors Lektor.app)
+  const fallbackPos = computePopoverPosition({ top: 60, bottom: 840, left: 40, right: 1400 }, cardW, 1440, 900);
+  assert.equal(fallbackPos.top, 20);
+  assert.equal(fallbackPos.left, 1440 - cardW - 20);
+});
