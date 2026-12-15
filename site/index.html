@@ -252,33 +252,48 @@
     /* Interactive 3-Pillar Playground */
     .playground-wrap {
       display: grid;
-      grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
-      gap: 28px;
-      align-items: center;
+      grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
+      gap: 36px;
+      align-items: start;
+    }
+    .playground-copy {
+      padding-top: 6px;
     }
     .playground-copy h2 {
-      font-size: clamp(24px, 3vw, 30px);
+      font-size: clamp(24px, 3vw, 31px);
       margin-bottom: 10px;
     }
-    .playground-copy p {
+    .playground-copy > p {
       font-size: 14.5px;
       color: var(--ink-secondary);
-      margin: 0 0 14px;
+      margin: 0 0 20px;
+      line-height: 1.55;
     }
-    .playground-hints {
+    .playground-points {
       display: flex;
       flex-direction: column;
-      gap: 6px;
-      font-size: 13px;
-      color: var(--ink-secondary);
       margin: 0;
       padding: 0;
       list-style: none;
+      border-top: 1px solid var(--rule);
     }
-    .playground-hints li::before {
-      content: "→ ";
-      color: var(--accent-ink);
-      font-family: var(--mono);
+    .playground-points li {
+      padding: 12px 0;
+      border-bottom: 1px solid var(--rule);
+    }
+    .playground-points strong {
+      display: block;
+      font-size: 13.5px;
+      font-weight: 620;
+      color: var(--ink);
+      margin-bottom: 2px;
+      letter-spacing: -0.01em;
+    }
+    .playground-points span {
+      display: block;
+      font-size: 13px;
+      color: var(--ink-secondary);
+      line-height: 1.48;
     }
 
     .hud-window {
@@ -754,9 +769,9 @@
     }
     .bench-row {
       display: grid;
-      grid-template-columns: 1fr 72px;
-      gap: 6px 12px;
-      padding: 10px 0;
+      grid-template-columns: 1fr 94px;
+      gap: 5px 12px;
+      padding: 9px 0;
       border-bottom: 1px solid var(--rule);
     }
     .bench-row:last-child { border-bottom: none; padding-bottom: 0; }
@@ -765,23 +780,93 @@
     .bench-val {
       text-align: right;
       font-family: var(--mono);
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 650;
       align-self: center;
+      white-space: nowrap;
     }
     .bench-track {
       grid-column: 1 / -1;
-      height: 7px;
+      height: 6px;
       background: var(--surface-muted);
       border-radius: 999px;
       overflow: hidden;
     }
     .bench-fill { height: 100%; border-radius: 999px; }
-    .bench-fill.instant { width: 5%; background: var(--green); }
-    .bench-fill.harper { width: 10%; background: var(--green); }
-    .bench-fill.local { width: 64%; background: var(--accent); }
-    .bench-fill.cloud { width: 73%; background: #38bdf8; }
-    .bench-fill.gateway { width: 92%; background: var(--amber); }
+    .bench-fill.instant { width: 4%; background: var(--green); }
+    .bench-fill.harper { width: 8%; background: var(--green); }
+    .bench-fill.lt { width: 15%; background: var(--green); }
+    .bench-fill.gpu { width: 38%; background: var(--accent); }
+    .bench-fill.deepl { width: 52%; background: #38bdf8; }
+    .bench-fill.local { width: 68%; background: var(--accent); }
+    .bench-fill.cloud { width: 78%; background: #38bdf8; }
+    .bakeoff-card {
+      margin-top: 20px;
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: 14px;
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+    }
+    .bakeoff-head {
+      padding: 18px 20px 14px;
+      border-bottom: 1px solid var(--rule);
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px 16px;
+    }
+    .bakeoff-head .bench-title { margin: 0; }
+    .bakeoff-head .bench-caption { margin: 0; }
+    .bakeoff-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    .bakeoff-table th, .bakeoff-table td {
+      text-align: left;
+      padding: 11px 16px;
+      border-bottom: 1px solid var(--rule);
+      vertical-align: top;
+    }
+    .bakeoff-table tr:last-child td { border-bottom: none; }
+    .bakeoff-table th {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-tertiary);
+      background: var(--surface-muted);
+      white-space: nowrap;
+    }
+    .bakeoff-table td.num, .bakeoff-table th.num {
+      text-align: right;
+      font-family: var(--mono);
+      white-space: nowrap;
+    }
+    .bakeoff-model {
+      font-weight: 620;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+    .bakeoff-meta {
+      display: block;
+      font-size: 11.5px;
+      font-weight: 400;
+      color: var(--ink-tertiary);
+    }
+    .bakeoff-pick { color: var(--accent-ink); font-weight: 620; }
+    .bakeoff-foot {
+      padding: 12px 20px;
+      background: var(--surface-muted);
+      border-top: 1px solid var(--rule);
+      font-size: 12.5px;
+      color: var(--ink-secondary);
+      margin: 0;
+    }
+    .bakeoff-foot strong { color: var(--ink); }
+    .bakeoff-scroll { overflow-x: auto; }
 
     /* Ecosystem & Shortcuts */
     .platform-grid {
@@ -1046,7 +1131,7 @@
         </p>
 
         <div class="actions">
-          <a class="btn btn-primary" href="https://github.com/Bostame/lektor/releases/latest">Download v0.6.7</a>
+          <a class="btn btn-primary" href="https://github.com/Bostame/lektor/releases/latest">Download v0.6.8</a>
           <a class="btn btn-ghost" href="#setup">2-Minute Setup</a>
         </div>
         <p class="install-note">
@@ -1063,13 +1148,21 @@
           <p class="section-kicker">Try the HUD</p>
           <h2>Pick your intent before spending a token.</h2>
           <p>
-            Click through <strong>Fix</strong>, <strong>Rewrite</strong> (6 styles + 1-line custom instruction),
-            and <strong>Translate</strong> (with explicit German <code>Sie</code> / <code>du</code>) to preview the exact interface shared across macOS and browsers.
+            Preview the exact 3-pillar interface shared across macOS, browsers, and mobile.
           </p>
-          <ul class="playground-hints">
-            <li>Toggle the lightbulb icon to inspect opt-in <strong>Why</strong> bullets.</li>
-            <li>Switch between word-level <strong>Diff</strong> and copy-ready <strong>Clean</strong>.</li>
-            <li>Keys stay in macOS Keychain or isolated MV3 background workers.</li>
+          <ul class="playground-points">
+            <li>
+              <strong>Fix &amp; Rewrite</strong>
+              <span>Instant offline grammar, or 6 writing styles with a 1-line instruction bar.</span>
+            </li>
+            <li>
+              <strong>Translate (EN ⇄ DE)</strong>
+              <span>Explicit German <code>Sie</code> / <code>du</code> register via DeepL or local models.</span>
+            </li>
+            <li>
+              <strong>Opt-in Why &amp; Diff</strong>
+              <span>Toggle the lightbulb for change notes, or switch between Diff and Clean.</span>
+            </li>
           </ul>
         </div>
 
@@ -1268,7 +1361,7 @@
 
         <div class="bench-card">
           <div class="bench-title">Verified Latency (<code>make benchmark</code>)</div>
-          <p class="bench-caption">Median across 4 bilingual EN + DE cases on an 18 GB Apple Silicon laptop.</p>
+          <p class="bench-caption">Measured across EN + DE tasks on an 18 GB Apple Silicon laptop and an 8 GB self-hosted GPU.</p>
 
           <div class="bench-row">
             <div class="bench-label">Local Rules (LektorCore / JS)<span class="bench-sub">Duden, spelling &amp; formatting · offline</span></div>
@@ -1281,21 +1374,90 @@
             <div class="bench-track"><div class="bench-fill harper"></div></div>
           </div>
           <div class="bench-row">
-            <div class="bench-label">Local qwen2.5:7b-instruct<span class="bench-sub">Direct Ollama · warm · 100% offline</span></div>
+            <div class="bench-label">Self-Hosted LanguageTool (EN)<span class="bench-sub">Offline container (/v1/check) · DE: 713 ms</span></div>
+            <div class="bench-val" style="color:var(--ins-fg);">70 ms</div>
+            <div class="bench-track"><div class="bench-fill lt"></div></div>
+          </div>
+          <div class="bench-row">
+            <div class="bench-label">Self-Hosted 8 GB GPU (short Fix)<span class="bench-sub">qwen2.5:7b-instruct · 100% VRAM offload</span></div>
+            <div class="bench-val">370 ms</div>
+            <div class="bench-track"><div class="bench-fill gpu"></div></div>
+          </div>
+          <div class="bench-row">
+            <div class="bench-label">DeepL Translate API (:fx)<span class="bench-sub">Per-Action Routing · EN ⇄ DE + Sie / du</span></div>
+            <div class="bench-val">378–730 ms</div>
+            <div class="bench-track"><div class="bench-fill deepl"></div></div>
+          </div>
+          <div class="bench-row">
+            <div class="bench-label">Local Laptop qwen2.5:7b-instruct<span class="bench-sub">Direct Ollama · warm median · 100% offline</span></div>
             <div class="bench-val">734 ms</div>
             <div class="bench-track"><div class="bench-fill local"></div></div>
           </div>
           <div class="bench-row">
-            <div class="bench-label">Cloud gemini-3.5-flash-lite<span class="bench-sub">Via Gateway · streaming SSE</span></div>
+            <div class="bench-label">Cloud gemini-3.5-flash-lite<span class="bench-sub">Via Gateway · streaming SSE median</span></div>
             <div class="bench-val">839 ms</div>
             <div class="bench-track"><div class="bench-fill cloud"></div></div>
           </div>
-          <div class="bench-row">
-            <div class="bench-label">Self-Hosted Gateway + qwen2.5:7b<span class="bench-sub">2-second failover + MCP &amp; iOS ready</span></div>
-            <div class="bench-val">1,144 ms</div>
-            <div class="bench-track"><div class="bench-fill gateway"></div></div>
-          </div>
         </div>
+      </div>
+
+      <div class="bakeoff-card">
+        <div class="bakeoff-head">
+          <div class="bench-title">Self-Hosted Local Model Bake-Off</div>
+          <p class="bench-caption">Measured end-to-end through HTTPS Gateway on an 8 GB workstation GPU (ROCm, 100% VRAM, warm).</p>
+        </div>
+        <div class="bakeoff-scroll">
+          <table class="bakeoff-table">
+            <thead>
+              <tr>
+                <th>Model (VRAM)</th>
+                <th class="num">85w EN Fix</th>
+                <th class="num">85w Formal</th>
+                <th class="num">DE Grammar</th>
+                <th class="num">EN → DE Sie</th>
+                <th>Observed Quality</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <span class="bakeoff-model">qwen2.5:7b-instruct</span>
+                  <span class="bakeoff-meta">4.4 GB · Default pick</span>
+                </td>
+                <td class="num">2.35 s</td>
+                <td class="num">2.54 s</td>
+                <td class="num">1.30 s</td>
+                <td class="num">1.08 s</td>
+                <td class="bakeoff-pick">Best overall EN/DE accuracy, crisp formal tone, zero hallucinations</td>
+              </tr>
+              <tr>
+                <td>
+                  <span class="bakeoff-model">gemma3:4b</span>
+                  <span class="bakeoff-meta">2.7 GB · Lightweight</span>
+                </td>
+                <td class="num">1.95 s</td>
+                <td class="num">2.14 s</td>
+                <td class="num">0.98 s</td>
+                <td class="num">0.99 s</td>
+                <td class="compare-muted">Fastest on 4–8 GB VRAM; occasionally over-paraphrases formal drafts</td>
+              </tr>
+              <tr>
+                <td>
+                  <span class="bakeoff-model">qwen3:8b (no-think)</span>
+                  <span class="bakeoff-meta">5.2 GB · Reasoning off</span>
+                </td>
+                <td class="num">3.41 s</td>
+                <td class="num">3.16 s</td>
+                <td class="num">1.52 s</td>
+                <td class="num">1.76 s</td>
+                <td class="compare-muted">Strong local EN → DE phrasing, but 24–45% slower and misses subtle EN edits</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="bakeoff-foot">
+          <strong>Recommended pairing:</strong> Run <code>qwen2.5:7b-instruct</code> as your Default Provider for <strong>Fix</strong> &amp; <strong>Rewrite</strong>, and route <strong>Translate</strong> to <strong>DeepL API (:fx)</strong> in Per-Action Routing for sub-second <code>EN ⇄ DE</code>.
+        </p>
       </div>
     </section>
 

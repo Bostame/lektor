@@ -272,6 +272,40 @@
       gap: 7px;
     }
     .inline-action-row .select-wrap { flex: 1; min-width: 0; }
+    .route-creds {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .route-cred-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .route-cred-status {
+      font-size: 10.5px;
+      font-weight: 560;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 150px;
+    }
+    .route-cred-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .route-cred-row input { flex: 1; min-width: 0; }
+    .route-test-btn {
+      height: 29px;
+      padding: 0 9px;
+      font-size: 11px;
+      font-weight: 560;
+      border-radius: 7px;
+      flex-shrink: 0;
+    }
     .divider {
       height: 1px;
       background: rgba(255, 255, 255, 0.075);
@@ -731,11 +765,11 @@
               <div class="select-wrap">
                 <select id="directPreset">
                   <option value="ollama">Local Ollama</option>
-                  <option value="custom">Custom Server</option>
-                  <option value="gemini">Google Gemini</option>
-                  <option value="claude">Anthropic Claude</option>
+                  <option value="custom">Custom</option>
+                  <option value="gemini">Gemini</option>
+                  <option value="claude">Claude</option>
                   <option value="openai">OpenAI</option>
-                  <option value="mistral">Mistral AI</option>
+                  <option value="mistral">Mistral</option>
                 </select>
                 <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
               </div>
@@ -782,7 +816,7 @@
                 <select id="fixRoute">
                   <option value="default">Default</option>
                   <option value="offline">Offline Only</option>
-                  <option value="ollama">Ollama</option>
+                  <option value="ollama">Local Ollama</option>
                   <option value="gemini">Gemini</option>
                   <option value="claude">Claude</option>
                   <option value="openai">OpenAI</option>
@@ -797,7 +831,7 @@
               <div class="select-wrap">
                 <select id="rewriteRoute">
                   <option value="default">Default</option>
-                  <option value="ollama">Ollama</option>
+                  <option value="ollama">Local Ollama</option>
                   <option value="gemini">Gemini</option>
                   <option value="claude">Claude</option>
                   <option value="openai">OpenAI</option>
@@ -813,7 +847,7 @@
                 <select id="translateRoute">
                   <option value="default">Default</option>
                   <option value="deepl">DeepL API</option>
-                  <option value="ollama">Ollama</option>
+                  <option value="ollama">Local Ollama</option>
                   <option value="gemini">Gemini</option>
                   <option value="claude">Claude</option>
                   <option value="openai">OpenAI</option>
@@ -824,10 +858,7 @@
               </div>
             </div>
           </div>
-          <div id="deeplKeyWrap" class="field hidden" style="margin-top:8px;">
-            <label for="deeplApiKey">DeepL API Key (Free :fx or Pro)</label>
-            <input id="deeplApiKey" type="password" placeholder="Paste DeepL auth key…" />
-          </div>
+          <div id="routedCredentialsWrap" class="route-creds hidden"></div>
         </details>
       </div>
     </section>
@@ -841,7 +872,7 @@
     <div id="status"></div>
     <div class="footer-meta">
       <span class="hint">Press <strong>Alt+Shift+L</strong> or right-click selected text.</span>
-      <span class="ver">v0.6.7</span>
+      <span class="ver">v0.6.8</span>
     </div>
   </footer>
   <script src="popup.js"></script>

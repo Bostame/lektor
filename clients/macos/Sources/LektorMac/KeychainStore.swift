@@ -2,16 +2,39 @@ import Foundation
 import Security
 
 /// Consolidated encrypted secrets stored as a single macOS Keychain entry ("Lektor API Keys")
-/// so ad-hoc updates trigger at most one Keychain authorization prompt instead of three.
+/// so ad-hoc updates trigger at most one Keychain authorization prompt instead of multiple.
 struct LektorSecretBundle: Codable, Equatable {
     var gateway: String = ""
     var direct: String = ""
     var deepl: String = ""
+    /// Per-provider API keys keyed by provider ID (`gemini`, `claude`, `openai`, `mistral`, `custom`, `deepl`).
+    var providerKeys: [String: String] = [:]
+
+    init(
+        gateway: String = "",
+        direct: String = "",
+        deepl: String = "",
+        providerKeys: [String: String] = [:]
+    ) {
+        self.gateway = gateway
+        self.direct = direct
+        self.deepl = deepl
+        self.providerKeys = providerKeys
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.gateway = try c.decodeIfPresent(String.self, forKey: .gateway) ?? ""
+        self.direct = try c.decodeIfPresent(String.self, forKey: .direct) ?? ""
+        self.deepl = try c.decodeIfPresent(String.self, forKey: .deepl) ?? ""
+        self.providerKeys = try c.decodeIfPresent([String: String].self, forKey: .providerKeys) ?? [:]
+    }
 
     var isEmpty: Bool {
         gateway.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
         direct.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-        deepl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        deepl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        providerKeys.values.allSatisfy { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 }
 
@@ -87,10 +110,18 @@ enum KeychainStore {
     /// Saves all Lektor API keys into a single labeled Keychain item ("Lektor API Keys").
     @discardableResult
     static func saveBundle(_ bundle: LektorSecretBundle) -> Bool {
+        var cleanMap: [String: String] = [:]
+        for (k, v) in bundle.providerKeys {
+            let trimmedVal = v.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmedVal.isEmpty {
+                cleanMap[k] = trimmedVal
+            }
+        }
         let clean = LektorSecretBundle(
             gateway: bundle.gateway.trimmingCharacters(in: .whitespacesAndNewlines),
             direct: bundle.direct.trimmingCharacters(in: .whitespacesAndNewlines),
-            deepl: bundle.deepl.trimmingCharacters(in: .whitespacesAndNewlines)
+            deepl: bundle.deepl.trimmingCharacters(in: .whitespacesAndNewlines),
+            providerKeys: cleanMap
         )
         if clean.isEmpty {
             delete(account: bundleAccount)

@@ -26,12 +26,12 @@ enum DirectProviderPreset: String, CaseIterable, Identifiable, Codable {
 
     var label: String {
         switch self {
-        case .ollama: return "Local Ollama (Laptop)"
-        case .custom: return "Custom Server / API"
-        case .gemini: return "Google Gemini"
-        case .claude: return "Anthropic Claude"
+        case .ollama: return "Local Ollama"
+        case .custom: return "Custom"
+        case .gemini: return "Gemini"
+        case .claude: return "Claude"
         case .openai: return "OpenAI"
-        case .mistral: return "Mistral AI"
+        case .mistral: return "Mistral"
         }
     }
 
@@ -95,16 +95,27 @@ enum ActionRoute: String, CaseIterable, Identifiable, Codable {
 
     var label: String {
         switch self {
-        case .inherit: return "Default Provider"
-        case .offline: return "Offline Only (0 ms)"
-        case .deepl: return "DeepL Translate API"
+        case .inherit: return "Default"
+        case .offline: return "Offline Only"
+        case .deepl: return "DeepL API"
         case .ollama: return "Local Ollama"
-        case .gemini: return "Google Gemini"
-        case .claude: return "Anthropic Claude"
+        case .gemini: return "Gemini"
+        case .claude: return "Claude"
         case .openai: return "OpenAI"
-        case .mistral: return "Mistral AI"
-        case .custom: return "Custom Server / API"
+        case .mistral: return "Mistral"
+        case .custom: return "Custom"
         }
+    }
+
+    var needsAPIKey: Bool {
+        switch self {
+        case .deepl, .gemini, .claude, .openai, .mistral, .custom: return true
+        default: return false
+        }
+    }
+
+    var needsBaseURL: Bool {
+        self == .ollama || self == .custom
     }
 
     var directPreset: DirectProviderPreset? {

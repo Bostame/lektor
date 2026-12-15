@@ -83,15 +83,19 @@ struct PopoverContentView: View {
             await state.refreshProviders()
         }
         .onChange(of: state.inputText) { _ in
+            guard !state.isApplyingHotkeyCapture else { return }
             state.handleInputChanged()
         }
         .onChange(of: state.selectedMode) { _ in
+            guard !state.isApplyingHotkeyCapture else { return }
             state.handleControlChanged()
         }
         .onChange(of: state.selectedLanguage) { _ in
+            guard !state.isApplyingHotkeyCapture else { return }
             state.handleControlChanged()
         }
         .onChange(of: state.selectedFormality) { _ in
+            guard !state.isApplyingHotkeyCapture else { return }
             state.handleControlChanged()
         }
     }
@@ -131,8 +135,12 @@ struct PopoverContentView: View {
                     isActive: false,
                     helpText: "Keyboard Shortcuts"
                 ) {
-                    state.showSettings = false
-                    state.showOnboarding = false
+                    if state.isEditingSettings {
+                        state.cancelSettings()
+                    } else {
+                        state.showSettings = false
+                        state.showOnboarding = false
+                    }
                     state.showShortcutGuide.toggle()
                 }
 
@@ -169,28 +177,15 @@ struct PopoverContentView: View {
                 ) {
                     state.showShortcutGuide = false
                     if isSettingsOpen {
-                        let validationError: String? = {
-                            if state.connectionMode == .gateway {
-                                let raw = state.gatewayURL.trimmingCharacters(in: .whitespacesAndNewlines)
-                                guard let u = URL(string: raw), let s = u.scheme?.lowercased(), (s == "http" || s == "https"), u.host != nil else {
-                                    return "Invalid Gateway URL — enter a valid http:// or https:// address in Settings."
-                                }
-                            } else if state.connectionMode == .direct && !state.directBaseURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                                let raw = state.directBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
-                                guard let u = URL(string: raw), let s = u.scheme?.lowercased(), (s == "http" || s == "https"), u.host != nil else {
-                                    return "Invalid Base URL — enter a valid http:// or https:// address in Settings."
-                                }
-                            }
-                            return nil
-                        }()
-                        state.showSettings = false
-                        state.showOnboarding = false
+                        let validationError = state.commitSettings()
                         state.errorMessage = validationError
                         withAnimation(.easeOut(duration: 0.16)) {
                             state.settingsSaveFeedback = validationError != nil ? .failed : .saved
                         }
                         Task {
-                            await state.refreshProviders()
+                            if validationError == nil {
+                                await state.refreshProviders()
+                            }
                             try? await Task.sleep(nanoseconds: 1_800_000_000)
                             await MainActor.run {
                                 withAnimation(.easeOut(duration: 0.18)) {
@@ -199,8 +194,7 @@ struct PopoverContentView: View {
                             }
                         }
                     } else {
-                        state.settingsSaveFeedback = .none
-                        state.showSettings = true
+                        state.beginEditingSettings()
                     }
                 }
 
@@ -237,8 +231,7 @@ struct PopoverContentView: View {
             .help("Active AI Provider (click to switch)")
         } else {
             Button {
-                state.showShortcutGuide = false
-                state.showSettings = true
+                state.beginEditingSettings()
             } label: {
                 providerChipContent(
                     text: state.connectionMode == .offline ? "Offline" : state.directPreset.shortLabel,
@@ -910,7 +903,7 @@ struct PopoverContentView: View {
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
             Button("Open Settings") {
-                state.showSettings = true
+                state.beginEditingSettings()
             }
             .buttonStyle(LektorActionButtonStyle(variant: .primary, compact: true))
         }
@@ -959,7 +952,7 @@ struct PopoverContentView: View {
                     .buttonStyle(LektorActionButtonStyle(variant: .primary, compact: true))
                 }
                 Button("Open Settings") {
-                    state.showSettings = true
+                    state.beginEditingSettings()
                 }
                 .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
             }

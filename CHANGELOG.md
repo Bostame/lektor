@@ -5,6 +5,20 @@ All notable changes to **Lektor** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.8] - 2026-12-15
+
+### Added
+- **Multi-Provider Per-Action Routing Keys & Inline Zero-Token `Test` (`KeychainStore.swift`, `AppState.swift`, `SettingsView.swift`, `popup.html`, `popup.js`, `background.js`):** Stored per-provider API keys inside the single macOS Keychain bundle (`providerKeys` in `LektorSecretBundle` — still 1 Keychain item) and `chrome.storage.local` so Fix, Rewrite, and Translate can simultaneously route to 3 different providers (e.g., Claude + Gemini + DeepL) even while default Connection Mode is Gateway. Each active routed provider dynamically renders its own API key / Base URL row with an inline 0-token **`Test`** button (`GET /v2/usage`, `/v1/models`, or `/models`), plus a **`Test Connection`** button in macOS Direct AI Settings.
+- **Explicit macOS Settings Save & Cancel Draft Mode (`AppState.swift`, `SettingsView.swift`, `PopoverContentView.swift`, `LektorMacApp.swift`):** Opening Settings snapshots current settings and suppresses immediate `UserDefaults` / Keychain writes until **`✓` (Save)** is clicked; clicking **`Cancel`** (or closing via shortcut/guide without saving) cleanly reverts unsaved experiments instead of silently persisting them.
+- **Expanded Website Benchmarks & HUD Copy Polish (`site/index.html`):** Reorganized the `TRY THE HUD` left column into 3 crisp scannable feature rows and expanded `WHY LEKTOR` with verified Self-Hosted LanguageTool, 8 GB GPU (`qwen2.5:7b-instruct`), DeepL `:fx`, and 3-way Local Model Bake-Off (`qwen2.5:7b-instruct` vs `gemma3:4b` vs `qwen3:8b`) benchmarks.
+
+### Changed
+- **Unified Provider Labels Across macOS & Browser (`Models.swift`, `popup.html`):** Standardized dropdown labels identically across macOS and Browser (`Default`, `Offline Only`, `Local Ollama`, `Gemini`, `Claude`, `OpenAI`, `Mistral`, `Custom`, `DeepL API`).
+
+### Fixed
+- **Assistant Chat Preambles on Question-Heavy Drafts (`prompts.py`, `GatewayClient.swift`, `background.js`):** Added deterministic EN + DE `strip_chat_preamble` sanitizer and reinforced anti-preamble prompt framing across Gateway, macOS Direct, and Browser Direct so local 7B models never prepend lines like `"Sure, let's rephrase that draft:"` while preserving genuine user prose untouched.
+- **Direct Rewrite (`⌃⌥R`) & Translate (`⌃⌥T`) Hotkey Race Condition (`LektorMacApp.swift`, `PopoverContentView.swift`, `AppState.swift`):** Added an atomic `isApplyingHotkeyCapture` guard so SwiftUI `.onChange` observers never conflict with or cancel the single immediate AI run triggered by global hotkeys.
+
 ## [0.6.7] - 2026-12-15
 
 ### Fixed

@@ -233,8 +233,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     @objc private func menuOpenSettings() {
-        state.showShortcutGuide = false
-        state.showSettings = true
+        state.beginEditingSettings()
         showFloatingPanel()
     }
 
@@ -274,9 +273,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func applyCapturedAction(_ action: HotkeyAction, text captured: String?) {
-        state.showSettings = false
+        if state.isEditingSettings {
+            state.cancelSettings()
+        } else {
+            state.showSettings = false
+        }
         state.showShortcutGuide = false
 
+        // Suppress SwiftUI .onChange observers while applying hotkey capture atomically
+        // so Rewrite (⌃⌥R) / Translate (⌃⌥T) never suffer race-cancelled first requests.
+        state.isApplyingHotkeyCapture = true
         switch action {
         case .openOrFix:
             state.selectedMode = .fixGrammar
@@ -303,6 +309,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if !trimmed.isEmpty {
                 state.triggerImmediateAI()
             }
+        }
+        DispatchQueue.main.async { [weak self] in
+            self?.state.isApplyingHotkeyCapture = false
         }
     }
 

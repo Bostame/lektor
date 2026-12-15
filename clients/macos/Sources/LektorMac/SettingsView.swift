@@ -22,9 +22,34 @@ struct SettingsView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             } else {
-                Text("Settings")
-                    .font(.system(size: 14.5, weight: .semibold))
-                    .foregroundColor(.primary)
+                HStack(alignment: .center, spacing: 8) {
+                    Text("Settings")
+                        .font(.system(size: 14.5, weight: .semibold))
+                        .foregroundColor(.primary)
+                    Spacer()
+                    Button("Cancel") {
+                        state.cancelSettings()
+                    }
+                    .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
+                    .help("Discard unsaved changes and return")
+                }
+            }
+
+            if let err = state.errorMessage, !err.isEmpty {
+                HStack(spacing: 6) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 11))
+                        .foregroundColor(LektorTheme.spelling)
+                    Text(err)
+                        .font(.system(size: 11))
+                        .foregroundColor(.primary.opacity(0.9))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, 9)
+                .padding(.vertical, 6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(LektorTheme.spelling.opacity(0.12))
+                .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
             }
 
             // Card 1: Connection Mode & AI Engine
@@ -230,6 +255,16 @@ struct SettingsView: View {
                                 )
                             }
                         }
+
+                        HStack(spacing: 8) {
+                            Button("Test Connection") {
+                                state.testDirectProvider()
+                            }
+                            .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
+                            .disabled(state.routeTestStatus["direct"] == .testing)
+                            Spacer()
+                            routeTestBadge(for: "direct")
+                        }
                     } else if state.connectionMode == .gateway {
                         VStack(alignment: .leading, spacing: 4) {
                             fieldLabel("Gateway URL")
@@ -312,11 +347,8 @@ struct SettingsView: View {
                                 routeMenu(title: "Rewrite", selection: $state.rewriteRoute, options: ActionRoute.options(for: .rewrite))
                                 routeMenu(title: "Translate", selection: $state.translateRoute, options: ActionRoute.options(for: .translate))
                             }
-                            if state.translateRoute == .deepl {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    fieldLabel("DeepL API Key (Free :fx or Pro)")
-                                    styledSecureField("Paste DeepL auth key…", text: $state.deeplAPIKey)
-                                }
+                            ForEach(state.activeRoutedProviders) { route in
+                                routedProviderCredentialRow(for: route)
                             }
                         }
                     }
@@ -555,8 +587,7 @@ struct SettingsView: View {
                 Spacer()
                 if state.showOnboarding {
                     Button("Start Writing") {
-                        state.showOnboarding = false
-                        state.showSettings = false
+                        _ = state.commitSettings()
                         Task { await state.refreshProviders() }
                     }
                     .buttonStyle(LektorActionButtonStyle(variant: .primary))
@@ -665,7 +696,7 @@ struct SettingsView: View {
     }
 
     private var appVersion: String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.7"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.8"
     }
 
     private func shortConnectionLabel(_ mode: ConnectionMode) -> String {
@@ -673,6 +704,94 @@ struct SettingsView: View {
         case .offline: return "Offline (0 ms)"
         case .direct: return "Direct AI"
         case .gateway: return "Gateway"
+        }
+    }
+
+    @ViewBuilder
+    private func routedProviderCredentialRow(for route: ActionRoute) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                fieldLabel(
+                    route == .deepl
+                        ? "DeepL API Key (Free :fx or Pro)"
+                        : (route == .ollama ? "Local Ollama Base URL" : "\(route.label) API Key")
+                )
+                Spacer()
+                routeTestBadge(for: route.rawValue)
+            }
+            if route.needsBaseURL {
+                HStack(spacing: 6) {
+                    styledTextField(
+                        route.directPreset?.defaultBaseURL ?? "http://127.0.0.1:11434/v1",
+                        text: Binding(
+                            get: { state.baseURL(for: route) },
+                            set: { state.setBaseURL($0, for: route) }
+                        )
+                    )
+                    Button("Test") {
+                        state.testProviderRoute(route)
+                    }
+                    .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
+                    .disabled(state.routeTestStatus[route.rawValue] == .testing)
+                }
+            }
+            if route.needsAPIKey {
+                HStack(spacing: 6) {
+                    styledSecureField(
+                        route == .custom
+                            ? "Optional Bearer key…"
+                            : (route == .deepl ? "Paste DeepL auth key…" : "Paste \(route.label) API key…"),
+                        text: Binding(
+                            get: { state.apiKey(for: route) },
+                            set: { state.setAPIKey($0, for: route) }
+                        )
+                    )
+                    if !route.needsBaseURL {
+                        Button("Test") {
+                            state.testProviderRoute(route)
+                        }
+                        .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
+                        .disabled(state.routeTestStatus[route.rawValue] == .testing)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func routeTestBadge(for key: String) -> some View {
+        switch state.routeTestStatus[key] ?? .idle {
+        case .idle:
+            EmptyView()
+        case .testing:
+            HStack(spacing: 4) {
+                ProgressView()
+                    .controlSize(.mini)
+                    .scaleEffect(0.7)
+                Text("Testing…")
+                    .font(.system(size: 10.5))
+                    .foregroundColor(.secondary)
+            }
+        case let .ok(msg):
+            HStack(spacing: 4) {
+                Circle()
+                    .fill(LektorTheme.suggestion)
+                    .frame(width: 5.5, height: 5.5)
+                Text(msg)
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundColor(LektorTheme.suggestion)
+                    .lineLimit(1)
+            }
+        case let .failed(msg):
+            HStack(spacing: 4) {
+                Circle()
+                    .fill(LektorTheme.spelling)
+                    .frame(width: 5.5, height: 5.5)
+                Text(msg)
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundColor(LektorTheme.spelling)
+                    .lineLimit(1)
+            }
         }
     }
 

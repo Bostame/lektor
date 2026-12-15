@@ -23,6 +23,18 @@ const DEFAULTS = {
   rewriteRoute: "default",
   translateRoute: "default",
   deeplApiKey: "",
+  providerKeys: {},
+  routeBaseUrls: {},
+};
+
+const ROUTE_META = {
+  deepl: { label: "DeepL API Key (Free :fx or Pro)", placeholder: "Paste DeepL auth key…", needsKey: true, needsUrl: false },
+  gemini: { label: "Gemini API Key", placeholder: "Paste Gemini API key…", needsKey: true, needsUrl: false },
+  claude: { label: "Claude API Key", placeholder: "Paste Claude API key…", needsKey: true, needsUrl: false },
+  openai: { label: "OpenAI API Key", placeholder: "Paste OpenAI API key…", needsKey: true, needsUrl: false },
+  mistral: { label: "Mistral API Key", placeholder: "Paste Mistral API key…", needsKey: true, needsUrl: false },
+  ollama: { label: "Local Ollama Base URL", placeholder: "http://127.0.0.1:11434/v1", needsKey: false, needsUrl: true, defaultUrl: "http://127.0.0.1:11434/v1" },
+  custom: { label: "Custom Server URL & Key", placeholder: "Optional Bearer key…", needsKey: true, needsUrl: true, defaultUrl: "http://127.0.0.1:1234/v1" },
 };
 
 const fields = Object.keys(DEFAULTS).filter(
@@ -33,7 +45,10 @@ const fields = Object.keys(DEFAULTS).filter(
     k !== "selectionQuickButton" &&
     k !== "siteProfiles" &&
     k !== "pausedAll" &&
-    k !== "pausedSites"
+    k !== "pausedSites" &&
+    k !== "deeplApiKey" &&
+    k !== "providerKeys" &&
+    k !== "routeBaseUrls"
 );
 
 const statusEl = document.getElementById("status");
@@ -60,7 +75,9 @@ const fixRouteSel = document.getElementById("fixRoute");
 const rewriteRouteSel = document.getElementById("rewriteRoute");
 const translateRouteSel = document.getElementById("translateRoute");
 const routingCustomBadge = document.getElementById("routingCustomBadge");
-const deeplKeyWrap = document.getElementById("deeplKeyWrap");
+const routingDetails = document.getElementById("routingDetails");
+const routedCredentialsWrap = document.getElementById("routedCredentialsWrap");
+const directApiKeyInput = document.getElementById("directApiKey");
 
 const tabGeneralBtn = document.getElementById("tabGeneral");
 const tabAiBtn = document.getElementById("tabAi");
@@ -81,6 +98,9 @@ const pausedChipsRow = document.getElementById("pausedChipsRow");
 let currentSiteProfiles = {};
 let currentPausedSites = [];
 let currentPausedAll = false;
+let currentProviderKeys = {};
+let currentRouteBaseUrls = {};
+let routeTestResults = {};
 let activeTabId = null;
 let activeTabHost = "";
 
@@ -122,18 +142,149 @@ function safeHostFromUrl(rawUrl) {
   }
 }
 
+function getUniqueRoutedProviders() {
+  const routes = [];
+  for (const r of [fixRouteSel?.value, rewriteRouteSel?.value, translateRouteSel?.value]) {
+    if (!r || r === "default" || r === "offline" || !ROUTE_META[r]) continue;
+    if (!routes.includes(r)) routes.push(r);
+  }
+  return routes;
+}
+
+function renderRoutedCredentials() {
+  if (!routedCredentialsWrap) return;
+  const routes = getUniqueRoutedProviders();
+  routedCredentialsWrap.replaceChildren();
+  routedCredentialsWrap.classList.toggle("hidden", routes.length === 0);
+
+  for (const route of routes) {
+    const meta = ROUTE_META[route];
+    const field = document.createElement("div");
+    field.className = "field";
+
+    const head = document.createElement("div");
+    head.className = "route-cred-head";
+    const lbl = document.createElement("label");
+    lbl.textContent = meta.label;
+    const statusSpan = document.createElement("span");
+    statusSpan.className = "route-cred-status";
+    const st = routeTestResults[route];
+    if (st) {
+      statusSpan.textContent = st.text;
+      statusSpan.style.color = st.ok ? "#34d399" : st.testing ? "#9ca3af" : "#f87171";
+    }
+    head.appendChild(lbl);
+    head.appendChild(statusSpan);
+    field.appendChild(head);
+
+    const runRouteTest = () => {
+      const keyVal = (currentProviderKeys[route] || "").trim();
+      const urlVal = (currentRouteBaseUrls[route] || meta.defaultUrl || "").trim();
+      const originsToReq = [];
+      if (route === "deepl") {
+        originsToReq.push(keyVal.endsWith(":fx") ? "https://api-free.deepl.com/*" : "https://api.deepl.com/*");
+      } else if (meta.needsUrl && urlVal) {
+        const pat = extractOriginPattern(urlVal);
+        if (pat) originsToReq.push(pat);
+      }
+      const executeTest = () => {
+        routeTestResults[route] = { ok: false, testing: true, text: "Testing…" };
+        statusSpan.textContent = "Testing…";
+        statusSpan.style.color = "#9ca3af";
+        chrome.runtime.sendMessage(
+          { type: "LEKTOR_TEST_ROUTE", route, apiKey: keyVal, baseUrl: urlVal },
+          (resp) => {
+            if (chrome.runtime.lastError || !resp) {
+              routeTestResults[route] = { ok: false, text: "Test failed" };
+            } else {
+              routeTestResults[route] = { ok: Boolean(resp.ok), text: resp.message || (resp.ok ? "Connected" : "Failed") };
+            }
+            const res = routeTestResults[route];
+            statusSpan.textContent = res.ok ? `✓ ${res.text}` : `✕ ${res.text}`;
+            statusSpan.style.color = res.ok ? "#34d399" : "#f87171";
+          }
+        );
+      };
+      if (originsToReq.length && chrome.permissions?.request) {
+        chrome.permissions.request({ origins: originsToReq }, (granted) => {
+          if (chrome.runtime.lastError || granted === false) {
+            routeTestResults[route] = { ok: false, text: "Permission declined" };
+            statusSpan.textContent = "✕ Permission declined";
+            statusSpan.style.color = "#f87171";
+            return;
+          }
+          executeTest();
+        });
+      } else {
+        executeTest();
+      }
+    };
+
+    if (meta.needsUrl) {
+      const row = document.createElement("div");
+      row.className = "route-cred-row";
+      const urlInput = document.createElement("input");
+      urlInput.type = "url";
+      urlInput.placeholder = meta.defaultUrl || "http://127.0.0.1:11434/v1";
+      urlInput.value = currentRouteBaseUrls[route] || "";
+      urlInput.addEventListener("input", () => {
+        currentRouteBaseUrls[route] = urlInput.value.trim();
+        if (route === directPresetSel?.value) {
+          const dUrl = document.getElementById("directBaseUrl");
+          if (dUrl) dUrl.value = urlInput.value;
+        }
+      });
+      const testBtn = document.createElement("button");
+      testBtn.type = "button";
+      testBtn.className = "secondary route-test-btn";
+      testBtn.textContent = "Test";
+      testBtn.addEventListener("click", runRouteTest);
+      row.appendChild(urlInput);
+      row.appendChild(testBtn);
+      field.appendChild(row);
+    }
+
+    if (meta.needsKey) {
+      const row = document.createElement("div");
+      row.className = "route-cred-row";
+      const keyInput = document.createElement("input");
+      keyInput.type = "password";
+      keyInput.placeholder = meta.placeholder;
+      keyInput.value = currentProviderKeys[route] || "";
+      keyInput.addEventListener("input", () => {
+        currentProviderKeys[route] = keyInput.value.trim();
+        if (route === directPresetSel?.value && directApiKeyInput) {
+          directApiKeyInput.value = keyInput.value;
+        }
+      });
+      row.appendChild(keyInput);
+      if (!meta.needsUrl) {
+        const testBtn = document.createElement("button");
+        testBtn.type = "button";
+        testBtn.className = "secondary route-test-btn";
+        testBtn.textContent = "Test";
+        testBtn.addEventListener("click", runRouteTest);
+        row.appendChild(testBtn);
+      }
+      field.appendChild(row);
+    }
+
+    routedCredentialsWrap.appendChild(field);
+  }
+}
+
 function syncVisibility() {
   const isDirect = modeSel.value === "direct";
   modeDirectBtn?.classList.toggle("active", isDirect);
   modeGatewayBtn?.classList.toggle("active", !isDirect);
   gatewayFields?.classList.toggle("hidden", isDirect);
   directFields?.classList.toggle("hidden", !isDirect);
-  deeplKeyWrap?.classList.toggle("hidden", translateRouteSel?.value !== "deepl");
   const hasCustomRoute =
     (fixRouteSel?.value && fixRouteSel.value !== "default") ||
     (rewriteRouteSel?.value && rewriteRouteSel.value !== "default") ||
     (translateRouteSel?.value && translateRouteSel.value !== "default");
   routingCustomBadge?.classList.toggle("hidden", !hasCustomRoute);
+  renderRoutedCredentials();
 
   const preset = directPresetSel?.value || "ollama";
   const needsBaseUrl = preset === "ollama" || preset === "custom";
@@ -410,6 +561,23 @@ function saveSettings(andTest = false) {
   payload.pausedAll = currentPausedAll;
   payload.pausedSites = currentPausedSites;
 
+  const cleanKeys = {};
+  for (const [k, v] of Object.entries(currentProviderKeys || {})) {
+    const t = String(v || "").trim();
+    if (t) cleanKeys[k] = t;
+  }
+  if (payload.directPreset && payload.directApiKey) {
+    cleanKeys[payload.directPreset] = payload.directApiKey;
+  }
+  payload.providerKeys = cleanKeys;
+  payload.deeplApiKey = cleanKeys.deepl || "";
+  const cleanUrls = {};
+  for (const [k, v] of Object.entries(currentRouteBaseUrls || {})) {
+    const t = String(v || "").trim();
+    if (t) cleanUrls[k] = t;
+  }
+  payload.routeBaseUrls = cleanUrls;
+
   const activeUrl = payload.connectionMode === "direct" ? payload.directBaseUrl : payload.gatewayUrl;
   if (activeUrl) {
     try {
@@ -427,6 +595,12 @@ function saveSettings(andTest = false) {
   if (payload.translateRoute === "deepl") {
     const isFree = String(payload.deeplApiKey || "").endsWith(":fx");
     customOrigins.push(isFree ? "https://api-free.deepl.com/*" : "https://api.deepl.com/*");
+  }
+  for (const route of getUniqueRoutedProviders()) {
+    if (ROUTE_META[route]?.needsUrl && cleanUrls[route]) {
+      const pat = extractOriginPattern(cleanUrls[route]);
+      if (pat && !customOrigins.includes(pat)) customOrigins.push(pat);
+    }
   }
   const persist = (afterSave) => {
     chrome.storage.local.set(payload, () => {
@@ -501,8 +675,28 @@ chrome.storage.local.get(DEFAULTS, (cfg) => {
   currentPausedSites = Array.isArray(cfg.pausedSites)
     ? cfg.pausedSites.map((s) => String(s).toLowerCase()).filter(Boolean)
     : [];
+  currentProviderKeys =
+    cfg.providerKeys && typeof cfg.providerKeys === "object" ? { ...cfg.providerKeys } : {};
+  if (cfg.directPreset && cfg.directApiKey && !currentProviderKeys[cfg.directPreset]) {
+    currentProviderKeys[cfg.directPreset] = cfg.directApiKey;
+  }
+  if (cfg.deeplApiKey && !currentProviderKeys.deepl) {
+    currentProviderKeys.deepl = cfg.deeplApiKey;
+  }
+  if (directApiKeyInput && cfg.directPreset && currentProviderKeys[cfg.directPreset]) {
+    directApiKeyInput.value = currentProviderKeys[cfg.directPreset];
+  }
+  currentRouteBaseUrls =
+    cfg.routeBaseUrls && typeof cfg.routeBaseUrls === "object" ? { ...cfg.routeBaseUrls } : {};
   renderSiteProfiles();
   renderPauseUI();
+  if (
+    (cfg.fixRoute && cfg.fixRoute !== "default") ||
+    (cfg.rewriteRoute && cfg.rewriteRoute !== "default") ||
+    (cfg.translateRoute && cfg.translateRoute !== "default")
+  ) {
+    if (routingDetails) routingDetails.open = true;
+  }
   syncVisibility();
   loadProviders(cfg.provider || "");
 });
@@ -518,7 +712,17 @@ modeGatewayBtn?.addEventListener("click", () => {
   modeSel.value = "gateway";
   syncVisibility();
 });
-directPresetSel?.addEventListener("change", syncVisibility);
+directPresetSel?.addEventListener("change", () => {
+  const preset = directPresetSel.value;
+  if (directApiKeyInput) {
+    directApiKeyInput.value = currentProviderKeys[preset] || "";
+  }
+  syncVisibility();
+});
+directApiKeyInput?.addEventListener("input", () => {
+  const preset = directPresetSel?.value;
+  if (preset) currentProviderKeys[preset] = directApiKeyInput.value.trim();
+});
 fixRouteSel?.addEventListener("change", syncVisibility);
 rewriteRouteSel?.addEventListener("change", syncVisibility);
 translateRouteSel?.addEventListener("change", syncVisibility);
