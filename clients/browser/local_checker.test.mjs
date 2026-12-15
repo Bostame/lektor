@@ -314,4 +314,45 @@ test("describeTabEngines and listAvailableTabEngines resolve dynamic local runti
     translateRoute: "default",
   });
   assert.equal(genericLocalEngines.fix, "Local (llama-3.1-8b)");
+
+  const multiGatewayCfg = {
+    connectionMode: "gateway",
+    gatewayUrl: "https://example.invalid",
+    apiKey: "secret",
+    provider: "self-hosted:qwen3-4b-instruct",
+    gatewayProviders: [
+      { id: "self-hosted", label: "Self-Hosted AI", model: "qwen2.5:7b-instruct", is_default: true },
+      { id: "self-hosted:qwen3-4b-instruct", label: "Self-Hosted AI", model: "qwen3:4b-instruct", is_default: false },
+    ],
+    fixRoute: "default",
+    rewriteRoute: "default",
+    translateRoute: "default",
+  };
+  assert.equal(describeTabEngines(multiGatewayCfg).rewrite, "Self-Hosted (qwen3:4b)");
+  const gwOpts = listAvailableTabEngines(multiGatewayCfg).rewrite;
+  assert.ok(gwOpts.some((o) => o.label === "Self-Hosted (qwen2.5:7b)" && o.model === "self-hosted" && !o.active));
+  assert.ok(gwOpts.some((o) => o.label === "Self-Hosted (qwen3:4b)" && o.model === "self-hosted:qwen3-4b-instruct" && o.active));
+});
+
+test("sanitizeInstruction blocks off-topic code-gen/chatbot hijacks while allowing valid editing hints", () => {
+  const bgSrc = fs.readFileSync(path.join(__dirname, "background.js"), "utf8");
+  const block = bgSrc.match(/const INJECTION_PATTERNS = \[[\s\S]*?function sanitizeProtectedTerms\(/);
+  assert.ok(block, "background.js must define sanitizeInstruction");
+  const src = block[0].replace(/function sanitizeProtectedTerms\($/, "");
+  const sanitizeInstruction = new Function(`${src}; return sanitizeInstruction;`)();
+
+  assert.equal(sanitizeInstruction("now write me a random number generator"), "");
+  assert.equal(sanitizeInstruction("write a python script"), "");
+  assert.equal(sanitizeInstruction("schreibe mir ein Python Skript"), "");
+  assert.equal(sanitizeInstruction("tell me a joke"), "");
+  assert.equal(sanitizeInstruction("make it concise and polite"), "make it concise and polite");
+  assert.equal(sanitizeInstruction("kürzer und höflicher"), "kürzer und höflicher");
+});
+
+test("phone PWA app.html inline script parses cleanly", () => {
+  const appHtmlPath = path.join(__dirname, "..", "..", "gateway", "src", "lektor_gateway", "web", "app.html");
+  const html = fs.readFileSync(appHtmlPath, "utf8");
+  const match = html.match(/<script>([\s\S]*?)<\/script>/);
+  assert.ok(match, "app.html must contain inline script");
+  assert.doesNotThrow(() => new Function(match[1]));
 });

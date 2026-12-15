@@ -28,6 +28,7 @@ const DEFAULTS = {
   routeModels: {},
   verifiedStatuses: {},
   fetchedModelsByRoute: {},
+  gatewayProviders: [],
 };
 
 const PRESET_DEFAULTS = {
@@ -64,7 +65,8 @@ const fields = Object.keys(DEFAULTS).filter(
     k !== "routeBaseUrls" &&
     k !== "routeModels" &&
     k !== "verifiedStatuses" &&
-    k !== "fetchedModelsByRoute"
+    k !== "fetchedModelsByRoute" &&
+    k !== "gatewayProviders"
 );
 
 const statusEl = document.getElementById("status");
@@ -938,7 +940,7 @@ function loadProviders(selectedProvider = "", fromTest = false) {
         opt.value = p.id;
         const key = String(p.id || "").trim().toLowerCase();
         const label =
-          key === "homelab" || key === "self-hosted" || key === "self_hosted"
+          key === "homelab" || key === "self-hosted" || key === "self_hosted" || key.startsWith("self-hosted:")
             ? "Self-Hosted AI"
             : p.label;
         opt.textContent = `${label} (${p.model})`;
@@ -946,6 +948,18 @@ function loadProviders(selectedProvider = "", fromTest = false) {
       }
       sel.value = selectedProvider;
     }
+    const cachedProviders = list
+      .filter((p) => p && typeof p.id === "string")
+      .slice(0, 12)
+      .map((p) => ({
+        id: String(p.id),
+        label: String(p.label || p.id),
+        model: String(p.model || ""),
+        is_default: Boolean(p.is_default),
+      }));
+    chrome.storage.local.set({ gatewayProviders: cachedProviders }, () => {
+      void chrome.runtime.lastError;
+    });
     if (modeSel?.value === "gateway") {
       const count = Array.isArray(resp.data) ? resp.data.length : 0;
       recordVerified("gateway", `Connected · ${count} ${count === 1 ? "provider" : "providers"}`);

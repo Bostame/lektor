@@ -369,7 +369,7 @@ final class AppState: ObservableObject {
         default:
             break
         }
-        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.9"
+        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.10"
         updateStatus = .checking
         Task {
             let result = await UpdateChecker.checkLatest(currentVersion: current)
@@ -389,7 +389,7 @@ final class AppState: ObservableObject {
             NSWorkspace.shared.open(release.url)
             return
         }
-        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.9"
+        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.10"
         updateStatus = .installing(version: release.version)
         Task {
             do {
@@ -1480,7 +1480,8 @@ final class AppState: ObservableObject {
             if providers.count > 1 {
                 for p in providers {
                     let key = p.id.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-                    let name = (key == "homelab" || key == "self-hosted" || key == "self_hosted") ? "Self-Hosted" : p.label
+                    let isSelfHosted = key == "homelab" || key == "self-hosted" || key == "self_hosted" || key.hasPrefix("self-hosted:")
+                    let name = isSelfHosted ? "Self-Hosted" : p.label
                     let shortMod = shortModelTag(p.model)
                     opts.append(SwitchableEngineOption(
                         id: "gateway:\(p.id)",

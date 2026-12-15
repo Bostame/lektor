@@ -611,7 +611,7 @@ struct PopoverContentView: View {
 
     private func formatProviderBadge(provider: String, model: String) -> String {
         let key = provider.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        if key == "self-hosted" || key == "self_hosted" || key == "homelab" {
+        if key == "self-hosted" || key == "self_hosted" || key == "homelab" || key.hasPrefix("self-hosted:") {
             let short = shortModelName(model)
             return short.isEmpty ? "Self-Hosted" : "Self-Hosted (\(short))"
         }
@@ -627,7 +627,7 @@ struct PopoverContentView: View {
         }()
         guard let provider = active else { return "Gateway" }
         let key = provider.id.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        if key == "self-hosted" || key == "self_hosted" || key == "homelab" {
+        if key == "self-hosted" || key == "self_hosted" || key == "homelab" || key.hasPrefix("self-hosted:") {
             let short = shortModelName(provider.model)
             return short.isEmpty ? "Self-Hosted" : "Self-Hosted (\(short))"
         }

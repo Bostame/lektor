@@ -18,6 +18,7 @@ from lektor_gateway.domain.models import (
 )
 from lektor_gateway.domain.prompts import (
     build_system_prompt,
+    is_hijacked_output,
     resolve_translation_target,
     sanitize_protected_terms,
     split_rewritten_and_explanations,
@@ -219,6 +220,31 @@ class RewriteService:
         latency_ms = int((time.perf_counter() - start) * 1000)
 
         rewritten, explanations = split_rewritten_and_explanations(raw_output, req.explain)
+        # Layer-3 output drift guard: if a custom instruction still caused unsolicited code
+        # generation on a plain-text draft, safely re-run without the custom instruction.
+        if req.instruction and is_hijacked_output(req.text, rewritten):
+            safe_sys, safe_temp = build_system_prompt(
+                mode=req.mode,
+                preserve_formatting=req.preserve_formatting,
+                language=req.language,
+                formality=req.formality,
+                explain=req.explain,
+                source_text=req.text,
+                instruction=None,
+                protected_terms=req.protected_terms,
+            )
+            safe_user = wrap_user_text(
+                req.text,
+                mode=req.mode,
+                language=req.language,
+                instruction=None,
+            )
+            raw_output = await provider.complete(
+                system_prompt=safe_sys,
+                user_text=safe_user,
+                temperature=safe_temp,
+            )
+            rewritten, explanations = split_rewritten_and_explanations(raw_output, req.explain)
         diffs = compute_word_diff(req.text, rewritten)
         changed = rewritten != req.text
 
