@@ -80,6 +80,10 @@ const directApiKeyLabel = document.getElementById("directApiKeyLabel");
 const gatewayFields = document.getElementById("gatewayFields");
 const directFields = document.getElementById("directFields");
 const protectedTermsInput = document.getElementById("protectedTermsInput");
+const protectedTermsSub = document.getElementById("protectedTermsSub");
+const addTermBtn = document.getElementById("addTermBtn");
+const clearTermsBtn = document.getElementById("clearTermsBtn");
+const termsChipsRow = document.getElementById("termsChipsRow");
 const rememberPerSiteTone = document.getElementById("rememberPerSiteTone");
 const inlineUnderlines = document.getElementById("inlineUnderlines");
 const selectionQuickButton = document.getElementById("selectionQuickButton");
@@ -118,6 +122,7 @@ const clearPausedBtn = document.getElementById("clearPausedBtn");
 const pausedChipsRow = document.getElementById("pausedChipsRow");
 
 let currentSiteProfiles = {};
+let currentProtectedTerms = [];
 let currentPausedSites = [];
 let currentPausedAll = false;
 let currentProviderKeys = {};
@@ -810,6 +815,53 @@ function summarizeSiteProfile(prof) {
   return parts.length ? parts.join(" · ") : "Auto";
 }
 
+function persistProtectedTerms(message) {
+  chrome.storage.local.set({ protectedTerms: currentProtectedTerms }, () => {
+    if (chrome.runtime.lastError) return;
+    renderProtectedTerms();
+    if (message) setStatus(message);
+    notifyActiveTabSettings({ protectedTerms: currentProtectedTerms });
+  });
+}
+
+function renderProtectedTerms() {
+  if (protectedTermsSub) {
+    protectedTermsSub.textContent = `Never flagged locally or altered/translated by AI (${currentProtectedTerms.length}/50)`;
+  }
+  clearTermsBtn?.classList.toggle("hidden", currentProtectedTerms.length === 0);
+  if (!termsChipsRow) return;
+  termsChipsRow.replaceChildren();
+  termsChipsRow.classList.toggle("hidden", currentProtectedTerms.length === 0);
+  for (const term of currentProtectedTerms) {
+    const chip = document.createElement("span");
+    chip.className = "chip";
+    const label = document.createElement("span");
+    label.textContent = term;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "chip-x";
+    btn.textContent = "×";
+    btn.title = `Remove ${term}`;
+    btn.addEventListener("click", () => {
+      currentProtectedTerms = currentProtectedTerms.filter((t) => t.toLowerCase() !== term.toLowerCase());
+      persistProtectedTerms(`Removed "${term}"`);
+    });
+    chip.appendChild(label);
+    chip.appendChild(btn);
+    termsChipsRow.appendChild(chip);
+  }
+}
+
+function addProtectedTermsFromInput() {
+  if (!protectedTermsInput) return;
+  const incoming = parseProtectedTerms(protectedTermsInput.value);
+  if (!incoming.length) return;
+  const merged = parseProtectedTerms([...currentProtectedTerms, ...incoming].join(","));
+  protectedTermsInput.value = "";
+  currentProtectedTerms = merged;
+  persistProtectedTerms(`Added ${incoming.length === 1 ? `"${incoming[0]}"` : `${incoming.length} terms`}`);
+}
+
 function renderSiteProfiles() {
   const hosts = Object.keys(currentSiteProfiles || {}).sort();
   if (siteProfilesSub) {
@@ -952,10 +1004,15 @@ function saveSettings(andTest = false) {
     const el = document.getElementById(id);
     if (el) payload[id] = el.value.trim();
   }
-  if (protectedTermsInput) {
-    payload.protectedTerms = parseProtectedTerms(protectedTermsInput.value);
-    protectedTermsInput.value = payload.protectedTerms.join(", ");
+  if (protectedTermsInput && protectedTermsInput.value.trim()) {
+    const incoming = parseProtectedTerms(protectedTermsInput.value);
+    if (incoming.length) {
+      currentProtectedTerms = parseProtectedTerms([...currentProtectedTerms, ...incoming].join(","));
+    }
+    protectedTermsInput.value = "";
+    renderProtectedTerms();
   }
+  payload.protectedTerms = [...currentProtectedTerms];
   if (rememberPerSiteTone) {
     payload.rememberPerSiteTone = Boolean(rememberPerSiteTone.checked);
   }
@@ -1154,10 +1211,11 @@ chrome.storage.local.get(DEFAULTS, (cfg) => {
     const el = document.getElementById(id);
     if (el) el.value = cfg[id] ?? "";
   }
+  currentProtectedTerms = Array.isArray(cfg.protectedTerms)
+    ? parseProtectedTerms(cfg.protectedTerms.join(","))
+    : [];
   if (protectedTermsInput) {
-    protectedTermsInput.value = Array.isArray(cfg.protectedTerms)
-      ? cfg.protectedTerms.join(", ")
-      : "";
+    protectedTermsInput.value = "";
   }
   if (rememberPerSiteTone) {
     rememberPerSiteTone.checked = cfg.rememberPerSiteTone !== false;
@@ -1194,6 +1252,7 @@ chrome.storage.local.get(DEFAULTS, (cfg) => {
   fetchedModelsByRoute =
     cfg.fetchedModelsByRoute && typeof cfg.fetchedModelsByRoute === "object" ? { ...cfg.fetchedModelsByRoute } : {};
   renderSiteProfiles();
+  renderProtectedTerms();
   renderPauseUI();
   if (
     (cfg.fixRoute && cfg.fixRoute !== "default") ||
@@ -1422,6 +1481,18 @@ resetSitesBtn?.addEventListener("click", () => {
     renderSiteProfiles();
     setStatus("Cleared remembered sites");
   });
+});
+
+addTermBtn?.addEventListener("click", addProtectedTermsFromInput);
+protectedTermsInput?.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    addProtectedTermsFromInput();
+  }
+});
+clearTermsBtn?.addEventListener("click", () => {
+  currentProtectedTerms = [];
+  persistProtectedTerms("Cleared protected terms");
 });
 
 document.getElementById("saveBtn")?.addEventListener("click", () => saveSettings(false));

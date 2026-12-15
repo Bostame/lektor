@@ -548,9 +548,7 @@ struct PopoverContentView: View {
                 Section("Quick Styles") {
                     ForEach(state.allPresets) { preset in
                         Button(preset.name) {
-                            withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
-                                state.applyPreset(preset)
-                            }
+                            state.applyPreset(preset)
                         }
                     }
                 }
@@ -580,9 +578,7 @@ struct PopoverContentView: View {
 
             // Compact Explain Toggle (matching capsule surface & height)
             Button {
-                withAnimation(.spring(response: 0.24, dampingFraction: 0.85)) {
-                    state.explainChanges.toggle()
-                }
+                state.explainChanges.toggle()
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: state.explainChanges ? "lightbulb.fill" : "lightbulb")
@@ -673,37 +669,29 @@ struct PopoverContentView: View {
                     let tabs = PrimaryTab.allCases
                     guard idx >= 0, idx < tabs.count else { return }
                     let target = tabs[idx]
-                    withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
-                        if target == .rewrite && state.activePrimaryTab == .rewrite {
-                            let styles = RewriteMode.rewriteStyles
-                            let cur = styles.firstIndex(of: state.selectedMode) ?? 0
-                            state.selectedMode = styles[(cur + 1) % styles.count]
-                        } else {
-                            state.selectPrimaryTab(target)
-                        }
+                    if target == .rewrite && state.activePrimaryTab == .rewrite {
+                        let styles = RewriteMode.rewriteStyles
+                        let cur = styles.firstIndex(of: state.selectedMode) ?? 0
+                        state.selectedMode = styles[(cur + 1) % styles.count]
+                    } else {
+                        state.selectPrimaryTab(target)
                     }
                 },
                 onToggleTranslate: {
-                    withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
-                        state.selectPrimaryTab(state.activePrimaryTab == .translate ? .fix : .translate)
-                    }
+                    state.selectPrimaryTab(state.activePrimaryTab == .translate ? .fix : .translate)
                 },
                 onToggleExplain: {
-                    withAnimation(.spring(response: 0.24, dampingFraction: 0.85)) {
-                        state.explainChanges.toggle()
-                    }
+                    state.explainChanges.toggle()
                 },
                 onCycleMode: { delta in
-                    withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
-                        if state.activePrimaryTab == .rewrite {
-                            let styles = RewriteMode.rewriteStyles
-                            let cur = styles.firstIndex(of: state.selectedMode) ?? 0
-                            state.selectedMode = styles[(cur + delta + styles.count) % styles.count]
-                        } else {
-                            let tabs = PrimaryTab.allCases
-                            let cur = tabs.firstIndex(of: state.activePrimaryTab) ?? 0
-                            state.selectPrimaryTab(tabs[(cur + delta + tabs.count) % tabs.count])
-                        }
+                    if state.activePrimaryTab == .rewrite {
+                        let styles = RewriteMode.rewriteStyles
+                        let cur = styles.firstIndex(of: state.selectedMode) ?? 0
+                        state.selectedMode = styles[(cur + delta + styles.count) % styles.count]
+                    } else {
+                        let tabs = PrimaryTab.allCases
+                        let cur = tabs.firstIndex(of: state.activePrimaryTab) ?? 0
+                        state.selectPrimaryTab(tabs[(cur + delta + tabs.count) % tabs.count])
                     }
                 }
             )

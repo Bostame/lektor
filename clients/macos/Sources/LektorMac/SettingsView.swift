@@ -227,9 +227,7 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(spacing: 6) {
                             Button {
-                                withAnimation(.easeOut(duration: 0.16)) {
-                                    state.showPerActionRouting.toggle()
-                                }
+                                state.showPerActionRouting.toggle()
                             } label: {
                                 HStack(spacing: 6) {
                                     Image(systemName: state.showPerActionRouting ? "chevron.down" : "chevron.right")
@@ -260,9 +258,7 @@ struct SettingsView: View {
 
                             if state.hasCustomActionRoutes {
                                 resetIconButton(helpText: "Reset Fix, Rewrite, and Translate back to Default") {
-                                    withAnimation(.easeOut(duration: 0.15)) {
-                                        state.resetAllActionRoutes()
-                                    }
+                                    state.resetAllActionRoutes()
                                 }
                             }
                         }

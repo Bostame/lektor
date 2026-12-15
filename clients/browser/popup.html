@@ -20,6 +20,11 @@
       --lk-spelling: #f87171;
       --lk-grammar: #fbbf24;
       --lk-format: #38bdf8;
+      --lk-radius-card: 11px;
+      --lk-radius-control: 8px;
+      --lk-radius-chip: 6px;
+      --lk-motion-fast: 120ms ease-out;
+      --lk-motion-ui: 140ms ease-out;
     }
     * { box-sizing: border-box; }
     html, body {
@@ -170,12 +175,12 @@
     .settings-card {
       background: var(--lk-surface-quiet);
       border: 1px solid var(--lk-border-subtle);
-      border-radius: 12px;
-      padding: 11px 13px;
-      margin-bottom: 10px;
+      border-radius: var(--lk-radius-card);
+      padding: 10px 12px;
+      margin-bottom: 8px;
       display: flex;
       flex-direction: column;
-      gap: 8.5px;
+      gap: 7.5px;
     }
     .settings-card:last-child { margin-bottom: 0; }
     .stack {
@@ -716,9 +721,23 @@
 
         <div class="divider"></div>
 
-        <div class="field">
-          <label for="protectedTermsInput">Protected Terms (comma-separated glossary)</label>
-          <input id="protectedTermsInput" type="text" placeholder="Ollama, WireGuard, Proxmox…" />
+        <div class="pref-block">
+          <div class="toggle-row">
+            <div class="toggle-copy">
+              <span class="toggle-title">Protected Terms (Glossary)</span>
+              <span id="protectedTermsSub" class="toggle-sub">Never flagged locally or altered/translated by AI (0/50)</span>
+            </div>
+            <div class="toggle-controls">
+              <button id="clearTermsBtn" class="icon-reset-btn hidden" type="button" title="Clear all protected terms" aria-label="Clear protected terms">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a5 5 0 1 0 1.4-3.5L3 6"/><path d="M3 2.8V6h3.2"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="inline-action-row">
+            <input id="protectedTermsInput" type="text" placeholder="Add brand or term (e.g. Ollama, WireGuard)…" />
+            <button id="addTermBtn" class="secondary btn-input" type="button">Add</button>
+          </div>
+          <div id="termsChipsRow" class="chips-row hidden"></div>
         </div>
 
         <div class="row3">

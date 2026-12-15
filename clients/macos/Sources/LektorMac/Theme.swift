@@ -30,6 +30,34 @@ enum LektorTheme {
     static let borderControl = Color.primary.opacity(0.12)
     static let surfaceQuiet = Color.primary.opacity(0.045)
     static let surfaceElevated = Color.primary.opacity(0.125)
+
+    /// Unified Typography scale (mirrored 1:1 in Browser Extension & /app PWA).
+    enum TypeScale {
+        static let brandTitle: CGFloat = 15.5
+        static let sectionTitle: CGFloat = 14.5
+        static let control: CGFloat = 12.5
+        static let body: CGFloat = 12.0
+        static let label: CGFloat = 11.0
+        static let caption: CGFloat = 10.5
+        static let kicker: CGFloat = 10.0
+    }
+
+    /// Unified Corner Radius tokens (continuous squircles across macOS & Browser).
+    enum Radius {
+        static let panel: CGFloat = 14
+        static let card: CGFloat = 10
+        static let control: CGFloat = 8
+        static let compact: CGFloat = 7
+        static let chip: CGFloat = 6
+    }
+
+    /// Unified Motion rules: animate micro-interaction fills/tints only (120–150 ms ease-out);
+    /// NEVER animate vertical layout/height changes inside top-anchored NSPanel views.
+    enum Motion {
+        static let hover: Double = 0.12
+        static let controlFill: Double = 0.14
+        static let feedback: Double = 0.16
+    }
 }
 
 /// Unified action button style matching Browser Extension, /app PWA, and Website
