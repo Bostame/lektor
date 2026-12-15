@@ -41,6 +41,7 @@ Open the **Shortcuts** app on your iPhone or iPad → tap **`+`** → name it **
    - **Casual (du)** → `casual&formality=informal`
    - **Translate (EN ⇄ DE)** → `translate&formality=auto`
    - **Academic** *(optional)* → `academic&formality=auto`
+   - **Ask Lektor…** *(custom instruction)* → **Ask for Input** (Text) → **URL Encode** → Text: `rephrase&formality=auto&instruction=` + `URL Encoded Text`
 3. **Action 3 — Get Contents of URL** *(placed **after** `End Menu`)*:
    - **URL:** `https://<YOUR_GATEWAY_HOST>/v1/rewrite/plain?mode=` + **`Menu Result`** + `&language=auto`
      - *Tip:* Add `&provider=self-hosted` (or `gemini`, `deepl`, `mistral`, `claude`, `openai`) to force a specific backend.
@@ -48,8 +49,12 @@ Open the **Shortcuts** app on your iPhone or iPad → tap **`+`** → name it **
    - **Headers:**
      - `Authorization`: `Bearer <YOUR_LEKTOR_API_KEY>`
      - `Content-Type`: `text/plain`
-   - **Request Body:** `File` → select `Draft` (or `Clipboard`).
-4. **Action 4 — Copy to Clipboard** (`Contents of URL`) + optional **Show Notification** `"Lektor: Ready to paste"`.
+   - **Request Body:** `File` → select `Shortcut Input` *(set "If there's no input" to **Get Clipboard** at the top of the shortcut so both Share Sheet & Back Tap work with zero `If` blocks!)*.
+4. **Action 4 — Preview Before Pasting (`Show Alert`):**
+   - **Title:** `Lektor Preview — Tap OK to Copy`
+   - **Message:** `Contents of URL`
+   - **Show Cancel Button:** ON *(tapping **Cancel** keeps your original clipboard untouched!)*
+5. **Action 5 — Copy to Clipboard** (`Contents of URL`).
 
 > **Sharing with family devices (e.g. another iPhone):** Long-press your finished **Lektor** shortcut → **Share → AirDrop** directly (avoid public iCloud links since the shortcut contains your private Bearer token). On iPhone 15 Pro / 16+, you can also bind **Lektor** directly to the physical **Action Button**.
 

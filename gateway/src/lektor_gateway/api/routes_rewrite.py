@@ -94,6 +94,7 @@ async def rewrite_plain(
     language: Annotated[LanguageCode, Query()] = LanguageCode.AUTO,
     formality: Annotated[FormalityLevel, Query()] = FormalityLevel.AUTO,
     provider: Annotated[str | None, Query()] = None,
+    instruction: Annotated[str | None, Query(max_length=240)] = None,
     preserve_formatting: Annotated[bool, Query()] = True,
 ) -> PlainTextResponse:
     """Plain-text endpoint optimized for zero-parsing Apple Shortcuts on iPhone."""
@@ -112,6 +113,7 @@ async def rewrite_plain(
             language=language,
             formality=formality,
             provider=provider,
+            instruction=instruction,
             preserve_formatting=preserve_formatting,
         )
     )
