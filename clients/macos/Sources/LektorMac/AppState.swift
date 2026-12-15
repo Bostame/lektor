@@ -5,33 +5,69 @@ import LektorCore
 @MainActor
 final class AppState: ObservableObject {
     @Published var connectionMode: ConnectionMode {
-        didSet { UserDefaults.standard.set(connectionMode.rawValue, forKey: "lektor.connectionMode") }
+        didSet { if !isEditingSettings { UserDefaults.standard.set(connectionMode.rawValue, forKey: "lektor.connectionMode") } }
     }
     @Published var directPreset: DirectProviderPreset {
-        didSet { UserDefaults.standard.set(directPreset.rawValue, forKey: "lektor.directPreset") }
+        didSet {
+            if !isRestoringSettings {
+                directAPIKey = providerKeys[directPreset.rawValue] ?? ""
+            }
+            if !isEditingSettings {
+                UserDefaults.standard.set(directPreset.rawValue, forKey: "lektor.directPreset")
+            }
+        }
     }
     @Published var directAPIKey: String {
-        didSet { scheduleSecretSave() }
+        didSet {
+            if !isRestoringSettings {
+                providerKeys[directPreset.rawValue] = directAPIKey
+            }
+            if !isEditingSettings { scheduleSecretSave() }
+        }
     }
     @Published var directBaseURL: String {
-        didSet { UserDefaults.standard.set(directBaseURL, forKey: "lektor.directBaseURL") }
+        didSet { if !isEditingSettings { UserDefaults.standard.set(directBaseURL, forKey: "lektor.directBaseURL") } }
     }
     @Published var directModel: String {
-        didSet { UserDefaults.standard.set(directModel, forKey: "lektor.directModel") }
+        didSet { if !isEditingSettings { UserDefaults.standard.set(directModel, forKey: "lektor.directModel") } }
     }
     /// Optional per-pillar routing overrides (all default to `.inherit` so basic Settings stays simple).
     @Published var fixRoute: ActionRoute {
-        didSet { UserDefaults.standard.set(fixRoute.rawValue, forKey: "lektor.route.fix") }
+        didSet { if !isEditingSettings { UserDefaults.standard.set(fixRoute.rawValue, forKey: "lektor.route.fix") } }
     }
     @Published var rewriteRoute: ActionRoute {
-        didSet { UserDefaults.standard.set(rewriteRoute.rawValue, forKey: "lektor.route.rewrite") }
+        didSet { if !isEditingSettings { UserDefaults.standard.set(rewriteRoute.rawValue, forKey: "lektor.route.rewrite") } }
     }
     @Published var translateRoute: ActionRoute {
-        didSet { UserDefaults.standard.set(translateRoute.rawValue, forKey: "lektor.route.translate") }
+        didSet { if !isEditingSettings { UserDefaults.standard.set(translateRoute.rawValue, forKey: "lektor.route.translate") } }
     }
     @Published var deeplAPIKey: String {
-        didSet { scheduleSecretSave() }
+        didSet {
+            if !isRestoringSettings {
+                providerKeys["deepl"] = deeplAPIKey
+            }
+            if !isEditingSettings { scheduleSecretSave() }
+        }
     }
+    /// Per-provider API keys (`gemini`, `claude`, `openai`, `mistral`, `custom`, `deepl`), encrypted in one Keychain bundle.
+    @Published var providerKeys: [String: String] = [:] {
+        didSet { if !isEditingSettings { scheduleSecretSave() } }
+    }
+    /// Optional custom base URLs for routed providers (`ollama`, `custom`).
+    @Published var routeBaseURLs: [String: String] = [:] {
+        didSet {
+            if !isEditingSettings, let data = try? JSONEncoder().encode(routeBaseURLs) {
+                UserDefaults.standard.set(data, forKey: "lektor.routeBaseURLs")
+            }
+        }
+    }
+    enum RouteTestStatus: Equatable {
+        case idle
+        case testing
+        case ok(String)
+        case failed(String)
+    }
+    @Published var routeTestStatus: [String: RouteTestStatus] = [:]
     @Published var discoveredLocalServers: [DiscoveredLocalServer] = []
     @Published var isDetectingLocalAI: Bool = false
     @Published var localAIStatusText: String = ""
@@ -40,10 +76,10 @@ final class AppState: ObservableObject {
         didSet { UserDefaults.standard.set(!showOnboarding, forKey: "lektor.onboarded") }
     }
     @Published var gatewayURL: String {
-        didSet { UserDefaults.standard.set(gatewayURL, forKey: "lektor.gatewayURL") }
+        didSet { if !isEditingSettings { UserDefaults.standard.set(gatewayURL, forKey: "lektor.gatewayURL") } }
     }
     @Published var apiKey: String {
-        didSet { scheduleSecretSave() }
+        didSet { if !isEditingSettings { scheduleSecretSave() } }
     }
     @Published var customPresets: [StylePreset] {
         didSet {
@@ -57,7 +93,7 @@ final class AppState: ObservableObject {
         StylePreset.builtInDefaults + customPresets
     }
     @Published var liveAIEnabled: Bool {
-        didSet { UserDefaults.standard.set(liveAIEnabled, forKey: "lektor.liveAIEnabled") }
+        didSet { if !isEditingSettings { UserDefaults.standard.set(liveAIEnabled, forKey: "lektor.liveAIEnabled") } }
     }
     /// When false (default), clicking outside Lektor smoothly auto-hides the HUD (Spotlight/Raycast style).
     /// Click the header pin icon to keep Lektor floating on top while switching apps.
@@ -132,7 +168,7 @@ final class AppState: ObservableObject {
         default:
             break
         }
-        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.7"
+        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.8"
         updateStatus = .checking
         Task {
             let result = await UpdateChecker.checkLatest(currentVersion: current)
@@ -152,7 +188,7 @@ final class AppState: ObservableObject {
             NSWorkspace.shared.open(release.url)
             return
         }
-        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.7"
+        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.8"
         updateStatus = .installing(version: release.version)
         Task {
             do {
@@ -248,7 +284,7 @@ final class AppState: ObservableObject {
     }
     /// Per-app register memory (keyed strictly by bundleIdentifier, stored locally only).
     @Published var rememberPerAppTone: Bool {
-        didSet { UserDefaults.standard.set(rememberPerAppTone, forKey: "lektor.rememberPerAppTone") }
+        didSet { if !isEditingSettings { UserDefaults.standard.set(rememberPerAppTone, forKey: "lektor.rememberPerAppTone") } }
     }
     @Published var appProfiles: [String: AppProfile] {
         didSet {
@@ -258,6 +294,211 @@ final class AppState: ObservableObject {
         }
     }
     private var isApplyingAppProfile = false
+    /// Suppresses SwiftUI `.onChange` duplicate triggers during atomic global hotkey capture (`⌥⌘L`, `⌃⌥R`, `⌃⌥T`).
+    var isApplyingHotkeyCapture = false
+    /// Explicit Settings draft mode: edits made in Settings only persist when Save (`✓`) is clicked; Cancel reverts.
+    private(set) var isEditingSettings = false
+    private var isRestoringSettings = false
+
+    private struct SettingsSnapshot {
+        let connectionMode: ConnectionMode
+        let gatewayURL: String
+        let apiKey: String
+        let directPreset: DirectProviderPreset
+        let directAPIKey: String
+        let directBaseURL: String
+        let directModel: String
+        let fixRoute: ActionRoute
+        let rewriteRoute: ActionRoute
+        let translateRoute: ActionRoute
+        let deeplAPIKey: String
+        let providerKeys: [String: String]
+        let routeBaseURLs: [String: String]
+        let liveAIEnabled: Bool
+        let rememberPerAppTone: Bool
+    }
+    private var settingsSnapshot: SettingsSnapshot?
+
+    func beginEditingSettings() {
+        if !isEditingSettings {
+            settingsSnapshot = SettingsSnapshot(
+                connectionMode: connectionMode,
+                gatewayURL: gatewayURL,
+                apiKey: apiKey,
+                directPreset: directPreset,
+                directAPIKey: directAPIKey,
+                directBaseURL: directBaseURL,
+                directModel: directModel,
+                fixRoute: fixRoute,
+                rewriteRoute: rewriteRoute,
+                translateRoute: translateRoute,
+                deeplAPIKey: deeplAPIKey,
+                providerKeys: providerKeys,
+                routeBaseURLs: routeBaseURLs,
+                liveAIEnabled: liveAIEnabled,
+                rememberPerAppTone: rememberPerAppTone
+            )
+            isEditingSettings = true
+        }
+        routeTestStatus = [:]
+        settingsSaveFeedback = .none
+        showShortcutGuide = false
+        if hasCustomActionRoutes {
+            showPerActionRouting = true
+        }
+        showSettings = true
+    }
+
+    func cancelSettings() {
+        if let snap = settingsSnapshot {
+            isRestoringSettings = true
+            connectionMode = snap.connectionMode
+            gatewayURL = snap.gatewayURL
+            apiKey = snap.apiKey
+            directPreset = snap.directPreset
+            directAPIKey = snap.directAPIKey
+            directBaseURL = snap.directBaseURL
+            directModel = snap.directModel
+            fixRoute = snap.fixRoute
+            rewriteRoute = snap.rewriteRoute
+            translateRoute = snap.translateRoute
+            deeplAPIKey = snap.deeplAPIKey
+            providerKeys = snap.providerKeys
+            routeBaseURLs = snap.routeBaseURLs
+            liveAIEnabled = snap.liveAIEnabled
+            rememberPerAppTone = snap.rememberPerAppTone
+            isRestoringSettings = false
+        }
+        settingsSnapshot = nil
+        isEditingSettings = false
+        routeTestStatus = [:]
+        showSettings = false
+        showOnboarding = false
+    }
+
+    func commitSettings() -> String? {
+        if connectionMode == .gateway {
+            let raw = gatewayURL.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard let u = URL(string: raw), let s = u.scheme?.lowercased(), (s == "http" || s == "https"), u.host != nil else {
+                return "Invalid Gateway URL — enter a valid http:// or https:// address in Settings."
+            }
+        } else if connectionMode == .direct && !directBaseURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            let raw = directBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard let u = URL(string: raw), let s = u.scheme?.lowercased(), (s == "http" || s == "https"), u.host != nil else {
+                return "Invalid Base URL — enter a valid http:// or https:// address in Settings."
+            }
+        }
+        for route in activeRoutedProviders where route.needsBaseURL {
+            let raw = baseURL(for: route).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !raw.isEmpty {
+                guard let u = URL(string: raw), let s = u.scheme?.lowercased(), (s == "http" || s == "https"), u.host != nil else {
+                    return "Invalid \(route.label) URL — enter a valid http:// or https:// address."
+                }
+            }
+        }
+
+        // Persist all Settings values atomically to UserDefaults + single Keychain bundle
+        UserDefaults.standard.set(connectionMode.rawValue, forKey: "lektor.connectionMode")
+        UserDefaults.standard.set(gatewayURL, forKey: "lektor.gatewayURL")
+        UserDefaults.standard.set(directPreset.rawValue, forKey: "lektor.directPreset")
+        UserDefaults.standard.set(directBaseURL, forKey: "lektor.directBaseURL")
+        UserDefaults.standard.set(directModel, forKey: "lektor.directModel")
+        UserDefaults.standard.set(fixRoute.rawValue, forKey: "lektor.route.fix")
+        UserDefaults.standard.set(rewriteRoute.rawValue, forKey: "lektor.route.rewrite")
+        UserDefaults.standard.set(translateRoute.rawValue, forKey: "lektor.route.translate")
+        UserDefaults.standard.set(liveAIEnabled, forKey: "lektor.liveAIEnabled")
+        UserDefaults.standard.set(rememberPerAppTone, forKey: "lektor.rememberPerAppTone")
+        if let data = try? JSONEncoder().encode(routeBaseURLs) {
+            UserDefaults.standard.set(data, forKey: "lektor.routeBaseURLs")
+        }
+
+        settingsSnapshot = nil
+        isEditingSettings = false
+        flushSecretsNow()
+        showSettings = false
+        showOnboarding = false
+        return nil
+    }
+
+    /// Unique non-default, non-offline routes selected in Per-Action Routing (Fix -> Rewrite -> Translate).
+    var activeRoutedProviders: [ActionRoute] {
+        var result: [ActionRoute] = []
+        for route in [fixRoute, rewriteRoute, translateRoute] {
+            guard route != .inherit, route != .offline else { continue }
+            if !result.contains(route) {
+                result.append(route)
+            }
+        }
+        return result
+    }
+
+    func apiKey(for route: ActionRoute) -> String {
+        if route == .deepl {
+            return deeplAPIKey
+        }
+        if let preset = route.directPreset {
+            if let mapped = providerKeys[preset.rawValue], !mapped.isEmpty {
+                return mapped
+            }
+            if preset == directPreset {
+                return directAPIKey
+            }
+        }
+        return providerKeys[route.rawValue] ?? ""
+    }
+
+    func setAPIKey(_ value: String, for route: ActionRoute) {
+        if route == .deepl {
+            deeplAPIKey = value
+            return
+        }
+        let keyId = route.directPreset?.rawValue ?? route.rawValue
+        providerKeys[keyId] = value
+        if route.directPreset == directPreset {
+            isRestoringSettings = true
+            directAPIKey = value
+            isRestoringSettings = false
+        }
+    }
+
+    func baseURL(for route: ActionRoute) -> String {
+        if let custom = routeBaseURLs[route.rawValue], !custom.isEmpty {
+            return custom
+        }
+        if route.directPreset == directPreset && !directBaseURL.isEmpty {
+            return directBaseURL
+        }
+        return route.directPreset?.defaultBaseURL ?? ""
+    }
+
+    func setBaseURL(_ value: String, for route: ActionRoute) {
+        routeBaseURLs[route.rawValue] = value
+        if route.directPreset == directPreset {
+            directBaseURL = value
+        }
+    }
+
+    func testProviderRoute(_ route: ActionRoute) {
+        let keyId = route.rawValue
+        routeTestStatus[keyId] = .testing
+        let keyVal = apiKey(for: route)
+        let urlVal = baseURL(for: route)
+        Task {
+            let res = await client.testRoute(route: route, apiKey: keyVal, baseURL: urlVal)
+            routeTestStatus[keyId] = res.ok ? .ok(res.message) : .failed(res.message)
+        }
+    }
+
+    func testDirectProvider() {
+        routeTestStatus["direct"] = .testing
+        let route = ActionRoute(rawValue: directPreset.rawValue) ?? .custom
+        let keyVal = directAPIKey
+        let urlVal = directBaseURL
+        Task {
+            let res = await client.testRoute(route: route, apiKey: keyVal, baseURL: urlVal)
+            routeTestStatus["direct"] = res.ok ? .ok(res.message) : .failed(res.message)
+        }
+    }
 
     var wordCount: Int {
         inputText.split(whereSeparator: { $0.isWhitespace }).count
@@ -278,6 +519,16 @@ final class AppState: ObservableObject {
     /// True when the active tab relies on AI (Rewrite / Translate) and no AI engine is configured yet.
     var needsAIConnectionNotice: Bool {
         guard activePrimaryTab != .fix else { return false }
+        let activeRoute = routeForTab(activePrimaryTab)
+        if activeRoute == .deepl {
+            return deeplAPIKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+        if let preset = activeRoute.directPreset {
+            if preset.showsAPIKeyInput && preset != .custom {
+                return apiKey(for: activeRoute).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            }
+            return false
+        }
         if connectionMode == .offline { return true }
         if connectionMode == .direct,
            directPreset.showsAPIKeyInput,
@@ -289,6 +540,13 @@ final class AppState: ObservableObject {
     }
 
     var aiConnectionNoticeText: String {
+        let activeRoute = routeForTab(activePrimaryTab)
+        if activeRoute == .deepl {
+            return "Add your DeepL API key in Settings → Per-Action Routing to translate with DeepL."
+        }
+        if let preset = activeRoute.directPreset {
+            return ErrorPresenter.missingKeyMessage(for: preset)
+        }
         if connectionMode == .offline {
             return ErrorPresenter.offlineModeMessage(for: selectedMode)
         }
@@ -315,10 +573,21 @@ final class AppState: ObservableObject {
     func flushSecretsNow() {
         secretSaveTask?.cancel()
         secretSaveTask = nil
+        var cleanMap: [String: String] = [:]
+        for (k, v) in providerKeys {
+            let t = v.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !t.isEmpty { cleanMap[k] = t }
+        }
+        let cleanDirect = directAPIKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !cleanDirect.isEmpty { cleanMap[directPreset.rawValue] = cleanDirect }
+        let cleanDeepL = deeplAPIKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !cleanDeepL.isEmpty { cleanMap["deepl"] = cleanDeepL }
+
         let current = LektorSecretBundle(
             gateway: apiKey.trimmingCharacters(in: .whitespacesAndNewlines),
-            direct: directAPIKey.trimmingCharacters(in: .whitespacesAndNewlines),
-            deepl: deeplAPIKey.trimmingCharacters(in: .whitespacesAndNewlines)
+            direct: cleanDirect,
+            deepl: cleanDeepL,
+            providerKeys: cleanMap
         )
         guard current != lastPersistedSecrets else { return }
         if KeychainStore.saveBundle(current) {
@@ -329,10 +598,30 @@ final class AppState: ObservableObject {
     init() {
         let savedGatewayURL = UserDefaults.standard.string(forKey: "lektor.gatewayURL") ?? "http://127.0.0.1:8090"
         let secrets = KeychainStore.loadBundle()
+        let savedPreset: DirectProviderPreset = {
+            if let rawPreset = UserDefaults.standard.string(forKey: "lektor.directPreset"),
+               let preset = DirectProviderPreset(rawValue: rawPreset) {
+                return preset
+            }
+            return .gemini
+        }()
+        var seededMap: [String: String] = [:]
+        for (k, v) in secrets.providerKeys {
+            let t = v.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !t.isEmpty { seededMap[k] = t }
+        }
+        if seededMap[savedPreset.rawValue] == nil && !secrets.direct.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            seededMap[savedPreset.rawValue] = secrets.direct.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        if seededMap["deepl"] == nil && !secrets.deepl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            seededMap["deepl"] = secrets.deepl.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+
         self.lastPersistedSecrets = LektorSecretBundle(
             gateway: secrets.gateway.trimmingCharacters(in: .whitespacesAndNewlines),
             direct: secrets.direct.trimmingCharacters(in: .whitespacesAndNewlines),
-            deepl: secrets.deepl.trimmingCharacters(in: .whitespacesAndNewlines)
+            deepl: secrets.deepl.trimmingCharacters(in: .whitespacesAndNewlines),
+            providerKeys: seededMap
         )
         let savedAPIKey = secrets.gateway
         self.gatewayURL = savedGatewayURL
@@ -345,20 +634,22 @@ final class AppState: ObservableObject {
             self.connectionMode = .gateway
         }
 
-        if let rawPreset = UserDefaults.standard.string(forKey: "lektor.directPreset"),
-           let preset = DirectProviderPreset(rawValue: rawPreset) {
-            self.directPreset = preset
-        } else {
-            self.directPreset = .gemini
-        }
-        let savedDirectKey = secrets.direct
+        self.directPreset = savedPreset
+        let savedDirectKey = seededMap[savedPreset.rawValue] ?? secrets.direct
         self.directAPIKey = savedDirectKey
         self.directBaseURL = UserDefaults.standard.string(forKey: "lektor.directBaseURL") ?? ""
         self.directModel = UserDefaults.standard.string(forKey: "lektor.directModel") ?? ""
         self.fixRoute = ActionRoute(rawValue: UserDefaults.standard.string(forKey: "lektor.route.fix") ?? "") ?? .inherit
         self.rewriteRoute = ActionRoute(rawValue: UserDefaults.standard.string(forKey: "lektor.route.rewrite") ?? "") ?? .inherit
         self.translateRoute = ActionRoute(rawValue: UserDefaults.standard.string(forKey: "lektor.route.translate") ?? "") ?? .inherit
-        self.deeplAPIKey = secrets.deepl
+        self.deeplAPIKey = seededMap["deepl"] ?? secrets.deepl
+        self.providerKeys = seededMap
+        if let urlData = UserDefaults.standard.data(forKey: "lektor.routeBaseURLs"),
+           let decodedURLs = try? JSONDecoder().decode([String: String].self, from: urlData) {
+            self.routeBaseURLs = decodedURLs
+        } else {
+            self.routeBaseURLs = [:]
+        }
 
         if let data = UserDefaults.standard.data(forKey: "lektor.customPresets"),
            let decoded = try? JSONDecoder().decode([StylePreset].self, from: data) {
@@ -816,6 +1107,12 @@ final class AppState: ObservableObject {
 
         let effectivePreset = activeRoute.directPreset ?? directPreset
         let usingDirectOverride = (activeRoute.directPreset != nil)
+        let effectiveRouteKey: String = {
+            if usingDirectOverride {
+                return apiKey(for: activeRoute).trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            return directAPIKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        }()
 
         if !usingDirectOverride && connectionMode == .offline {
             errorMessage = ErrorPresenter.offlineModeMessage(for: selectedMode)
@@ -825,13 +1122,8 @@ final class AppState: ObservableObject {
         if (usingDirectOverride || connectionMode == .direct),
            effectivePreset.showsAPIKeyInput,
            effectivePreset != .custom {
-            let trimmedKey = directAPIKey.trimmingCharacters(in: .whitespacesAndNewlines)
-            if trimmedKey.isEmpty {
+            if effectiveRouteKey.isEmpty {
                 errorMessage = ErrorPresenter.missingKeyMessage(for: effectivePreset)
-                return
-            }
-            if usingDirectOverride && effectivePreset != directPreset {
-                errorMessage = "To route this action to \(effectivePreset.shortLabel), select \(effectivePreset.shortLabel) in Direct AI Settings with its API key (or configure it on your Gateway)."
                 return
             }
         }
@@ -854,7 +1146,9 @@ final class AppState: ObservableObject {
             let res: RewriteResponsePayload
             if usingDirectOverride || connectionMode == .direct {
                 let isSameAsPrimary = (effectivePreset == directPreset)
-                let routeBaseURL = isSameAsPrimary ? directBaseURL : effectivePreset.defaultBaseURL
+                let routeBaseURL = usingDirectOverride
+                    ? baseURL(for: activeRoute)
+                    : (directBaseURL.isEmpty ? effectivePreset.defaultBaseURL : directBaseURL)
                 let routeModel: String = {
                     if isSameAsPrimary && !directModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         return directModel
@@ -867,7 +1161,7 @@ final class AppState: ObservableObject {
                 res = try await client.rewriteDirectStream(
                     preset: effectivePreset,
                     baseURL: routeBaseURL,
-                    apiKey: directAPIKey,
+                    apiKey: effectiveRouteKey,
                     model: routeModel,
                     text: snapshot,
                     mode: selectedMode,

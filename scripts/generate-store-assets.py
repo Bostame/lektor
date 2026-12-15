@@ -417,7 +417,7 @@ def shot_04(icon: str) -> str:
         <div class="popup">
           <div style="display:flex;align-items:center;justify-content:space-between;">
             <div class="hud-brand"><img src="{icon}"><span>Lektor</span></div>
-            <span style="font-size:11.5px;color:#9ca3af;">v0.6.7</span>
+            <span style="font-size:11.5px;color:#9ca3af;">v0.6.8</span>
           </div>
           <div class="scard">
             <div class="skicker">Connection</div>
@@ -568,7 +568,7 @@ def shot_05(icon: str) -> str:
           </div>
           <div class="sfoot">
             <span class="sfoot-left">{svg_shield}<span>Keys encrypted in macOS Keychain</span></span>
-            <span>Check for Updates · v0.6.7</span>
+            <span>Check for Updates · v0.6.8</span>
           </div>
         </div>
       </div>

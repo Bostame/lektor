@@ -25,7 +25,8 @@ _BASE_RULES = (
     "Keep every question as a question addressed to the original recipient. "
     "Example input: <text>Can you send me a test sentence? what is your idea?</text> "
     "Example output: Could you send me a test sentence? What do you think? "
-    "Return ONLY the resulting text—no preamble ('Sure!', 'Here is...'), "
+    "Return ONLY the resulting text—start immediately with the first character of the draft. "
+    "NEVER add conversational preambles ('Sure, let's rephrase that draft:', 'Here is...'), "
     "no <text> tags, no explanations, and no surrounding quotation marks. "
     "Never invent new greetings or sign-offs that were not in <text>. "
     "Preserve the original meaning, technical terms, URLs, and code identifiers, and keep "
@@ -218,7 +219,8 @@ _TRANSLATE_BASE_RULES = (
     "Example DE->EN output: Here is an updated link to the platform: "
     "Example EN->DE input: <text>Can you send me the link tomorrow?</text> "
     "Example EN->DE output: Kannst du mir morgen den Link schicken? "
-    "Return ONLY the translated text—no preamble ('Sure!', 'Here is...'), "
+    "Return ONLY the translated text—start immediately with the first character of it. "
+    "NEVER add conversational preambles ('Sure!', 'Here is...'), "
     "no <text> tags, no commentary, and no surrounding quotes."
 )
 
@@ -515,6 +517,43 @@ def wrap_user_text(
     )
 
 
+_CHAT_PREAMBLE_LINE_RE = re.compile(
+    r"^(?:"
+    r"(?:(?:sure|certainly|of course|absolutely|happy to help|no problem|great|okay|ok)[,!.\s]+)?"
+    r"(?:here(?:'s| is)|let(?:'s| me)|below is|i(?:'ve| have)\s+"
+    r"(?:rephrased|revised|corrected|rewritten|improved|polished|edited|updated|translated))"
+    r"\b[^:\n]{0,95}:"
+    r"|"
+    r"(?:(?:sure|certainly|of course|absolutely)[,!.\s]+)?"
+    r"(?:rephrased|revised|corrected|rewritten|improved|polished|edited|updated|"
+    r"translated|formal|casual|concise|academic)\s+"
+    r"(?:text|draft|version|message|sentence|paragraph|email|translation)\s*:"
+    r"|"
+    r"(?:(?:gerne|klar|nat[üu]rlich|selbstverst[äa]ndlich|sicher)[,!.\s]+)?"
+    r"(?:hier ist|hier findest du|ich habe\s+(?:den|die|das)\b)\b[^:\n]{0,95}:"
+    r"|"
+    r"(?:[üu]berarbeitete|korrigierte|verbesserte|umformulierte|[üu]bersetzte)\s+"
+    r"(?:version|fassung|text|nachricht|e-mail|[üu]bersetzung)\s*:"
+    r")\s*$",
+    re.IGNORECASE,
+)
+
+
+def strip_chat_preamble(text: str) -> str:
+    """Remove leading single-line assistant chat preambles (e.g. 'Sure, let's rephrase that draft:')
+    when followed by real body text, while leaving genuine user sentences untouched."""
+    cleaned = text.strip()
+    if "\n" not in cleaned:
+        return cleaned
+    first_line, rest = cleaned.split("\n", 1)
+    rest_stripped = rest.lstrip("\r\n ")
+    if not rest_stripped:
+        return cleaned
+    if len(first_line.strip()) <= 120 and _CHAT_PREAMBLE_LINE_RE.match(first_line.strip()):
+        return rest_stripped
+    return cleaned
+
+
 def _strip_wrapper_tags(text: str) -> str:
     cleaned = text.strip()
     if cleaned.startswith("<text>") and cleaned.endswith("</text>"):
@@ -522,6 +561,9 @@ def _strip_wrapper_tags(text: str) -> str:
     if "\n" in cleaned:
         lines = [ln for ln in cleaned.splitlines() if not _EMPTY_BULLET_LINE_RE.match(ln)]
         cleaned = _MULTI_BLANK_RE.sub("\n\n", "\n".join(lines)).strip()
+    cleaned = strip_chat_preamble(cleaned)
+    if cleaned.startswith("<text>") and cleaned.endswith("</text>"):
+        cleaned = cleaned[len("<text>") : -len("</text>")].strip()
     return cleaned
 
 
