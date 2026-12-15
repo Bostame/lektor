@@ -243,3 +243,75 @@ test("stripChatPreamble removes assistant lead-ins without touching real user te
   const genuine = "Hi Sarah, here are the tasks:\n\n- Update server";
   assert.equal(stripChatPreamble(genuine), genuine);
 });
+
+test("validateEndpointUrl enforces scheme, credential, and HTTPS cloud-key security rules", () => {
+  const bgSrc = fs.readFileSync(path.join(__dirname, "background.js"), "utf8");
+  const block = bgSrc.match(/function isPrivateOrLocalHost\([\s\S]*?function parseLiveModelIds\(/);
+  assert.ok(block, "background.js must define validateEndpointUrl");
+  const src = block[0].replace(/function parseLiveModelIds\($/, "");
+  const validateEndpointUrl = new Function(`${src}; return validateEndpointUrl;`)();
+
+  assert.equal(validateEndpointUrl("https://api.openai.com/v1", true), "");
+  assert.equal(validateEndpointUrl("http://127.0.0.1:11434/v1", true), "");
+  assert.notEqual(validateEndpointUrl("http://api.openai.com/v1", true), "");
+  assert.notEqual(validateEndpointUrl("file:///etc/passwd", false), "");
+  assert.notEqual(validateEndpointUrl("https://user:pass@api.openai.com/v1", true), "");
+});
+
+test("describeTabEngines and listAvailableTabEngines resolve dynamic local runtimes and configured providers", () => {
+  const bgSrc = fs.readFileSync(path.join(__dirname, "background.js"), "utf8");
+  const presetsBlock = bgSrc.match(/const DIRECT_PRESETS = \{[\s\S]*?\n\};/)[0];
+  const fnBlock = bgSrc.match(/function shortModelTag\([\s\S]*?function clearVerifiedStatusInStorage\(/)[0]
+    .replace(/function clearVerifiedStatusInStorage\($/, "");
+  const { describeTabEngines, listAvailableTabEngines } = new Function(
+    `${presetsBlock}\n${fnBlock}\nreturn { describeTabEngines, listAvailableTabEngines };`
+  )();
+
+  const cfg = {
+    connectionMode: "direct",
+    directPreset: "ollama",
+    directBaseUrl: "http://127.0.0.1:11434/v1",
+    directModel: "qwen2.5:7b-instruct",
+    gatewayUrl: "https://example.invalid",
+    apiKey: "secret",
+    deeplApiKey: "key:fx",
+    fixRoute: "default",
+    rewriteRoute: "gateway",
+    translateRoute: "deepl",
+    provider: "homelab",
+    fetchedModelsByRoute: { ollama: ["qwen2.5:7b-instruct", "gemma3:4b"] },
+  };
+  const engines = describeTabEngines(cfg);
+  assert.equal(engines.fix, "Ollama (qwen2.5:7b)");
+  assert.equal(engines.rewrite, "Self-Hosted");
+  assert.equal(engines.translate, "DeepL API");
+
+  const options = listAvailableTabEngines(cfg);
+  assert.ok(options.fix.some((o) => o.route === "offline"));
+  assert.ok(options.fix.some((o) => o.route === "gateway"));
+  assert.ok(options.fix.some((o) => o.label === "Ollama (gemma3:4b)"));
+  assert.ok(options.translate.some((o) => o.route === "deepl"));
+  assert.ok(!options.fix.some((o) => o.route === "deepl"));
+
+  const lmStudioEngines = describeTabEngines({
+    connectionMode: "direct",
+    directPreset: "ollama",
+    directBaseUrl: "http://127.0.0.1:1234/v1",
+    directModel: "qwen2.5-7b-instruct",
+    fixRoute: "default",
+    rewriteRoute: "default",
+    translateRoute: "default",
+  });
+  assert.equal(lmStudioEngines.fix, "LM Studio (qwen2.5-7b)");
+
+  const genericLocalEngines = describeTabEngines({
+    connectionMode: "direct",
+    directPreset: "ollama",
+    directBaseUrl: "http://127.0.0.1:8080/v1",
+    directModel: "llama-3.1-8b",
+    fixRoute: "default",
+    rewriteRoute: "default",
+    translateRoute: "default",
+  });
+  assert.equal(genericLocalEngines.fix, "Local (llama-3.1-8b)");
+});

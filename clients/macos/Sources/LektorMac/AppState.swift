@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 import Foundation
 import LektorCore
 
@@ -10,7 +11,12 @@ final class AppState: ObservableObject {
     @Published var directPreset: DirectProviderPreset {
         didSet {
             if !isRestoringSettings {
+                isRestoringSettings = true
                 directAPIKey = providerKeys[directPreset.rawValue] ?? ""
+                directBaseURL = routeBaseURLs[directPreset.rawValue] ?? directPreset.defaultBaseURL
+                directModel = routeModels[directPreset.rawValue] ?? directPreset.defaultModel
+                isRestoringSettings = false
+                hydrateVerifiedStatus(for: "direct")
             }
             if !isEditingSettings {
                 UserDefaults.standard.set(directPreset.rawValue, forKey: "lektor.directPreset")
@@ -19,27 +25,48 @@ final class AppState: ObservableObject {
     }
     @Published var directAPIKey: String {
         didSet {
-            if !isRestoringSettings {
+            if !isRestoringSettings && directAPIKey != oldValue {
                 providerKeys[directPreset.rawValue] = directAPIKey
+                clearVerified(for: "direct")
             }
-            if !isEditingSettings { scheduleSecretSave() }
+            if !isEditingSettings && directAPIKey != oldValue { scheduleSecretSave() }
         }
     }
     @Published var directBaseURL: String {
-        didSet { if !isEditingSettings { UserDefaults.standard.set(directBaseURL, forKey: "lektor.directBaseURL") } }
+        didSet {
+            if !isRestoringSettings && directBaseURL != oldValue {
+                routeBaseURLs[directPreset.rawValue] = directBaseURL
+                clearVerified(for: "direct")
+            }
+            if !isEditingSettings && directBaseURL != oldValue { UserDefaults.standard.set(directBaseURL, forKey: "lektor.directBaseURL") }
+        }
     }
     @Published var directModel: String {
-        didSet { if !isEditingSettings { UserDefaults.standard.set(directModel, forKey: "lektor.directModel") } }
+        didSet {
+            if !isRestoringSettings {
+                routeModels[directPreset.rawValue] = directModel
+            }
+            if !isEditingSettings { UserDefaults.standard.set(directModel, forKey: "lektor.directModel") }
+        }
     }
     /// Optional per-pillar routing overrides (all default to `.inherit` so basic Settings stays simple).
     @Published var fixRoute: ActionRoute {
-        didSet { if !isEditingSettings { UserDefaults.standard.set(fixRoute.rawValue, forKey: "lektor.route.fix") } }
+        didSet {
+            pruneInactiveRouteTestStatuses()
+            if !isEditingSettings { UserDefaults.standard.set(fixRoute.rawValue, forKey: "lektor.route.fix") }
+        }
     }
     @Published var rewriteRoute: ActionRoute {
-        didSet { if !isEditingSettings { UserDefaults.standard.set(rewriteRoute.rawValue, forKey: "lektor.route.rewrite") } }
+        didSet {
+            pruneInactiveRouteTestStatuses()
+            if !isEditingSettings { UserDefaults.standard.set(rewriteRoute.rawValue, forKey: "lektor.route.rewrite") }
+        }
     }
     @Published var translateRoute: ActionRoute {
-        didSet { if !isEditingSettings { UserDefaults.standard.set(translateRoute.rawValue, forKey: "lektor.route.translate") } }
+        didSet {
+            pruneInactiveRouteTestStatuses()
+            if !isEditingSettings { UserDefaults.standard.set(translateRoute.rawValue, forKey: "lektor.route.translate") }
+        }
     }
     @Published var deeplAPIKey: String {
         didSet {
@@ -53,13 +80,180 @@ final class AppState: ObservableObject {
     @Published var providerKeys: [String: String] = [:] {
         didSet { if !isEditingSettings { scheduleSecretSave() } }
     }
-    /// Optional custom base URLs for routed providers (`ollama`, `custom`).
+    struct VerifiedConnectionRecord: Codable, Equatable {
+        let message: String
+        let fingerprint: String
+    }
+
+    /// Persistent verified connection badges keyed by provider ID (`gateway`, `ollama`, `gemini`, `claude`, `openai`, `mistral`, `custom`, `deepl`).
+    /// Stores only a non-secret SHA-256 fingerprint of `(url + key)` so stale status clears immediately on any credential edit.
+    private var verifiedStatuses: [String: VerifiedConnectionRecord] = [:]
+
+    var defaultEngineChoice: DefaultEngineChoice {
+        get {
+            switch connectionMode {
+            case .offline: return .offline
+            case .gateway: return .gateway
+            case .direct:
+                return DefaultEngineChoice(rawValue: directPreset.rawValue) ?? .ollama
+            }
+        }
+        set {
+            switch newValue {
+            case .offline:
+                connectionMode = .offline
+            case .gateway:
+                connectionMode = .gateway
+                hydrateVerifiedStatus(for: "gateway")
+            default:
+                connectionMode = .direct
+                if let preset = DirectProviderPreset(rawValue: newValue.rawValue) {
+                    directPreset = preset
+                    hydrateVerifiedStatus(for: "direct")
+                }
+            }
+        }
+    }
+
+    private func credentialFingerprint(url: String, key: String) -> String {
+        let normURL = url.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        let normKey = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        let digest = SHA256.hash(data: Data("\(normURL)|\(normKey)".utf8))
+        return digest.prefix(8).map { String(format: "%02x", $0) }.joined()
+    }
+
+    private func currentFingerprint(for keyId: String) -> String {
+        if keyId == "gateway" {
+            return credentialFingerprint(url: gatewayURL, key: apiKey)
+        }
+        if keyId == "direct" {
+            let url = directBaseURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                ? directPreset.defaultBaseURL
+                : directBaseURL
+            return credentialFingerprint(url: url, key: directAPIKey)
+        }
+        if let route = ActionRoute(rawValue: keyId) {
+            return credentialFingerprint(url: baseURL(for: route), key: apiKey(for: route))
+        }
+        return ""
+    }
+
+    private func saveVerifiedStatuses() {
+        if let data = try? JSONEncoder().encode(verifiedStatuses) {
+            UserDefaults.standard.set(data, forKey: "lektor.verifiedStatuses")
+        }
+    }
+
+    private func recordVerified(for keyId: String, message: String) {
+        let storeKey = (keyId == "direct") ? directPreset.rawValue : keyId
+        let fp = currentFingerprint(for: keyId)
+        verifiedStatuses[storeKey] = VerifiedConnectionRecord(message: message, fingerprint: fp)
+        saveVerifiedStatuses()
+        if keyId == "gateway" {
+            gatewayTestStatus = .ok(message)
+            routeTestStatus["gateway"] = .ok(message)
+        } else {
+            routeTestStatus[keyId] = .ok(message)
+            if storeKey == directPreset.rawValue {
+                routeTestStatus["direct"] = .ok(message)
+            }
+            if activeRoutedProviders.contains(where: { $0.rawValue == storeKey }) {
+                routeTestStatus[storeKey] = .ok(message)
+            }
+        }
+    }
+
+    private func clearVerified(for keyId: String) {
+        let storeKey = (keyId == "direct") ? directPreset.rawValue : keyId
+        verifiedStatuses.removeValue(forKey: storeKey)
+        saveVerifiedStatuses()
+        if keyId == "gateway" {
+            gatewayTestStatus = .idle
+            routeTestStatus.removeValue(forKey: "gateway")
+        } else {
+            routeTestStatus.removeValue(forKey: keyId)
+            routeTestStatus.removeValue(forKey: storeKey)
+            if storeKey == directPreset.rawValue {
+                routeTestStatus.removeValue(forKey: "direct")
+            }
+        }
+    }
+
+    private func hydrateVerifiedStatus(for keyId: String) {
+        let storeKey = (keyId == "direct") ? directPreset.rawValue : keyId
+        guard let rec = verifiedStatuses[storeKey],
+              rec.fingerprint == currentFingerprint(for: keyId) else {
+            if keyId == "gateway" {
+                gatewayTestStatus = .idle
+                routeTestStatus.removeValue(forKey: "gateway")
+            } else {
+                routeTestStatus.removeValue(forKey: keyId)
+            }
+            return
+        }
+        if keyId == "gateway" {
+            gatewayTestStatus = .ok(rec.message)
+            routeTestStatus["gateway"] = .ok(rec.message)
+        } else {
+            routeTestStatus[keyId] = .ok(rec.message)
+        }
+    }
+
+    func hydrateAllVerifiedStatuses() {
+        hydrateVerifiedStatus(for: "gateway")
+        hydrateVerifiedStatus(for: "direct")
+        for route in activeRoutedProviders {
+            hydrateVerifiedStatus(for: route.rawValue)
+        }
+    }
+
+    /// Optional custom base URLs for any provider (`ollama`, `custom`, `gemini`, `claude`, `openai`, `mistral`, `deepl`).
     @Published var routeBaseURLs: [String: String] = [:] {
         didSet {
             if !isEditingSettings, let data = try? JSONEncoder().encode(routeBaseURLs) {
                 UserDefaults.standard.set(data, forKey: "lektor.routeBaseURLs")
             }
         }
+    }
+    /// Optional custom model IDs per provider (`ollama`, `custom`, `gemini`, `claude`, `openai`, `mistral`).
+    @Published var routeModels: [String: String] = [:] {
+        didSet {
+            if !isEditingSettings, let data = try? JSONEncoder().encode(routeModels) {
+                UserDefaults.standard.set(data, forKey: "lektor.routeModels")
+            }
+        }
+    }
+    private func recordVerifiedIfNeeded(for keyId: String, fallbackMessage: String) {
+        let storeKey = (keyId == "direct") ? directPreset.rawValue : keyId
+        let fp = currentFingerprint(for: keyId)
+        if let existing = verifiedStatuses[storeKey], existing.fingerprint == fp {
+            hydrateVerifiedStatus(for: keyId)
+            return
+        }
+        recordVerified(for: keyId, message: fallbackMessage)
+    }
+
+    private func saveFetchedModels() {
+        if let data = try? JSONEncoder().encode(fetchedModelsByProvider) {
+            UserDefaults.standard.set(data, forKey: "lektor.fetchedModels")
+        }
+    }
+
+    /// True when a Per-Action Route points to the exact same engine already shown in the Default Engine block above.
+    func isSameAsDefaultEngine(_ route: ActionRoute) -> Bool {
+        if route == .gateway {
+            return connectionMode == .gateway
+        }
+        if let preset = route.directPreset {
+            return connectionMode == .direct && directPreset == preset
+        }
+        return false
+    }
+
+    /// Live models fetched from `GET /models` when user clicks Test, keyed by provider ID.
+    @Published var fetchedModelsByProvider: [String: [String]] = [:] {
+        didSet { saveFetchedModels() }
     }
     enum RouteTestStatus: Equatable {
         case idle
@@ -68,6 +262,7 @@ final class AppState: ObservableObject {
         case failed(String)
     }
     @Published var routeTestStatus: [String: RouteTestStatus] = [:]
+    @Published var gatewayTestStatus: RouteTestStatus = .idle
     @Published var discoveredLocalServers: [DiscoveredLocalServer] = []
     @Published var isDetectingLocalAI: Bool = false
     @Published var localAIStatusText: String = ""
@@ -76,10 +271,16 @@ final class AppState: ObservableObject {
         didSet { UserDefaults.standard.set(!showOnboarding, forKey: "lektor.onboarded") }
     }
     @Published var gatewayURL: String {
-        didSet { if !isEditingSettings { UserDefaults.standard.set(gatewayURL, forKey: "lektor.gatewayURL") } }
+        didSet {
+            if !isRestoringSettings && gatewayURL != oldValue { clearVerified(for: "gateway") }
+            if !isEditingSettings && gatewayURL != oldValue { UserDefaults.standard.set(gatewayURL, forKey: "lektor.gatewayURL") }
+        }
     }
     @Published var apiKey: String {
-        didSet { if !isEditingSettings { scheduleSecretSave() } }
+        didSet {
+            if !isRestoringSettings && apiKey != oldValue { clearVerified(for: "gateway") }
+            if !isEditingSettings && apiKey != oldValue { scheduleSecretSave() }
+        }
     }
     @Published var customPresets: [StylePreset] {
         didSet {
@@ -168,7 +369,7 @@ final class AppState: ObservableObject {
         default:
             break
         }
-        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.8"
+        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.9"
         updateStatus = .checking
         Task {
             let result = await UpdateChecker.checkLatest(currentVersion: current)
@@ -188,7 +389,7 @@ final class AppState: ObservableObject {
             NSWorkspace.shared.open(release.url)
             return
         }
-        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.8"
+        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.9"
         updateStatus = .installing(version: release.version)
         Task {
             do {
@@ -314,6 +515,7 @@ final class AppState: ObservableObject {
         let deeplAPIKey: String
         let providerKeys: [String: String]
         let routeBaseURLs: [String: String]
+        let routeModels: [String: String]
         let liveAIEnabled: Bool
         let rememberPerAppTone: Bool
     }
@@ -335,17 +537,20 @@ final class AppState: ObservableObject {
                 deeplAPIKey: deeplAPIKey,
                 providerKeys: providerKeys,
                 routeBaseURLs: routeBaseURLs,
+                routeModels: routeModels,
                 liveAIEnabled: liveAIEnabled,
                 rememberPerAppTone: rememberPerAppTone
             )
             isEditingSettings = true
         }
         routeTestStatus = [:]
+        gatewayTestStatus = .idle
         settingsSaveFeedback = .none
         showShortcutGuide = false
         if hasCustomActionRoutes {
             showPerActionRouting = true
         }
+        hydrateAllVerifiedStatuses()
         showSettings = true
     }
 
@@ -365,6 +570,7 @@ final class AppState: ObservableObject {
             deeplAPIKey = snap.deeplAPIKey
             providerKeys = snap.providerKeys
             routeBaseURLs = snap.routeBaseURLs
+            routeModels = snap.routeModels
             liveAIEnabled = snap.liveAIEnabled
             rememberPerAppTone = snap.rememberPerAppTone
             isRestoringSettings = false
@@ -372,27 +578,38 @@ final class AppState: ObservableObject {
         settingsSnapshot = nil
         isEditingSettings = false
         routeTestStatus = [:]
+        gatewayTestStatus = .idle
+        errorMessage = nil
         showSettings = false
         showOnboarding = false
     }
 
     func commitSettings() -> String? {
         if connectionMode == .gateway {
-            let raw = gatewayURL.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard let u = URL(string: raw), let s = u.scheme?.lowercased(), (s == "http" || s == "https"), u.host != nil else {
-                return "Invalid Gateway URL — enter a valid http:// or https:// address in Settings."
+            if let err = GatewayClient.validateEndpointURL(gatewayURL, requireHTTPSForPublicHost: false) {
+                return "Gateway URL: \(err)"
             }
-        } else if connectionMode == .direct && !directBaseURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            let raw = directBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard let u = URL(string: raw), let s = u.scheme?.lowercased(), (s == "http" || s == "https"), u.host != nil else {
-                return "Invalid Base URL — enter a valid http:// or https:// address in Settings."
+        } else if connectionMode == .direct {
+            let trimmedBase = directBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmedBase.isEmpty {
+                let needsHTTPS = (directPreset != .ollama && directPreset != .custom)
+                if let err = GatewayClient.validateEndpointURL(trimmedBase, requireHTTPSForPublicHost: needsHTTPS) {
+                    return "\(directPreset.label) Base URL: \(err)"
+                }
             }
         }
-        for route in activeRoutedProviders where route.needsBaseURL {
+        for route in activeRoutedProviders {
+            if route == .gateway {
+                if let err = GatewayClient.validateEndpointURL(gatewayURL, requireHTTPSForPublicHost: false) {
+                    return "Gateway URL: \(err)"
+                }
+                continue
+            }
             let raw = baseURL(for: route).trimmingCharacters(in: .whitespacesAndNewlines)
             if !raw.isEmpty {
-                guard let u = URL(string: raw), let s = u.scheme?.lowercased(), (s == "http" || s == "https"), u.host != nil else {
-                    return "Invalid \(route.label) URL — enter a valid http:// or https:// address."
+                let needsHTTPS = (route != .ollama && route != .custom)
+                if let err = GatewayClient.validateEndpointURL(raw, requireHTTPSForPublicHost: needsHTTPS) {
+                    return "\(route.label) URL: \(err)"
                 }
             }
         }
@@ -410,6 +627,9 @@ final class AppState: ObservableObject {
         UserDefaults.standard.set(rememberPerAppTone, forKey: "lektor.rememberPerAppTone")
         if let data = try? JSONEncoder().encode(routeBaseURLs) {
             UserDefaults.standard.set(data, forKey: "lektor.routeBaseURLs")
+        }
+        if let data = try? JSONEncoder().encode(routeModels) {
+            UserDefaults.standard.set(data, forKey: "lektor.routeModels")
         }
 
         settingsSnapshot = nil
@@ -447,7 +667,34 @@ final class AppState: ObservableObject {
         return providerKeys[route.rawValue] ?? ""
     }
 
+    func pruneInactiveRouteTestStatuses() {
+        let activeKeys = Set(activeRoutedProviders.map(\.rawValue))
+        let defaultStoreKey: String = {
+            switch connectionMode {
+            case .gateway: return "gateway"
+            case .direct: return directPreset.rawValue
+            case .offline: return ""
+            }
+        }()
+        for key in Array(routeTestStatus.keys) where key != "direct" {
+            if !activeKeys.contains(key) {
+                routeTestStatus.removeValue(forKey: key)
+                if key != defaultStoreKey {
+                    verifiedStatuses.removeValue(forKey: key)
+                }
+            }
+        }
+        for route in activeRoutedProviders {
+            if routeTestStatus[route.rawValue] == nil {
+                hydrateVerifiedStatus(for: route.rawValue)
+            }
+        }
+        saveVerifiedStatuses()
+    }
+
     func setAPIKey(_ value: String, for route: ActionRoute) {
+        guard value != apiKey(for: route) else { return }
+        clearVerified(for: route.rawValue)
         if route == .deepl {
             deeplAPIKey = value
             return
@@ -462,8 +709,14 @@ final class AppState: ObservableObject {
     }
 
     func baseURL(for route: ActionRoute) -> String {
-        if let custom = routeBaseURLs[route.rawValue], !custom.isEmpty {
+        if route == .gateway {
+            return gatewayURL
+        }
+        if let custom = routeBaseURLs[route.rawValue] {
             return custom
+        }
+        if route == .deepl {
+            return ""
         }
         if route.directPreset == directPreset && !directBaseURL.isEmpty {
             return directBaseURL
@@ -472,31 +725,150 @@ final class AppState: ObservableObject {
     }
 
     func setBaseURL(_ value: String, for route: ActionRoute) {
+        guard value != baseURL(for: route) else { return }
+        clearVerified(for: route.rawValue)
+        if route == .gateway {
+            gatewayURL = value
+            return
+        }
         routeBaseURLs[route.rawValue] = value
         if route.directPreset == directPreset {
+            isRestoringSettings = true
             directBaseURL = value
+            isRestoringSettings = false
         }
     }
 
+    func model(for route: ActionRoute) -> String {
+        if let custom = routeModels[route.rawValue], !custom.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return custom
+        }
+        if route.directPreset == directPreset && !directModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return directModel
+        }
+        if route == .ollama, let firstLocal = discoveredLocalServers.first, !firstLocal.recommendedModel.isEmpty {
+            return firstLocal.recommendedModel
+        }
+        return route.directPreset?.defaultModel ?? ""
+    }
+
+    func setModel(_ value: String, for route: ActionRoute) {
+        routeModels[route.rawValue] = value
+        if route.directPreset == directPreset {
+            isRestoringSettings = true
+            directModel = value
+            isRestoringSettings = false
+        }
+    }
+
+    func availableModels(for providerId: String) -> [String] {
+        var seen = Set<String>()
+        var out: [String] = []
+        for m in fetchedModelsByProvider[providerId] ?? [] {
+            if seen.insert(m).inserted { out.append(m) }
+        }
+        if providerId == "ollama" || providerId == "custom" {
+            for m in detectedLocalModels {
+                if seen.insert(m).inserted { out.append(m) }
+            }
+        }
+        return out
+    }
+
+    func resetGatewaySettings() {
+        gatewayURL = "http://127.0.0.1:8090"
+        apiKey = ""
+        selectedProvider = ""
+        providers = []
+        clearVerified(for: "gateway")
+        errorMessage = nil
+    }
+
+    func resetDirectProviderSettings() {
+        let pid = directPreset.rawValue
+        isRestoringSettings = true
+        directBaseURL = directPreset.defaultBaseURL
+        directModel = directPreset.defaultModel
+        directAPIKey = ""
+        routeBaseURLs.removeValue(forKey: pid)
+        routeModels.removeValue(forKey: pid)
+        providerKeys.removeValue(forKey: pid)
+        isRestoringSettings = false
+        clearVerified(for: "direct")
+        fetchedModelsByProvider.removeValue(forKey: pid)
+    }
+
+    func resetRouteSettings(_ route: ActionRoute) {
+        if route == .gateway {
+            resetGatewaySettings()
+            return
+        }
+        let rid = route.rawValue
+        routeBaseURLs.removeValue(forKey: rid)
+        routeModels.removeValue(forKey: rid)
+        providerKeys.removeValue(forKey: rid)
+        if route == .deepl {
+            isRestoringSettings = true
+            deeplAPIKey = ""
+            isRestoringSettings = false
+        } else if route.directPreset == directPreset {
+            isRestoringSettings = true
+            directAPIKey = ""
+            directBaseURL = directPreset.defaultBaseURL
+            directModel = directPreset.defaultModel
+            isRestoringSettings = false
+        }
+        clearVerified(for: rid)
+        fetchedModelsByProvider.removeValue(forKey: rid)
+    }
+
+    func resetAllActionRoutes() {
+        fixRoute = .inherit
+        rewriteRoute = .inherit
+        translateRoute = .inherit
+        pruneInactiveRouteTestStatuses()
+    }
+
     func testProviderRoute(_ route: ActionRoute) {
+        if route == .gateway {
+            Task { await refreshProviders(userInitiated: true) }
+            return
+        }
         let keyId = route.rawValue
         routeTestStatus[keyId] = .testing
         let keyVal = apiKey(for: route)
         let urlVal = baseURL(for: route)
         Task {
             let res = await client.testRoute(route: route, apiKey: keyVal, baseURL: urlVal)
-            routeTestStatus[keyId] = res.ok ? .ok(res.message) : .failed(res.message)
+            if !res.models.isEmpty {
+                fetchedModelsByProvider[keyId] = res.models
+            }
+            if res.ok {
+                recordVerified(for: keyId, message: res.message)
+            } else {
+                clearVerified(for: keyId)
+                routeTestStatus[keyId] = .failed(res.message)
+            }
         }
     }
 
     func testDirectProvider() {
         routeTestStatus["direct"] = .testing
-        let route = ActionRoute(rawValue: directPreset.rawValue) ?? .custom
+        let pid = directPreset.rawValue
+        let route = ActionRoute(rawValue: pid) ?? .custom
         let keyVal = directAPIKey
         let urlVal = directBaseURL
         Task {
             let res = await client.testRoute(route: route, apiKey: keyVal, baseURL: urlVal)
-            routeTestStatus["direct"] = res.ok ? .ok(res.message) : .failed(res.message)
+            if !res.models.isEmpty {
+                fetchedModelsByProvider[pid] = res.models
+            }
+            if res.ok {
+                recordVerified(for: "direct", message: res.message)
+            } else {
+                clearVerified(for: "direct")
+                routeTestStatus["direct"] = .failed(res.message)
+            }
         }
     }
 
@@ -523,6 +895,9 @@ final class AppState: ObservableObject {
         if activeRoute == .deepl {
             return deeplAPIKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
+        if activeRoute == .gateway {
+            return gatewayURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
         if let preset = activeRoute.directPreset {
             if preset.showsAPIKeyInput && preset != .custom {
                 return apiKey(for: activeRoute).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -543,6 +918,9 @@ final class AppState: ObservableObject {
         let activeRoute = routeForTab(activePrimaryTab)
         if activeRoute == .deepl {
             return "Add your DeepL API key in Settings → Per-Action Routing to translate with DeepL."
+        }
+        if activeRoute == .gateway {
+            return "Add your Self-Hosted Gateway URL in Settings → Per-Action Routing."
         }
         if let preset = activeRoute.directPreset {
             return ErrorPresenter.missingKeyMessage(for: preset)
@@ -637,19 +1015,35 @@ final class AppState: ObservableObject {
         self.directPreset = savedPreset
         let savedDirectKey = seededMap[savedPreset.rawValue] ?? secrets.direct
         self.directAPIKey = savedDirectKey
-        self.directBaseURL = UserDefaults.standard.string(forKey: "lektor.directBaseURL") ?? ""
-        self.directModel = UserDefaults.standard.string(forKey: "lektor.directModel") ?? ""
+        let loadedURLs: [String: String] = {
+            if let urlData = UserDefaults.standard.data(forKey: "lektor.routeBaseURLs"),
+               let decodedURLs = try? JSONDecoder().decode([String: String].self, from: urlData) {
+                return decodedURLs
+            }
+            return [:]
+        }()
+        let loadedModels: [String: String] = {
+            if let modelData = UserDefaults.standard.data(forKey: "lektor.routeModels"),
+               let decodedModels = try? JSONDecoder().decode([String: String].self, from: modelData) {
+                return decodedModels
+            }
+            return [:]
+        }()
+        let rawDirectBase = UserDefaults.standard.string(forKey: "lektor.directBaseURL") ?? ""
+        let rawDirectModel = UserDefaults.standard.string(forKey: "lektor.directModel") ?? ""
+        self.directBaseURL = rawDirectBase.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? (loadedURLs[savedPreset.rawValue] ?? savedPreset.defaultBaseURL)
+            : rawDirectBase
+        self.directModel = rawDirectModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? (loadedModels[savedPreset.rawValue] ?? savedPreset.defaultModel)
+            : rawDirectModel
         self.fixRoute = ActionRoute(rawValue: UserDefaults.standard.string(forKey: "lektor.route.fix") ?? "") ?? .inherit
         self.rewriteRoute = ActionRoute(rawValue: UserDefaults.standard.string(forKey: "lektor.route.rewrite") ?? "") ?? .inherit
         self.translateRoute = ActionRoute(rawValue: UserDefaults.standard.string(forKey: "lektor.route.translate") ?? "") ?? .inherit
         self.deeplAPIKey = seededMap["deepl"] ?? secrets.deepl
         self.providerKeys = seededMap
-        if let urlData = UserDefaults.standard.data(forKey: "lektor.routeBaseURLs"),
-           let decodedURLs = try? JSONDecoder().decode([String: String].self, from: urlData) {
-            self.routeBaseURLs = decodedURLs
-        } else {
-            self.routeBaseURLs = [:]
-        }
+        self.routeBaseURLs = loadedURLs
+        self.routeModels = loadedModels
 
         if let data = UserDefaults.standard.data(forKey: "lektor.customPresets"),
            let decoded = try? JSONDecoder().decode([StylePreset].self, from: data) {
@@ -684,11 +1078,32 @@ final class AppState: ObservableObject {
         } else {
             self.appProfiles = [:]
         }
+        if let mData = UserDefaults.standard.data(forKey: "lektor.fetchedModels"),
+           let decodedM = try? JSONDecoder().decode([String: [String]].self, from: mData) {
+            self.fetchedModelsByProvider = decodedM
+        }
+        if let vData = UserDefaults.standard.data(forKey: "lektor.verifiedStatuses"),
+           let decodedV = try? JSONDecoder().decode([String: VerifiedConnectionRecord].self, from: vData) {
+            self.verifiedStatuses = decodedV
+        }
+        hydrateAllVerifiedStatuses()
     }
 
-    func refreshProviders() async {
-        guard connectionMode == .gateway else {
+    func refreshProviders(userInitiated: Bool = false) async {
+        let usesGateway = connectionMode == .gateway || activeRoutedProviders.contains(.gateway)
+        guard usesGateway || userInitiated else {
             errorMessage = nil
+            return
+        }
+        if userInitiated {
+            gatewayTestStatus = .testing
+        }
+        if let urlErr = GatewayClient.validateEndpointURL(gatewayURL, requireHTTPSForPublicHost: false) {
+            if userInitiated {
+                clearVerified(for: "gateway")
+                gatewayTestStatus = .failed(urlErr)
+            }
+            errorMessage = urlErr
             return
         }
         do {
@@ -698,12 +1113,19 @@ final class AppState: ObservableObject {
                 selectedProvider = def.id
             }
             errorMessage = nil
+            let countMsg = "Connected · \(fetched.count) \(fetched.count == 1 ? "provider" : "providers")"
+            recordVerified(for: "gateway", message: countMsg)
         } catch {
-            errorMessage = ErrorPresenter.describe(
+            let desc = ErrorPresenter.describe(
                 error,
-                connectionMode: connectionMode,
+                connectionMode: .gateway,
                 directPreset: directPreset
             )
+            errorMessage = desc
+            if userInitiated {
+                clearVerified(for: "gateway")
+                gatewayTestStatus = .failed("Unreachable — check URL/key")
+            }
         }
     }
 
@@ -777,10 +1199,12 @@ final class AppState: ObservableObject {
         handleInputChanged(forceAI: true)
 
         let trimmed = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let activeRoute = routeForTab(activePrimaryTab)
+        let isEffectivelyOffline = (activeRoute == .offline) || (activeRoute == .inherit && connectionMode == .offline)
         guard !trimmed.isEmpty,
               !isOverAILimit,
               !needsAIConnectionNotice,
-              connectionMode != .offline else {
+              !isEffectivelyOffline else {
             return
         }
 
@@ -1010,6 +1434,187 @@ final class AppState: ObservableObject {
         }
     }
 
+    func effectiveRoute(for tab: PrimaryTab) -> ActionRoute {
+        let r = routeForTab(tab)
+        if r != .inherit { return r }
+        switch connectionMode {
+        case .offline: return .offline
+        case .gateway: return .gateway
+        case .direct: return ActionRoute(rawValue: directPreset.rawValue) ?? .ollama
+        }
+    }
+
+    private func shortModelTag(_ raw: String) -> String {
+        let base = raw.split(separator: "/").last.map(String.init) ?? raw
+        let cleaned = base.replacingOccurrences(
+            of: "(:latest|-(instruct|chat|latest|preview|it|q[0-9][a-z0-9_]*|fp16|bf16))+$",
+            with: "",
+            options: [.regularExpression, .caseInsensitive]
+        )
+        return cleaned.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Returns all ready/configured engines the user can switch to directly from the HUD header pill.
+    func availableEngineOptions(for tab: PrimaryTab) -> [SwitchableEngineOption] {
+        var opts: [SwitchableEngineOption] = []
+
+        if tab == .fix {
+            opts.append(SwitchableEngineOption(
+                id: "offline",
+                label: "Offline (0 ms)",
+                route: .offline,
+                gatewayProviderId: nil,
+                modelId: nil
+            ))
+        }
+
+        // Self-Hosted Gateway (included whenever Gateway is configured or verified)
+        let hasGateway = !gatewayURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && (
+            connectionMode == .gateway
+            || !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || !providers.isEmpty
+            || verifiedStatuses["gateway"] != nil
+            || activeRoutedProviders.contains(.gateway)
+        )
+        if hasGateway {
+            if providers.count > 1 {
+                for p in providers {
+                    let key = p.id.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                    let name = (key == "homelab" || key == "self-hosted" || key == "self_hosted") ? "Self-Hosted" : p.label
+                    let shortMod = shortModelTag(p.model)
+                    opts.append(SwitchableEngineOption(
+                        id: "gateway:\(p.id)",
+                        label: shortMod.isEmpty ? name : "\(name) (\(shortMod))",
+                        route: .gateway,
+                        gatewayProviderId: p.id,
+                        modelId: nil
+                    ))
+                }
+            } else {
+                let first = providers.first
+                let shortMod = shortModelTag(first?.model ?? "")
+                opts.append(SwitchableEngineOption(
+                    id: "gateway",
+                    label: shortMod.isEmpty ? "Self-Hosted Gateway" : "Self-Hosted (\(shortMod))",
+                    route: .gateway,
+                    gatewayProviderId: first?.id,
+                    modelId: nil
+                ))
+            }
+        }
+
+        // Local Model (Ollama / LM Studio / MLX / vLLM / Local)
+        let ollamaURL = baseURL(for: .ollama).trimmingCharacters(in: .whitespacesAndNewlines)
+        let localModels = availableModels(for: "ollama")
+        let hasLocal = !ollamaURL.isEmpty && (
+            (connectionMode == .direct && directPreset == .ollama)
+            || verifiedStatuses["ollama"] != nil
+            || !localModels.isEmpty
+            || activeRoutedProviders.contains(.ollama)
+            || !(routeBaseURLs["ollama"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        )
+        if hasLocal {
+            let runtime = DirectProviderPreset.localRuntimeLabel(for: ollamaURL)
+            if localModels.count > 1 {
+                for m in localModels.prefix(8) {
+                    let shortMod = shortModelTag(m)
+                    opts.append(SwitchableEngineOption(
+                        id: "ollama:\(m)",
+                        label: shortMod.isEmpty ? runtime : "\(runtime) (\(shortMod))",
+                        route: .ollama,
+                        gatewayProviderId: nil,
+                        modelId: m
+                    ))
+                }
+            } else {
+                let shortMod = shortModelTag(model(for: .ollama))
+                opts.append(SwitchableEngineOption(
+                    id: "ollama",
+                    label: shortMod.isEmpty ? runtime : "\(runtime) (\(shortMod))",
+                    route: .ollama,
+                    gatewayProviderId: nil,
+                    modelId: nil
+                ))
+            }
+        }
+
+        // Configured Cloud & Custom APIs (only those with an API key or explicitly configured)
+        for route in [ActionRoute.gemini, .claude, .openai, .mistral, .custom] {
+            let key = apiKey(for: route).trimmingCharacters(in: .whitespacesAndNewlines)
+            let isConfigured: Bool = {
+                if route == .custom {
+                    return (connectionMode == .direct && directPreset == .custom)
+                        || verifiedStatuses["custom"] != nil
+                        || !key.isEmpty
+                        || activeRoutedProviders.contains(.custom)
+                        || !(routeBaseURLs["custom"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                }
+                return !key.isEmpty
+            }()
+            guard isConfigured else { continue }
+            let name = route.directPreset?.shortLabel ?? route.label
+            let shortMod = shortModelTag(model(for: route))
+            opts.append(SwitchableEngineOption(
+                id: route.rawValue,
+                label: shortMod.isEmpty ? name : "\(name) (\(shortMod))",
+                route: route,
+                gatewayProviderId: nil,
+                modelId: nil
+            ))
+        }
+
+        // DeepL API (strictly on Translate tab when configured)
+        if tab == .translate && !deeplAPIKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            opts.append(SwitchableEngineOption(
+                id: "deepl",
+                label: "DeepL API",
+                route: .deepl,
+                gatewayProviderId: nil,
+                modelId: nil
+            ))
+        }
+
+        return opts
+    }
+
+    func isEngineOptionSelected(_ opt: SwitchableEngineOption, for tab: PrimaryTab) -> Bool {
+        let eff = effectiveRoute(for: tab)
+        guard eff == opt.route else { return false }
+        if opt.route == .gateway, let pid = opt.gatewayProviderId, providers.count > 1 {
+            let activePid = selectedProvider.isEmpty
+                ? (providers.first(where: { $0.isDefault })?.id ?? providers.first?.id ?? "")
+                : selectedProvider
+            return activePid == pid
+        }
+        if let mid = opt.modelId {
+            return model(for: opt.route) == mid
+        }
+        return true
+    }
+
+    /// Switches the active tab's engine immediately from the HUD header pill (no Settings trip needed).
+    func selectEngineOption(_ opt: SwitchableEngineOption, for tab: PrimaryTab) {
+        let nextRoute: ActionRoute = isSameAsDefaultEngine(opt.route) ? .inherit : opt.route
+        switch tab {
+        case .fix: fixRoute = nextRoute
+        case .rewrite: rewriteRoute = nextRoute
+        case .translate: translateRoute = nextRoute
+        }
+        if opt.route == .gateway, let pid = opt.gatewayProviderId {
+            selectedProvider = pid
+        }
+        if let mid = opt.modelId {
+            setModel(mid, for: opt.route)
+            if opt.route == .ollama && connectionMode == .direct && directPreset == .ollama {
+                directModel = mid
+            }
+        }
+        let trimmed = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty && (tab != .fix || lastResult != nil) && opt.route != .offline {
+            triggerImmediateAI()
+        }
+    }
+
     var hasCustomActionRoutes: Bool {
         fixRoute != .inherit || rewriteRoute != .inherit || translateRoute != .inherit
     }
@@ -1032,14 +1637,25 @@ final class AppState: ObservableObject {
             }
             if autoApply {
                 connectionMode = .direct
-                directPreset = first.id == "ollama" ? .ollama : .custom
+                directPreset = .ollama
                 directBaseURL = first.baseURL
                 if !first.recommendedModel.isEmpty {
                     directModel = first.recommendedModel
                 }
             }
+            var allLocalModels: [String] = []
+            var seen = Set<String>()
+            for srv in found {
+                for m in srv.models where seen.insert(m).inserted {
+                    allLocalModels.append(m)
+                }
+            }
+            if !allLocalModels.isEmpty {
+                fetchedModelsByProvider["ollama"] = allLocalModels
+            }
             let count = first.models.count
             localAIStatusText = "Found \(first.label) (\(count) model\(count == 1 ? "" : "s"))"
+            recordVerified(for: "ollama", message: "Connected · \(first.label) (\(count) model\(count == 1 ? "" : "s"))")
         }
     }
 
@@ -1079,6 +1695,7 @@ final class AppState: ObservableObject {
             do {
                 let res = try await client.translateDeepL(
                     apiKey: key,
+                    baseURL: baseURL(for: .deepl),
                     text: snapshot,
                     language: selectedLanguage,
                     formality: effectiveFormality,
@@ -1094,12 +1711,17 @@ final class AppState: ObservableObject {
                     lastResult = res
                     lastRewrittenInput = trimmed
                 }
+                recordVerifiedIfNeeded(
+                    for: "deepl",
+                    fallbackMessage: key.hasSuffix(":fx") ? "Connected (Free :fx)" : "Connected (Pro)"
+                )
             } catch is CancellationError {
                 return
             } catch {
                 if (error as NSError).code == NSURLErrorCancelled || Task.isCancelled {
                     return
                 }
+                clearVerified(for: "deepl")
                 errorMessage = "DeepL translation failed (\(error.localizedDescription)). Check your DeepL API key."
             }
             return
@@ -1107,6 +1729,7 @@ final class AppState: ObservableObject {
 
         let effectivePreset = activeRoute.directPreset ?? directPreset
         let usingDirectOverride = (activeRoute.directPreset != nil)
+        let usingGatewayOverride = (activeRoute == .gateway)
         let effectiveRouteKey: String = {
             if usingDirectOverride {
                 return apiKey(for: activeRoute).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1114,12 +1737,12 @@ final class AppState: ObservableObject {
             return directAPIKey.trimmingCharacters(in: .whitespacesAndNewlines)
         }()
 
-        if !usingDirectOverride && connectionMode == .offline {
+        if !usingDirectOverride && !usingGatewayOverride && connectionMode == .offline {
             errorMessage = ErrorPresenter.offlineModeMessage(for: selectedMode)
             return
         }
 
-        if (usingDirectOverride || connectionMode == .direct),
+        if (usingDirectOverride || (!usingGatewayOverride && connectionMode == .direct)),
            effectivePreset.showsAPIKeyInput,
            effectivePreset != .custom {
             if effectiveRouteKey.isEmpty {
@@ -1144,17 +1767,19 @@ final class AppState: ObservableObject {
 
         do {
             let res: RewriteResponsePayload
-            if usingDirectOverride || connectionMode == .direct {
-                let isSameAsPrimary = (effectivePreset == directPreset)
+            if usingDirectOverride || (!usingGatewayOverride && connectionMode == .direct) {
                 let routeBaseURL = usingDirectOverride
                     ? baseURL(for: activeRoute)
                     : (directBaseURL.isEmpty ? effectivePreset.defaultBaseURL : directBaseURL)
                 let routeModel: String = {
-                    if isSameAsPrimary && !directModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    if usingDirectOverride {
+                        return model(for: activeRoute)
+                    }
+                    if !directModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         return directModel
                     }
-                    if effectivePreset == .ollama, let firstOllama = discoveredLocalServers.first(where: { $0.id == "ollama" }), !firstOllama.recommendedModel.isEmpty {
-                        return firstOllama.recommendedModel
+                    if effectivePreset == .ollama, let firstLocal = discoveredLocalServers.first, !firstLocal.recommendedModel.isEmpty {
+                        return firstLocal.recommendedModel
                     }
                     return effectivePreset.defaultModel
                 }()
@@ -1201,16 +1826,35 @@ final class AppState: ObservableObject {
                 lastResult = res
                 lastRewrittenInput = trimmed
             }
+            if usingDirectOverride {
+                recordVerifiedIfNeeded(for: activeRoute.rawValue, fallbackMessage: "Connected")
+            } else if usingGatewayOverride || connectionMode == .gateway {
+                let count = providers.count
+                let msg = count > 0 ? "Connected · \(count) \(count == 1 ? "provider" : "providers")" : "Connected"
+                recordVerifiedIfNeeded(for: "gateway", fallbackMessage: msg)
+            } else if connectionMode == .direct {
+                recordVerifiedIfNeeded(for: "direct", fallbackMessage: "Connected")
+            }
         } catch is CancellationError {
             return
         } catch {
             if (error as NSError).code == NSURLErrorCancelled || Task.isCancelled {
                 return
             }
+            if usingDirectOverride {
+                clearVerified(for: activeRoute.rawValue)
+            } else if usingGatewayOverride || connectionMode == .gateway {
+                clearVerified(for: "gateway")
+            } else if connectionMode == .direct {
+                clearVerified(for: "direct")
+            }
+            let effectiveMode: ConnectionMode = usingGatewayOverride
+                ? .gateway
+                : (usingDirectOverride ? .direct : connectionMode)
             errorMessage = ErrorPresenter.describe(
                 error,
-                connectionMode: connectionMode,
-                directPreset: directPreset
+                connectionMode: effectiveMode,
+                directPreset: effectivePreset
             )
         }
     }

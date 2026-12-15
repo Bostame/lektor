@@ -6,11 +6,11 @@ enum ErrorPresenter {
     static func offlineModeMessage(for mode: RewriteMode) -> String {
         switch mode.primaryTab {
         case .translate:
-            return "Translate requires an AI engine. Local Fix still works offline — connect Local Ollama or an API key in Settings."
+            return "Translate requires an AI engine. Local Fix still works offline — connect a Local Model or an API key in Settings."
         case .rewrite:
-            return "Rewrite requires an AI engine. Local Fix still works offline — connect Local Ollama or an API key in Settings."
+            return "Rewrite requires an AI engine. Local Fix still works offline — connect a Local Model or an API key in Settings."
         case .fix:
-            return "You're in Local-Only (0 ms) mode. Connect Local Ollama, an API key, or Lektor Gateway in Settings to run AI Fix."
+            return "You're in Local-Only (0 ms) mode. Connect a Local Model, an API key, or Self-Hosted Gateway in Settings to run AI Fix."
         }
     }
 
@@ -47,11 +47,11 @@ enum ErrorPresenter {
             switch nsErr.code {
             case NSURLErrorCannotConnectToHost, NSURLErrorNetworkConnectionLost:
                 if connectionMode == .direct && directPreset == .ollama {
-                    return "Can't reach Local Ollama. Start Ollama on your Mac, or switch provider in Settings."
+                    return "Can't reach your Local Model server. Start Ollama, LM Studio, or MLX, or check the Base URL in Settings."
                 }
                 return "Can't reach \(providerName). Make sure it's running, or switch provider in Settings."
             case NSURLErrorNotConnectedToInternet:
-                return "You appear to be offline. Local 0 ms Fix still works — connect to the internet or use Local Ollama for AI."
+                return "You appear to be offline. Local 0 ms Fix still works — connect to the internet or use a Local Model for AI."
             case NSURLErrorTimedOut:
                 return "\(providerName) took too long to respond. Retry or switch to a faster model in Settings."
             case NSURLErrorCannotFindHost, NSURLErrorDNSLookupFailed:
@@ -76,12 +76,12 @@ enum ErrorPresenter {
             return "\(providerName) rejected your API key. Check or update your key in Settings."
         case 403:
             if connectionMode == .direct && directPreset == .ollama {
-                return "Local Ollama blocked the request (HTTP 403). Restart Ollama or check your URL in Settings."
+                return "Your Local Model server blocked the request (HTTP 403). Check CORS/origin settings or your Base URL in Settings."
             }
             return "Access denied by \(providerName) (HTTP 403). Verify your API key and permissions in Settings."
         case 404:
             if connectionMode == .direct && directPreset == .ollama {
-                return "Ollama model not found. Pull the model first (e.g. ollama pull qwen2.5:7b-instruct) or change the model name in Settings."
+                return "Local model not found on the server. Click Test in Settings to pick an installed model, or verify the model name."
             }
             return "Endpoint or model not found on \(providerName) (HTTP 404). Check your URL and model name in Settings."
         case 413:

@@ -25,16 +25,29 @@ const DEFAULTS = {
   deeplApiKey: "",
   providerKeys: {},
   routeBaseUrls: {},
+  routeModels: {},
+  verifiedStatuses: {},
+  fetchedModelsByRoute: {},
+};
+
+const PRESET_DEFAULTS = {
+  ollama: { baseUrl: "http://127.0.0.1:11434/v1", model: "qwen2.5:7b-instruct" },
+  custom: { baseUrl: "http://127.0.0.1:1234/v1", model: "local-model" },
+  gemini: { baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-3.5-flash-lite" },
+  claude: { baseUrl: "https://api.anthropic.com", model: "claude-3-5-haiku-latest" },
+  openai: { baseUrl: "https://api.openai.com/v1", model: "gpt-4o-mini" },
+  mistral: { baseUrl: "https://api.mistral.ai/v1", model: "mistral-small-latest" },
 };
 
 const ROUTE_META = {
-  deepl: { label: "DeepL API Key (Free :fx or Pro)", placeholder: "Paste DeepL auth key…", needsKey: true, needsUrl: false },
-  gemini: { label: "Gemini API Key", placeholder: "Paste Gemini API key…", needsKey: true, needsUrl: false },
-  claude: { label: "Claude API Key", placeholder: "Paste Claude API key…", needsKey: true, needsUrl: false },
-  openai: { label: "OpenAI API Key", placeholder: "Paste OpenAI API key…", needsKey: true, needsUrl: false },
-  mistral: { label: "Mistral API Key", placeholder: "Paste Mistral API key…", needsKey: true, needsUrl: false },
-  ollama: { label: "Local Ollama Base URL", placeholder: "http://127.0.0.1:11434/v1", needsKey: false, needsUrl: true, defaultUrl: "http://127.0.0.1:11434/v1" },
-  custom: { label: "Custom Server URL & Key", placeholder: "Optional Bearer key…", needsKey: true, needsUrl: true, defaultUrl: "http://127.0.0.1:1234/v1" },
+  gateway: { label: "Self-Hosted Gateway", placeholder: "Bearer API Key…", needsKey: true, needsUrl: true, defaultUrl: "http://127.0.0.1:8090" },
+  deepl: { label: "DeepL API (Free :fx or Pro)", placeholder: "Paste DeepL auth key…", needsKey: true, needsUrl: false },
+  gemini: { label: "Gemini", placeholder: "Paste Gemini API key…", needsKey: true, needsUrl: false, defaultUrl: PRESET_DEFAULTS.gemini.baseUrl, defaultModel: PRESET_DEFAULTS.gemini.model },
+  claude: { label: "Claude", placeholder: "Paste Claude API key…", needsKey: true, needsUrl: false, defaultUrl: PRESET_DEFAULTS.claude.baseUrl, defaultModel: PRESET_DEFAULTS.claude.model },
+  openai: { label: "OpenAI", placeholder: "Paste OpenAI API key…", needsKey: true, needsUrl: false, defaultUrl: PRESET_DEFAULTS.openai.baseUrl, defaultModel: PRESET_DEFAULTS.openai.model },
+  mistral: { label: "Mistral", placeholder: "Paste Mistral API key…", needsKey: true, needsUrl: false, defaultUrl: PRESET_DEFAULTS.mistral.baseUrl, defaultModel: PRESET_DEFAULTS.mistral.model },
+  ollama: { label: "Local Model", placeholder: "http://127.0.0.1:11434/v1", needsKey: false, needsUrl: true, defaultUrl: PRESET_DEFAULTS.ollama.baseUrl, defaultModel: PRESET_DEFAULTS.ollama.model },
+  custom: { label: "Custom Server", placeholder: "Optional Bearer key…", needsKey: true, needsUrl: true, defaultUrl: PRESET_DEFAULTS.custom.baseUrl, defaultModel: PRESET_DEFAULTS.custom.model },
 };
 
 const fields = Object.keys(DEFAULTS).filter(
@@ -48,20 +61,29 @@ const fields = Object.keys(DEFAULTS).filter(
     k !== "pausedSites" &&
     k !== "deeplApiKey" &&
     k !== "providerKeys" &&
-    k !== "routeBaseUrls"
+    k !== "routeBaseUrls" &&
+    k !== "routeModels" &&
+    k !== "verifiedStatuses" &&
+    k !== "fetchedModelsByRoute"
 );
 
 const statusEl = document.getElementById("status");
 const modeSel = document.getElementById("connectionMode");
-const modeDirectBtn = document.getElementById("modeDirectBtn");
-const modeGatewayBtn = document.getElementById("modeGatewayBtn");
+const defaultEngineSel = document.getElementById("defaultEngine");
+const defaultConnBadge = document.getElementById("defaultConnBadge");
 const directPresetSel = document.getElementById("directPreset");
+const gatewayUrlInput = document.getElementById("gatewayUrl");
+const gatewayApiKeyInput = document.getElementById("apiKey");
 const directBaseUrlWrap = document.getElementById("directBaseUrlWrap");
 const directApiKeyWrap = document.getElementById("directApiKeyWrap");
 const directApiKeyLabel = document.getElementById("directApiKeyLabel");
 const gatewayFields = document.getElementById("gatewayFields");
 const directFields = document.getElementById("directFields");
 const protectedTermsInput = document.getElementById("protectedTermsInput");
+const protectedTermsSub = document.getElementById("protectedTermsSub");
+const addTermBtn = document.getElementById("addTermBtn");
+const clearTermsBtn = document.getElementById("clearTermsBtn");
+const termsChipsRow = document.getElementById("termsChipsRow");
 const rememberPerSiteTone = document.getElementById("rememberPerSiteTone");
 const inlineUnderlines = document.getElementById("inlineUnderlines");
 const selectionQuickButton = document.getElementById("selectionQuickButton");
@@ -75,9 +97,13 @@ const fixRouteSel = document.getElementById("fixRoute");
 const rewriteRouteSel = document.getElementById("rewriteRoute");
 const translateRouteSel = document.getElementById("translateRoute");
 const routingCustomBadge = document.getElementById("routingCustomBadge");
+const routingOptionalHint = document.getElementById("routingOptionalHint");
+const resetRoutesBtn = document.getElementById("resetRoutesBtn");
 const routingDetails = document.getElementById("routingDetails");
 const routedCredentialsWrap = document.getElementById("routedCredentialsWrap");
 const directApiKeyInput = document.getElementById("directApiKey");
+const directBaseUrlInput = document.getElementById("directBaseUrl");
+const directModelInput = document.getElementById("directModel");
 
 const tabGeneralBtn = document.getElementById("tabGeneral");
 const tabAiBtn = document.getElementById("tabAi");
@@ -96,13 +122,114 @@ const clearPausedBtn = document.getElementById("clearPausedBtn");
 const pausedChipsRow = document.getElementById("pausedChipsRow");
 
 let currentSiteProfiles = {};
+let currentProtectedTerms = [];
 let currentPausedSites = [];
 let currentPausedAll = false;
 let currentProviderKeys = {};
 let currentRouteBaseUrls = {};
+let currentRouteModels = {};
+let currentVerifiedStatuses = {};
+let fetchedModelsByRoute = {};
 let routeTestResults = {};
 let activeTabId = null;
 let activeTabHost = "";
+
+/** Non-secret 64-bit FNV-1a fingerprint of normalized (url | key) so persistent Connected badges invalidate on any credential edit. */
+function credFingerprint(url, key) {
+  const normUrl = String(url || "").trim().toLowerCase().replace(/\/+$/, "");
+  const normKey = String(key || "").trim();
+  const s = `${normUrl}|${normKey}`;
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    h1 ^= c;
+    h1 = Math.imul(h1, 0x01000193) >>> 0;
+    h2 ^= c ^ (i & 0xff);
+    h2 = Math.imul(h2, 0x85ebca6b) >>> 0;
+  }
+  return `${h1.toString(16).padStart(8, "0")}${h2.toString(16).padStart(8, "0")}`;
+}
+
+function getEffectiveUrlAndKey(providerKey) {
+  if (providerKey === "gateway") {
+    return {
+      url: (gatewayUrlInput?.value || DEFAULTS.gatewayUrl).trim(),
+      key: (gatewayApiKeyInput?.value || "").trim(),
+    };
+  }
+  if (providerKey === "deepl") {
+    return {
+      url: (currentRouteBaseUrls.deepl || "").trim(),
+      key: (currentProviderKeys.deepl || "").trim(),
+    };
+  }
+  const isDefaultDirect = modeSel?.value === "direct" && directPresetSel?.value === providerKey;
+  const url = (
+    (isDefaultDirect ? directBaseUrlInput?.value : currentRouteBaseUrls[providerKey]) ||
+    currentRouteBaseUrls[providerKey] ||
+    PRESET_DEFAULTS[providerKey]?.baseUrl ||
+    ""
+  ).trim();
+  const key = (
+    (isDefaultDirect ? directApiKeyInput?.value : currentProviderKeys[providerKey]) ||
+    currentProviderKeys[providerKey] ||
+    ""
+  ).trim();
+  return { url, key };
+}
+
+function saveVerifiedStatusesToStorage() {
+  chrome.storage.local.set({ verifiedStatuses: currentVerifiedStatuses }, () => {
+    void chrome.runtime.lastError;
+  });
+}
+
+function recordVerified(providerKey, message, urlOverride = null, keyOverride = null) {
+  const eff = getEffectiveUrlAndKey(providerKey);
+  const fp = credFingerprint(urlOverride !== null ? urlOverride : eff.url, keyOverride !== null ? keyOverride : eff.key);
+  currentVerifiedStatuses[providerKey] = { message, fingerprint: fp };
+  saveVerifiedStatusesToStorage();
+  routeTestResults[providerKey] = { ok: true, text: message };
+  renderDefaultConnBadge();
+}
+
+function clearVerified(providerKey) {
+  let changed = false;
+  if (currentVerifiedStatuses[providerKey]) {
+    delete currentVerifiedStatuses[providerKey];
+    changed = true;
+  }
+  delete routeTestResults[providerKey];
+  if (changed) saveVerifiedStatusesToStorage();
+  renderDefaultConnBadge();
+}
+
+function getActiveVerifiedMessage(providerKey) {
+  const rec = currentVerifiedStatuses?.[providerKey];
+  if (!rec || !rec.message || !rec.fingerprint) return "";
+  const eff = getEffectiveUrlAndKey(providerKey);
+  return rec.fingerprint === credFingerprint(eff.url, eff.key) ? rec.message : "";
+}
+
+function renderDefaultConnBadge() {
+  if (!defaultConnBadge) return;
+  const activeKey = modeSel?.value === "gateway" ? "gateway" : (directPresetSel?.value || "ollama");
+  const verified = getActiveVerifiedMessage(activeKey);
+  const transient = routeTestResults[activeKey];
+  defaultConnBadge.classList.remove("err", "muted");
+  if (transient?.testing) {
+    defaultConnBadge.textContent = transient.text || "Testing…";
+    defaultConnBadge.classList.add("muted");
+  } else if (transient && !transient.ok && transient.text) {
+    defaultConnBadge.textContent = `✕ ${transient.text}`;
+    defaultConnBadge.classList.add("err");
+  } else if (verified) {
+    defaultConnBadge.textContent = `● ${verified}`;
+  } else {
+    defaultConnBadge.textContent = "";
+  }
+}
 
 function setStatus(text, isError = false) {
   if (!statusEl) return;
@@ -151,39 +278,142 @@ function getUniqueRoutedProviders() {
   return routes;
 }
 
+function makeResetIconBtn(titleText, onClick) {
+  const rb = document.createElement("button");
+  rb.type = "button";
+  rb.className = "icon-reset-btn";
+  rb.title = titleText;
+  rb.setAttribute("aria-label", titleText);
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "1.6");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  setSvgShapes(svg, [
+    ["path", { d: "M3 8a5 5 0 1 0 1.4-3.5L3 6" }],
+    ["path", { d: "M3 2.8V6h3.2" }],
+  ]);
+  rb.appendChild(svg);
+  rb.addEventListener("click", onClick);
+  return rb;
+}
+
+function makeLabeledField(labelText, controlEl) {
+  const wrap = document.createElement("div");
+  wrap.className = "field";
+  const l = document.createElement("label");
+  l.textContent = labelText;
+  wrap.appendChild(l);
+  wrap.appendChild(controlEl);
+  return wrap;
+}
+
+function saveFetchedModelsToStorage() {
+  chrome.storage.local.set({ fetchedModelsByRoute }, () => {
+    void chrome.runtime.lastError;
+  });
+}
+
 function renderRoutedCredentials() {
   if (!routedCredentialsWrap) return;
   const routes = getUniqueRoutedProviders();
+  const defaultStoreKey = modeSel?.value === "gateway" ? "gateway" : (directPresetSel?.value || "ollama");
+  let prunedVerified = false;
+  for (const key of Object.keys(routeTestResults)) {
+    if (!routes.includes(key) && key !== defaultStoreKey) {
+      delete routeTestResults[key];
+      if (currentVerifiedStatuses[key]) {
+        delete currentVerifiedStatuses[key];
+        prunedVerified = true;
+      }
+    }
+  }
+  if (prunedVerified) saveVerifiedStatusesToStorage();
   routedCredentialsWrap.replaceChildren();
   routedCredentialsWrap.classList.toggle("hidden", routes.length === 0);
 
   for (const route of routes) {
     const meta = ROUTE_META[route];
-    const field = document.createElement("div");
-    field.className = "field";
+    const isSameAsDefault =
+      (route === "gateway" && modeSel?.value === "gateway") ||
+      (route !== "gateway" && modeSel?.value === "direct" && directPresetSel?.value === route);
+
+    if (isSameAsDefault) {
+      const linked = document.createElement("div");
+      linked.className = "route-linked-row";
+      const left = document.createElement("span");
+      left.className = "route-linked-left";
+      const titleStrong = document.createElement("strong");
+      titleStrong.style.color = "var(--lk-text)";
+      titleStrong.textContent = route === "gateway" ? "Self-Hosted" : meta.label;
+      left.appendChild(titleStrong);
+      left.appendChild(document.createTextNode(" · Default above"));
+      const badge = document.createElement("span");
+      badge.className = "route-cred-status";
+      const verifiedMsg = getActiveVerifiedMessage(route);
+      if (verifiedMsg) {
+        badge.textContent = `● ${verifiedMsg}`;
+        badge.style.color = "#34d399";
+      }
+      linked.appendChild(left);
+      linked.appendChild(badge);
+      routedCredentialsWrap.appendChild(linked);
+      continue;
+    }
+
+    if (meta.needsUrl && route !== "gateway" && currentRouteBaseUrls[route] === undefined) {
+      const sameAsDirect = route === directPresetSel?.value && directBaseUrlInput?.value?.trim();
+      currentRouteBaseUrls[route] = sameAsDirect || meta.defaultUrl || "";
+    }
+    const card = document.createElement("div");
+    card.className = "route-card";
 
     const head = document.createElement("div");
     head.className = "route-cred-head";
-    const lbl = document.createElement("label");
-    lbl.textContent = meta.label;
+    const titleSpan = document.createElement("span");
+    titleSpan.className = "route-title";
+    titleSpan.textContent = route === "deepl" ? "DeepL API" : meta.label;
+
+    const headActions = document.createElement("div");
+    headActions.className = "route-head-actions";
     const statusSpan = document.createElement("span");
     statusSpan.className = "route-cred-status";
+    const verifiedMsg = getActiveVerifiedMessage(route);
     const st = routeTestResults[route];
-    if (st) {
+    if (st?.testing) {
       statusSpan.textContent = st.text;
-      statusSpan.style.color = st.ok ? "#34d399" : st.testing ? "#9ca3af" : "#f87171";
+      statusSpan.style.color = "#9ca3af";
+    } else if (st && !st.ok) {
+      statusSpan.textContent = `✕ ${st.text}`;
+      statusSpan.style.color = "#f87171";
+    } else if (verifiedMsg) {
+      statusSpan.textContent = `● ${verifiedMsg}`;
+      statusSpan.style.color = "#34d399";
+    } else if (st?.ok) {
+      statusSpan.textContent = `● ${st.text}`;
+      statusSpan.style.color = "#34d399";
     }
-    head.appendChild(lbl);
-    head.appendChild(statusSpan);
-    field.appendChild(head);
 
     const runRouteTest = () => {
-      const keyVal = (currentProviderKeys[route] || "").trim();
-      const urlVal = (currentRouteBaseUrls[route] || meta.defaultUrl || "").trim();
+      const keyVal = route === "gateway"
+        ? (gatewayApiKeyInput?.value || "").trim()
+        : (currentProviderKeys[route] || "").trim();
+      const urlVal = route === "gateway"
+        ? (gatewayUrlInput?.value || DEFAULTS.gatewayUrl).trim()
+        : (currentRouteBaseUrls[route] ?? (meta.needsUrl ? "" : meta.defaultUrl || "")).trim();
+      if (meta.needsUrl && !urlVal) {
+        routeTestResults[route] = { ok: false, text: "Enter Base URL first" };
+        statusSpan.textContent = "✕ Enter Base URL first";
+        statusSpan.style.color = "#f87171";
+        return;
+      }
       const originsToReq = [];
       if (route === "deepl") {
-        originsToReq.push(keyVal.endsWith(":fx") ? "https://api-free.deepl.com/*" : "https://api.deepl.com/*");
-      } else if (meta.needsUrl && urlVal) {
+        const customOrigin = urlVal ? extractOriginPattern(urlVal) : "";
+        originsToReq.push(customOrigin || (keyVal.endsWith(":fx") ? "https://api-free.deepl.com/*" : "https://api.deepl.com/*"));
+      } else if (urlVal) {
         const pat = extractOriginPattern(urlVal);
         if (pat) originsToReq.push(pat);
       }
@@ -195,13 +425,21 @@ function renderRoutedCredentials() {
           { type: "LEKTOR_TEST_ROUTE", route, apiKey: keyVal, baseUrl: urlVal },
           (resp) => {
             if (chrome.runtime.lastError || !resp) {
+              clearVerified(route);
               routeTestResults[route] = { ok: false, text: "Test failed" };
             } else {
-              routeTestResults[route] = { ok: Boolean(resp.ok), text: resp.message || (resp.ok ? "Connected" : "Failed") };
+              if (Array.isArray(resp.models) && resp.models.length) {
+                fetchedModelsByRoute[route] = resp.models;
+                saveFetchedModelsToStorage();
+              }
+              if (resp.ok) {
+                recordVerified(route, resp.message || "Connected", urlVal, keyVal);
+              } else {
+                clearVerified(route);
+                routeTestResults[route] = { ok: false, text: resp.message || "Failed" };
+              }
             }
-            const res = routeTestResults[route];
-            statusSpan.textContent = res.ok ? `✓ ${res.text}` : `✕ ${res.text}`;
-            statusSpan.style.color = res.ok ? "#34d399" : "#f87171";
+            renderRoutedCredentials();
           }
         );
       };
@@ -220,63 +458,190 @@ function renderRoutedCredentials() {
       }
     };
 
-    if (meta.needsUrl) {
-      const row = document.createElement("div");
-      row.className = "route-cred-row";
-      const urlInput = document.createElement("input");
-      urlInput.type = "url";
-      urlInput.placeholder = meta.defaultUrl || "http://127.0.0.1:11434/v1";
-      urlInput.value = currentRouteBaseUrls[route] || "";
-      urlInput.addEventListener("input", () => {
-        currentRouteBaseUrls[route] = urlInput.value.trim();
-        if (route === directPresetSel?.value) {
-          const dUrl = document.getElementById("directBaseUrl");
-          if (dUrl) dUrl.value = urlInput.value;
+    const runRouteReset = () => {
+      if (route === "gateway") {
+        if (gatewayUrlInput) gatewayUrlInput.value = DEFAULTS.gatewayUrl;
+        if (gatewayApiKeyInput) gatewayApiKeyInput.value = "";
+        const prov = document.getElementById("provider");
+        if (prov) prov.value = "";
+        clearVerified("gateway");
+        renderRoutedCredentials();
+        return;
+      }
+      delete currentProviderKeys[route];
+      delete currentRouteModels[route];
+      if (meta.needsUrl) currentRouteBaseUrls[route] = meta.defaultUrl || "";
+      else delete currentRouteBaseUrls[route];
+      delete fetchedModelsByRoute[route];
+      saveFetchedModelsToStorage();
+      clearVerified(route);
+      if (route === directPresetSel?.value) {
+        if (directApiKeyInput) directApiKeyInput.value = "";
+        if (directBaseUrlInput) directBaseUrlInput.value = PRESET_DEFAULTS[route]?.baseUrl || "";
+        if (directModelInput) directModelInput.value = PRESET_DEFAULTS[route]?.model || "";
+      }
+      renderRoutedCredentials();
+    };
+
+    const testBtn = document.createElement("button");
+    testBtn.type = "button";
+    testBtn.className = "secondary btn-compact";
+    testBtn.textContent = "Test";
+    testBtn.addEventListener("click", runRouteTest);
+
+    headActions.appendChild(statusSpan);
+    headActions.appendChild(testBtn);
+    headActions.appendChild(makeResetIconBtn(`Reset ${meta.label} fields to defaults`, runRouteReset));
+    head.appendChild(titleSpan);
+    head.appendChild(headActions);
+    card.appendChild(head);
+
+    const makeModelControl = () => {
+      const liveList = fetchedModelsByRoute[route] || [];
+      if (liveList.length) {
+        const selWrap = document.createElement("div");
+        selWrap.className = "select-wrap";
+        const sel = document.createElement("select");
+        const curVal = currentRouteModels[route] || meta.defaultModel || "";
+        const opts = liveList.includes(curVal) || !curVal ? liveList : [curVal, ...liveList];
+        for (const m of opts) {
+          const o = document.createElement("option");
+          o.value = m;
+          o.textContent = m;
+          sel.appendChild(o);
+        }
+        sel.value = curVal || opts[0];
+        sel.addEventListener("change", () => {
+          currentRouteModels[route] = sel.value;
+          if (route === directPresetSel?.value && directModelInput) {
+            directModelInput.value = sel.value;
+          }
+        });
+        selWrap.appendChild(sel);
+        return selWrap;
+      }
+      const modInput = document.createElement("input");
+      modInput.type = "text";
+      modInput.placeholder = meta.defaultModel || "Model ID";
+      modInput.value = currentRouteModels[route] || meta.defaultModel || "";
+      modInput.addEventListener("input", () => {
+        currentRouteModels[route] = modInput.value.trim();
+        if (route === directPresetSel?.value && directModelInput) {
+          directModelInput.value = modInput.value;
         }
       });
-      const testBtn = document.createElement("button");
-      testBtn.type = "button";
-      testBtn.className = "secondary route-test-btn";
-      testBtn.textContent = "Test";
-      testBtn.addEventListener("click", runRouteTest);
-      row.appendChild(urlInput);
-      row.appendChild(testBtn);
-      field.appendChild(row);
-    }
+      return modInput;
+    };
 
-    if (meta.needsKey) {
-      const row = document.createElement("div");
-      row.className = "route-cred-row";
+    if (route === "gateway") {
+      const pairRow = document.createElement("div");
+      pairRow.className = "route-pair-row";
+      const urlInput = document.createElement("input");
+      urlInput.type = "url";
+      urlInput.placeholder = DEFAULTS.gatewayUrl;
+      urlInput.value = gatewayUrlInput?.value || DEFAULTS.gatewayUrl;
+      urlInput.addEventListener("input", () => {
+        if (gatewayUrlInput) gatewayUrlInput.value = urlInput.value;
+        clearVerified("gateway");
+        statusSpan.textContent = "";
+      });
+      const keyInput = document.createElement("input");
+      keyInput.type = "password";
+      keyInput.placeholder = "LEKTOR_API_KEY";
+      keyInput.value = gatewayApiKeyInput?.value || "";
+      keyInput.addEventListener("input", () => {
+        if (gatewayApiKeyInput) gatewayApiKeyInput.value = keyInput.value;
+        clearVerified("gateway");
+        statusSpan.textContent = "";
+      });
+      pairRow.appendChild(makeLabeledField("Gateway URL", urlInput));
+      pairRow.appendChild(makeLabeledField("Bearer API Key", keyInput));
+      card.appendChild(pairRow);
+    } else if (route === "deepl") {
+      const pairRow = document.createElement("div");
+      pairRow.className = "route-pair-row";
+      const epInput = document.createElement("input");
+      epInput.type = "url";
+      epInput.placeholder = "Auto (:fx / Pro)";
+      epInput.value = currentRouteBaseUrls.deepl || "";
+      epInput.addEventListener("input", () => {
+        currentRouteBaseUrls.deepl = epInput.value.trim();
+        clearVerified("deepl");
+        statusSpan.textContent = "";
+      });
+      const keyInput = document.createElement("input");
+      keyInput.type = "password";
+      keyInput.placeholder = "Paste DeepL auth key…";
+      keyInput.value = currentProviderKeys.deepl || "";
+      keyInput.addEventListener("input", () => {
+        currentProviderKeys.deepl = keyInput.value.trim();
+        clearVerified("deepl");
+        statusSpan.textContent = "";
+      });
+      pairRow.appendChild(makeLabeledField("Endpoint (optional)", epInput));
+      pairRow.appendChild(makeLabeledField("API Key (:fx or Pro)", keyInput));
+      card.appendChild(pairRow);
+    } else if (route === "ollama") {
+      const pairRow = document.createElement("div");
+      pairRow.className = "route-pair-row";
+      const urlInput = document.createElement("input");
+      urlInput.type = "url";
+      urlInput.placeholder = meta.defaultUrl;
+      urlInput.value = currentRouteBaseUrls.ollama ?? meta.defaultUrl;
+      urlInput.addEventListener("input", () => {
+        currentRouteBaseUrls.ollama = urlInput.value.trim();
+        clearVerified("ollama");
+        statusSpan.textContent = "";
+        if (directPresetSel?.value === "ollama" && directBaseUrlInput) {
+          directBaseUrlInput.value = urlInput.value;
+        }
+      });
+      pairRow.appendChild(makeLabeledField("Base URL", urlInput));
+      pairRow.appendChild(makeLabeledField("Model", makeModelControl()));
+      card.appendChild(pairRow);
+    } else {
+      const pairRow = document.createElement("div");
+      pairRow.className = "route-pair-row";
+      const urlInput = document.createElement("input");
+      urlInput.type = "url";
+      urlInput.placeholder = meta.defaultUrl || "https://…";
+      urlInput.value = currentRouteBaseUrls[route] || meta.defaultUrl || "";
+      urlInput.addEventListener("input", () => {
+        currentRouteBaseUrls[route] = urlInput.value.trim();
+        clearVerified(route);
+        statusSpan.textContent = "";
+        if (route === directPresetSel?.value && directBaseUrlInput) {
+          directBaseUrlInput.value = urlInput.value;
+        }
+      });
+      pairRow.appendChild(makeLabeledField("Base URL", urlInput));
+      pairRow.appendChild(makeLabeledField("Model", makeModelControl()));
+      card.appendChild(pairRow);
+
       const keyInput = document.createElement("input");
       keyInput.type = "password";
       keyInput.placeholder = meta.placeholder;
       keyInput.value = currentProviderKeys[route] || "";
       keyInput.addEventListener("input", () => {
         currentProviderKeys[route] = keyInput.value.trim();
+        clearVerified(route);
+        statusSpan.textContent = "";
         if (route === directPresetSel?.value && directApiKeyInput) {
           directApiKeyInput.value = keyInput.value;
         }
       });
-      row.appendChild(keyInput);
-      if (!meta.needsUrl) {
-        const testBtn = document.createElement("button");
-        testBtn.type = "button";
-        testBtn.className = "secondary route-test-btn";
-        testBtn.textContent = "Test";
-        testBtn.addEventListener("click", runRouteTest);
-        row.appendChild(testBtn);
-      }
-      field.appendChild(row);
+      card.appendChild(makeLabeledField(route === "custom" ? "API Key (optional)" : `${meta.label} API Key`, keyInput));
     }
 
-    routedCredentialsWrap.appendChild(field);
+    routedCredentialsWrap.appendChild(card);
   }
 }
 
 function syncVisibility() {
   const isDirect = modeSel.value === "direct";
-  modeDirectBtn?.classList.toggle("active", isDirect);
-  modeGatewayBtn?.classList.toggle("active", !isDirect);
+  if (defaultEngineSel) {
+    defaultEngineSel.value = isDirect ? (directPresetSel?.value || "ollama") : "gateway";
+  }
   gatewayFields?.classList.toggle("hidden", isDirect);
   directFields?.classList.toggle("hidden", !isDirect);
   const hasCustomRoute =
@@ -284,16 +649,50 @@ function syncVisibility() {
     (rewriteRouteSel?.value && rewriteRouteSel.value !== "default") ||
     (translateRouteSel?.value && translateRouteSel.value !== "default");
   routingCustomBadge?.classList.toggle("hidden", !hasCustomRoute);
+  resetRoutesBtn?.classList.toggle("hidden", !hasCustomRoute);
+  routingOptionalHint?.classList.toggle("hidden", hasCustomRoute);
   renderRoutedCredentials();
+  renderDefaultConnBadge();
 
   const preset = directPresetSel?.value || "ollama";
-  const needsBaseUrl = preset === "ollama" || preset === "custom";
   const showsApiKey = preset !== "ollama";
-  directBaseUrlWrap?.classList.toggle("hidden", !needsBaseUrl);
+  // Always expose Base URL for every provider so endpoints are 100% dynamic
+  directBaseUrlWrap?.classList.remove("hidden");
+  if (directBaseUrlInput) {
+    directBaseUrlInput.placeholder = PRESET_DEFAULTS[preset]?.baseUrl || "https://…";
+    if (!directBaseUrlInput.value.trim()) {
+      directBaseUrlInput.value = currentRouteBaseUrls[preset] || PRESET_DEFAULTS[preset]?.baseUrl || "";
+    }
+  }
+  if (directModelInput) {
+    directModelInput.placeholder = PRESET_DEFAULTS[preset]?.model || "Model ID";
+    if (!directModelInput.value.trim()) {
+      directModelInput.value = currentRouteModels[preset] || PRESET_DEFAULTS[preset]?.model || "";
+    }
+  }
   directApiKeyWrap?.classList.toggle("hidden", !showsApiKey);
   if (directApiKeyLabel) {
     directApiKeyLabel.textContent =
-      preset === "custom" ? "API Key (optional)" : "API Key";
+      preset === "custom" ? "API Key (optional)" : `${preset.charAt(0).toUpperCase() + preset.slice(1)} API Key`;
+  }
+  if (isDirect && detectedModelSelect && detectedModelsWrap) {
+    const cached = fetchedModelsByRoute[preset] || [];
+    if (cached.length > 1) {
+      const resolvedUrl = (directBaseUrlInput?.value || PRESET_DEFAULTS[preset]?.baseUrl || "").trim();
+      const curModel = (directModelInput?.value || PRESET_DEFAULTS[preset]?.model || "").trim();
+      const opts = cached.map((m) => {
+        const opt = document.createElement("option");
+        opt.value = `${preset}|${resolvedUrl}|${m}`;
+        opt.textContent = m;
+        return opt;
+      });
+      detectedModelSelect.replaceChildren(...opts);
+      const matchVal = `${preset}|${resolvedUrl}|${curModel}`;
+      if (cached.includes(curModel)) detectedModelSelect.value = matchVal;
+      detectedModelsWrap.classList.remove("hidden");
+    } else {
+      detectedModelsWrap.classList.add("hidden");
+    }
   }
 }
 
@@ -416,6 +815,53 @@ function summarizeSiteProfile(prof) {
   return parts.length ? parts.join(" · ") : "Auto";
 }
 
+function persistProtectedTerms(message) {
+  chrome.storage.local.set({ protectedTerms: currentProtectedTerms }, () => {
+    if (chrome.runtime.lastError) return;
+    renderProtectedTerms();
+    if (message) setStatus(message);
+    notifyActiveTabSettings({ protectedTerms: currentProtectedTerms });
+  });
+}
+
+function renderProtectedTerms() {
+  if (protectedTermsSub) {
+    protectedTermsSub.textContent = `Never flagged locally or altered/translated by AI (${currentProtectedTerms.length}/50)`;
+  }
+  clearTermsBtn?.classList.toggle("hidden", currentProtectedTerms.length === 0);
+  if (!termsChipsRow) return;
+  termsChipsRow.replaceChildren();
+  termsChipsRow.classList.toggle("hidden", currentProtectedTerms.length === 0);
+  for (const term of currentProtectedTerms) {
+    const chip = document.createElement("span");
+    chip.className = "chip";
+    const label = document.createElement("span");
+    label.textContent = term;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "chip-x";
+    btn.textContent = "×";
+    btn.title = `Remove ${term}`;
+    btn.addEventListener("click", () => {
+      currentProtectedTerms = currentProtectedTerms.filter((t) => t.toLowerCase() !== term.toLowerCase());
+      persistProtectedTerms(`Removed "${term}"`);
+    });
+    chip.appendChild(label);
+    chip.appendChild(btn);
+    termsChipsRow.appendChild(chip);
+  }
+}
+
+function addProtectedTermsFromInput() {
+  if (!protectedTermsInput) return;
+  const incoming = parseProtectedTerms(protectedTermsInput.value);
+  if (!incoming.length) return;
+  const merged = parseProtectedTerms([...currentProtectedTerms, ...incoming].join(","));
+  protectedTermsInput.value = "";
+  currentProtectedTerms = merged;
+  persistProtectedTerms(`Added ${incoming.length === 1 ? `"${incoming[0]}"` : `${incoming.length} terms`}`);
+}
+
 function renderSiteProfiles() {
   const hosts = Object.keys(currentSiteProfiles || {}).sort();
   if (siteProfilesSub) {
@@ -468,18 +914,26 @@ function loadProviders(selectedProvider = "", fromTest = false) {
   chrome.runtime.sendMessage({ type: "LEKTOR_FETCH_PROVIDERS" }, (resp) => {
     if (chrome.runtime.lastError || !resp || !resp.ok) {
       if (fromTest) {
+        clearVerified("gateway");
+        routeTestResults.gateway = { ok: false, text: resp?.error || "Unreachable" };
+        renderDefaultConnBadge();
         setStatus(`Backend unreachable (${resp?.error || "check URL/key"})`, true);
         flashButtonState("testBtn", "err", "✕ Failed", "Test");
       }
       return;
     }
     const sel = document.getElementById("provider");
+    const provWrap = document.getElementById("providerWrap");
+    const list = Array.isArray(resp.data) ? resp.data : [];
+    if (provWrap) {
+      provWrap.classList.toggle("hidden", list.length <= 1);
+    }
     if (sel) {
       const defOpt = document.createElement("option");
       defOpt.value = "";
       defOpt.textContent = "Default Provider";
       sel.replaceChildren(defOpt);
-      for (const p of resp.data) {
+      for (const p of list) {
         const opt = document.createElement("option");
         opt.value = p.id;
         const key = String(p.id || "").trim().toLowerCase();
@@ -492,8 +946,13 @@ function loadProviders(selectedProvider = "", fromTest = false) {
       }
       sel.value = selectedProvider;
     }
+    if (modeSel?.value === "gateway") {
+      const count = Array.isArray(resp.data) ? resp.data.length : 0;
+      recordVerified("gateway", `Connected · ${count} ${count === 1 ? "provider" : "providers"}`);
+    }
     if (fromTest) {
-      setStatus(`Ready • ${resp.data.length} provider(s)`);
+      const count = Array.isArray(resp.data) ? resp.data.length : 0;
+      setStatus(`Connected · ${count} ${count === 1 ? "provider" : "providers"}`);
       flashButtonState("testBtn", "ok", "✓ OK", "Test");
     }
   });
@@ -545,10 +1004,15 @@ function saveSettings(andTest = false) {
     const el = document.getElementById(id);
     if (el) payload[id] = el.value.trim();
   }
-  if (protectedTermsInput) {
-    payload.protectedTerms = parseProtectedTerms(protectedTermsInput.value);
-    protectedTermsInput.value = payload.protectedTerms.join(", ");
+  if (protectedTermsInput && protectedTermsInput.value.trim()) {
+    const incoming = parseProtectedTerms(protectedTermsInput.value);
+    if (incoming.length) {
+      currentProtectedTerms = parseProtectedTerms([...currentProtectedTerms, ...incoming].join(","));
+    }
+    protectedTermsInput.value = "";
+    renderProtectedTerms();
   }
+  payload.protectedTerms = [...currentProtectedTerms];
   if (rememberPerSiteTone) {
     payload.rememberPerSiteTone = Boolean(rememberPerSiteTone.checked);
   }
@@ -576,15 +1040,41 @@ function saveSettings(andTest = false) {
     const t = String(v || "").trim();
     if (t) cleanUrls[k] = t;
   }
+  if (payload.directPreset && payload.directBaseUrl) {
+    cleanUrls[payload.directPreset] = payload.directBaseUrl;
+  }
   payload.routeBaseUrls = cleanUrls;
+  const cleanModels = {};
+  for (const [k, v] of Object.entries(currentRouteModels || {})) {
+    const t = String(v || "").trim();
+    if (t) cleanModels[k] = t;
+  }
+  if (payload.directPreset && payload.directModel) {
+    cleanModels[payload.directPreset] = payload.directModel;
+  }
+  payload.routeModels = cleanModels;
 
   const activeUrl = payload.connectionMode === "direct" ? payload.directBaseUrl : payload.gatewayUrl;
-  if (activeUrl) {
+  const checkUrlValid = (raw, requireHttpsCloud = false) => {
     try {
-      const parsed = new URL(activeUrl);
-      if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("bad protocol");
+      const parsed = new URL(raw);
+      if (!["http:", "https:"].includes(parsed.protocol) || !parsed.hostname) return "Enter a valid http:// or https:// URL.";
+      if (parsed.username || parsed.password) return "Credentials inside URLs are not allowed.";
+      if (requireHttpsCloud && parsed.protocol === "http:") {
+        const h = parsed.hostname.toLowerCase();
+        const isLocal = h === "localhost" || h === "127.0.0.1" || h === "::1" || h.endsWith(".local") || h.startsWith("192.168.") || h.startsWith("10.");
+        if (!isLocal) return "Use https:// when sending API keys to a public host.";
+      }
+      return "";
     } catch {
-      setStatus("Enter a valid http:// or https:// URL.", true);
+      return "Enter a valid http:// or https:// URL.";
+    }
+  };
+  if (activeUrl) {
+    const needsHttps = payload.connectionMode === "direct" && !["ollama", "custom"].includes(payload.directPreset);
+    const err = checkUrlValid(activeUrl, needsHttps);
+    if (err) {
+      setStatus(err, true);
       flashButtonState("saveBtn", "err", "✕ Invalid URL", "Save Settings", 1500);
       return;
     }
@@ -593,15 +1083,87 @@ function saveSettings(andTest = false) {
   const customOrigin = extractOriginPattern(activeUrl);
   if (customOrigin) customOrigins.push(customOrigin);
   if (payload.translateRoute === "deepl") {
+    const customDeepL = cleanUrls.deepl ? extractOriginPattern(cleanUrls.deepl) : "";
     const isFree = String(payload.deeplApiKey || "").endsWith(":fx");
-    customOrigins.push(isFree ? "https://api-free.deepl.com/*" : "https://api.deepl.com/*");
+    customOrigins.push(customDeepL || (isFree ? "https://api-free.deepl.com/*" : "https://api.deepl.com/*"));
   }
   for (const route of getUniqueRoutedProviders()) {
-    if (ROUTE_META[route]?.needsUrl && cleanUrls[route]) {
+    if (route === "gateway") {
+      const gwErr = checkUrlValid(payload.gatewayUrl || DEFAULTS.gatewayUrl, false);
+      if (gwErr) {
+        setStatus(`Gateway: ${gwErr}`, true);
+        flashButtonState("saveBtn", "err", "✕ Invalid URL", "Save Settings", 1500);
+        return;
+      }
+      const pat = extractOriginPattern(payload.gatewayUrl || DEFAULTS.gatewayUrl);
+      if (pat && !customOrigins.includes(pat)) customOrigins.push(pat);
+      continue;
+    }
+    if (cleanUrls[route]) {
+      const needsHttps = !["ollama", "custom"].includes(route);
+      const err = checkUrlValid(cleanUrls[route], needsHttps);
+      if (err) {
+        setStatus(`${route}: ${err}`, true);
+        flashButtonState("saveBtn", "err", "✕ Invalid URL", "Save Settings", 1500);
+        return;
+      }
       const pat = extractOriginPattern(cleanUrls[route]);
       if (pat && !customOrigins.includes(pat)) customOrigins.push(pat);
     }
   }
+  const runAfterSave = () => {
+    setStatus("Saved!");
+    if (!andTest) {
+      flashButtonState("saveBtn", "ok", "✓ Saved", "Save Settings");
+      return;
+    }
+    if (payload.connectionMode === "direct") {
+      const preset = payload.directPreset || "ollama";
+      const resolvedUrl = payload.directBaseUrl || PRESET_DEFAULTS[preset]?.baseUrl || "";
+      routeTestResults[preset] = { ok: false, testing: true, text: "Testing…" };
+      renderDefaultConnBadge();
+      chrome.runtime.sendMessage(
+        {
+          type: "LEKTOR_TEST_ROUTE",
+          route: preset,
+          apiKey: payload.directApiKey || "",
+          baseUrl: resolvedUrl,
+        },
+        (resp) => {
+          if (chrome.runtime.lastError || !resp || !resp.ok) {
+            clearVerified(preset);
+            routeTestResults[preset] = { ok: false, text: resp?.message || "Connection failed" };
+            renderDefaultConnBadge();
+            setStatus(resp?.message || "Connection failed", true);
+            flashButtonState("testBtn", "err", "✕ Failed", "Test");
+            return;
+          }
+          if (Array.isArray(resp.models) && resp.models.length) {
+            fetchedModelsByRoute[preset] = resp.models;
+            saveFetchedModelsToStorage();
+            if (detectedModelSelect && detectedModelsWrap) {
+              const opts = resp.models.map((m) => {
+                const opt = document.createElement("option");
+                opt.value = `${preset}|${resolvedUrl}|${m}`;
+                opt.textContent = m;
+                return opt;
+              });
+              detectedModelSelect.replaceChildren(...opts);
+              detectedModelsWrap.classList.remove("hidden");
+            }
+          }
+          recordVerified(preset, resp.message || "Connected", resolvedUrl, payload.directApiKey || "");
+          renderRoutedCredentials();
+          setStatus(resp.message || "Connected");
+          flashButtonState("testBtn", "ok", "✓ OK", "Test");
+        }
+      );
+    } else {
+      routeTestResults.gateway = { ok: false, testing: true, text: "Testing…" };
+      renderDefaultConnBadge();
+      loadProviders(payload.provider, true);
+    }
+  };
   const persist = (afterSave) => {
     chrome.storage.local.set(payload, () => {
       if (chrome.runtime.lastError) {
@@ -626,16 +1188,10 @@ function saveSettings(andTest = false) {
         flashButtonState("saveBtn", "err", "✕ Declined", "Save Settings", 1500);
         return;
       }
-      setStatus("Saved!");
-      if (!andTest) flashButtonState("saveBtn", "ok", "✓ Saved", "Save Settings");
-      if (andTest) loadProviders(payload.provider, true);
+      runAfterSave();
     });
   } else {
-    persist(() => {
-      setStatus("Saved!");
-      if (!andTest) flashButtonState("saveBtn", "ok", "✓ Saved", "Save Settings");
-      if (andTest) loadProviders(payload.provider, true);
-    });
+    persist(runAfterSave);
   }
 }
 
@@ -655,10 +1211,11 @@ chrome.storage.local.get(DEFAULTS, (cfg) => {
     const el = document.getElementById(id);
     if (el) el.value = cfg[id] ?? "";
   }
+  currentProtectedTerms = Array.isArray(cfg.protectedTerms)
+    ? parseProtectedTerms(cfg.protectedTerms.join(","))
+    : [];
   if (protectedTermsInput) {
-    protectedTermsInput.value = Array.isArray(cfg.protectedTerms)
-      ? cfg.protectedTerms.join(", ")
-      : "";
+    protectedTermsInput.value = "";
   }
   if (rememberPerSiteTone) {
     rememberPerSiteTone.checked = cfg.rememberPerSiteTone !== false;
@@ -688,7 +1245,14 @@ chrome.storage.local.get(DEFAULTS, (cfg) => {
   }
   currentRouteBaseUrls =
     cfg.routeBaseUrls && typeof cfg.routeBaseUrls === "object" ? { ...cfg.routeBaseUrls } : {};
+  currentRouteModels =
+    cfg.routeModels && typeof cfg.routeModels === "object" ? { ...cfg.routeModels } : {};
+  currentVerifiedStatuses =
+    cfg.verifiedStatuses && typeof cfg.verifiedStatuses === "object" ? { ...cfg.verifiedStatuses } : {};
+  fetchedModelsByRoute =
+    cfg.fetchedModelsByRoute && typeof cfg.fetchedModelsByRoute === "object" ? { ...cfg.fetchedModelsByRoute } : {};
   renderSiteProfiles();
+  renderProtectedTerms();
   renderPauseUI();
   if (
     (cfg.fixRoute && cfg.fixRoute !== "default") ||
@@ -698,30 +1262,88 @@ chrome.storage.local.get(DEFAULTS, (cfg) => {
     if (routingDetails) routingDetails.open = true;
   }
   syncVisibility();
-  loadProviders(cfg.provider || "");
+  if (cfg.connectionMode === "gateway") {
+    loadProviders(cfg.provider || "");
+  }
 });
 
 tabGeneralBtn?.addEventListener("click", () => setActiveTab("general"));
 tabAiBtn?.addEventListener("click", () => setActiveTab("ai"));
 
-modeDirectBtn?.addEventListener("click", () => {
-  modeSel.value = "direct";
-  syncVisibility();
-});
-modeGatewayBtn?.addEventListener("click", () => {
-  modeSel.value = "gateway";
-  syncVisibility();
-});
-directPresetSel?.addEventListener("change", () => {
-  const preset = directPresetSel.value;
-  if (directApiKeyInput) {
-    directApiKeyInput.value = currentProviderKeys[preset] || "";
+defaultEngineSel?.addEventListener("change", () => {
+  const val = defaultEngineSel.value;
+  if (val === "gateway") {
+    modeSel.value = "gateway";
+  } else {
+    modeSel.value = "direct";
+    if (directPresetSel) directPresetSel.value = val;
+    if (directApiKeyInput) {
+      directApiKeyInput.value = currentProviderKeys[val] || "";
+    }
+    if (directBaseUrlInput) {
+      directBaseUrlInput.value = currentRouteBaseUrls[val] || PRESET_DEFAULTS[val]?.baseUrl || "";
+    }
+    if (directModelInput) {
+      directModelInput.value = currentRouteModels[val] || PRESET_DEFAULTS[val]?.model || "";
+    }
+    detectedModelsWrap?.classList.add("hidden");
   }
   syncVisibility();
 });
+gatewayUrlInput?.addEventListener("input", () => {
+  clearVerified("gateway");
+});
+gatewayApiKeyInput?.addEventListener("input", () => {
+  clearVerified("gateway");
+});
 directApiKeyInput?.addEventListener("input", () => {
   const preset = directPresetSel?.value;
-  if (preset) currentProviderKeys[preset] = directApiKeyInput.value.trim();
+  if (preset) {
+    currentProviderKeys[preset] = directApiKeyInput.value.trim();
+    clearVerified(preset);
+  }
+});
+directBaseUrlInput?.addEventListener("input", () => {
+  const preset = directPresetSel?.value;
+  if (preset) {
+    currentRouteBaseUrls[preset] = directBaseUrlInput.value.trim();
+    clearVerified(preset);
+  }
+});
+directModelInput?.addEventListener("input", () => {
+  const preset = directPresetSel?.value;
+  if (preset) currentRouteModels[preset] = directModelInput.value.trim();
+});
+resetRoutesBtn?.addEventListener("click", (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  if (fixRouteSel) fixRouteSel.value = "default";
+  if (rewriteRouteSel) rewriteRouteSel.value = "default";
+  if (translateRouteSel) translateRouteSel.value = "default";
+  syncVisibility();
+  setStatus("Per-Action Routing reset (click Save)");
+});
+document.getElementById("resetConnBtn")?.addEventListener("click", () => {
+  if (modeSel.value === "gateway") {
+    const prov = document.getElementById("provider");
+    if (gatewayUrlInput) gatewayUrlInput.value = "http://127.0.0.1:8090";
+    if (gatewayApiKeyInput) gatewayApiKeyInput.value = "";
+    if (prov) prov.value = "";
+    clearVerified("gateway");
+    setStatus("Gateway reset to default (click Save)");
+  } else {
+    const preset = directPresetSel?.value || "ollama";
+    delete currentProviderKeys[preset];
+    delete currentRouteBaseUrls[preset];
+    delete currentRouteModels[preset];
+    if (directApiKeyInput) directApiKeyInput.value = "";
+    if (directBaseUrlInput) directBaseUrlInput.value = PRESET_DEFAULTS[preset]?.baseUrl || "";
+    if (directModelInput) directModelInput.value = PRESET_DEFAULTS[preset]?.model || "";
+    detectedModelsWrap?.classList.add("hidden");
+    clearVerified(preset);
+    setStatus("Provider reset to default (click Save)");
+  }
+  renderRoutedCredentials();
 });
 fixRouteSel?.addEventListener("change", syncVisibility);
 rewriteRouteSel?.addEventListener("change", syncVisibility);
@@ -803,12 +1425,20 @@ detectLocalBtn?.addEventListener("click", () => {
       return;
     }
     const primary = servers[0];
-    const presetEl = document.getElementById("directPreset");
-    const urlEl = document.getElementById("directBaseUrl");
-    const modelEl = document.getElementById("directModel");
-    if (presetEl) presetEl.value = primary.preset;
-    if (urlEl) urlEl.value = primary.baseUrl;
-    if (modelEl && primary.recommendedModel) modelEl.value = primary.recommendedModel;
+    if (modeSel) modeSel.value = "direct";
+    if (directPresetSel) directPresetSel.value = primary.preset;
+    if (directBaseUrlInput) directBaseUrlInput.value = primary.baseUrl;
+    if (directModelInput && primary.recommendedModel) directModelInput.value = primary.recommendedModel;
+    currentRouteBaseUrls[primary.preset] = primary.baseUrl;
+    if (primary.recommendedModel) currentRouteModels[primary.preset] = primary.recommendedModel;
+    for (const srv of servers) {
+      if (Array.isArray(srv.models) && srv.models.length) {
+        fetchedModelsByRoute[srv.preset] = srv.models;
+      }
+    }
+    saveFetchedModelsToStorage();
+    const count = primary.models.length;
+    recordVerified(primary.preset, `Connected (${count} model${count === 1 ? "" : "s"})`, primary.baseUrl, "");
     syncVisibility();
 
     if (detectedModelSelect && detectedModelsWrap) {
@@ -851,6 +1481,18 @@ resetSitesBtn?.addEventListener("click", () => {
     renderSiteProfiles();
     setStatus("Cleared remembered sites");
   });
+});
+
+addTermBtn?.addEventListener("click", addProtectedTermsFromInput);
+protectedTermsInput?.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    addProtectedTermsFromInput();
+  }
+});
+clearTermsBtn?.addEventListener("click", () => {
+  currentProtectedTerms = [];
+  persistProtectedTerms("Cleared protected terms");
 });
 
 document.getElementById("saveBtn")?.addEventListener("click", () => saveSettings(false));

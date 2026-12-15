@@ -26,7 +26,7 @@ enum DirectProviderPreset: String, CaseIterable, Identifiable, Codable {
 
     var label: String {
         switch self {
-        case .ollama: return "Local Ollama"
+        case .ollama: return "Local Model"
         case .custom: return "Custom"
         case .gemini: return "Gemini"
         case .claude: return "Claude"
@@ -37,13 +37,32 @@ enum DirectProviderPreset: String, CaseIterable, Identifiable, Codable {
 
     var shortLabel: String {
         switch self {
-        case .ollama: return "Ollama"
+        case .ollama: return "Local"
         case .custom: return "Custom API"
         case .gemini: return "Gemini"
         case .claude: return "Claude"
         case .openai: return "OpenAI"
         case .mistral: return "Mistral"
         }
+    }
+
+    /// Dynamically resolves a clear runtime name for local OpenAI-compatible servers
+    /// (`Ollama`, `LM Studio`, `MLX`, `vLLM`, or safe fallback `Local`) from the configured URL.
+    static func localRuntimeLabel(for baseURL: String) -> String {
+        let lower = baseURL.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if lower.isEmpty || lower.contains(":11434") || lower.contains("ollama") {
+            return "Ollama"
+        }
+        if lower.contains(":1234") || lower.contains("lmstudio") || lower.contains("lm-studio") {
+            return "LM Studio"
+        }
+        if lower.contains("mlx") {
+            return "MLX"
+        }
+        if lower.contains("vllm") {
+            return "vLLM"
+        }
+        return "Local"
     }
 
     var defaultBaseURL: String {
@@ -77,12 +96,47 @@ enum DirectProviderPreset: String, CaseIterable, Identifiable, Codable {
     }
 }
 
+enum DefaultEngineChoice: String, CaseIterable, Identifiable {
+    case offline = "offline"
+    case gateway = "gateway"
+    case ollama = "ollama"
+    case gemini = "gemini"
+    case claude = "claude"
+    case openai = "openai"
+    case mistral = "mistral"
+    case custom = "custom"
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .offline: return "Offline Only (0 ms)"
+        case .gateway: return "Self-Hosted Gateway"
+        case .ollama: return "Local Model"
+        case .gemini: return "Gemini"
+        case .claude: return "Claude"
+        case .openai: return "OpenAI"
+        case .mistral: return "Mistral"
+        case .custom: return "Custom"
+        }
+    }
+}
+
+struct SwitchableEngineOption: Identifiable, Equatable {
+    let id: String
+    let label: String
+    let route: ActionRoute
+    let gatewayProviderId: String?
+    let modelId: String?
+}
+
 /// Optional per-pillar routing override (keeps default single-provider UX simple
 /// while allowing power users to split Fix / Rewrite / Translate — e.g. Local Ollama
 /// for Fix, Claude for Rewrite, DeepL API for Translate).
 enum ActionRoute: String, CaseIterable, Identifiable, Codable {
     case inherit = "default"
     case offline = "offline"
+    case gateway = "gateway"
     case deepl = "deepl"
     case ollama = "ollama"
     case gemini = "gemini"
@@ -97,8 +151,9 @@ enum ActionRoute: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .inherit: return "Default"
         case .offline: return "Offline Only"
+        case .gateway: return "Self-Hosted Gateway"
         case .deepl: return "DeepL API"
-        case .ollama: return "Local Ollama"
+        case .ollama: return "Local Model"
         case .gemini: return "Gemini"
         case .claude: return "Claude"
         case .openai: return "OpenAI"
@@ -133,11 +188,11 @@ enum ActionRoute: String, CaseIterable, Identifiable, Codable {
     static func options(for tab: PrimaryTab) -> [ActionRoute] {
         switch tab {
         case .fix:
-            return [.inherit, .offline, .ollama, .gemini, .claude, .openai, .mistral, .custom]
+            return [.inherit, .offline, .gateway, .ollama, .gemini, .claude, .openai, .mistral, .custom]
         case .rewrite:
-            return [.inherit, .ollama, .gemini, .claude, .openai, .mistral, .custom]
+            return [.inherit, .gateway, .ollama, .gemini, .claude, .openai, .mistral, .custom]
         case .translate:
-            return [.inherit, .deepl, .ollama, .gemini, .claude, .openai, .mistral, .custom]
+            return [.inherit, .deepl, .gateway, .ollama, .gemini, .claude, .openai, .mistral, .custom]
         }
     }
 }

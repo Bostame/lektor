@@ -20,12 +20,17 @@
       --lk-spelling: #f87171;
       --lk-grammar: #fbbf24;
       --lk-format: #38bdf8;
+      --lk-radius-card: 11px;
+      --lk-radius-control: 8px;
+      --lk-radius-chip: 6px;
+      --lk-motion-fast: 120ms ease-out;
+      --lk-motion-ui: 140ms ease-out;
     }
     * { box-sizing: border-box; }
     html, body {
       margin: 0;
       padding: 0;
-      width: 380px;
+      width: 444px;
       background: var(--lk-bg);
       color: var(--lk-text);
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
@@ -36,11 +41,11 @@
     body {
       display: flex;
       flex-direction: column;
-      max-height: 584px;
+      max-height: 600px;
     }
-    /* Subtle dark scrollbar only if user expands Per-Action Routing */
+    /* Subtle dark scrollbar only if user expands multiple Per-Action Routing cards */
     .scroll-body {
-      padding: 0 13px 10px;
+      padding: 0 15px 12px;
       overflow-y: auto;
       scrollbar-width: thin;
       scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
@@ -60,7 +65,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      padding: 10px 13px 8px;
+      padding: 12px 15px 9px;
       flex-shrink: 0;
     }
     .brand-row {
@@ -114,18 +119,18 @@
       grid-template-columns: repeat(2, 1fr);
       gap: 3px;
       padding: 3px;
-      margin: 0 13px 8px;
+      margin: 0 15px 10px;
       background: var(--lk-surface-quiet);
       border: 1px solid var(--lk-border-subtle);
-      border-radius: 10px;
+      border-radius: 11px;
       flex-shrink: 0;
     }
     .tab-btn {
       border: 1px solid transparent;
       background: transparent;
       color: var(--lk-muted);
-      border-radius: 7.5px;
-      height: 28px;
+      border-radius: 8px;
+      height: 29px;
       padding: 0 8px;
       font-size: 12px;
       font-weight: 550;
@@ -149,54 +154,29 @@
     }
     .tab-btn.active svg { color: var(--lk-accent-ink); }
 
-    .seg2 {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 3px;
-      padding: 3px;
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid var(--lk-border-subtle);
-      border-radius: 9px;
-    }
-    .seg2-btn {
-      border: 1px solid transparent;
-      background: transparent;
-      color: var(--lk-muted);
-      border-radius: 7px;
-      height: 26px;
-      padding: 0 8px;
-      font-size: 12px;
-      font-weight: 550;
-      font-family: inherit;
-      cursor: pointer;
-      outline: none;
-      display: inline-flex;
+    .kicker-row {
+      display: flex;
       align-items: center;
-      justify-content: center;
-      gap: 5px;
-      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+      justify-content: space-between;
+      gap: 8px;
     }
-    .seg2-btn:hover { color: var(--lk-text); }
-    .seg2-btn.active {
-      background: var(--lk-surface-elevated);
-      border-color: var(--lk-border-control);
-      color: var(--lk-text);
-      font-weight: 600;
+    .conn-badge {
+      font-size: 10.5px;
+      font-weight: 560;
+      color: var(--lk-suggestion);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 190px;
     }
-    .seg2-dot {
-      width: 5px;
-      height: 5px;
-      border-radius: 50%;
-      background: transparent;
-      flex-shrink: 0;
-    }
-    .seg2-btn.active .seg2-dot { background: var(--lk-accent-ink); }
+    .conn-badge.err { color: var(--lk-spelling); }
+    .conn-badge.muted { color: var(--lk-muted); }
 
     .settings-card {
       background: var(--lk-surface-quiet);
       border: 1px solid var(--lk-border-subtle);
-      border-radius: 10px;
-      padding: 9px 11px;
+      border-radius: var(--lk-radius-card);
+      padding: 10px 12px;
       margin-bottom: 8px;
       display: flex;
       flex-direction: column;
@@ -244,9 +224,9 @@
     }
     input[type="text"], input[type="url"], input[type="password"], select {
       width: 100%;
-      height: 29px;
-      padding: 0 9px;
-      border-radius: 8px;
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 9px;
       border: 1px solid var(--lk-border-subtle);
       background: var(--lk-surface-quiet);
       color: var(--lk-text);
@@ -290,7 +270,7 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      max-width: 150px;
+      max-width: 210px;
     }
     .route-cred-row {
       display: flex;
@@ -305,6 +285,68 @@
       font-weight: 560;
       border-radius: 7px;
       flex-shrink: 0;
+    }
+    .route-head-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .route-title {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--lk-text);
+    }
+    .route-linked-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid var(--lk-border-subtle);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 11px;
+      color: var(--lk-muted);
+      white-space: nowrap;
+    }
+    .route-linked-left {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
+    .icon-reset-btn {
+      width: 25px;
+      height: 25px;
+      padding: 0;
+      border-radius: 7px;
+      border: 1px solid var(--lk-border-subtle);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--lk-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .icon-reset-btn:hover {
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--lk-text);
+    }
+    .icon-reset-btn svg { width: 11.5px; height: 11.5px; }
+    .route-card {
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid var(--lk-border-subtle);
+      border-radius: 10px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .route-pair-row {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 6px;
     }
     .divider {
       height: 1px;
@@ -517,7 +559,7 @@
     }
 
     .pinned-foot {
-      padding: 9px 13px 10px;
+      padding: 10px 15px 12px;
       border-top: 1px solid var(--lk-border-subtle);
       background: var(--lk-bg);
       flex-shrink: 0;
@@ -665,7 +707,9 @@
               <span id="siteProfilesSub" class="toggle-sub">Recalls Formal/Casual &amp; language per host</span>
             </div>
             <div class="toggle-controls">
-              <button id="resetSitesBtn" class="secondary btn-compact hidden" type="button">Reset</button>
+              <button id="resetSitesBtn" class="icon-reset-btn hidden" type="button" title="Clear remembered sites" aria-label="Clear remembered sites">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a5 5 0 1 0 1.4-3.5L3 6"/><path d="M3 2.8V6h3.2"/></svg>
+              </button>
               <label class="switch" aria-label="Remember tone per site">
                 <input id="rememberPerSiteTone" type="checkbox" checked />
                 <span class="slider"></span>
@@ -677,9 +721,23 @@
 
         <div class="divider"></div>
 
-        <div class="field">
-          <label for="protectedTermsInput">Protected Terms (comma-separated glossary)</label>
-          <input id="protectedTermsInput" type="text" placeholder="Ollama, WireGuard, Proxmox…" />
+        <div class="pref-block">
+          <div class="toggle-row">
+            <div class="toggle-copy">
+              <span class="toggle-title">Protected Terms (Glossary)</span>
+              <span id="protectedTermsSub" class="toggle-sub">Never flagged locally or altered/translated by AI (0/50)</span>
+            </div>
+            <div class="toggle-controls">
+              <button id="clearTermsBtn" class="icon-reset-btn hidden" type="button" title="Clear all protected terms" aria-label="Clear protected terms">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a5 5 0 1 0 1.4-3.5L3 6"/><path d="M3 2.8V6h3.2"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="inline-action-row">
+            <input id="protectedTermsInput" type="text" placeholder="Add brand or term (e.g. Ollama, WireGuard)…" />
+            <button id="addTermBtn" class="secondary btn-input" type="button">Add</button>
+          </div>
+          <div id="termsChipsRow" class="chips-row hidden"></div>
         </div>
 
         <div class="row3">
@@ -725,30 +783,44 @@
       </div>
     </section>
 
-    <!-- TAB 2: AI & ROUTING (Zero-scroll) -->
+    <!-- TAB 2: AI & ROUTING -->
     <section id="panelAi" class="stack hidden">
       <div class="settings-card">
-        <div class="kicker">Connection</div>
-        <select id="connectionMode" class="hidden" aria-hidden="true">
-          <option value="direct">Direct AI</option>
-          <option value="gateway">Gateway</option>
-        </select>
-        <div class="seg2" role="group" aria-label="Connection Mode">
-          <button id="modeDirectBtn" class="seg2-btn active" type="button" data-mode="direct"><span class="seg2-dot"></span><span>Direct AI</span></button>
-          <button id="modeGatewayBtn" class="seg2-btn" type="button" data-mode="gateway"><span class="seg2-dot"></span><span>Gateway</span></button>
+        <div class="kicker-row">
+          <span class="kicker">Default Engine</span>
+          <span id="defaultConnBadge" class="conn-badge"></span>
+        </div>
+        <input id="connectionMode" type="hidden" value="direct" />
+        <input id="directPreset" type="hidden" value="ollama" />
+        <div class="inline-action-row">
+          <div class="select-wrap">
+            <select id="defaultEngine" aria-label="Default AI Engine">
+              <option value="gateway">Self-Hosted Gateway</option>
+              <option value="ollama">Local Model</option>
+              <option value="gemini">Gemini</option>
+              <option value="claude">Claude</option>
+              <option value="openai">OpenAI</option>
+              <option value="mistral">Mistral</option>
+              <option value="custom">Custom</option>
+            </select>
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
+          </div>
+          <button id="detectLocalBtn" class="secondary btn-input" type="button" title="Auto-detect Ollama, LM Studio, or MLX on 127.0.0.1">Detect Local</button>
         </div>
 
         <div id="gatewayFields" class="stack hidden">
-          <div class="field">
-            <label for="gatewayUrl">Gateway URL</label>
-            <input id="gatewayUrl" type="url" placeholder="http://127.0.0.1:8090" />
+          <div class="row">
+            <div class="field" style="flex:1.15;">
+              <label for="gatewayUrl">Gateway URL</label>
+              <input id="gatewayUrl" type="url" placeholder="http://127.0.0.1:8090" />
+            </div>
+            <div class="field" style="flex:1;">
+              <label for="apiKey">Bearer API Key</label>
+              <input id="apiKey" type="password" placeholder="LEKTOR_API_KEY" />
+            </div>
           </div>
-          <div class="field">
-            <label for="apiKey">Bearer API Key (LEKTOR_API_KEY)</label>
-            <input id="apiKey" type="password" placeholder="Optional for local dev" />
-          </div>
-          <div id="providerWrap" class="field">
-            <label for="provider">AI Provider</label>
+          <div id="providerWrap" class="field hidden">
+            <label for="provider">Gateway Provider</label>
             <div class="select-wrap">
               <select id="provider">
                 <option value="">Default Provider</option>
@@ -759,23 +831,6 @@
         </div>
 
         <div id="directFields" class="stack">
-          <div class="field">
-            <label for="directPreset">AI Provider</label>
-            <div class="inline-action-row">
-              <div class="select-wrap">
-                <select id="directPreset">
-                  <option value="ollama">Local Ollama</option>
-                  <option value="custom">Custom</option>
-                  <option value="gemini">Gemini</option>
-                  <option value="claude">Claude</option>
-                  <option value="openai">OpenAI</option>
-                  <option value="mistral">Mistral</option>
-                </select>
-                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
-              </div>
-              <button id="detectLocalBtn" class="secondary btn-input" type="button" title="Auto-detect Ollama, LM Studio, or MLX on 127.0.0.1">Detect Local</button>
-            </div>
-          </div>
           <div class="row">
             <div id="directBaseUrlWrap" class="field" style="flex:1.25;">
               <label for="directBaseUrl">Base URL</label>
@@ -787,7 +842,7 @@
             </div>
           </div>
           <div id="detectedModelsWrap" class="field hidden">
-            <label for="detectedModelSelect">Installed Local Models</label>
+            <label for="detectedModelSelect">Live Models</label>
             <div class="select-wrap">
               <select id="detectedModelSelect"></select>
               <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
@@ -807,7 +862,12 @@
               <span>Per-Action Routing</span>
               <span id="routingCustomBadge" class="hidden" style="font-size:10px;font-weight:600;padding:1px 6px;border-radius:4px;background:rgba(13,148,136,0.18);color:var(--lk-accent-ink);">Custom</span>
             </span>
-            <span style="font-size:10.5px;color:var(--lk-muted);font-weight:500;">Optional</span>
+            <span style="display:inline-flex;align-items:center;gap:6px;">
+              <button id="resetRoutesBtn" class="icon-reset-btn hidden" type="button" title="Reset Fix, Rewrite, and Translate back to Default" aria-label="Reset Per-Action Routing">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a5 5 0 1 0 1.4-3.5L3 6"/><path d="M3 2.8V6h3.2"/></svg>
+              </button>
+              <span id="routingOptionalHint" style="font-size:10.5px;color:var(--lk-muted);font-weight:500;">Optional</span>
+            </span>
           </summary>
           <div class="routing-grid">
             <div class="field">
@@ -816,7 +876,8 @@
                 <select id="fixRoute">
                   <option value="default">Default</option>
                   <option value="offline">Offline Only</option>
-                  <option value="ollama">Local Ollama</option>
+                  <option value="gateway">Self-Hosted</option>
+                  <option value="ollama">Local Model</option>
                   <option value="gemini">Gemini</option>
                   <option value="claude">Claude</option>
                   <option value="openai">OpenAI</option>
@@ -831,7 +892,8 @@
               <div class="select-wrap">
                 <select id="rewriteRoute">
                   <option value="default">Default</option>
-                  <option value="ollama">Local Ollama</option>
+                  <option value="gateway">Self-Hosted</option>
+                  <option value="ollama">Local Model</option>
                   <option value="gemini">Gemini</option>
                   <option value="claude">Claude</option>
                   <option value="openai">OpenAI</option>
@@ -847,7 +909,8 @@
                 <select id="translateRoute">
                   <option value="default">Default</option>
                   <option value="deepl">DeepL API</option>
-                  <option value="ollama">Local Ollama</option>
+                  <option value="gateway">Self-Hosted</option>
+                  <option value="ollama">Local Model</option>
                   <option value="gemini">Gemini</option>
                   <option value="claude">Claude</option>
                   <option value="openai">OpenAI</option>
@@ -868,11 +931,14 @@
     <div class="actions">
       <button id="saveBtn" class="primary" type="button">Save Settings</button>
       <button id="testBtn" class="secondary" type="button">Test</button>
+      <button id="resetConnBtn" class="icon-reset-btn" style="width:30px;height:30px;border-radius:8px;" type="button" title="Reset active connection fields to defaults" aria-label="Reset Default Engine">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a5 5 0 1 0 1.4-3.5L3 6"/><path d="M3 2.8V6h3.2"/></svg>
+      </button>
     </div>
     <div id="status"></div>
     <div class="footer-meta">
       <span class="hint">Press <strong>Alt+Shift+L</strong> or right-click selected text.</span>
-      <span class="ver">v0.6.8</span>
+      <span class="ver">v0.6.9</span>
     </div>
   </footer>
   <script src="popup.js"></script>
