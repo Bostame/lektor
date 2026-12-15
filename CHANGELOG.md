@@ -5,7 +5,7 @@ All notable changes to **Lektor** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.6.5] - 2026-12-15
 
 ### Added
 - **Optional Browser Selection Quick Button (`clients/browser/content.js`, `popup.html`, `popup.js`, `background.js`):** Subtle `26×26 px` pure-DOM Shadow DOM fountain-pen button appears beside highlighted text (≥ 4 chars) on any webpage to launch the Lektor HUD in 1 click (toggleable via **Selection quick button** in General settings; hides on scroll, click-away, Escape, or Pause).
