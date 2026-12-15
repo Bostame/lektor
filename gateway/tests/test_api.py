@@ -112,7 +112,7 @@ def test_rewrite_plain_endpoint_for_ios_shortcuts(
     )
     assert r_inst.status_code == 200
     assert fake_providers["self-hosted"].last_user_text is not None
-    assert "<instruction>\nturn into 3 bullets\n</instruction>" in (
+    assert "<style_hint>\nturn into 3 bullets\n</style_hint>" in (
         fake_providers["self-hosted"].last_user_text
     )
 
@@ -302,3 +302,27 @@ def test_anthropic_provider_initializes_fail_fast_attribute() -> None:
         api_key="test-key", model="claude-3-5-haiku-latest", fail_fast_on_connect=True
     )
     assert p2._fail_fast_on_connect is True
+
+
+def test_extra_self_hosted_models_register_distinct_switchable_providers() -> None:
+    from lektor_gateway.config import Settings
+    from lektor_gateway.services.llm_client import build_provider_registry
+
+    settings = Settings(
+        _env_file=None,
+        llm_model="qwen2.5:7b-instruct",
+        llm_extra_models="qwen3:4b-instruct, qwen2.5:7b-instruct, , qwen3:4b-instruct",
+        gemini_api_key=None,
+        openai_api_key=None,
+        anthropic_api_key=None,
+        mistral_api_key=None,
+    )
+    reg = build_provider_registry(settings)
+    infos = reg.list_info()
+    ids = [i.id for i in infos]
+    assert ids == ["self-hosted", "self-hosted:qwen3-4b-instruct"]
+    assert infos[0].model == "qwen2.5:7b-instruct"
+    assert infos[0].is_default is True
+    assert infos[1].model == "qwen3:4b-instruct"
+    assert infos[1].is_default is False
+    assert reg.get("self-hosted:qwen3-4b-instruct").model_name == "qwen3:4b-instruct"

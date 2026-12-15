@@ -115,7 +115,63 @@
       letter-spacing: -0.015em;
     }
     .brand svg.brand-mark { width: 21px; height: 21px; display: block; flex-shrink: 0; }
-    .topbar-right { display: inline-flex; align-items: center; gap: 6px; }
+    .topbar-right { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+    .topbar-provider-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      max-width: 195px;
+    }
+    .topbar-provider-dot {
+      position: absolute;
+      left: 8px;
+      width: 5.5px;
+      height: 5.5px;
+      border-radius: 50%;
+      background: var(--green);
+      pointer-events: none;
+    }
+    .topbar-provider-select {
+      appearance: none;
+      -webkit-appearance: none;
+      height: 26px;
+      max-width: 195px;
+      padding: 0 22px 0 19px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--text);
+      font: inherit;
+      font-size: 11.5px;
+      font-weight: 550;
+      cursor: pointer;
+      outline: none;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    .topbar-provider-select:focus { border-color: var(--accent); }
+    .topbar-provider-chev {
+      position: absolute;
+      right: 7px;
+      width: 10px;
+      height: 10px;
+      color: var(--muted);
+      pointer-events: none;
+    }
+    .result-head-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      flex-shrink: 1;
+    }
+    .result-head .meta-pill {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 220px;
+    }
     .icon-btn {
       background: transparent;
       border: 1px solid transparent;
@@ -779,6 +835,13 @@
           <span>Lektor</span>
         </div>
         <div class="topbar-right">
+          <div id="topbarProviderWrap" class="topbar-provider-wrap hidden">
+            <span class="topbar-provider-dot" aria-hidden="true"></span>
+            <select id="quickProviderSelect" class="topbar-provider-select" aria-label="Switch AI Provider" title="Switch active AI engine">
+              <option value="">Auto</option>
+            </select>
+            <svg class="topbar-provider-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg>
+          </div>
           <button id="settingsBtn" class="icon-btn" type="button" title="Gateway Settings">
             <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="2.3"/><path d="M13.2 8a5.2 5.2 0 0 0-.08-.9l1.38-1.08-1.3-2.25-1.66.66a5.1 5.1 0 0 0-1.56-.9L9.72 1.8h-2.6l-.26 1.73a5.1 5.1 0 0 0-1.56.9l-1.66-.66-1.3 2.25L3.72 7.1a5.2 5.2 0 0 0 0 1.8L2.34 9.98l1.3 2.25 1.66-.66c.47.38 1 .68 1.56.9l.26 1.73h2.6l.26-1.73c.56-.22 1.09-.52 1.56-.9l1.66.66 1.3-2.25-1.38-1.08c.05-.3.08-.6.08-.9z"/></svg>
           </button>
@@ -946,13 +1009,9 @@
     <section id="resultCard" class="card hidden">
       <div class="result-head">
         <strong id="resultTitle">Suggested Changes</strong>
-        <div style="display:flex;align-items:center;gap:8px;">
-          <div class="seg">
-            <button id="diffTab" class="active" type="button">Diff</button>
-            <button id="cleanTab" type="button">Clean</button>
-          </div>
+        <div class="result-head-right">
           <span id="metaPill" class="meta-pill"></span>
-          <button id="dismissResultBtn" class="icon-btn" type="button" title="Dismiss result" aria-label="Dismiss result" style="width:24px;height:24px;border-radius:6px;font-size:13px;">✕</button>
+          <button id="dismissResultBtn" class="icon-btn" type="button" title="Dismiss result" aria-label="Dismiss result" style="width:24px;height:24px;padding:0;justify-content:center;border-radius:6px;font-size:13px;flex-shrink:0;">✕</button>
         </div>
       </div>
       <div id="outputBox" class="output"></div>
@@ -967,6 +1026,10 @@
         <div class="actions-left">
           <button id="copyBtn" class="btn primary" type="button">Copy Result</button>
           <button id="useAsInputBtn" class="btn" type="button">Use as Input</button>
+        </div>
+        <div class="seg">
+          <button id="diffTab" class="active" type="button">Diff</button>
+          <button id="cleanTab" type="button">Clean</button>
         </div>
       </div>
     </section>
@@ -1188,6 +1251,10 @@
         $("connStatusText").textContent = state.connected ? "Connected" : "Not connected";
         $("disconnectBtn").classList.toggle("hidden", !state.connected && !state.apiKey);
         $("providerSection").classList.toggle("hidden", !state.connected);
+        const topWrap = $("topbarProviderWrap");
+        if (topWrap) {
+          topWrap.classList.toggle("hidden", state.showSettings || !state.connected || !$("quickProviderSelect")?.options?.length);
+        }
         syncSaveKeyButton();
       }
 
@@ -1233,19 +1300,51 @@
           }
           const items = await resp.json();
           const sel = $("providerSelect");
+          const quickSel = $("quickProviderSelect");
           const savedProv = localStorage.getItem(PROVIDER_STORAGE_KEY) || sel.value || "";
-          sel.innerHTML = `<option value="">Auto (Gateway Default)</option>` + items
+          const shortMod = (m) =>
+            String(m || "").trim().split("/").pop().replace(/(:latest|-(instruct|chat|latest|preview|it|q[0-9][a-z0-9_]*|fp16|bf16))+$/gi, "").trim();
+          const optsHtml = `<option value="">Auto (Server Default)</option>` + items
             .map((p) => {
               const key = String(p.id || "").trim().toLowerCase();
               const label =
-                key === "homelab" || key === "self-hosted" || key === "self_hosted"
-                  ? "Self-Hosted AI"
+                key === "homelab" || key === "self-hosted" || key === "self_hosted" || key.startsWith("self-hosted:")
+                  ? "Self-Hosted"
                   : p.label;
-              const suffix = p.model ? ` (${p.model})` : "";
+              const sm = shortMod(p.model);
+              const suffix = sm ? ` (${sm})` : "";
               return `<option value="${escapeHtml(p.id)}">${escapeHtml(label + suffix)}</option>`;
             })
             .join("");
+          sel.innerHTML = optsHtml;
           if ([...sel.options].some((o) => o.value === savedProv)) sel.value = savedProv;
+          if (quickSel) {
+            const firstDefault = items.find((p) => p.is_default) || items[0];
+            const defKey = String(firstDefault?.id || "").trim().toLowerCase();
+            const defName = defKey === "homelab" || defKey === "self-hosted" || defKey === "self_hosted" || defKey.startsWith("self-hosted:")
+              ? "Self-Hosted"
+              : (firstDefault?.label || "Server");
+            const defMod = shortMod(firstDefault?.model);
+            const autoLabel = defMod ? `${defName} (${defMod})` : defName;
+            quickSel.innerHTML =
+              `<option value="">${escapeHtml(items.length > 1 ? `Auto · ${autoLabel}` : autoLabel)}</option>` +
+              (items.length > 1
+                ? items
+                    .map((p) => {
+                      const key = String(p.id || "").trim().toLowerCase();
+                      const label =
+                        key === "homelab" || key === "self-hosted" || key === "self_hosted" || key.startsWith("self-hosted:")
+                          ? "Self-Hosted"
+                          : p.label;
+                      const sm = shortMod(p.model);
+                      return `<option value="${escapeHtml(p.id)}">${escapeHtml(sm ? `${label} (${sm})` : label)}</option>`;
+                    })
+                    .join("")
+                : "");
+            if ([...quickSel.options].some((o) => o.value === sel.value)) {
+              quickSel.value = sel.value;
+            }
+          }
           state.connected = true;
           loadServerRouting();
           syncSettingsView();
@@ -1376,10 +1475,14 @@
         const provKey = String(res.provider || "").trim().toLowerCase();
         const sm = shortModel(res.model);
         const provLabel =
-          provKey === "self-hosted" || provKey === "self_hosted" || provKey === "homelab"
+          provKey === "self-hosted" || provKey === "self_hosted" || provKey === "homelab" || provKey.startsWith("self-hosted:")
             ? (sm ? `Self-Hosted (${sm})` : "Self-Hosted")
             : res.provider;
-        meta.textContent = `${provLabel}${isFb ? " (fallback)" : ""} · ${res.latency_ms} ms`;
+        const latText = res.latency_ms >= 1000
+          ? `${(res.latency_ms / 1000).toFixed(1)} s`
+          : `${res.latency_ms} ms`;
+        meta.textContent = `${provLabel}${isFb ? " (fb)" : ""} · ${latText}`;
+        meta.title = `${provLabel}${isFb ? " (fallback)" : ""} · ${res.latency_ms} ms`;
         meta.className = "meta-pill" + (isFb ? " fallback" : "");
 
         if (state.viewMode === "clean" || !res.changed) {
@@ -1577,10 +1680,24 @@
       });
       $("providerSelect").addEventListener("change", () => {
         const val = $("providerSelect").value;
+        const quick = $("quickProviderSelect");
+        if (quick && quick.value !== val) quick.value = val;
         if (val) {
           localStorage.setItem(PROVIDER_STORAGE_KEY, val);
         } else {
           localStorage.removeItem(PROVIDER_STORAGE_KEY);
+        }
+      });
+      $("quickProviderSelect").addEventListener("change", () => {
+        const val = $("quickProviderSelect").value;
+        $("providerSelect").value = val;
+        if (val) {
+          localStorage.setItem(PROVIDER_STORAGE_KEY, val);
+        } else {
+          localStorage.removeItem(PROVIDER_STORAGE_KEY);
+        }
+        if ($("inputText").value.trim() && (state.lastResult || state.pillar !== "fix")) {
+          runAI();
         }
       });
       $("glossaryInput").addEventListener("change", () => {
@@ -1626,6 +1743,7 @@
         localStorage.removeItem(PROVIDER_STORAGE_KEY);
         $("apiKeyInput").value = "";
         $("providerSelect").innerHTML = `<option value="">Auto (Gateway Default)</option>`;
+        $("quickProviderSelect").innerHTML = `<option value="">Auto</option>`;
         showError("");
         showSettingsError("");
         syncSettingsView();

@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+import re
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
 
@@ -363,6 +364,12 @@ class ProviderRegistry:
             await provider.close()
 
 
+def _extra_self_hosted_provider_id(model_name: str) -> str:
+    """Create a stable URL-safe provider ID like 'self-hosted:qwen3-4b-instruct'."""
+    slug = re.sub(r"[^a-z0-9._-]+", "-", model_name.strip().lower()).strip("-")
+    return f"self-hosted:{slug[:64]}" if slug else ""
+
+
 def build_provider_registry(settings: Settings) -> ProviderRegistry:
     """Build the provider registry from environment settings."""
     has_fallback = bool((settings.fallback_provider or "").strip())
@@ -380,6 +387,28 @@ def build_provider_registry(settings: Settings) -> ProviderRegistry:
             fail_fast_on_connect=(has_fallback and default_id == "self-hosted"),
         )
     }
+
+    primary_model_key = settings.llm_model.strip().lower()
+    seen_self_hosted_models = {primary_model_key}
+    for raw_extra in settings.llm_extra_models.split(","):
+        extra_model = raw_extra.strip()
+        if not extra_model or extra_model.lower() in seen_self_hosted_models:
+            continue
+        pid = _extra_self_hosted_provider_id(extra_model)
+        if not pid or pid in providers:
+            continue
+        seen_self_hosted_models.add(extra_model.lower())
+        providers[pid] = OpenAICompatibleProvider(
+            provider_id=pid,
+            label="Self-Hosted AI",
+            base_url=settings.llm_base_url,
+            api_key=settings.llm_api_key.get_secret_value(),
+            model=extra_model,
+            timeout_seconds=settings.llm_timeout_seconds,
+            connect_timeout_seconds=settings.llm_connect_timeout_seconds,
+            max_retries=settings.llm_max_retries,
+            fail_fast_on_connect=(has_fallback and default_id == pid),
+        )
 
     if settings.gemini_api_key and settings.gemini_api_key.get_secret_value():
         providers["gemini"] = OpenAICompatibleProvider(

@@ -5,6 +5,15 @@ All notable changes to **Lektor** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.10] - 2026-12-16
+
+### Added
+- **Multi-Model Self-Hosted Gateway Switching (`LEKTOR_LLM_EXTRA_MODELS`, `config.py`, `llm_client.py`, `AppState.swift`, `PopoverContentView.swift`, `background.js`, `popup.js`, `app.html`):** Expose multiple models hosted on the same self-hosted Ollama / vLLM / MLX server (e.g., `qwen2.5:7b-instruct` + `qwen3:4b-instruct`) via `GET /v1/providers` as `self-hosted:<slug>`, so macOS, Browser, and Phone `/app` users can switch between models live in 1 click.
+- **Phone `/app` Top-Bar Provider Switcher & Single-Line Result Pill (`app.html`):** Added a 1-tap provider switcher pill in the mobile `/app` top bar beside Settings, moved `[Diff | Clean]` into the bottom action bar alongside `Copy Result` / `Use as Input`, and made the model/latency badge single-line (`1.0 s` compact formatting).
+
+### Security
+- **3-Layer Prompt Injection & Scope Hardening (`prompts.py`, `rewriter.py`, `GatewayClient.swift`, `background.js`):** Blocked off-topic code-generation, chatbot, and task-hijack requests (EN & DE) inside custom `"Ask Lektor"` instructions before hitting the LLM while keeping technical glossary terms (`Python`, `SQL`, etc.) intact, renamed untrusted `<instruction>` tags to `<style_hint>` with explicit `SECURITY & SCOPE` boundaries, and added a Layer-3 output drift guard (`is_hijacked_output`) that retries safely without the custom hint if unsolicited fenced code blocks appear.
+
 ## [0.6.9] - 2026-12-15
 
 ### Added

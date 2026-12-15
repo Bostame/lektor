@@ -47,6 +47,10 @@ class Settings(BaseSettings):
     llm_base_url: str = "http://localhost:11434/v1"
     llm_api_key: SecretStr = SecretStr("ollama")
     llm_model: str = "qwen2.5:7b-instruct"
+    # Optional comma-separated additional models hosted on the same self-hosted server
+    # (e.g. "qwen3:4b-instruct") exposed in /v1/providers as "self-hosted:<slug>" so
+    # macOS, Browser, and Phone /app clients can switch between models on demand.
+    llm_extra_models: str = ""
 
     # 2. Google Gemini API (OpenAI-compatible endpoint)
     gemini_api_key: SecretStr | None = None
