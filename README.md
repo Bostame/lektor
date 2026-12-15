@@ -13,7 +13,7 @@ flowchart LR
     subgraph Clients["Clients (All Platforms)"]
         Mac["macOS (Lektor.app)\n• 0 ms LektorCore + Harper\n• ⌥⌘L Fix · ⌃⌥R Rewrite · ⌃⌥T Translate\n• Right-click Services menu + Apply"]
         Browser["Browser Extension (MV3)\n• Chrome, Brave, Edge, Arc, Firefox\n• Hover fix preview + Alt+Shift+L HUD"]
-        iOS["iOS, iPadOS & Android\n• Built-in /app PWA + 3-action Shortcuts"]
+        iOS["iOS, iPadOS & Android\n• Built-in /app PWA + 1-Click Apple Shortcut"]
         Agents["AI Agents / IDEs\n• MCP (/mcp & stdio)"]
     end
 
@@ -50,7 +50,7 @@ flowchart LR
    ```
 2. Drag **`Lektor.app`** to `/Applications` and open it.
 3. Choose **Local Only (`0 ms`)**, **Direct AI** (Local **Ollama**, **Custom Server**, **Gemini**, **Anthropic Claude**, **OpenAI**, or **Mistral**), or **Lektor Gateway** in the welcome card.
-4. **Phones & Tablets (iPhone, iPad, Android):** Open `http://<your-gateway>:8090/app` in Safari/Chrome and tap **Add to Home Screen** (or run `make ios-setup` for 3-action Apple Shortcuts).
+4. **Phones & Tablets (iPhone, iPad, Android):** Open `https://<your-gateway>/app` in Safari/Chrome and tap **Add to Home Screen**, or install the **1-click Apple-signed [`Lektor.shortcut`](clients/ios-shortcuts/Lektor.shortcut)** (all 9 modes + scrollable preview before pasting, zero secrets in file — see [`clients/ios-shortcuts/README.md`](clients/ios-shortcuts/README.md)).
 
 ### Option 2 — Guided Installer (Developers & Self-Hosters)
 ```bash
@@ -81,7 +81,7 @@ See the full production deployment guide in [docs/HOMELAB_DEPLOYMENT.md](docs/HO
 | [`gateway/`](gateway) | FastAPI AI Gateway (`REST`, `SSE`, `plain`, `/v1/check`, `/app` PWA, `MCP`) + `LaunchAgent` + Docker |
 | [`clients/macos/`](clients/macos) | Native Universal (`arm64` + `x86_64`) SwiftUI/AppKit macOS app (`LektorCore` + `LektorMac` + `.dmg`) |
 | [`clients/browser/`](clients/browser) | Cross-platform Manifest V3 Browser Extension (Chrome, Brave, Edge, Arc, Firefox + store kit) |
-| [`clients/ios-shortcuts/`](clients/ios-shortcuts) | Hassle-free 3-action iOS / iPadOS Apple Shortcut guide + `make ios-setup` helper |
+| [`clients/ios-shortcuts/`](clients/ios-shortcuts) | 1-click zero-secret Apple-signed `Lektor.shortcut` (9 modes + preview), auditable `build_shortcut.py` & How-To guide |
 | [`scripts/`](scripts) | Guided installer (`make setup`) + EN/DE latency benchmark suite (`make benchmark`) |
 | [`site/`](site) | Project website deployed to [bostame.github.io/lektor](https://bostame.github.io/lektor/) |
 

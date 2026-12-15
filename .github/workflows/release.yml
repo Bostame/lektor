@@ -29,13 +29,14 @@ jobs:
           bash clients/macos/scripts/package-dmg.sh "${{ steps.meta.outputs.version }}"
           (cd dist && zip -qr "Lektor-macOS-Universal-v${{ steps.meta.outputs.version }}.zip" Lektor.app -x "*.DS_Store")
 
-      - name: Package Browser Extensions (Chromium + Firefox with Offline Harper WASM)
+      - name: Package Browser Extensions (Chromium + Firefox with Offline Harper WASM) & iOS Shortcut
         run: |
           bash scripts/fetch-harper-wasm.sh
           make browser-package
           mv dist/lektor-browser-extension.zip "dist/lektor-browser-extension-v${{ steps.meta.outputs.version }}.zip"
           make browser-package-firefox
           mv dist/lektor-browser-extension-firefox.zip "dist/lektor-browser-extension-firefox-v${{ steps.meta.outputs.version }}.zip"
+          cp clients/ios-shortcuts/Lektor.shortcut "dist/Lektor-iOS-Shortcut-v${{ steps.meta.outputs.version }}.shortcut"
 
       - name: Generate SHA-256 checksums
         working-directory: dist
@@ -44,7 +45,8 @@ jobs:
             "Lektor-macOS-Universal-v${{ steps.meta.outputs.version }}.dmg" \
             "Lektor-macOS-Universal-v${{ steps.meta.outputs.version }}.zip" \
             "lektor-browser-extension-v${{ steps.meta.outputs.version }}.zip" \
-            "lektor-browser-extension-firefox-v${{ steps.meta.outputs.version }}.zip" > SHA256SUMS.txt
+            "lektor-browser-extension-firefox-v${{ steps.meta.outputs.version }}.zip" \
+            "Lektor-iOS-Shortcut-v${{ steps.meta.outputs.version }}.shortcut" > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Create or update GitHub Release
@@ -58,6 +60,7 @@ jobs:
             "dist/Lektor-macOS-Universal-v${VER}.zip"
             "dist/lektor-browser-extension-v${VER}.zip"
             "dist/lektor-browser-extension-firefox-v${VER}.zip"
+            "dist/Lektor-iOS-Shortcut-v${VER}.shortcut"
             "dist/SHA256SUMS.txt"
           )
           if gh release view "${TAG}" >/dev/null 2>&1; then
