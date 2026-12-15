@@ -447,6 +447,12 @@
       font-weight: 560;
       color: #d1d5db;
       padding: 2px 0;
+      outline: none;
+      border-radius: 6px;
+    }
+    details.routing-details summary:focus-visible {
+      outline: 1px solid rgba(255, 255, 255, 0.28);
+      outline-offset: 2px;
     }
     details.routing-details summary::-webkit-details-marker { display: none; }
     .routing-title {
@@ -835,7 +841,7 @@
     <div id="status"></div>
     <div class="footer-meta">
       <span class="hint">Press <strong>Alt+Shift+L</strong> or right-click selected text.</span>
-      <span class="ver">v0.6.5</span>
+      <span class="ver">v0.6.6</span>
     </div>
   </footer>
   <script src="popup.js"></script>
