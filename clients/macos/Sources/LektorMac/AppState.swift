@@ -132,7 +132,7 @@ final class AppState: ObservableObject {
         default:
             break
         }
-        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.6"
+        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.7"
         updateStatus = .checking
         Task {
             let result = await UpdateChecker.checkLatest(currentVersion: current)
@@ -152,7 +152,7 @@ final class AppState: ObservableObject {
             NSWorkspace.shared.open(release.url)
             return
         }
-        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.6"
+        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.7"
         updateStatus = .installing(version: release.version)
         Task {
             do {
@@ -300,6 +300,7 @@ final class AppState: ObservableObject {
     private var deepCheckTask: Task<Void, Never>?
     private var activeRewriteTask: Task<Void, Never>?
     private var secretSaveTask: Task<Void, Never>?
+    private var lastPersistedSecrets = LektorSecretBundle()
     private var lastRewrittenInput: String = ""
 
     private func scheduleSecretSave() {
@@ -314,14 +315,25 @@ final class AppState: ObservableObject {
     func flushSecretsNow() {
         secretSaveTask?.cancel()
         secretSaveTask = nil
-        KeychainStore.saveBundle(
-            LektorSecretBundle(gateway: apiKey, direct: directAPIKey, deepl: deeplAPIKey)
+        let current = LektorSecretBundle(
+            gateway: apiKey.trimmingCharacters(in: .whitespacesAndNewlines),
+            direct: directAPIKey.trimmingCharacters(in: .whitespacesAndNewlines),
+            deepl: deeplAPIKey.trimmingCharacters(in: .whitespacesAndNewlines)
         )
+        guard current != lastPersistedSecrets else { return }
+        if KeychainStore.saveBundle(current) {
+            lastPersistedSecrets = current
+        }
     }
 
     init() {
         let savedGatewayURL = UserDefaults.standard.string(forKey: "lektor.gatewayURL") ?? "http://127.0.0.1:8090"
         let secrets = KeychainStore.loadBundle()
+        self.lastPersistedSecrets = LektorSecretBundle(
+            gateway: secrets.gateway.trimmingCharacters(in: .whitespacesAndNewlines),
+            direct: secrets.direct.trimmingCharacters(in: .whitespacesAndNewlines),
+            deepl: secrets.deepl.trimmingCharacters(in: .whitespacesAndNewlines)
+        )
         let savedAPIKey = secrets.gateway
         self.gatewayURL = savedGatewayURL
         self.apiKey = savedAPIKey
@@ -786,6 +798,7 @@ final class AppState: ObservableObject {
                         history.insert(prev, at: 0)
                         if history.count > 5 { history = Array(history.prefix(5)) }
                     }
+                    errorMessage = nil
                     showCleanResult = true
                     lastResult = res
                     lastRewrittenInput = trimmed
@@ -793,6 +806,9 @@ final class AppState: ObservableObject {
             } catch is CancellationError {
                 return
             } catch {
+                if (error as NSError).code == NSURLErrorCancelled || Task.isCancelled {
+                    return
+                }
                 errorMessage = "DeepL translation failed (\(error.localizedDescription)). Check your DeepL API key."
             }
             return
@@ -886,6 +902,7 @@ final class AppState: ObservableObject {
                     history.insert(prev, at: 0)
                     if history.count > 5 { history = Array(history.prefix(5)) }
                 }
+                errorMessage = nil
                 showCleanResult = (res.mode == RewriteMode.translate.rawValue)
                 lastResult = res
                 lastRewrittenInput = trimmed
@@ -893,7 +910,7 @@ final class AppState: ObservableObject {
         } catch is CancellationError {
             return
         } catch {
-            if (error as NSError).code == NSURLErrorCancelled {
+            if (error as NSError).code == NSURLErrorCancelled || Task.isCancelled {
                 return
             }
             errorMessage = ErrorPresenter.describe(

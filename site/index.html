@@ -509,14 +509,19 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 24px;
+      gap: 4px;
+      min-width: 26px;
       height: 24px;
-      padding: 0;
-      border-radius: 6px;
+      padding: 0 7px;
+      border-radius: 7px;
+      font-size: 11px;
+      font-weight: 600;
       color: var(--hud-muted);
-      background: transparent;
-      border: 1px solid transparent;
+      background: var(--hud-surface);
+      border: 1px solid var(--hud-border);
       cursor: pointer;
+      font-family: var(--sans);
+      white-space: nowrap;
       transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
     }
     .hud-chip:hover {
@@ -524,6 +529,7 @@
       color: var(--hud-ink);
     }
     .hud-chip.active {
+      padding: 0 9px;
       background: rgba(13, 148, 136, 0.16);
       border-color: rgba(13, 148, 136, 0.36);
       color: #2dd4bf;
@@ -1040,7 +1046,7 @@
         </p>
 
         <div class="actions">
-          <a class="btn btn-primary" href="https://github.com/Bostame/lektor/releases/latest">Download v0.6.6</a>
+          <a class="btn btn-primary" href="https://github.com/Bostame/lektor/releases/latest">Download v0.6.7</a>
           <a class="btn btn-ghost" href="#setup">2-Minute Setup</a>
         </div>
         <p class="install-note">
@@ -1090,9 +1096,6 @@
             <div class="hud-header-right">
               <span class="hud-badge"><span class="dot-green"></span><span id="hud-provider-label">Offline · 0 tokens</span></span>
               <span class="hud-badge" id="hud-meta">Local + Harper · ~4 ms</span>
-              <button class="hud-chip" id="hud-why-btn" title="Explain changes (Why)" aria-label="Toggle Why explanations">
-                <svg style="width:13px;height:13px" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M5.7 11.4c0-1.1-.6-1.8-1.2-2.6a4.5 4.5 0 1 1 7 0c-.6.8-1.2 1.5-1.2 2.6"/><path d="M6 13.4h4M6.6 11.4h2.8"/></svg>
-              </button>
             </div>
           </div>
 
@@ -1135,6 +1138,10 @@
                 <button class="hud-mini-pill" data-hud-tone="casual">Casual (du)</button>
               </div>
             </div>
+            <button class="hud-chip" id="hud-why-btn" title="Explain changes (Why)" aria-label="Toggle Why explanations">
+              <svg style="width:12px;height:12px" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M5.7 11.4c0-1.1-.6-1.8-1.2-2.6a4.5 4.5 0 1 1 7 0c-.6.8-1.2 1.5-1.2 2.6"/><path d="M6 13.4h4M6.6 11.4h2.8"/></svg>
+              <span id="hud-why-label" class="hidden">Why</span>
+            </button>
           </div>
 
           <div class="hud-box" id="hud-box">
@@ -1695,6 +1702,7 @@ https://github.com/Bostame/lektor/releases/latest
     document.getElementById("hud-why-btn").addEventListener("click", (e) => {
       state.showWhy = !state.showWhy;
       e.currentTarget.classList.toggle("active", state.showWhy);
+      document.getElementById("hud-why-label").classList.toggle("hidden", !state.showWhy);
       renderHUD();
     });
 
