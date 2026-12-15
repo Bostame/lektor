@@ -5,6 +5,16 @@ All notable changes to **Lektor** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.6] - 2026-12-15
+
+### Fixed
+- **Corrupted Small macOS App Icon Bitmaps (`assets/AppIcon.icns`):** Rebuilt `AppIcon.icns` cleanly via Apple `iconutil` with all 10 standard iconset sizes (`16×16` through `512×512@2x`), eliminating garbled rainbow static in macOS Keychain prompts and System Settings → Accessibility.
+- **Browser Popup Focus Ring (`clients/browser/popup.html`):** Removed the bright browser-default blue outline on `<details><summary>` (`Per-Action Routing`) in favor of a calm monochrome `:focus-visible` hairline.
+
+### Changed
+- **Unified Header Placement for Why (`💡`) & Saved Styles (`🔖`) Across All 4 Surfaces (`PopoverContentView.swift`, `clients/browser/content.js`, `app.html`, `site/index.html`):** Moved icon-only **Why (`💡`)** (and **Saved Styles (`🔖`)** on macOS) into the top header bar with Editorial Teal active tint, keeping the writing utility row uncluttered (`[🌐 Auto | EN | DE]` + contextual Translate Tone).
+- **Editorial Website Craft & Layered Hero (`site/index.html`, `scripts/generate-store-assets.py`):** Replaced generic boxed inline code/status pill chips with understated bare typography and redesigned `00-hero-ecosystem.png` into a layered multi-device studio composition.
+
 ## [0.6.5] - 2026-12-15
 
 ### Added

@@ -110,10 +110,31 @@ struct PopoverContentView: View {
 
             headerProviderChip
 
+            if !state.showSettings && !state.showOnboarding && !state.showShortcutGuide {
+                Rectangle()
+                    .fill(Color.primary.opacity(0.10))
+                    .frame(width: 1, height: 14)
+                    .padding(.horizontal, 1)
+
+                HStack(spacing: 2) {
+                    headerPresetsMenu
+
+                    LektorToolbarIconButton(
+                        systemName: state.explainChanges ? "lightbulb.fill" : "lightbulb",
+                        isActive: state.explainChanges,
+                        helpText: "Explain changes: include 1–3 brief 'Why' bullets after AI output (⌘E)"
+                    ) {
+                        withAnimation(.spring(response: 0.24, dampingFraction: 0.85)) {
+                            state.explainChanges.toggle()
+                        }
+                    }
+                }
+            }
+
             Rectangle()
                 .fill(Color.primary.opacity(0.10))
                 .frame(width: 1, height: 14)
-                .padding(.horizontal, 2)
+                .padding(.horizontal, 1)
 
             HStack(spacing: 2) {
                 LektorToolbarIconButton(
@@ -213,6 +234,43 @@ struct PopoverContentView: View {
                 }
             }
         }
+    }
+
+    private var headerPresetsMenu: some View {
+        Menu {
+            Section("Quick Styles") {
+                ForEach(state.allPresets) { preset in
+                    Button(preset.name) {
+                        withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
+                            state.applyPreset(preset)
+                        }
+                    }
+                }
+            }
+            Divider()
+            Button("Save Current Style") {
+                state.saveCurrentAsPreset()
+            }
+            if !state.customPresets.isEmpty {
+                Menu("Remove Custom") {
+                    ForEach(state.customPresets) { p in
+                        Button("Delete \(p.name)", role: .destructive) {
+                            state.deleteCustomPreset(id: p.id)
+                        }
+                    }
+                }
+            }
+        } label: {
+            Image(systemName: "bookmark")
+                .font(.system(size: 12.5, weight: .medium))
+                .foregroundColor(.secondary)
+                .frame(width: 26, height: 26)
+                .contentShape(RoundedRectangle(cornerRadius: 6.5, style: .continuous))
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("Saved Styles")
     }
 
     @ViewBuilder
@@ -513,62 +571,6 @@ struct PopoverContentView: View {
             }
 
             Spacer()
-
-            // Saved Styles Icon Chip (matching capsule surface)
-            Menu {
-                Section("Quick Styles") {
-                    ForEach(state.allPresets) { preset in
-                        Button(preset.name) {
-                            withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
-                                state.applyPreset(preset)
-                            }
-                        }
-                    }
-                }
-                Divider()
-                Button("Save Current Style") {
-                    state.saveCurrentAsPreset()
-                }
-                if !state.customPresets.isEmpty {
-                    Menu("Remove Custom") {
-                        ForEach(state.customPresets) { p in
-                            Button("Delete \(p.name)", role: .destructive) {
-                                state.deleteCustomPreset(id: p.id)
-                            }
-                        }
-                    }
-                }
-            } label: {
-                Image(systemName: "bookmark")
-                    .font(.system(size: 10.5))
-                    .foregroundColor(.secondary)
-            }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .modifier(PillChipSurface(showChevron: true))
-            .help("Saved Styles")
-
-            // Compact Explain Toggle (matching capsule surface & height)
-            Button {
-                withAnimation(.spring(response: 0.24, dampingFraction: 0.85)) {
-                    state.explainChanges.toggle()
-                }
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: state.explainChanges ? "lightbulb.fill" : "lightbulb")
-                        .font(.system(size: 10.5))
-                    if state.explainChanges {
-                        Text("Why")
-                            .font(.system(size: 11, weight: .semibold))
-                    }
-                }
-                .foregroundColor(state.explainChanges ? LektorTheme.accentInk : .secondary)
-                .modifier(PillChipSurface(isActive: state.explainChanges))
-                .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .help("Explain changes: include 1–3 brief 'Why' bullets after AI output (⌘E)")
         }
     }
 

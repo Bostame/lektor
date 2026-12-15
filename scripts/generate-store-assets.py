@@ -417,7 +417,7 @@ def shot_04(icon: str) -> str:
         <div class="popup">
           <div style="display:flex;align-items:center;justify-content:space-between;">
             <div class="hud-brand"><img src="{icon}"><span>Lektor</span></div>
-            <span style="font-size:11.5px;color:#9ca3af;">v0.6.5</span>
+            <span style="font-size:11.5px;color:#9ca3af;">v0.6.6</span>
           </div>
           <div class="scard">
             <div class="skicker">Connection</div>
@@ -568,7 +568,7 @@ def shot_05(icon: str) -> str:
           </div>
           <div class="sfoot">
             <span class="sfoot-left">{svg_shield}<span>Keys encrypted in macOS Keychain</span></span>
-            <span>Check for Updates · v0.6.5</span>
+            <span>Check for Updates · v0.6.6</span>
           </div>
         </div>
       </div>
@@ -798,225 +798,264 @@ def shot_07_mobile(icon: str) -> str:
 
 
 def hero_ecosystem(icon: str) -> str:
+    svg_bm = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M4.2 2.4h7.6v11.2L8 10.7l-3.8 2.9V2.4z"/></svg>'
+    svg_bulb = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M5.7 11.4c0-1.1-.6-1.8-1.2-2.6a4.5 4.5 0 1 1 7 0c-.6.8-1.2 1.5-1.2 2.6"/><path d="M6 13.4h4M6.6 11.4h2.8"/></svg>'
+    svg_pin = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 2.5h5l-.8 4 2.3 2.3v1.2H4V8.8L6.3 6.5l-.8-4zM8 10v3.8"/></svg>'
+    svg_gear = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="2.2"/><path d="M13 8a5 5 0 0 0-.08-.85l1.3-1.02-1.22-2.12-1.56.62a4.9 4.9 0 0 0-1.48-.85L9.72 2.1H7.28l-.24 1.68a4.9 4.9 0 0 0-1.48.85L4 4.01 2.78 6.13l1.3 1.02a5 5 0 0 0 0 1.7l-1.3 1.02L4 11.99l1.56-.62c.44.36.94.64 1.48.85l.24 1.68h2.44l.24-1.68c.54-.21 1.04-.49 1.48-.85l1.56.62 1.22-2.12-1.3-1.02c.05-.28.08-.56.08-.85z"/></svg>'
+    svg_pwr = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M8 2.2v5.2M4.8 4.2a5.2 5.2 0 1 0 6.4 0"/></svg>'
     return f"""<!doctype html><html><head><meta charset="utf-8"><style>{BASE_CSS}
     body {{
       background:
-        radial-gradient(ellipse 65% 55% at 22% 18%, rgba(13, 148, 136, 0.22), transparent 65%),
-        radial-gradient(ellipse 55% 50% at 85% 82%, rgba(56, 189, 248, 0.14), transparent 65%),
-        linear-gradient(180deg, #111419 0%, #0b0d11 100%);
+        radial-gradient(ellipse 58% 58% at 50% 42%, rgba(13, 148, 136, 0.22), transparent 68%),
+        radial-gradient(ellipse 42% 45% at 15% 85%, rgba(56, 189, 248, 0.10), transparent 62%),
+        radial-gradient(ellipse 40% 44% at 88% 18%, rgba(52, 211, 153, 0.10), transparent 60%),
+        linear-gradient(180deg, #0d1015 0%, #090b0f 100%);
     }}
-    .hero-stage {{
-      width: 100%; height: 100%; position: relative; padding: 38px 46px;
-      display: grid; grid-template-columns: 1.08fr 1fr 276px; gap: 26px; align-items: center;
+    .grid-bg {{
+      position: absolute; inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+      background-size: 64px 64px;
+      mask-image: radial-gradient(ellipse 85% 75% at 50% 46%, #000 35%, transparent 92%);
+      -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 46%, #000 35%, transparent 92%);
+      pointer-events: none;
     }}
-    .surface-col {{ display: flex; flex-direction: column; gap: 12px; min-width: 0; }}
-    .surface-tag {{
-      display: inline-flex; align-items: center; gap: 7px; width: fit-content;
-      font-size: 11.5px; font-weight: 630; letter-spacing: 0.05em; text-transform: uppercase;
-      color: #9ca3af; background: rgba(255,255,255,0.045); border: 1px solid rgba(255,255,255,0.09);
-      padding: 5px 10px; border-radius: 7px;
+    .stage-wrap {{
+      position: relative; width: 100%; height: 100%;
     }}
-    .surface-tag b {{ color: #2dd4bf; font-weight: 700; }}
-    .browser-win {{
-      border-radius: 14px; overflow: hidden; background: #ffffff; color: #18181b;
-      border: 1px solid rgba(255,255,255,0.16);
-      box-shadow: 0 28px 70px rgba(0,0,0,0.58);
-      position: relative;
+    /* Left recessed browser workspace */
+    .browser-layer {{
+      position: absolute;
+      left: 52px; top: 96px; width: 610px;
+      border-radius: 15px; overflow: hidden; background: #fbfbfa; color: #18181b;
+      border: 1px solid rgba(255,255,255,0.22);
+      box-shadow: 0 38px 90px rgba(0,0,0,0.62), 0 0 0 1px rgba(255,255,255,0.06);
+      z-index: 1;
     }}
     .b-chrome {{
-      background: #1c1f26; padding: 10px 14px; display: flex; align-items: center; gap: 10px;
+      background: #1a1d24; padding: 11px 16px; display: flex; align-items: center; gap: 12px;
       border-bottom: 1px solid rgba(255,255,255,0.08);
     }}
-    .b-dots {{ display: flex; gap: 6px; }}
-    .b-dots span {{ width: 9px; height: 9px; border-radius: 50%; background: rgba(255,255,255,0.18); }}
+    .b-dots {{ display: flex; gap: 6.5px; }}
+    .b-dots span {{ width: 9.5px; height: 9.5px; border-radius: 50%; }}
+    .b-dots span:nth-child(1) {{ background: rgba(248,113,113,0.65); }}
+    .b-dots span:nth-child(2) {{ background: rgba(251,191,36,0.65); }}
+    .b-dots span:nth-child(3) {{ background: rgba(52,211,153,0.65); }}
     .b-url {{
-      flex: 1; background: rgba(255,255,255,0.07); color: #9ca3af; font-size: 11.5px;
-      padding: 4px 10px; border-radius: 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      flex: 1; background: rgba(255,255,255,0.06); color: #9ca3af; font-size: 11.5px;
+      padding: 4px 12px; border-radius: 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      display: flex; justify-content: space-between; align-items: center;
     }}
-    .m-head {{ background: #f3f6fc; padding: 12px 18px; font-size: 14px; font-weight: 650; color: #1e293b; border-bottom: 1px solid #e2e8f0; }}
-    .m-meta {{ padding: 9px 18px; border-bottom: 1px solid #f1f5f9; font-size: 13px; color: #64748b; }}
-    .m-body {{ padding: 20px 20px 58px; font-size: 16px; line-height: 1.7; color: #18181b; position: relative; min-height: 292px; }}
-    .m-p2 {{ margin-top: 92px; }}
+    .m-head {{ background: #f3f5f8; padding: 13px 20px; font-size: 14px; font-weight: 650; color: #1e293b; border-bottom: 1px solid #e5e7eb; }}
+    .m-meta {{ padding: 9px 20px; border-bottom: 1px solid #f1f5f9; font-size: 12.5px; color: #64748b; }}
+    .m-body {{ padding: 22px 22px 68px; font-size: 16px; line-height: 1.72; color: #18181b; position: relative; min-height: 334px; }}
+    .m-p2 {{ margin-top: 96px; }}
     .u-gr {{ border-bottom: 2.5px solid #f59e0b; padding-bottom: 1px; background: rgba(245, 158, 11, 0.14); border-radius: 3px; }}
     .u-sp {{ border-bottom: 2.5px solid #ef4444; padding-bottom: 1px; }}
-    .sel-hi {{ background: rgba(13, 148, 136, 0.18); border-radius: 3px; padding: 2px 4px; }}
+    .sel-hi {{ background: rgba(13, 148, 136, 0.16); border-radius: 3px; padding: 2px 4px; }}
     .sel-micro {{
       display: inline-flex; align-items: center; justify-content: center; vertical-align: middle;
-      width: 24px; height: 24px; border-radius: 6px; margin-left: 6px;
-      background: #14161a; border: 1px solid rgba(45, 212, 191, 0.55);
-      box-shadow: 0 6px 16px rgba(0,0,0,0.34);
+      width: 24px; height: 24px; border-radius: 7px; margin-left: 6px;
+      background: #14161a; border: 1px solid rgba(45, 212, 191, 0.52);
+      box-shadow: 0 8px 20px rgba(0,0,0,0.34);
     }}
     .sel-micro img {{ width: 14px; height: 14px; }}
     .wf-mini {{
-      position: absolute; top: 54px; left: 42px; width: 206px; padding: 8px 10px;
+      position: absolute; top: 56px; left: 42px; width: 208px; padding: 8px 10px;
       border-radius: 10px; background: rgba(20,22,26,0.97); color: #f4f5f7;
-      border: 1px solid rgba(255,255,255,0.14); box-shadow: 0 14px 30px rgba(0,0,0,0.36);
+      border: 1px solid rgba(255,255,255,0.14); box-shadow: 0 16px 34px rgba(0,0,0,0.40);
     }}
     .wf-mini-h {{ display: flex; align-items: center; gap: 6px; font-size: 11px; color: #9ca3af; font-weight: 600; margin-bottom: 7px; }}
     .wf-mini-b {{ display: flex; align-items: center; justify-content: space-between; background: #0d9488; color: #fff; font-weight: 640; font-size: 13px; padding: 6px 10px; border-radius: 7px; }}
     .corner-p {{
-      position: absolute; right: 16px; bottom: 16px;
+      position: absolute; left: 22px; bottom: 18px;
       display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px;
       border-radius: 8px; background: rgba(20,22,26,0.96); color: #34d399;
       font-weight: 640; font-size: 12.5px; border: 1px solid rgba(255,255,255,0.15);
       box-shadow: 0 8px 20px rgba(0,0,0,0.34);
     }}
     .corner-p img {{ width: 16px; height: 16px; border-radius: 4px; }}
-    .mac-hud {{
-      width: 100%; border-radius: 15px; padding: 18px;
-      background: rgba(20, 22, 26, 0.975);
-      border: 1px solid rgba(255,255,255,0.14);
-      box-shadow: 0 32px 74px rgba(0,0,0,0.66), inset 0 1px 0 rgba(255,255,255,0.08);
+
+    /* Center-stage elevated macOS Native HUD */
+    .mac-layer {{
+      position: absolute;
+      left: 586px; top: 186px; width: 632px;
+      border-radius: 16px; padding: 20px 21px;
+      background: rgba(20, 22, 26, 0.96);
+      backdrop-filter: blur(28px);
+      -webkit-backdrop-filter: blur(28px);
+      border: 1px solid rgba(255,255,255,0.17);
+      box-shadow:
+        0 48px 110px rgba(0,0,0,0.78),
+        0 14px 32px rgba(0,0,0,0.50),
+        0 0 0 1px rgba(45, 212, 191, 0.12),
+        inset 0 1px 0 rgba(255,255,255,0.10);
+      z-index: 3;
     }}
-    .why-chip {{
-      display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 7px;
-      background: rgba(13, 148, 136, 0.18); border: 1px solid rgba(13, 148, 136, 0.42);
-      color: #2dd4bf; font-size: 11px; font-weight: 620;
+    .mac-hdr-r {{ display: inline-flex; align-items: center; gap: 7px; }}
+    .mac-div {{ width: 1px; height: 14px; background: rgba(255,255,255,0.12); }}
+    .mac-ic {{
+      width: 24px; height: 24px; border-radius: 6px;
+      display: inline-flex; align-items: center; justify-content: center; color: #9ca3af;
+    }}
+    .mac-ic.on {{
+      background: rgba(13,148,136,0.18); border: 1px solid rgba(13,148,136,0.38); color: #2dd4bf;
     }}
     .why-card {{
-      background: rgba(13, 148, 136, 0.09); border: 1px solid rgba(13, 148, 136, 0.28);
+      background: rgba(13, 148, 136, 0.09); border: 1px solid rgba(13, 148, 136, 0.26);
       border-radius: 9px; padding: 10px 12px; margin-bottom: 12px;
-      font-size: 12px; line-height: 1.5; color: #d1d5db;
+      font-size: 12.2px; line-height: 1.5; color: #d1d5db;
     }}
-    .phone-frame {{
-      width: 276px; height: 616px; border-radius: 38px; padding: 11px;
-      background: linear-gradient(160deg, #272b33 0%, #15171c 100%);
-      border: 1px solid rgba(255,255,255,0.16);
-      box-shadow: 0 32px 72px rgba(0,0,0,0.66), inset 0 1px 0 rgba(255,255,255,0.12);
+
+    /* Right titanium iPhone */
+    .phone-layer {{
+      position: absolute;
+      right: 52px; top: 82px; width: 298px; height: 642px;
+      border-radius: 44px; padding: 11px;
+      background: linear-gradient(155deg, #323741 0%, #171a20 48%, #242830 100%);
+      border: 1px solid rgba(255,255,255,0.20);
+      box-shadow: 0 42px 96px rgba(0,0,0,0.72), inset 0 1px 1px rgba(255,255,255,0.18);
       display: flex; flex-direction: column;
+      z-index: 2;
     }}
     .phone-screen {{
-      flex: 1; border-radius: 28px; background: #14161a; padding: 12px;
-      display: flex; flex-direction: column; gap: 9px; border: 1px solid rgba(255,255,255,0.06);
+      flex: 1; border-radius: 34px; background: #121418; padding: 14px;
+      display: flex; flex-direction: column; gap: 10px; border: 1px solid rgba(255,255,255,0.06);
     }}
-    .island {{ width: 72px; height: 19px; border-radius: 999px; background: #07080a; margin: 0 auto 4px; }}
+    .island {{ width: 78px; height: 20px; border-radius: 999px; background: #050608; margin: 0 auto 6px; }}
     .ios-box {{
       background: rgba(255,255,255,0.045); border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 13px; padding: 9px; display: flex; flex-direction: column; gap: 4.5px;
+      border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 5px;
     }}
     .ios-r {{
       display: flex; justify-content: space-between; align-items: center;
-      padding: 6px 8px; border-radius: 7px; font-size: 11.5px; color: #e5e7eb;
+      padding: 6.5px 9px; border-radius: 8px; font-size: 11.8px; color: #e5e7eb;
       background: rgba(255,255,255,0.03);
     }}
-    .ios-r.on {{ background: rgba(13,148,136,0.22); border: 1px solid rgba(45,212,191,0.4); color: #2dd4bf; font-weight: 620; }}
+    .ios-r.on {{ background: rgba(13,148,136,0.22); border: 1px solid rgba(45,212,191,0.42); color: #2dd4bf; font-weight: 620; }}
     .ios-prev {{
       background: rgba(255,255,255,0.055); border: 1px solid rgba(255,255,255,0.11);
-      border-radius: 13px; padding: 10px; font-size: 11.5px; line-height: 1.48; color: #e5e7eb;
+      border-radius: 14px; padding: 11px; font-size: 11.8px; line-height: 1.5; color: #e5e7eb;
     }}
-    .ios-cta {{ display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }}
-    .ios-cta span {{ text-align: center; padding: 6px 0; border-radius: 7px; font-size: 11px; font-weight: 620; background: rgba(255,255,255,0.08); color: #cbd5e1; }}
+    .ios-cta {{ display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 9px; }}
+    .ios-cta span {{ text-align: center; padding: 6.5px 0; border-radius: 8px; font-size: 11.5px; font-weight: 620; background: rgba(255,255,255,0.08); color: #cbd5e1; }}
     .ios-cta span.ok {{ background: #0d9488; color: #fff; }}
+
+    /* Quiet architectural legend bar at bottom */
     .bottom-strip {{
-      position: absolute; bottom: 26px; left: 46px; right: 46px;
+      position: absolute; bottom: 28px; left: 52px; right: 52px;
       display: flex; align-items: center; justify-content: space-between;
-      font-size: 12.5px; color: #9ca3af; padding-top: 14px;
+      font-size: 12px; letter-spacing: 0.02em; color: #8b93a1; padding-top: 16px;
       border-top: 1px solid rgba(255,255,255,0.08);
+      z-index: 4;
     }}
-    .bottom-strip b {{ color: #f4f5f7; font-weight: 600; }}
+    .bottom-strip span {{ display: inline-flex; align-items: center; gap: 18px; }}
+    .bottom-strip b {{ color: #e5e7eb; font-weight: 600; }}
     </style></head><body>
-    <div class="hero-stage">
-      <div class="surface-col">
-        <span class="surface-tag"><b>Chrome &amp; Firefox</b> · Offline Harper WASM</span>
-        <div class="browser-win">
-          <div class="b-chrome">
-            <div class="b-dots"><span></span><span></span><span></span></div>
-            <div class="b-url">mail.google.com — Compose</div>
+    <div class="grid-bg"></div>
+    <div class="stage-wrap">
+      <div class="browser-layer">
+        <div class="b-chrome">
+          <div class="b-dots"><span></span><span></span><span></span></div>
+          <div class="b-url"><span>mail.google.com — Compose</span><span style="color:#2dd4bf;">Harper WASM · 4 ms</span></div>
+        </div>
+        <div class="m-head">New Message</div>
+        <div class="m-meta">To: engineering@company.com · Subject: Q3 Rollout</div>
+        <div class="m-body">
+          <div>We <span class="u-gr">could of</span> shipped earlier, <span class="u-sp">becuase</span> checks run offline.</div>
+          <div class="m-p2"><span class="sel-hi">Can we move the launch call to Thursday?</span><span class="sel-micro"><img src="{icon}"></span></div>
+          <div class="wf-mini">
+            <div class="wf-mini-h"><span style="width:6px;height:6px;border-radius:50%;background:#f59e0b;display:inline-block;"></span><span>Grammar · Offline</span></div>
+            <div class="wf-mini-b"><span>could have</span><span style="opacity:.78;text-decoration:line-through;font-size:11.5px;">could of</span></div>
           </div>
-          <div class="m-head">New Message</div>
-          <div class="m-meta">To: engineering@company.com · Subject: Q3 Rollout</div>
-          <div class="m-body">
-            <div>We <span class="u-gr">could of</span> shipped the update earlier, <span class="u-sp">becuase</span> every check runs offline.</div>
-            <div class="m-p2"><span class="sel-hi">Can we move the launch call to Thursday?</span><span class="sel-micro"><img src="{icon}"></span></div>
-            <div class="wf-mini">
-              <div class="wf-mini-h"><span style="width:6px;height:6px;border-radius:50%;background:#f59e0b;display:inline-block;"></span><span>Grammar · ~4 ms</span></div>
-              <div class="wf-mini-b"><span>could have</span><span style="opacity:.78;text-decoration:line-through;font-size:11.5px;">could of</span></div>
+        </div>
+        <div class="corner-p"><span>Fix (2)</span><img src="{icon}"></div>
+      </div>
+
+      <div class="phone-layer">
+        <div class="phone-screen">
+          <div class="island"></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:0 2px;">
+            <span style="display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:680;"><img src="{icon}" style="width:17px;height:17px;border-radius:4px;">Lektor</span>
+            <span style="font-size:11px;color:#34d399;font-weight:600;">● 9 Modes</span>
+          </div>
+          <div class="ios-box">
+            <div class="ios-r"><span>✓ Fix Grammar</span></div>
+            <div class="ios-r"><span>✎ Rephrase · Clarity · Concise</span></div>
+            <div class="ios-r on"><span>⇄ Translate (DE · Sie)</span><span>✓</span></div>
+            <div class="ios-r"><span>✨ Ask Lektor…</span><span style="color:#2dd4bf;">Custom</span></div>
+          </div>
+          <div class="ios-prev">
+            <div style="font-size:10.5px;color:#2dd4bf;font-weight:680;margin-bottom:5px;">Preview Before Copy</div>
+            Könnten wir das Launch-Gespräch bitte auf Donnerstag verschieben?
+            <div class="ios-cta">
+              <span>Cancel</span>
+              <span class="ok">Copy Result</span>
             </div>
           </div>
-          <div class="corner-p"><span>Fix (2)</span><img src="{icon}"></div>
+          <div style="margin-top:auto;font-size:10.5px;color:#8b93a1;text-align:center;padding-top:8px;border-top:1px solid rgba(255,255,255,0.08);">
+            Zero secrets in file · Share Sheet or Back Tap
+          </div>
         </div>
       </div>
 
-      <div class="surface-col">
-        <span class="surface-tag"><b>macOS Native HUD</b> · ⌥⌘L Anywhere</span>
-        <div class="mac-hud">
-          <div class="hud-top">
-            <div class="hud-brand"><img src="{icon}"><span>Lektor</span></div>
+      <div class="mac-layer">
+        <div class="hud-top">
+          <div class="hud-brand"><img src="{icon}"><span>Lektor</span></div>
+          <div class="mac-hdr-r">
             <span class="meta">Self-Hosted (qwen2.5:7b) · 685 ms</span>
+            <span class="mac-div"></span>
+            <span class="mac-ic">{svg_bm}</span>
+            <span class="mac-ic on">{svg_bulb}</span>
+            <span class="mac-div"></span>
+            <span class="mac-ic">{svg_pin}</span>
+            <span class="mac-ic">{svg_gear}</span>
+            <span class="mac-ic">{svg_pwr}</span>
           </div>
-          <div class="pillars">
-            <div class="pillar">✓ Fix</div>
-            <div class="pillar active"><span>✎</span> Rewrite</div>
-            <div class="pillar">⇄ Translate</div>
+        </div>
+        <div class="pillars">
+          <div class="pillar">✓ Fix</div>
+          <div class="pillar active"><span>✎</span> Rewrite</div>
+          <div class="pillar">⇄ Translate</div>
+        </div>
+        <div class="substrip">
+          <div class="sub">Rephrase</div>
+          <div class="sub">Clarity</div>
+          <div class="sub">Concise</div>
+          <div class="sub active">Formal</div>
+          <div class="sub">Casual</div>
+          <div class="sub">Academic</div>
+        </div>
+        <div class="inst">
+          <span>💬 turn into 3 concise bullets</span>
+          <span class="run-btn">Run</span>
+        </div>
+        <div style="margin-bottom:10px;">
+          <div class="seg"><span class="active">Auto</span><span>EN</span><span>DE</span></div>
+        </div>
+        <div class="diff-box" style="font-size:14px;margin-bottom:10px;">
+          Hi team, quick update on the rollout:<br>
+          - <span class="ins">Offline checks pass in ~4 ms via Harper WASM</span><br>
+          - <span class="ins">Translations route directly to DeepL (Sie/du)</span><br>
+          - <span class="ins">Ready to move Thursday&rsquo;s launch call up</span>
+        </div>
+        <div class="why-card">
+          <strong style="color:#2dd4bf;">Why:</strong> Kept opening line as prose and structured the 3 action points cleanly.
+        </div>
+        <div class="foot-row">
+          <div class="btn-row">
+            <span class="btn-primary">Apply to Mail</span>
+            <span class="btn-sec">Copy</span>
           </div>
-          <div class="substrip">
-            <div class="sub">Rephrase</div>
-            <div class="sub">Clarity</div>
-            <div class="sub">Concise</div>
-            <div class="sub active">Formal</div>
-            <div class="sub">Casual</div>
-            <div class="sub">Academic</div>
-          </div>
-          <div class="inst">
-            <span>💬 turn into 3 concise bullets</span>
-            <span class="run-btn">Run</span>
-          </div>
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-            <div class="seg"><span class="active">Auto</span><span>EN</span><span>DE</span></div>
-            <span class="why-chip">💡 Why</span>
-          </div>
-          <div class="diff-box" style="font-size:13.8px;margin-bottom:10px;">
-            Hi team, quick update on the rollout:<br>
-            - <span class="ins">Offline checks pass in ~4 ms via Harper WASM</span><br>
-            - <span class="ins">Translations route directly to DeepL (Sie/du)</span><br>
-            - <span class="ins">Ready to move Thursday&rsquo;s launch call up</span>
-          </div>
-          <div class="why-card">
-            <strong style="color:#2dd4bf;">Why:</strong> Kept opening line as prose and structured the 3 action points cleanly.
-          </div>
-          <div class="foot-row">
-            <div class="btn-row">
-              <span class="btn-primary">Apply to Mail</span>
-              <span class="btn-sec">Copy</span>
-            </div>
-            <div class="seg"><span class="active">Diff</span><span>Clean</span></div>
-          </div>
+          <div class="seg"><span class="active">Diff</span><span>Clean</span></div>
         </div>
       </div>
 
-      <div class="surface-col">
-        <span class="surface-tag"><b>iPhone</b> · Shortcut + /app</span>
-        <div class="phone-frame">
-          <div class="phone-screen">
-            <div class="island"></div>
-            <div style="display:flex;align-items:center;justify-content:space-between;padding:0 2px;">
-              <span style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:680;"><img src="{icon}" style="width:16px;height:16px;border-radius:4px;">Lektor</span>
-              <span style="font-size:10px;color:#34d399;background:rgba(52,211,153,0.12);border:1px solid rgba(52,211,153,0.28);padding:2px 7px;border-radius:999px;">9 Modes</span>
-            </div>
-            <div class="ios-box">
-              <div class="ios-r"><span>✓ Fix Grammar</span></div>
-              <div class="ios-r"><span>✎ Rephrase · Clarity · Concise</span></div>
-              <div class="ios-r on"><span>⇄ Translate (DE · Sie)</span><span>✓</span></div>
-              <div class="ios-r"><span>✨ Ask Lektor…</span><span style="color:#2dd4bf;">Custom</span></div>
-            </div>
-            <div class="ios-prev">
-              <div style="font-size:10.5px;color:#2dd4bf;font-weight:680;margin-bottom:5px;">Preview Before Copy</div>
-              Könnten wir das Launch-Gespräch bitte auf Donnerstag verschieben?
-              <div class="ios-cta">
-                <span>Cancel</span>
-                <span class="ok">Copy Result</span>
-              </div>
-            </div>
-            <div style="margin-top:auto;font-size:10.5px;color:#9ca3af;text-align:center;padding-top:6px;border-top:1px solid rgba(255,255,255,0.08);">
-              Zero secrets baked in · Works in WhatsApp, Mail &amp; Notes
-            </div>
-          </div>
-        </div>
+      <div class="bottom-strip">
+        <span><b>Chrome &amp; Firefox</b> Offline Harper WASM &amp; Selection Button &nbsp;·&nbsp; <b>macOS Native HUD</b> ⌥⌘L Anywhere &nbsp;·&nbsp; <b>iPhone</b> 1-Click Shortcut &amp; /app PWA</span>
+        <span>Zero Telemetry · MIT Open Source</span>
       </div>
-    </div>
-    <div class="bottom-strip">
-      <span><b>Lektor</b> — Unified Editorial Ink &amp; Teal across macOS, Chrome/Firefox, iPhone &amp; MCP</span>
-      <span>0 ms Local Rules · ~4 ms Harper WASM · Ollama · DeepL · Zero Telemetry</span>
     </div>
     </body></html>"""
 

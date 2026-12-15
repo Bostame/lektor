@@ -1358,27 +1358,22 @@
           flex-wrap: wrap;
         }
         .why-btn {
-          border: 1px solid var(--lk-border-subtle);
-          background: var(--lk-surface-quiet);
+          border: 1px solid transparent;
+          background: transparent;
           color: var(--lk-muted);
-          min-width: 26px;
-          height: 24px;
-          padding: 0 7px;
-          border-radius: 7px;
-          font-size: 11px;
-          font-weight: 600;
+          width: 26px;
+          height: 26px;
+          padding: 0;
+          border-radius: 6.5px;
           cursor: pointer;
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          gap: 4px;
-          white-space: nowrap;
-          transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, padding 0.14s ease;
+          transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
         }
-        .why-btn svg { width: 11.5px; height: 11.5px; flex-shrink: 0; }
+        .why-btn svg { width: 13px; height: 13px; flex-shrink: 0; }
         .why-btn:hover { background: rgba(255, 255, 255, 0.085); color: var(--lk-text); }
         .why-btn.active {
-          padding: 0 8.5px;
           background: rgba(13, 148, 136, 0.16);
           border-color: rgba(13, 148, 136, 0.34);
           color: var(--lk-accent-ink);
@@ -1759,7 +1754,8 @@
         class: `why-btn${uiExplain ? " active" : ""}`,
         id: "lektor-why",
         type: "button",
-        title: "Explain key edits (Why)",
+        title: uiExplain ? "Why explanations ON — click to turn off" : "Explain key edits (Why)",
+        "aria-label": "Explain key edits (Why)",
       },
       svgEl(
         { viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", "stroke-width": "1.45", "stroke-linecap": "round", "stroke-linejoin": "round" },
@@ -1767,8 +1763,7 @@
           ["path", { d: "M5.7 11.4c0-1.1-.6-1.8-1.2-2.6a4.5 4.5 0 1 1 7 0c-.6.8-1.2 1.5-1.2 2.6" }],
           ["path", { d: "M6 13.4h4M6.6 11.4h2.8" }],
         ]
-      ),
-      uiExplain ? "Why" : null
+      )
     );
     const closeBtn = dom(
       "button",
@@ -1786,6 +1781,7 @@
         "div",
         { class: "header-right" },
         state.meta ? dom("span", { class: `meta${state.isFallback ? " fallback" : ""}` }, state.meta) : null,
+        whyBtn,
         closeBtn
       )
     );
@@ -1875,7 +1871,7 @@
         : null;
 
     // Unified Utility Row matching Lektor.app & /app PWA 1:1:
-    // Left: [🌐 Auto | EN | DE] (+ [👥 Auto | Formal | Casual] on Translate) · Right: [💡] / [💡 Why]
+    // [🌐 Auto | EN | DE] (+ [👥 Auto | Formal | Casual] on Translate); Why (💡) lives in the header bar.
     const utilityRowEl = dom(
       "div",
       { class: "utility-row" },
@@ -1925,8 +1921,7 @@
               dom("button", { class: `mini-pill${uiTranslateTone === "informal" ? " active" : ""}`, "data-ttone": "informal" }, "Casual")
             )
           : null
-      ),
-      whyBtn
+      )
     );
 
     const localPanelEl =
