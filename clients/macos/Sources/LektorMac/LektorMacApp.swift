@@ -392,6 +392,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         let hostingView = NSHostingView(
             rootView: PopoverContentView(state: state, onDismissPanel: immediateDismissAction)
+                .frame(maxHeight: .infinity, alignment: .top)
                 .background(LektorWindowSurface())
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .overlay(

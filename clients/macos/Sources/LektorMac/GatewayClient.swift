@@ -334,7 +334,8 @@ final class GatewayClient {
                 ["role": "user", "content": wrappedUser]
             ]
         ]
-        if preset == .ollama {
+        let lowerBase = baseURL.lowercased()
+        if preset == .ollama && (lowerBase.contains(":11434") || lowerBase.contains("ollama") || lowerBase.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
             // Keep local Ollama weights warm in VRAM for 15 minutes to avoid cold-start pauses.
             body["keep_alive"] = "15m"
         }
@@ -900,10 +901,78 @@ final class GatewayClient {
         return "\(base) \(modeRule) \(langRule) \(formRule)\(glossaryRule)\(instRule)\(explainRule)"
     }
 
+    /// Validates any user-supplied API endpoint URL under Lektor's security protocol:
+    /// - Strictly `http://` or `https://` with a non-empty host
+    /// - Rejects control characters and embedded credentials (`user:pass@host`)
+    /// - Refuses plaintext `http://` to public non-local hosts when sending cloud API keys
+    static func validateEndpointURL(_ raw: String, requireHTTPSForPublicHost: Bool = false) -> String? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return "Enter a Base URL first." }
+        if trimmed.unicodeScalars.contains(where: { $0.value < 0x20 || $0.value == 0x7f }) {
+            return "Invalid URL: contains control characters."
+        }
+        guard let comps = URLComponents(string: trimmed),
+              let scheme = comps.scheme?.lowercased(),
+              (scheme == "http" || scheme == "https"),
+              let host = comps.host?.lowercased(),
+              !host.isEmpty else {
+            return "Enter a valid http:// or https:// URL."
+        }
+        if comps.user != nil || comps.password != nil {
+            return "Credentials inside URLs (user:pass@host) are not allowed."
+        }
+        if requireHTTPSForPublicHost && scheme == "http" && !isPrivateOrLocalHost(host) {
+            return "Use https:// when sending API keys to a public host."
+        }
+        return nil
+    }
+
+    static func isPrivateOrLocalHost(_ host: String) -> Bool {
+        let h = host.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+        if h == "localhost" || h == "127.0.0.1" || h == "::1" || h.hasSuffix(".local") {
+            return true
+        }
+        let parts = h.split(separator: ".").compactMap { Int($0) }
+        if parts.count == 4 {
+            if parts[0] == 10 || parts[0] == 127 { return true }
+            if parts[0] == 192 && parts[1] == 168 { return true }
+            if parts[0] == 172 && (16...31).contains(parts[1]) { return true }
+            if parts[0] == 100 && (64...127).contains(parts[1]) { return true } // Tailscale / CGNAT
+        }
+        return false
+    }
+
+    private static func parseLiveModelIDs(from data: Data, isClaude: Bool = false) -> [String] {
+        guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let list = obj["data"] as? [[String: Any]] else {
+            return []
+        }
+        let skipPattern = #"(?:embed|bge-|minilm|rerank|whisper|tts-|dall-e|imagen|moderation|audio|realtime|transcribe|text-embedding)"#
+        var seen = Set<String>()
+        var result: [String] = []
+        for item in list {
+            guard let rawId = item["id"] as? String else { continue }
+            var clean = rawId.trimmingCharacters(in: .whitespacesAndNewlines)
+            if clean.hasPrefix("models/") {
+                clean = String(clean.dropFirst("models/".count))
+            }
+            guard !clean.isEmpty else { continue }
+            if !isClaude && clean.range(of: skipPattern, options: [.regularExpression, .caseInsensitive]) != nil {
+                continue
+            }
+            if seen.insert(clean).inserted {
+                result.append(clean)
+            }
+            if result.count >= 40 { break }
+        }
+        return result
+    }
+
     /// Native DeepL API v2 translation supporting Free (`:fx` key) & Pro endpoints,
-    /// German `Sie`/`du` formality (`prefer_more` / `prefer_less`), and `<keep>` glossary tags.
+    /// optional custom endpoint override, German `Sie`/`du` formality, and `<keep>` glossary tags.
     func translateDeepL(
         apiKey: String,
+        baseURL: String = "",
         text: String,
         language: LanguageCode,
         formality: FormalityLevel,
@@ -913,9 +982,19 @@ final class GatewayClient {
         guard !trimmedKey.isEmpty else {
             throw GatewayError.invalidURL
         }
-        let endpoint = trimmedKey.hasSuffix(":fx")
-            ? "https://api-free.deepl.com/v2/translate"
-            : "https://api.deepl.com/v2/translate"
+        let customBase = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        let endpoint: String = {
+            if !customBase.isEmpty {
+                return customBase.hasSuffix("/translate") ? customBase : "\(customBase)/translate"
+            }
+            return trimmedKey.hasSuffix(":fx")
+                ? "https://api-free.deepl.com/v2/translate"
+                : "https://api.deepl.com/v2/translate"
+        }()
+        if let err = Self.validateEndpointURL(endpoint, requireHTTPSForPublicHost: true) {
+            throw GatewayError.httpError(400, err)
+        }
         guard let url = URL(string: endpoint) else {
             throw GatewayError.invalidURL
         }
@@ -1009,52 +1088,72 @@ final class GatewayClient {
     }
 
     /// Lightweight zero-token connectivity test for any direct or per-action routed provider.
+    /// Also parses live model IDs from `GET /models` or `GET /v1/models` to populate the Model picker.
     func testRoute(
         route: ActionRoute,
         apiKey: String,
         baseURL: String = ""
-    ) async -> (ok: Bool, message: String) {
+    ) async -> (ok: Bool, message: String, models: [String]) {
         let trimmedKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        let customBase = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+
         if route == .deepl {
-            guard !trimmedKey.isEmpty else { return (false, "Paste a DeepL API key first") }
+            guard !trimmedKey.isEmpty else { return (false, "Paste a DeepL API key first", []) }
             let isFree = trimmedKey.hasSuffix(":fx")
-            let endpoint = isFree
-                ? "https://api-free.deepl.com/v2/usage"
-                : "https://api.deepl.com/v2/usage"
-            guard let url = URL(string: endpoint) else { return (false, "Invalid DeepL URL") }
+            let endpoint: String = {
+                if !customBase.isEmpty {
+                    let root = customBase.hasSuffix("/translate")
+                        ? String(customBase.dropLast("/translate".count))
+                        : customBase
+                    return "\(root)/usage"
+                }
+                return isFree
+                    ? "https://api-free.deepl.com/v2/usage"
+                    : "https://api.deepl.com/v2/usage"
+            }()
+            if let err = Self.validateEndpointURL(endpoint, requireHTTPSForPublicHost: true) {
+                return (false, err, [])
+            }
+            guard let url = URL(string: endpoint) else { return (false, "Invalid DeepL URL", []) }
             var req = URLRequest(url: url)
             req.httpMethod = "GET"
             req.timeoutInterval = 10
             req.setValue("DeepL-Auth-Key \(trimmedKey)", forHTTPHeaderField: "Authorization")
             do {
                 let (_, resp) = try await session.data(for: req)
-                guard let http = resp as? HTTPURLResponse else { return (false, "No response") }
+                guard let http = resp as? HTTPURLResponse else { return (false, "No response", []) }
                 if (200..<300).contains(http.statusCode) {
-                    return (true, isFree ? "Connected (Free :fx)" : "Connected (Pro)")
+                    return (true, isFree ? "Connected (Free :fx)" : "Connected (Pro)", [])
                 }
                 if http.statusCode == 403 || http.statusCode == 401 {
-                    return (false, "Invalid DeepL key (HTTP \(http.statusCode))")
+                    return (false, "Invalid DeepL key (HTTP \(http.statusCode))", [])
                 }
-                return (false, "DeepL HTTP \(http.statusCode)")
+                return (false, "DeepL HTTP \(http.statusCode)", [])
             } catch {
-                return (false, "Unreachable: \(error.localizedDescription)")
+                return (false, "Unreachable: \(error.localizedDescription)", [])
             }
         }
 
         guard let preset = route.directPreset else {
-            return (true, "Uses default provider")
+            return (true, "Uses default provider", [])
         }
         if preset.showsAPIKeyInput && preset != .custom && trimmedKey.isEmpty {
-            return (false, "Paste a \(preset.label) API key first")
+            return (false, "Paste a \(preset.label) API key first", [])
         }
-        let resolvedBase = (baseURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            ? preset.defaultBaseURL
-            : baseURL.trimmingCharacters(in: .whitespacesAndNewlines))
+        if preset.requiresBaseURLInput && customBase.isEmpty {
+            return (false, "Enter a Base URL first", [])
+        }
+        let resolvedBase = (customBase.isEmpty ? preset.defaultBaseURL : customBase)
             .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        let needsHTTPS = (preset != .ollama && preset != .custom)
+        if let err = Self.validateEndpointURL(resolvedBase, requireHTTPSForPublicHost: needsHTTPS) {
+            return (false, err, [])
+        }
 
         if preset == .claude {
             guard let url = URL(string: "\(resolvedBase)/v1/models") else {
-                return (false, "Invalid Anthropic URL")
+                return (false, "Invalid Anthropic URL", [])
             }
             var req = URLRequest(url: url)
             req.httpMethod = "GET"
@@ -1062,22 +1161,26 @@ final class GatewayClient {
             req.setValue(trimmedKey, forHTTPHeaderField: "x-api-key")
             req.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
             do {
-                let (_, resp) = try await session.data(for: req)
-                guard let http = resp as? HTTPURLResponse else { return (false, "No response") }
+                let (data, resp) = try await session.data(for: req)
+                guard let http = resp as? HTTPURLResponse else { return (false, "No response", []) }
                 if (200..<300).contains(http.statusCode) {
-                    return (true, "Connected")
+                    let models = Self.parseLiveModelIDs(from: data, isClaude: true)
+                    let msg = models.isEmpty
+                        ? "Connected"
+                        : "Connected (\(models.count) \(models.count == 1 ? "model" : "models"))"
+                    return (true, msg, models)
                 }
                 if http.statusCode == 401 || http.statusCode == 403 {
-                    return (false, "Invalid Claude key (HTTP \(http.statusCode))")
+                    return (false, "Invalid Claude key (HTTP \(http.statusCode))", [])
                 }
-                return (false, "Claude HTTP \(http.statusCode)")
+                return (false, "Claude HTTP \(http.statusCode)", [])
             } catch {
-                return (false, "Unreachable: \(error.localizedDescription)")
+                return (false, "Unreachable: \(error.localizedDescription)", [])
             }
         }
 
         guard let url = URL(string: "\(resolvedBase)/models") else {
-            return (false, "Invalid Base URL")
+            return (false, "Invalid Base URL", [])
         }
         var req = URLRequest(url: url)
         req.httpMethod = "GET"
@@ -1086,17 +1189,21 @@ final class GatewayClient {
             req.setValue("Bearer \(trimmedKey)", forHTTPHeaderField: "Authorization")
         }
         do {
-            let (_, resp) = try await session.data(for: req)
-            guard let http = resp as? HTTPURLResponse else { return (false, "No response") }
+            let (data, resp) = try await session.data(for: req)
+            guard let http = resp as? HTTPURLResponse else { return (false, "No response", []) }
             if (200..<300).contains(http.statusCode) {
-                return (true, "Connected")
+                let models = Self.parseLiveModelIDs(from: data, isClaude: false)
+                let msg = models.isEmpty
+                    ? "Connected"
+                    : "Connected (\(models.count) \(models.count == 1 ? "model" : "models"))"
+                return (true, msg, models)
             }
             if http.statusCode == 401 || http.statusCode == 403 {
-                return (false, "Invalid \(preset.label) key (HTTP \(http.statusCode))")
+                return (false, "Invalid \(preset.label) key (HTTP \(http.statusCode))", [])
             }
-            return (false, "\(preset.label) HTTP \(http.statusCode)")
+            return (false, "\(preset.label) HTTP \(http.statusCode)", [])
         } catch {
-            return (false, "Unreachable: \(error.localizedDescription)")
+            return (false, "Unreachable: \(error.localizedDescription)", [])
         }
     }
 

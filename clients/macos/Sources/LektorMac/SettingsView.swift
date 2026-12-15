@@ -52,193 +52,130 @@ struct SettingsView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
             }
 
-            // Card 1: Connection Mode & AI Engine
+            // Card 1: Unified Default Engine & Per-Action Routing
             settingsCard {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("CONNECTION")
-                        .font(.system(size: 10, weight: .semibold))
-                        .tracking(0.6)
-                        .foregroundColor(.secondary)
-
-                    // Native 3-Segment Pill Bar (eliminates legacy Aqua blue dropdowns)
-                    HStack(spacing: 3) {
-                        ForEach(ConnectionMode.allCases) { mode in
-                            let isSelected = state.connectionMode == mode
+                    // Header row: Kicker + Persistent Status + Test + subtle Reset icon
+                    HStack(spacing: 6) {
+                        Text("DEFAULT ENGINE")
+                            .font(.system(size: 10, weight: .semibold))
+                            .tracking(0.6)
+                            .foregroundColor(.secondary)
+                        Spacer()
+                        if state.connectionMode == .gateway {
+                            gatewayStatusView
                             Button {
-                                withAnimation(.spring(response: 0.24, dampingFraction: 0.86)) {
-                                    state.connectionMode = mode
-                                }
+                                Task { await state.refreshProviders(userInitiated: true) }
                             } label: {
-                                HStack(spacing: 5) {
-                                    Circle()
-                                        .fill(isSelected ? LektorTheme.accentInk : Color.clear)
-                                        .frame(width: 5, height: 5)
-                                    Text(shortConnectionLabel(mode))
-                                        .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
-                                        .lineLimit(1)
-                                }
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 27)
-                                .foregroundColor(isSelected ? .primary : .secondary)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                        .fill(isSelected ? LektorTheme.surfaceElevated : Color.clear)
-                                )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                        .stroke(isSelected ? LektorTheme.borderControl : Color.clear, lineWidth: 0.75)
-                                )
-                                .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                                Text(state.gatewayTestStatus == .testing ? "Testing…" : "Test")
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
+                            .disabled(state.gatewayTestStatus == .testing)
+                            .help("Verify Gateway connection and refresh providers (0 tokens)")
+                            resetIconButton(helpText: "Reset Gateway URL & key to defaults") {
+                                state.resetGatewaySettings()
+                            }
+                        } else if state.connectionMode == .direct {
+                            routeTestBadge(for: "direct")
+                            Button("Test") {
+                                state.testDirectProvider()
+                            }
+                            .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
+                            .disabled(state.routeTestStatus["direct"] == .testing)
+                            .help("Verify connection and fetch live models (0 tokens)")
+                            resetIconButton(helpText: "Reset \(state.directPreset.label) URL, model & key to defaults") {
+                                state.resetDirectProviderSettings()
+                            }
                         }
                     }
-                    .padding(3)
-                    .background(Color.primary.opacity(0.04))
-                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            .stroke(LektorTheme.borderSubtle, lineWidth: 0.75)
-                    )
 
-                    if state.connectionMode == .direct {
-                        // AI Provider selector + unified Secondary Neutral Glass Detect Local button
-                        VStack(alignment: .leading, spacing: 5) {
-                            fieldLabel("AI Provider")
-                            HStack(spacing: 8) {
-                                ZStack(alignment: .trailing) {
-                                    Menu {
-                                        ForEach(DirectProviderPreset.allCases) { preset in
-                                            Button {
-                                                state.directPreset = preset
-                                            } label: {
-                                                HStack {
-                                                    Text("\(preset.label) (\(preset.defaultModel))")
-                                                    if state.directPreset == preset {
-                                                        Image(systemName: "checkmark")
-                                                    }
-                                                }
-                                            }
-                                        }
+                    // Unified Engine Selector + Detect Local
+                    HStack(spacing: 8) {
+                        ZStack(alignment: .trailing) {
+                            Menu {
+                                ForEach(DefaultEngineChoice.allCases) { choice in
+                                    Button {
+                                        state.defaultEngineChoice = choice
                                     } label: {
-                                        Text(state.directPreset.label)
-                                            .font(.system(size: 12.5, weight: .medium))
-                                            .foregroundColor(.primary)
-                                            .lineLimit(1)
-                                    }
-                                    .menuStyle(.borderlessButton)
-                                    .menuIndicator(.hidden)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(.leading, 10)
-                                    .padding(.trailing, 26)
-                                    .frame(height: 30)
-
-                                    Image(systemName: "chevron.up.chevron.down")
-                                        .font(.system(size: 10, weight: .semibold))
-                                        .foregroundColor(.secondary)
-                                        .padding(.trailing, 10)
-                                        .allowsHitTesting(false)
-                                }
-                                .background(Color(nsColor: .textBackgroundColor).opacity(0.52))
-                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                        .stroke(LektorTheme.borderControl, lineWidth: 0.75)
-                                )
-
-                                Button {
-                                    state.detectLocalAI(autoApply: true)
-                                } label: {
-                                    HStack(spacing: 5) {
-                                        if state.isDetectingLocalAI {
-                                            ProgressView().controlSize(.mini).scaleEffect(0.7)
+                                        if state.defaultEngineChoice == choice {
+                                            Label(choice.label, systemImage: "checkmark")
                                         } else {
-                                            Image(systemName: "magnifyingglass")
-                                                .font(.system(size: 10.5, weight: .medium))
+                                            Text(choice.label)
                                         }
-                                        Text(state.isDetectingLocalAI ? "Scanning…" : "Detect Local")
                                     }
                                 }
-                                .buttonStyle(LektorActionButtonStyle(variant: .secondary))
-                                .disabled(state.isDetectingLocalAI)
-                                .help("Auto-detect local Ollama, LM Studio, or MLX on 127.0.0.1")
+                            } label: {
+                                Text(state.defaultEngineChoice.label)
+                                    .font(.system(size: 12.5, weight: .medium))
+                                    .foregroundColor(.primary)
+                                    .lineLimit(1)
+                            }
+                            .menuStyle(.borderlessButton)
+                            .menuIndicator(.hidden)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.leading, 10)
+                            .padding(.trailing, 26)
+                            .frame(height: 30)
+
+                            Image(systemName: "chevron.up.chevron.down")
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundColor(.secondary)
+                                .padding(.trailing, 10)
+                                .allowsHitTesting(false)
+                        }
+                        .background(Color(nsColor: .textBackgroundColor).opacity(0.52))
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .stroke(LektorTheme.borderControl, lineWidth: 0.75)
+                        )
+
+                        Button {
+                            state.detectLocalAI(autoApply: true)
+                        } label: {
+                            HStack(spacing: 5) {
+                                if state.isDetectingLocalAI {
+                                    ProgressView().controlSize(.mini).scaleEffect(0.7)
+                                } else {
+                                    Image(systemName: "magnifyingglass")
+                                        .font(.system(size: 10.5, weight: .medium))
+                                }
+                                Text(state.isDetectingLocalAI ? "Scanning…" : "Detect Local")
                             }
                         }
+                        .buttonStyle(LektorActionButtonStyle(variant: .secondary))
+                        .disabled(state.isDetectingLocalAI)
+                        .help("Auto-detect local Ollama, LM Studio, or MLX on 127.0.0.1")
+                    }
 
-                        if state.directPreset.requiresBaseURLInput {
-                            HStack(spacing: 8) {
-                                VStack(alignment: .leading, spacing: 5) {
-                                    fieldLabel("Base URL")
-                                    styledTextField(
-                                        state.directPreset.defaultBaseURL,
-                                        text: $state.directBaseURL
-                                    )
-                                }
-                                VStack(alignment: .leading, spacing: 5) {
-                                    fieldLabel("Model")
-                                    ZStack(alignment: .trailing) {
-                                        TextField(state.directPreset.defaultModel, text: $state.directModel)
-                                            .textFieldStyle(.plain)
-                                            .font(.system(size: 12.5))
-                                            .padding(.leading, 10)
-                                            .padding(.trailing, state.detectedLocalModels.isEmpty ? 10 : 28)
-                                            .frame(height: 30)
-
-                                        if !state.detectedLocalModels.isEmpty {
-                                            Menu {
-                                                ForEach(state.detectedLocalModels, id: \.self) { m in
-                                                    Button {
-                                                        state.directModel = m
-                                                    } label: {
-                                                        HStack {
-                                                            Text(m)
-                                                            if state.directModel == m {
-                                                                Image(systemName: "checkmark")
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            } label: {
-                                                Image(systemName: "chevron.up.chevron.down")
-                                                    .font(.system(size: 9.5, weight: .semibold))
-                                                    .foregroundColor(.secondary)
-                                                    .frame(width: 24, height: 24)
-                                                    .contentShape(Rectangle())
-                                            }
-                                            .menuStyle(.borderlessButton)
-                                            .menuIndicator(.hidden)
-                                            .fixedSize()
-                                            .padding(.trailing, 3)
-                                            .help("Pick from \(state.detectedLocalModels.count) detected local model(s)")
-                                        }
-                                    }
-                                    .background(Color(nsColor: .textBackgroundColor).opacity(0.52))
-                                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                            .stroke(LektorTheme.borderControl, lineWidth: 0.75)
-                                    )
-                                }
-                                .frame(width: 184)
-                            }
-                            if !state.localAIStatusText.isEmpty {
-                                HStack(spacing: 5) {
-                                    Circle()
-                                        .fill(state.discoveredLocalServers.isEmpty ? Color.secondary.opacity(0.5) : LektorTheme.suggestion)
-                                        .frame(width: 5.5, height: 5.5)
-                                    Text(state.localAIStatusText)
-                                        .font(.system(size: 11))
-                                        .foregroundColor(.secondary)
-                                }
-                                .padding(.top, 1)
-                            }
-                        } else {
-                            VStack(alignment: .leading, spacing: 5) {
-                                fieldLabel("Model")
+                    if state.connectionMode == .direct {
+                        let liveModels = state.availableModels(for: state.directPreset.rawValue)
+                        HStack(spacing: 8) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                fieldLabel("Base URL")
                                 styledTextField(
-                                    state.directPreset.defaultModel,
-                                    text: $state.directModel
+                                    state.directPreset.defaultBaseURL,
+                                    text: $state.directBaseURL
                                 )
+                            }
+                            VStack(alignment: .leading, spacing: 4) {
+                                fieldLabel("Model")
+                                modelPickerField(
+                                    placeholder: state.directPreset.defaultModel,
+                                    text: $state.directModel,
+                                    models: liveModels
+                                )
+                            }
+                            .frame(width: 196)
+                        }
+                        if !state.localAIStatusText.isEmpty && state.directPreset.requiresBaseURLInput {
+                            HStack(spacing: 5) {
+                                Circle()
+                                    .fill(state.discoveredLocalServers.isEmpty ? Color.secondary.opacity(0.5) : LektorTheme.suggestion)
+                                    .frame(width: 5.5, height: 5.5)
+                                Text(state.localAIStatusText)
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
                             }
                         }
 
@@ -255,41 +192,18 @@ struct SettingsView: View {
                                 )
                             }
                         }
-
-                        HStack(spacing: 8) {
-                            Button("Test Connection") {
-                                state.testDirectProvider()
-                            }
-                            .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
-                            .disabled(state.routeTestStatus["direct"] == .testing)
-                            Spacer()
-                            routeTestBadge(for: "direct")
-                        }
                     } else if state.connectionMode == .gateway {
-                        VStack(alignment: .leading, spacing: 4) {
-                            fieldLabel("Gateway URL")
-                            styledTextField(
-                                "http://127.0.0.1:8090 or WireGuard IP",
-                                text: $state.gatewayURL
-                            )
-                        }
-                        VStack(alignment: .leading, spacing: 4) {
-                            fieldLabel("Bearer API Key (LEKTOR_API_KEY)")
-                            styledSecureField("Paste LEKTOR_API_KEY…", text: $state.apiKey)
-                        }
-                        HStack {
-                            Button("Test & Refresh Providers") {
-                                Task { await state.refreshProviders() }
+                        HStack(spacing: 8) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                fieldLabel("Gateway URL")
+                                styledTextField(
+                                    "http://127.0.0.1:8090",
+                                    text: $state.gatewayURL
+                                )
                             }
-                            .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
-                            Spacer()
-                            HStack(spacing: 5) {
-                                Circle()
-                                    .fill(state.providers.isEmpty ? Color.secondary.opacity(0.5) : LektorTheme.suggestion)
-                                    .frame(width: 6, height: 6)
-                                Text("\(state.providers.count) provider(s)")
-                                    .font(.caption)
-                                    .foregroundColor(.secondary)
+                            VStack(alignment: .leading, spacing: 4) {
+                                fieldLabel("Bearer API Key")
+                                styledSecureField("Paste LEKTOR_API_KEY…", text: $state.apiKey)
                             }
                         }
                     } else {
@@ -297,7 +211,7 @@ struct SettingsView: View {
                             Image(systemName: "bolt.shield")
                                 .font(.system(size: 13))
                                 .foregroundColor(LektorTheme.accentInk)
-                            Text("100% offline 0 ms spelling, formatting & grammar. Rewrite and Translate require Direct AI or Gateway.")
+                            Text("100% offline 0 ms spelling, formatting & grammar. Pick an AI engine above (or in Per-Action Routing) for Rewrite and Translate.")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -311,35 +225,47 @@ struct SettingsView: View {
                         .frame(height: 0.75)
 
                     VStack(alignment: .leading, spacing: 8) {
-                        Button {
-                            withAnimation(.easeOut(duration: 0.16)) {
-                                state.showPerActionRouting.toggle()
-                            }
-                        } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: state.showPerActionRouting ? "chevron.down" : "chevron.right")
-                                    .font(.system(size: 9.5, weight: .semibold))
-                                    .foregroundColor(.secondary)
-                                Text("Per-Action Routing")
-                                    .font(.system(size: 11.5, weight: .medium))
-                                    .foregroundColor(.primary)
-                                if state.hasCustomActionRoutes {
-                                    Text("Custom")
-                                        .font(.system(size: 10, weight: .semibold))
-                                        .foregroundColor(LektorTheme.accentInk)
-                                        .padding(.horizontal, 6)
-                                        .padding(.vertical, 1.5)
-                                        .background(LektorTheme.accent.opacity(0.16))
-                                        .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                        HStack(spacing: 6) {
+                            Button {
+                                withAnimation(.easeOut(duration: 0.16)) {
+                                    state.showPerActionRouting.toggle()
                                 }
-                                Spacer()
-                                Text("Optional")
-                                    .font(.system(size: 10.5))
-                                    .foregroundColor(.secondary)
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Image(systemName: state.showPerActionRouting ? "chevron.down" : "chevron.right")
+                                        .font(.system(size: 9.5, weight: .semibold))
+                                        .foregroundColor(.secondary)
+                                    Text("Per-Action Routing")
+                                        .font(.system(size: 11.5, weight: .medium))
+                                        .foregroundColor(.primary)
+                                    if state.hasCustomActionRoutes {
+                                        Text("Custom")
+                                            .font(.system(size: 10, weight: .semibold))
+                                            .foregroundColor(LektorTheme.accentInk)
+                                            .padding(.horizontal, 6)
+                                            .padding(.vertical, 1.5)
+                                            .background(LektorTheme.accent.opacity(0.16))
+                                            .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                                    }
+                                    Spacer()
+                                    if !state.hasCustomActionRoutes {
+                                        Text("Optional")
+                                            .font(.system(size: 10.5))
+                                            .foregroundColor(.secondary)
+                                    }
+                                }
+                                .contentShape(Rectangle())
                             }
-                            .contentShape(Rectangle())
+                            .buttonStyle(.plain)
+
+                            if state.hasCustomActionRoutes {
+                                resetIconButton(helpText: "Reset Fix, Rewrite, and Translate back to Default") {
+                                    withAnimation(.easeOut(duration: 0.15)) {
+                                        state.resetAllActionRoutes()
+                                    }
+                                }
+                            }
                         }
-                        .buttonStyle(.plain)
 
                         if state.showPerActionRouting {
                             HStack(spacing: 8) {
@@ -395,10 +321,9 @@ struct SettingsView: View {
                             }
                             Spacer()
                             if !state.appProfiles.isEmpty {
-                                Button("Reset") {
+                                resetIconButton(helpText: "Forget all remembered app preferences") {
                                     state.clearAppProfiles()
                                 }
-                                .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
                             }
                             Toggle("", isOn: $state.rememberPerAppTone)
                                 .labelsHidden()
@@ -408,39 +333,39 @@ struct SettingsView: View {
                         }
 
                         if !state.appProfiles.isEmpty {
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 5) {
-                                    ForEach(state.appProfiles.keys.sorted(), id: \.self) { bundleId in
-                                        if let prof = state.appProfiles[bundleId] {
-                                            let displayName = prof.appName
-                                                ?? bundleId.components(separatedBy: ".").last
-                                                ?? bundleId
-                                            HStack(spacing: 4) {
-                                                Text("\(displayName) · \(prof.summaryBadge)")
-                                                    .font(.system(size: 11, weight: .medium))
-                                                    .foregroundColor(.primary.opacity(0.9))
-                                                Button {
-                                                    state.removeAppProfile(bundleId: bundleId)
-                                                } label: {
-                                                    Image(systemName: "xmark")
-                                                        .font(.system(size: 8.5, weight: .semibold))
-                                                        .foregroundColor(.secondary)
-                                                }
-                                                .buttonStyle(.plain)
-                                                .help("Forget saved preference for \(displayName)")
+                            FlowWrapLayout(horizontalSpacing: 5, verticalSpacing: 5) {
+                                ForEach(state.appProfiles.keys.sorted(), id: \.self) { bundleId in
+                                    if let prof = state.appProfiles[bundleId] {
+                                        let displayName = prof.appName
+                                            ?? bundleId.components(separatedBy: ".").last
+                                            ?? bundleId
+                                        HStack(spacing: 4) {
+                                            Text("\(displayName) · \(prof.summaryBadge)")
+                                                .font(.system(size: 11, weight: .medium))
+                                                .foregroundColor(.primary.opacity(0.9))
+                                                .lineLimit(1)
+                                            Button {
+                                                state.removeAppProfile(bundleId: bundleId)
+                                            } label: {
+                                                Image(systemName: "xmark")
+                                                    .font(.system(size: 8.5, weight: .semibold))
+                                                    .foregroundColor(.secondary)
                                             }
-                                            .padding(.horizontal, 7.5)
-                                            .frame(height: 22)
-                                            .background(Color.primary.opacity(0.07))
-                                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                                            .overlay(
-                                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                                    .stroke(LektorTheme.borderSubtle, lineWidth: 0.75)
-                                            )
+                                            .buttonStyle(.plain)
+                                            .help("Forget saved preference for \(displayName)")
                                         }
+                                        .padding(.horizontal, 7.5)
+                                        .frame(height: 22)
+                                        .background(Color.primary.opacity(0.07))
+                                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                                .stroke(LektorTheme.borderSubtle, lineWidth: 0.75)
+                                        )
                                     }
                                 }
                             }
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
 
@@ -494,34 +419,34 @@ struct SettingsView: View {
                         }
 
                         if !state.protectedTerms.isEmpty {
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 5) {
-                                    ForEach(state.protectedTerms, id: \.self) { term in
-                                        HStack(spacing: 4) {
-                                            Text(term)
-                                                .font(.system(size: 11, weight: .medium))
-                                                .foregroundColor(.primary.opacity(0.9))
-                                            Button {
-                                                state.removeProtectedTerm(term)
-                                            } label: {
-                                                Image(systemName: "xmark")
-                                                    .font(.system(size: 8.5, weight: .semibold))
-                                                    .foregroundColor(.secondary)
-                                            }
-                                            .buttonStyle(.plain)
-                                            .help("Remove \(term)")
+                            FlowWrapLayout(horizontalSpacing: 5, verticalSpacing: 5) {
+                                ForEach(state.protectedTerms, id: \.self) { term in
+                                    HStack(spacing: 4) {
+                                        Text(term)
+                                            .font(.system(size: 11, weight: .medium))
+                                            .foregroundColor(.primary.opacity(0.9))
+                                            .lineLimit(1)
+                                        Button {
+                                            state.removeProtectedTerm(term)
+                                        } label: {
+                                            Image(systemName: "xmark")
+                                                .font(.system(size: 8.5, weight: .semibold))
+                                                .foregroundColor(.secondary)
                                         }
-                                        .padding(.horizontal, 7.5)
-                                        .frame(height: 22)
-                                        .background(Color.primary.opacity(0.07))
-                                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                                .stroke(LektorTheme.borderSubtle, lineWidth: 0.75)
-                                        )
+                                        .buttonStyle(.plain)
+                                        .help("Remove \(term)")
                                     }
+                                    .padding(.horizontal, 7.5)
+                                    .frame(height: 22)
+                                    .background(Color.primary.opacity(0.07))
+                                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                            .stroke(LektorTheme.borderSubtle, lineWidth: 0.75)
+                                    )
                                 }
                             }
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
 
@@ -529,7 +454,7 @@ struct SettingsView: View {
                         .fill(LektorTheme.borderSubtle)
                         .frame(height: 0.75)
 
-                    HStack(alignment: .center) {
+                    HStack(alignment: .center, spacing: 10) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Shortcut Permission")
                                 .font(.system(size: 12.5, weight: .medium))
@@ -537,6 +462,7 @@ struct SettingsView: View {
                             Text("Global hotkeys ⌥⌘L, ⌃⌥R, ⌃⌥T across all apps")
                                 .font(.system(size: 11))
                                 .foregroundColor(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer()
                         if GlobalHotkeyManager.hasAccessibilityPermission(prompt: false) {
@@ -696,65 +622,268 @@ struct SettingsView: View {
     }
 
     private var appVersion: String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.8"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.9"
     }
 
-    private func shortConnectionLabel(_ mode: ConnectionMode) -> String {
-        switch mode {
-        case .offline: return "Offline (0 ms)"
-        case .direct: return "Direct AI"
-        case .gateway: return "Gateway"
+    @ViewBuilder
+    private var gatewayStatusView: some View {
+        switch state.gatewayTestStatus {
+        case .idle:
+            EmptyView()
+        case .testing:
+            HStack(spacing: 4) {
+                ProgressView().controlSize(.mini).scaleEffect(0.7)
+                Text("Checking…")
+                    .font(.system(size: 10.5))
+                    .foregroundColor(.secondary)
+            }
+        case let .ok(msg):
+            HStack(spacing: 4) {
+                Circle().fill(LektorTheme.suggestion).frame(width: 5.5, height: 5.5)
+                Text(msg)
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundColor(LektorTheme.suggestion)
+                    .lineLimit(1)
+            }
+        case let .failed(msg):
+            HStack(spacing: 4) {
+                Circle().fill(LektorTheme.spelling).frame(width: 5.5, height: 5.5)
+                Text(msg)
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundColor(LektorTheme.spelling)
+                    .lineLimit(1)
+            }
         }
+    }
+
+    private func resetIconButton(helpText: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: "arrow.counterclockwise")
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundColor(.secondary)
+                .frame(width: 24, height: 24)
+                .background(Color.primary.opacity(0.06))
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .stroke(LektorTheme.borderSubtle, lineWidth: 0.75)
+                )
+        }
+        .buttonStyle(.plain)
+        .help(helpText)
+    }
+
+    private func modelPickerField(placeholder: String, text: Binding<String>, models: [String]) -> some View {
+        ZStack(alignment: .trailing) {
+            TextField(placeholder, text: text)
+                .textFieldStyle(.plain)
+                .font(.system(size: 12.5))
+                .padding(.leading, 10)
+                .padding(.trailing, models.isEmpty ? 10 : 28)
+                .frame(height: 30)
+
+            if !models.isEmpty {
+                Menu {
+                    ForEach(models, id: \.self) { m in
+                        Button {
+                            text.wrappedValue = m
+                        } label: {
+                            HStack {
+                                Text(m)
+                                if text.wrappedValue == m {
+                                    Image(systemName: "checkmark")
+                                }
+                            }
+                        }
+                    }
+                } label: {
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.system(size: 9.5, weight: .semibold))
+                        .foregroundColor(.secondary)
+                        .frame(width: 24, height: 24)
+                        .contentShape(Rectangle())
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .padding(.trailing, 3)
+                .help("Pick from \(models.count) live model(s)")
+            }
+        }
+        .background(Color(nsColor: .textBackgroundColor).opacity(0.52))
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .stroke(LektorTheme.borderControl, lineWidth: 0.75)
+        )
     }
 
     @ViewBuilder
     private func routedProviderCredentialRow(for route: ActionRoute) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        let rid = route.rawValue
+        let liveModels = state.availableModels(for: rid)
+        if state.isSameAsDefaultEngine(route) {
+            // Avoid duplicating inputs when this route uses the exact engine already shown in Default Engine above
             HStack(spacing: 6) {
-                fieldLabel(
-                    route == .deepl
-                        ? "DeepL API Key (Free :fx or Pro)"
-                        : (route == .ollama ? "Local Ollama Base URL" : "\(route.label) API Key")
-                )
+                Text(route.label)
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundColor(.primary)
+                Text("· Uses Default Engine above")
+                    .font(.system(size: 11))
+                    .foregroundColor(.secondary)
                 Spacer()
-                routeTestBadge(for: route.rawValue)
-            }
-            if route.needsBaseURL {
-                HStack(spacing: 6) {
-                    styledTextField(
-                        route.directPreset?.defaultBaseURL ?? "http://127.0.0.1:11434/v1",
-                        text: Binding(
-                            get: { state.baseURL(for: route) },
-                            set: { state.setBaseURL($0, for: route) }
-                        )
-                    )
-                    Button("Test") {
-                        state.testProviderRoute(route)
-                    }
-                    .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
-                    .disabled(state.routeTestStatus[route.rawValue] == .testing)
+                if route == .gateway {
+                    gatewayStatusView
+                } else {
+                    routeTestBadge(for: "direct")
                 }
             }
-            if route.needsAPIKey {
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(Color.primary.opacity(0.025))
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .stroke(LektorTheme.borderSubtle, lineWidth: 0.6)
+            )
+        } else {
+            // Unified card anatomy across every provider:
+            // Header: Provider Title + Persistent Status + [Test] + [↺]
+            // Body: Labeled 2-column fields (Left = Base URL, Right = Model or API Key; Row 2 = API Key for LLMs)
+            VStack(alignment: .leading, spacing: 7) {
                 HStack(spacing: 6) {
-                    styledSecureField(
-                        route == .custom
-                            ? "Optional Bearer key…"
-                            : (route == .deepl ? "Paste DeepL auth key…" : "Paste \(route.label) API key…"),
-                        text: Binding(
-                            get: { state.apiKey(for: route) },
-                            set: { state.setAPIKey($0, for: route) }
-                        )
-                    )
-                    if !route.needsBaseURL {
+                    Text(route == .deepl ? "DeepL API" : route.label)
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundColor(.primary)
+                    Spacer()
+                    if route == .gateway {
+                        gatewayStatusView
+                        Button {
+                            state.testProviderRoute(.gateway)
+                        } label: {
+                            Text(state.gatewayTestStatus == .testing ? "Testing…" : "Test")
+                        }
+                        .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
+                        .disabled(state.gatewayTestStatus == .testing)
+                        resetIconButton(helpText: "Reset Gateway URL & API key to defaults") {
+                            state.resetRouteSettings(.gateway)
+                        }
+                    } else {
+                        routeTestBadge(for: rid)
                         Button("Test") {
                             state.testProviderRoute(route)
                         }
                         .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
-                        .disabled(state.routeTestStatus[route.rawValue] == .testing)
+                        .disabled(state.routeTestStatus[rid] == .testing)
+                        resetIconButton(helpText: "Reset \(route.label) fields to defaults") {
+                            state.resetRouteSettings(route)
+                        }
+                    }
+                }
+
+                if route == .gateway {
+                    HStack(spacing: 8) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            fieldLabel("Gateway URL")
+                            styledTextField("http://127.0.0.1:8090", text: $state.gatewayURL)
+                        }
+                        VStack(alignment: .leading, spacing: 3) {
+                            fieldLabel("Bearer API Key")
+                            styledSecureField("Paste LEKTOR_API_KEY…", text: $state.apiKey)
+                        }
+                    }
+                } else if route == .deepl {
+                    HStack(spacing: 8) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            fieldLabel("Endpoint (optional)")
+                            styledTextField(
+                                "Auto (Free :fx / Pro)",
+                                text: Binding(
+                                    get: { state.baseURL(for: .deepl) },
+                                    set: { state.setBaseURL($0, for: .deepl) }
+                                )
+                            )
+                        }
+                        VStack(alignment: .leading, spacing: 3) {
+                            fieldLabel("API Key (Free :fx or Pro)")
+                            styledSecureField(
+                                "Paste DeepL auth key…",
+                                text: Binding(
+                                    get: { state.apiKey(for: .deepl) },
+                                    set: { state.setAPIKey($0, for: .deepl) }
+                                )
+                            )
+                        }
+                    }
+                } else if route == .ollama {
+                    HStack(spacing: 8) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            fieldLabel("Base URL")
+                            styledTextField(
+                                route.directPreset?.defaultBaseURL ?? "http://127.0.0.1:11434/v1",
+                                text: Binding(
+                                    get: { state.baseURL(for: .ollama) },
+                                    set: { state.setBaseURL($0, for: .ollama) }
+                                )
+                            )
+                        }
+                        VStack(alignment: .leading, spacing: 3) {
+                            fieldLabel("Model")
+                            modelPickerField(
+                                placeholder: route.directPreset?.defaultModel ?? "qwen2.5:7b-instruct",
+                                text: Binding(
+                                    get: { state.model(for: .ollama) },
+                                    set: { state.setModel($0, for: .ollama) }
+                                ),
+                                models: liveModels
+                            )
+                        }
+                        .frame(width: 196)
+                    }
+                } else {
+                    HStack(spacing: 8) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            fieldLabel("Base URL")
+                            styledTextField(
+                                route.directPreset?.defaultBaseURL ?? "",
+                                text: Binding(
+                                    get: { state.baseURL(for: route) },
+                                    set: { state.setBaseURL($0, for: route) }
+                                )
+                            )
+                        }
+                        VStack(alignment: .leading, spacing: 3) {
+                            fieldLabel("Model")
+                            modelPickerField(
+                                placeholder: route.directPreset?.defaultModel ?? "",
+                                text: Binding(
+                                    get: { state.model(for: route) },
+                                    set: { state.setModel($0, for: route) }
+                                ),
+                                models: liveModels
+                            )
+                        }
+                        .frame(width: 196)
+                    }
+                    VStack(alignment: .leading, spacing: 3) {
+                        fieldLabel(route == .custom ? "API Key (optional)" : "\(route.label) API Key")
+                        styledSecureField(
+                            route == .custom ? "Optional Bearer key…" : "Paste \(route.label) API key…",
+                            text: Binding(
+                                get: { state.apiKey(for: route) },
+                                set: { state.setAPIKey($0, for: route) }
+                            )
+                        )
                     }
                 }
             }
+            .padding(9)
+            .background(Color.primary.opacity(0.025))
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .stroke(LektorTheme.borderSubtle, lineWidth: 0.6)
+            )
         }
     }
 
@@ -885,5 +1014,53 @@ struct SettingsView: View {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .stroke(LektorTheme.borderControl, lineWidth: 0.75)
             )
+    }
+}
+
+/// Native macOS 13+ wrapping chip layout so remembered apps & glossary tags flow cleanly onto new lines
+/// without ever clipping at the card border.
+private struct FlowWrapLayout: Layout {
+    var horizontalSpacing: CGFloat = 5
+    var verticalSpacing: CGFloat = 5
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let maxWidth = proposal.width ?? 480
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var rowHeight: CGFloat = 0
+
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if x > 0 && x + size.width > maxWidth {
+                x = 0
+                y += rowHeight + verticalSpacing
+                rowHeight = 0
+            }
+            x += size.width + horizontalSpacing
+            rowHeight = max(rowHeight, size.height)
+        }
+        return CGSize(width: maxWidth, height: y + rowHeight)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        var y = bounds.minY
+        var rowHeight: CGFloat = 0
+
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if x > bounds.minX && x + size.width > bounds.maxX {
+                x = bounds.minX
+                y += rowHeight + verticalSpacing
+                rowHeight = 0
+            }
+            subview.place(
+                at: CGPoint(x: x, y: y),
+                anchor: .topLeading,
+                proposal: ProposedViewSize(size)
+            )
+            x += size.width + horizontalSpacing
+            rowHeight = max(rowHeight, size.height)
+        }
     }
 }

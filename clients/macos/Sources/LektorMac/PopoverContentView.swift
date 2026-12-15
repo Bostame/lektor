@@ -5,8 +5,6 @@ import SwiftUI
 struct PopoverContentView: View {
     @ObservedObject var state: AppState
     var onDismissPanel: (() -> Void)? = nil
-    @Namespace private var primaryTabNamespace
-    @Namespace private var styleSubNamespace
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -15,10 +13,10 @@ struct PopoverContentView: View {
             Group {
                 if state.showSettings || state.showOnboarding {
                     SettingsView(state: state)
-                        .transition(.opacity.combined(with: .move(edge: .top)))
+                        .transition(.opacity)
                 } else if state.showShortcutGuide {
                     ShortcutGuideView()
-                        .transition(.opacity.combined(with: .move(edge: .top)))
+                        .transition(.opacity)
                 } else {
                     VStack(alignment: .leading, spacing: 11) {
                         primaryTabBar
@@ -27,12 +25,12 @@ struct PopoverContentView: View {
                                 rewriteStyleStrip
                                 customInstructionBar
                             }
-                            .transition(.opacity.combined(with: .move(edge: .top)))
+                            .transition(.opacity)
                         }
                         secondaryControlsRow
                         if state.needsAIConnectionNotice {
                             aiRequiredNoticeCard
-                                .transition(.opacity.combined(with: .move(edge: .top)))
+                                .transition(.opacity)
                         }
                         editorSection
                         if state.activePrimaryTab == .fix
@@ -40,18 +38,18 @@ struct PopoverContentView: View {
                             && state.lastResult == nil
                             && !(state.isLoading && !state.streamingText.isEmpty) {
                             localHintsBar
-                                .transition(.opacity.combined(with: .move(edge: .top)))
+                                .transition(.opacity)
                         }
                         if let error = state.errorMessage {
                             errorBannerSection(error)
-                                .transition(.opacity.combined(with: .move(edge: .top)))
+                                .transition(.opacity)
                         }
                         if state.isLoading && !state.streamingText.isEmpty {
                             streamingPreviewSection(state.streamingText)
-                                .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
+                                .transition(.opacity)
                         } else if let result = state.lastResult {
                             diffResultSection(result)
-                                .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
+                                .transition(.opacity)
                         }
                     }
                     .transition(.opacity)
@@ -72,13 +70,6 @@ struct PopoverContentView: View {
             state.measuredContentHeight = height
         }
         .background(AutoSizingWindowBridge(targetWidth: state.panelWidth, targetHeight: state.measuredContentHeight))
-        .animation(.spring(response: 0.26, dampingFraction: 0.85), value: state.showOnboarding)
-        .animation(.spring(response: 0.26, dampingFraction: 0.85), value: state.showSettings)
-        .animation(.spring(response: 0.26, dampingFraction: 0.85), value: state.showShortcutGuide)
-        .animation(.spring(response: 0.24, dampingFraction: 0.86), value: state.selectedMode)
-        .animation(.spring(response: 0.26, dampingFraction: 0.86), value: state.localHints.count)
-        .animation(.spring(response: 0.28, dampingFraction: 0.86), value: state.lastResult?.requestId)
-        .animation(.easeOut(duration: 0.18), value: state.isLoading)
         .task {
             await state.refreshProviders()
         }
@@ -112,12 +103,14 @@ struct PopoverContentView: View {
 
             Spacer()
 
-            headerProviderChip
+            if !(state.showSettings || state.showOnboarding) {
+                headerProviderChip
 
-            Rectangle()
-                .fill(Color.primary.opacity(0.10))
-                .frame(width: 1, height: 14)
-                .padding(.horizontal, 2)
+                Rectangle()
+                    .fill(Color.primary.opacity(0.10))
+                    .frame(width: 1, height: 14)
+                    .padding(.horizontal, 2)
+            }
 
             HStack(spacing: 2) {
                 LektorToolbarIconButton(
@@ -211,37 +204,88 @@ struct PopoverContentView: View {
 
     @ViewBuilder
     private var headerProviderChip: some View {
-        if state.connectionMode == .gateway {
-            Menu {
-                Button("Default Provider") { state.selectedProvider = "" }
-                ForEach(state.providers) { p in
-                    let key = p.id.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-                    let menuLabel = (key == "homelab" || key == "self-hosted" || key == "self_hosted")
-                        ? "Self-Hosted AI"
-                        : p.label
-                    Button("\(menuLabel) (\(p.model))") { state.selectedProvider = p.id }
+        let tab = state.activePrimaryTab
+        let effRoute = state.effectiveRoute(for: tab)
+        let chipText: String = {
+            switch effRoute {
+            case .offline:
+                return "Offline (0 ms)"
+            case .gateway:
+                return activeProviderLabel
+            case .deepl:
+                return "DeepL API"
+            case .ollama:
+                let runtime = DirectProviderPreset.localRuntimeLabel(for: state.baseURL(for: .ollama))
+                let shortMod = shortModelName(state.model(for: .ollama))
+                return shortMod.isEmpty ? runtime : "\(runtime) (\(shortMod))"
+            default:
+                let shortMod = shortModelName(state.model(for: effRoute))
+                let name = effRoute.directPreset?.shortLabel ?? effRoute.label
+                return shortMod.isEmpty ? name : "\(name) (\(shortMod))"
+            }
+        }()
+        let isReady: Bool = {
+            switch effRoute {
+            case .offline: return false
+            case .gateway: return !state.providers.isEmpty || state.gatewayTestStatus != .idle
+            case .deepl: return !state.deeplAPIKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            case .ollama, .custom: return !state.baseURL(for: effRoute).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            default: return !state.apiKey(for: effRoute).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            }
+        }()
+        let options = state.availableEngineOptions(for: tab)
+
+        Menu {
+            ForEach(options) { opt in
+                Button {
+                    state.selectEngineOption(opt, for: tab)
+                } label: {
+                    if state.isEngineOptionSelected(opt, for: tab) {
+                        Label(opt.label, systemImage: "checkmark")
+                    } else {
+                        Text(opt.label)
+                    }
                 }
-            } label: {
-                providerChipContent(text: activeProviderLabel, connected: !state.providers.isEmpty)
             }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .modifier(PillChipSurface(showChevron: true))
-            .help("Active AI Provider (click to switch)")
-        } else {
-            Button {
+            if !options.isEmpty {
+                Divider()
+            }
+            Button("Configure Engines…") {
                 state.beginEditingSettings()
-            } label: {
-                providerChipContent(
-                    text: state.connectionMode == .offline ? "Offline" : state.directPreset.shortLabel,
-                    connected: state.connectionMode == .direct
-                )
-                .modifier(PillChipSurface())
+                state.showPerActionRouting = true
             }
-            .buttonStyle(.plain)
-            .help("Active AI Engine (click to configure in Settings)")
+        } label: {
+            providerChipContent(text: chipText, connected: isReady)
         }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .modifier(PillChipSurface(showChevron: true))
+        .help("\(tab.label): \(chipText) — click to switch engine (\(allTabsEngineSummary))")
+    }
+
+    private var allTabsEngineSummary: String {
+        let labelFor: (PrimaryTab) -> String = { tab in
+            let r = state.routeForTab(tab)
+            if r == .gateway || (r == .inherit && state.connectionMode == .gateway) {
+                return activeProviderLabel
+            }
+            if r == .offline || (r == .inherit && state.connectionMode == .offline) {
+                return "Offline"
+            }
+            if r == .deepl { return "DeepL API" }
+            if r != .inherit {
+                if r == .ollama {
+                    return DirectProviderPreset.localRuntimeLabel(for: state.baseURL(for: .ollama))
+                }
+                return r.directPreset?.shortLabel ?? r.label
+            }
+            if state.directPreset == .ollama {
+                return DirectProviderPreset.localRuntimeLabel(for: state.directBaseURL)
+            }
+            return state.directPreset.shortLabel
+        }
+        return "Fix: \(labelFor(.fix)) · Rewrite: \(labelFor(.rewrite)) · Translate: \(labelFor(.translate))"
     }
 
     /// 3-Pillar Primary Bar: Fix (⌘1) · Rewrite (⌘2) · Translate (⌘3).
@@ -251,9 +295,7 @@ struct PopoverContentView: View {
             ForEach(Array(PrimaryTab.allCases.enumerated()), id: \.element.id) { idx, tab in
                 let isSelected = state.activePrimaryTab == tab
                 Button {
-                    withAnimation(.spring(response: 0.26, dampingFraction: 0.85)) {
-                        state.selectPrimaryTab(tab)
-                    }
+                    state.selectPrimaryTab(tab)
                 } label: {
                     HStack(spacing: 5.5) {
                         Group {
@@ -274,18 +316,16 @@ struct PopoverContentView: View {
                     .padding(.vertical, 6.5)
                     .frame(maxWidth: .infinity)
                     .foregroundColor(isSelected ? .primary : .secondary)
-                    .background {
-                        if isSelected {
-                            RoundedRectangle(cornerRadius: 7.5, style: .continuous)
-                                .fill(LektorTheme.surfaceElevated)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 7.5, style: .continuous)
-                                        .stroke(LektorTheme.borderControl, lineWidth: 0.75)
-                                )
-                                .shadow(color: Color.black.opacity(0.18), radius: 2, y: 1)
-                                .matchedGeometryEffect(id: "primaryTabPill", in: primaryTabNamespace)
-                        }
-                    }
+                    .background(
+                        RoundedRectangle(cornerRadius: 7.5, style: .continuous)
+                            .fill(isSelected ? LektorTheme.surfaceElevated : Color.clear)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 7.5, style: .continuous)
+                                    .stroke(isSelected ? LektorTheme.borderControl : Color.clear, lineWidth: 0.75)
+                            )
+                            .shadow(color: isSelected ? Color.black.opacity(0.18) : Color.clear, radius: 2, y: 1)
+                            .animation(.easeOut(duration: 0.15), value: isSelected)
+                    )
                     .contentShape(RoundedRectangle(cornerRadius: 7.5, style: .continuous))
                 }
                 .buttonStyle(.plain)
@@ -301,7 +341,7 @@ struct PopoverContentView: View {
         )
     }
 
-    /// Contextual Rewrite Style Strip — glides in only when Rewrite (⌘2) is active.
+    /// Contextual Rewrite Style Strip — appears cleanly below primary tabs when Rewrite (⌘2) is active.
     /// Formal automatically maps to German 'Sie'; Casual maps to German 'du'.
     private var rewriteStyleStrip: some View {
         HStack(spacing: 3) {
@@ -315,9 +355,7 @@ struct PopoverContentView: View {
                     }
                 }()
                 Button {
-                    withAnimation(.spring(response: 0.25, dampingFraction: 0.84)) {
-                        state.selectedMode = mode
-                    }
+                    state.selectedMode = mode
                 } label: {
                     Text(mode.shortLabel)
                         .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
@@ -325,17 +363,15 @@ struct PopoverContentView: View {
                         .padding(.vertical, 5)
                         .frame(maxWidth: .infinity)
                         .foregroundColor(isSelected ? .primary : .secondary)
-                        .background {
-                            if isSelected {
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .fill(Color.primary.opacity(0.12))
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                            .stroke(Color.primary.opacity(0.14), lineWidth: 0.75)
-                                    )
-                                    .matchedGeometryEffect(id: "rewriteStylePill", in: styleSubNamespace)
-                            }
-                        }
+                        .background(
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .fill(isSelected ? Color.primary.opacity(0.12) : Color.clear)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                        .stroke(isSelected ? Color.primary.opacity(0.14) : Color.clear, lineWidth: 0.75)
+                                )
+                                .animation(.easeOut(duration: 0.14), value: isSelected)
+                        )
                         .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                 }
                 .buttonStyle(.plain)
@@ -1226,8 +1262,12 @@ private struct AutoSizingWindowBridge: NSViewRepresentable {
     }
 
     func updateNSView(_ nsView: NSView, context: Context) {
-        DispatchQueue.main.async { [weak nsView] in
-            resize(window: nsView?.window)
+        if let window = nsView.window {
+            resize(window: window)
+        } else {
+            DispatchQueue.main.async { [weak nsView] in
+                resize(window: nsView?.window)
+            }
         }
     }
 
@@ -1247,7 +1287,11 @@ private struct AutoSizingWindowBridge: NSViewRepresentable {
         frame.size = neededFrame.size
         frame.origin.x = min(max(frame.origin.x, visibleFrame.minX + 10), visibleFrame.maxX - neededFrame.width - 10)
         frame.origin.y = max(visibleFrame.minY + 12, topY - neededFrame.height)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
         window.setFrame(frame, display: true, animate: false)
+        window.layoutIfNeeded()
+        CATransaction.commit()
     }
 }
 
@@ -1322,30 +1366,52 @@ private struct RewritePencilIcon: View {
     }
 }
 
+private final class ChipHoverBox: ObservableObject {
+    @Published var isHovered = false
+}
+
 private struct PillChipSurface: ViewModifier {
     var isActive: Bool = false
     var showChevron: Bool = false
+    @StateObject private var hover = ChipHoverBox()
 
     func body(content: Content) -> some View {
+        let bg: Color = {
+            if isActive {
+                return LektorTheme.accent.opacity(hover.isHovered ? 0.24 : 0.16)
+            }
+            return hover.isHovered ? Color.primary.opacity(0.095) : LektorTheme.surfaceQuiet
+        }()
+        let border: Color = {
+            if isActive {
+                return LektorTheme.accent.opacity(hover.isHovered ? 0.52 : 0.38)
+            }
+            return hover.isHovered ? Color.primary.opacity(0.18) : LektorTheme.borderSubtle
+        }()
         HStack(spacing: 4) {
             content
             if showChevron {
                 Image(systemName: "chevron.down")
                     .font(.system(size: 8, weight: .semibold))
-                    .foregroundColor(.secondary.opacity(0.75))
+                    .foregroundColor(hover.isHovered ? .primary.opacity(0.85) : .secondary.opacity(0.75))
                     .allowsHitTesting(false)
             }
         }
         .padding(.horizontal, 8.5)
         .frame(height: 24)
-        .background(isActive ? LektorTheme.accent.opacity(0.16) : LektorTheme.surfaceQuiet)
+        .background(bg)
         .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(
-                isActive ? LektorTheme.accent.opacity(0.38) : LektorTheme.borderSubtle,
+                border,
                 lineWidth: 0.75
             )
         )
         .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .onHover { hovering in
+            withAnimation(.easeOut(duration: 0.12)) {
+                hover.isHovered = hovering
+            }
+        }
     }
 }

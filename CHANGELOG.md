@@ -5,6 +5,22 @@ All notable changes to **Lektor** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.9] - 2026-12-15
+
+### Added
+- **Unified `Default Engine` Selector & Live Multi-Engine HUD Switcher (`Models.swift`, `AppState.swift`, `SettingsView.swift`, `PopoverContentView.swift`, `popup.html`, `popup.js`, `background.js`, `content.js`):** Consolidated `Offline | Direct AI | Gateway` + `AI Provider` into one calm **Default Engine** selector alongside `Detect Local`, added **`Self-Hosted Gateway`** as a Per-Action Route override, and upgraded the top-right HUD pill across all 3 tabs (**Fix**, **Rewrite**, **Translate**) into a live switcher listing all configured local/cloud/self-hosted models with zero Settings detour.
+- **Dynamic Editable Endpoints, Live `GET /models` Discovery & Strict URL Security (`GatewayClient.swift`, `AppState.swift`, `SettingsView.swift`, `background.js`, `popup.js`):** Exposed editable `Base URL` & `Model` inputs for every provider (with cached live multi-model dropdown pickers after clicking `Test` or `Detect Local`) and enforced `http`/`https`-only, zero-credential, HTTPS-required-for-public-cloud-keys validation across macOS & Browser.
+- **Persistent Fingerprint-Verified `● Connected` Badges (`AppState.swift`, `popup.js`, `background.js`):** Persisted verified connection status keyed strictly by a non-secret hash fingerprint of `(url | key)` (zero raw secrets outside Keychain / extension storage); automatically clears on any credential edit, `Reset`, provider deselection, or live request error.
+- **Runtime-Agnostic `Local Model` & Dynamic Runtime Pill (`Models.swift`, `PopoverContentView.swift`, `background.js`):** Generalized `Local Ollama` → **`Local Model`** in Settings so Ollama, LM Studio, MLX, llama.cpp, and vLLM all feel native, while dynamically displaying **`Ollama (model)`**, **`LM Studio (model)`**, **`MLX (model)`**, **`vLLM (model)`**, or **`Local (model)`** in the HUD header pill.
+- **Local-First Build & HITL Sign-Off Workflow (`AGENTS.md`):** Documented Rule 12 requiring local build + HITL verification before commits, PRs, or releases.
+
+### Changed
+- **Unified Settings Cards, Wrapping Chips & Roomier Browser Popup (`SettingsView.swift`, `popup.html`, `popup.js`):** Deduplicated routed providers that match `Default Engine`, unified card anatomy across all providers (including `DeepL API`), replaced repetitive `Reset` boxes with subtle `↺` icon buttons, added native `FlowWrapLayout` so remembered apps & glossary chips wrap cleanly onto new lines with zero clipping, expanded the Browser Extension popup to `444×600` (auto-hiding the redundant 1-provider Gateway switcher), and streamlined `site/index.html` (`WHY LEKTOR` 2-column latency + 3-way GPU bake-off cards and bare 3-pillar editorial strip).
+
+### Fixed
+- **Zero-Shake `Fix ↔ Rewrite ↔ Translate` Transitions (`LektorMacApp.swift`, `PopoverContentView.swift`):** Top-anchored the SwiftUI root inside `NSHostingView` and removed root-level layout animations / animated `NSWindow` height bounces so the header and primary tab bar never jump vertically when `Rewrite` expands downward.
+- **Hover Feedback & Singular/Plural Polish (`PopoverContentView.swift`, `GatewayClient.swift`, `background.js`):** Added unified hover highlights to `🔖` Saved Styles, `💡` Why, and header pills, and fixed `"1 models"` → `"1 model"`.
+
 ## [0.6.8] - 2026-12-15
 
 ### Added

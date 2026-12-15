@@ -31,6 +31,9 @@ const DEFAULTS = {
   deeplApiKey: "",
   providerKeys: {},
   routeBaseUrls: {},
+  routeModels: {},
+  verifiedStatuses: {},
+  fetchedModelsByRoute: {},
 };
 
 const DIRECT_PRESETS = {
@@ -407,13 +410,13 @@ function formatApiError(status, rawText, isOllama = false, providerLabel = "AI s
   }
   if (status === 403) {
     if (isOllama) {
-      return 'Ollama blocked browser extension origin (HTTP 403). Restart Ollama with OLLAMA_ORIGINS="chrome-extension://*,moz-extension://*" or switch to Lektor Gateway.';
+      return 'Local server blocked browser extension origin (HTTP 403). If using Ollama, restart with OLLAMA_ORIGINS="chrome-extension://*,moz-extension://*" or switch to Self-Hosted Gateway.';
     }
     return `Access denied by ${providerLabel} (HTTP 403). Check your API key and permissions in Settings.`;
   }
   if (status === 404) {
     if (isOllama) {
-      return "Ollama model not found. Pull the model first (e.g. ollama pull qwen2.5:7b-instruct) or update the model name in Settings.";
+      return "Local model not found on the server. Click Test in Settings to pick an installed model, or verify the model name.";
     }
     return `Model or endpoint not found on ${providerLabel} (HTTP 404). Check Settings.`;
   }
@@ -550,8 +553,9 @@ async function callDirectRewrite(
       .join("")
       .trim();
   } else {
-    const isOllama = cfg.directPreset === "ollama" || baseUrl.includes(":11434");
-    const label = isOllama ? "Local Ollama" : cfg.directPreset;
+    const isOllama = baseUrl.includes(":11434") || baseUrl.toLowerCase().includes("ollama");
+    const isLocal = cfg.directPreset === "ollama" || isOllama;
+    const label = isLocal ? "Local Model" : cfg.directPreset;
     const reqBody = {
       model,
       temperature: mode === "fix_grammar" ? 0.1 : 0.25,
@@ -614,15 +618,238 @@ async function callDirectRewrite(
   };
 }
 
-async function translateDeepL(apiKey, text, language = "auto", formality = "auto", protectedTerms = []) {
+function isPrivateOrLocalHost(hostname) {
+  const h = String(hostname || "").toLowerCase().replace(/^\[|\]$/g, "");
+  if (!h) return false;
+  if (h === "localhost" || h === "127.0.0.1" || h === "::1" || h.endsWith(".local")) return true;
+  const parts = h.split(".").map((n) => Number(n));
+  if (parts.length === 4 && parts.every((n) => Number.isInteger(n) && n >= 0 && n <= 255)) {
+    if (parts[0] === 10 || parts[0] === 127) return true;
+    if (parts[0] === 192 && parts[1] === 168) return true;
+    if (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) return true;
+    if (parts[0] === 100 && parts[1] >= 64 && parts[1] <= 127) return true;
+  }
+  return false;
+}
+
+function validateEndpointUrl(raw, requireHttpsForPublicHost = false) {
+  const trimmed = String(raw || "").trim();
+  if (!trimmed) return "Enter Base URL first";
+  if (/[\x00-\x1f\x7f]/.test(trimmed)) return "Invalid URL";
+  let u;
+  try {
+    u = new URL(trimmed);
+  } catch {
+    return "Invalid http(s) URL";
+  }
+  if (u.protocol !== "http:" && u.protocol !== "https:") return "Use http:// or https://";
+  if (!u.hostname) return "Invalid host";
+  if (u.username || u.password) return "No credentials in URL";
+  if (requireHttpsForPublicHost && u.protocol === "http:" && !isPrivateOrLocalHost(u.hostname)) {
+    return "Use https:// for public API keys";
+  }
+  return "";
+}
+
+function parseLiveModelIds(data, isClaude = false) {
+  const list = Array.isArray(data?.data) ? data.data : [];
+  const skipRe = /(?:embed|bge-|minilm|rerank|whisper|tts-|dall-e|imagen|moderation|audio|realtime|transcribe|text-embedding)/i;
+  const seen = new Set();
+  const out = [];
+  for (const item of list) {
+    let id = String(item?.id || "").trim();
+    if (id.startsWith("models/")) id = id.slice("models/".length);
+    if (!id) continue;
+    if (!isClaude && skipRe.test(id)) continue;
+    if (!seen.has(id)) {
+      seen.add(id);
+      out.push(id);
+    }
+    if (out.length >= 40) break;
+  }
+  return out;
+}
+
+function shortModelTag(model) {
+  const base = String(model || "").trim().split("/").pop() || "";
+  return base.replace(/(:latest|-(instruct|chat|latest|preview|it|q[0-9][a-z0-9_]*|fp16|bf16))+$/i, "").trim();
+}
+
+function localRuntimeLabel(baseUrl) {
+  const lower = String(baseUrl || "").trim().toLowerCase();
+  if (!lower || lower.includes(":11434") || lower.includes("ollama")) return "Ollama";
+  if (lower.includes(":1234") || lower.includes("lmstudio") || lower.includes("lm-studio")) return "LM Studio";
+  if (lower.includes("mlx")) return "MLX";
+  if (lower.includes("vllm")) return "vLLM";
+  return "Local";
+}
+
+function describeTabEngines(cfg) {
+  const gatewayLabel = () => {
+    if (cfg.provider) {
+      const p = String(cfg.provider).toLowerCase();
+      if (p === "homelab" || p === "self-hosted" || p === "self_hosted") return "Self-Hosted";
+      return cfg.provider;
+    }
+    return "Self-Hosted";
+  };
+  const routeLabel = (route) => {
+    if (route === "offline") return "Offline (0 ms)";
+    if (route === "deepl") return "DeepL API";
+    if (route === "gateway") return gatewayLabel();
+    if (route && route !== "default" && DIRECT_PRESETS[route]) {
+      const names = { custom: "Custom", gemini: "Gemini", claude: "Claude", openai: "OpenAI", mistral: "Mistral" };
+      const label = route === "ollama"
+        ? localRuntimeLabel(cfg.routeBaseUrls?.ollama || (cfg.directPreset === "ollama" ? cfg.directBaseUrl : ""))
+        : (names[route] || route);
+      const mod = shortModelTag(cfg.routeModels?.[route] || (route === cfg.directPreset ? cfg.directModel : "") || DIRECT_PRESETS[route].model);
+      return mod ? `${label} (${mod})` : label;
+    }
+    if (cfg.connectionMode === "direct") {
+      const names = { custom: "Custom", gemini: "Gemini", claude: "Claude", openai: "OpenAI", mistral: "Mistral" };
+      const p = cfg.directPreset || "ollama";
+      const label = p === "ollama"
+        ? localRuntimeLabel(cfg.directBaseUrl || cfg.routeBaseUrls?.ollama || "")
+        : (names[p] || p);
+      const mod = shortModelTag(cfg.directModel || DIRECT_PRESETS[p]?.model || "");
+      return mod ? `${label} (${mod})` : label;
+    }
+    return gatewayLabel();
+  };
+  return {
+    fix: routeLabel(cfg.fixRoute || "default"),
+    rewrite: routeLabel(cfg.rewriteRoute || "default"),
+    translate: routeLabel(cfg.translateRoute || "default"),
+  };
+}
+
+function listAvailableTabEngines(cfg) {
+  const effectiveRouteFor = (tabRoute) => {
+    if (tabRoute && tabRoute !== "default") return tabRoute;
+    return cfg.connectionMode === "gateway" ? "gateway" : (cfg.directPreset || "ollama");
+  };
+  const buildFor = (tab, currentTabRoute) => {
+    const eff = effectiveRouteFor(currentTabRoute);
+    const opts = [];
+    if (tab === "fix") {
+      opts.push({ id: "offline", label: "Offline (0 ms)", route: "offline", model: "", active: eff === "offline" });
+    }
+    const hasGateway = Boolean(
+      (cfg.gatewayUrl || "").trim() &&
+      (cfg.connectionMode === "gateway" ||
+        (cfg.apiKey || "").trim() ||
+        cfg.verifiedStatuses?.gateway ||
+        [cfg.fixRoute, cfg.rewriteRoute, cfg.translateRoute].includes("gateway"))
+    );
+    if (hasGateway) {
+      opts.push({
+        id: "gateway",
+        label: cfg.provider && !["homelab", "self-hosted", "self_hosted"].includes(String(cfg.provider).toLowerCase())
+          ? cfg.provider
+          : "Self-Hosted",
+        route: "gateway",
+        model: "",
+        active: eff === "gateway",
+      });
+    }
+    const ollamaUrl = (cfg.routeBaseUrls?.ollama || (cfg.directPreset === "ollama" ? cfg.directBaseUrl : "") || "").trim();
+    const localModels = Array.isArray(cfg.fetchedModelsByRoute?.ollama) ? cfg.fetchedModelsByRoute.ollama : [];
+    const hasLocal = Boolean(
+      (cfg.connectionMode === "direct" && cfg.directPreset === "ollama") ||
+      cfg.verifiedStatuses?.ollama ||
+      localModels.length ||
+      ollamaUrl ||
+      [cfg.fixRoute, cfg.rewriteRoute, cfg.translateRoute].includes("ollama")
+    );
+    if (hasLocal) {
+      const runtime = localRuntimeLabel(ollamaUrl);
+      const curModel = (cfg.routeModels?.ollama || (cfg.directPreset === "ollama" ? cfg.directModel : "") || DIRECT_PRESETS.ollama.model).trim();
+      if (localModels.length > 1) {
+        for (const m of localModels.slice(0, 8)) {
+          const tag = shortModelTag(m);
+          opts.push({
+            id: `ollama:${m}`,
+            label: tag ? `${runtime} (${tag})` : runtime,
+            route: "ollama",
+            model: m,
+            active: eff === "ollama" && curModel === m,
+          });
+        }
+      } else {
+        const tag = shortModelTag(curModel);
+        opts.push({
+          id: "ollama",
+          label: tag ? `${runtime} (${tag})` : runtime,
+          route: "ollama",
+          model: "",
+          active: eff === "ollama",
+        });
+      }
+    }
+    const names = { gemini: "Gemini", claude: "Claude", openai: "OpenAI", mistral: "Mistral", custom: "Custom" };
+    for (const r of ["gemini", "claude", "openai", "mistral", "custom"]) {
+      const key = (cfg.providerKeys?.[r] || (cfg.directPreset === r ? cfg.directApiKey : "") || "").trim();
+      const configured =
+        r === "custom"
+          ? Boolean(
+              (cfg.connectionMode === "direct" && cfg.directPreset === "custom") ||
+              cfg.verifiedStatuses?.custom ||
+              key ||
+              (cfg.routeBaseUrls?.custom || "").trim() ||
+              [cfg.fixRoute, cfg.rewriteRoute, cfg.translateRoute].includes("custom")
+            )
+          : Boolean(key);
+      if (!configured) continue;
+      const curModel = (cfg.routeModels?.[r] || (cfg.directPreset === r ? cfg.directModel : "") || DIRECT_PRESETS[r]?.model || "").trim();
+      const tag = shortModelTag(curModel);
+      opts.push({
+        id: r,
+        label: tag ? `${names[r]} (${tag})` : names[r],
+        route: r,
+        model: "",
+        active: eff === r,
+      });
+    }
+    const deeplKey = (cfg.providerKeys?.deepl || cfg.deeplApiKey || "").trim();
+    if (tab === "translate" && deeplKey) {
+      opts.push({ id: "deepl", label: "DeepL API", route: "deepl", model: "", active: eff === "deepl" });
+    }
+    return opts;
+  };
+  return {
+    fix: buildFor("fix", cfg.fixRoute || "default"),
+    rewrite: buildFor("rewrite", cfg.rewriteRoute || "default"),
+    translate: buildFor("translate", cfg.translateRoute || "default"),
+  };
+}
+
+function clearVerifiedStatusInStorage(providerKey) {
+  if (!providerKey || !chrome.storage?.local) return;
+  chrome.storage.local.get({ verifiedStatuses: {} }, (res) => {
+    const map = res?.verifiedStatuses && typeof res.verifiedStatuses === "object" ? { ...res.verifiedStatuses } : {};
+    if (map[providerKey]) {
+      delete map[providerKey];
+      chrome.storage.local.set({ verifiedStatuses: map }, () => { void chrome.runtime.lastError; });
+    }
+  });
+}
+
+async function translateDeepL(apiKey, text, language = "auto", formality = "auto", protectedTerms = [], customBaseUrl = "") {
   const trimmedKey = String(apiKey || "").trim();
   if (!trimmedKey) {
     throw new Error("Add your DeepL API key in Lektor extension Settings → Per-Action Routing.");
   }
   const isFree = trimmedKey.endsWith(":fx");
-  const endpoint = isFree
-    ? "https://api-free.deepl.com/v2/translate"
-    : "https://api.deepl.com/v2/translate";
+  const customBase = String(customBaseUrl || "").trim().replace(/\/+$/, "");
+  const endpoint = customBase
+    ? (customBase.endsWith("/translate") ? customBase : `${customBase}/translate`)
+    : (isFree
+        ? "https://api-free.deepl.com/v2/translate"
+        : "https://api.deepl.com/v2/translate");
+  const urlErr = validateEndpointUrl(endpoint, true);
+  if (urlErr) {
+    throw new Error(`DeepL endpoint rejected: ${urlErr}`);
+  }
   const targetLang =
     language === "en"
       ? "EN-US"
@@ -714,8 +941,8 @@ function pickRecommendedLocalModel(models) {
 async function detectLocalAIServers() {
   const probes = [
     { id: "ollama", label: "Ollama", preset: "ollama", probeUrl: "http://127.0.0.1:11434/api/tags", baseUrl: "http://127.0.0.1:11434/v1", isOllama: true },
-    { id: "lmstudio", label: "LM Studio", preset: "custom", probeUrl: "http://127.0.0.1:1234/v1/models", baseUrl: "http://127.0.0.1:1234/v1", isOllama: false },
-    { id: "mlx", label: "Local MLX / llama.cpp", preset: "custom", probeUrl: "http://127.0.0.1:8080/v1/models", baseUrl: "http://127.0.0.1:8080/v1", isOllama: false },
+    { id: "lmstudio", label: "LM Studio", preset: "ollama", probeUrl: "http://127.0.0.1:1234/v1/models", baseUrl: "http://127.0.0.1:1234/v1", isOllama: false },
+    { id: "mlx", label: "Local MLX / llama.cpp", preset: "ollama", probeUrl: "http://127.0.0.1:8080/v1/models", baseUrl: "http://127.0.0.1:8080/v1", isOllama: false },
   ];
   const results = await Promise.all(
     probes.map(async (p) => {
@@ -781,51 +1008,72 @@ async function callGatewayRewrite(
   }
   if (actionRoute === "deepl") {
     const deeplKey = (cfg.providerKeys?.deepl || cfg.deeplApiKey || "").trim();
-    return translateDeepL(
-      deeplKey,
-      text,
-      langOverride || cfg.language || "auto",
-      formalityOverride || cfg.formality || "auto",
-      cfg.protectedTerms || []
-    );
+    try {
+      return await translateDeepL(
+        deeplKey,
+        text,
+        langOverride || cfg.language || "auto",
+        formalityOverride || cfg.formality || "auto",
+        cfg.protectedTerms || [],
+        cfg.routeBaseUrls?.deepl || ""
+      );
+    } catch (err) {
+      clearVerifiedStatusInStorage("deepl");
+      throw err;
+    }
   }
-  if (actionRoute !== "default" && DIRECT_PRESETS[actionRoute]) {
+  if (actionRoute !== "default" && actionRoute !== "gateway" && DIRECT_PRESETS[actionRoute]) {
     const isSame = cfg.connectionMode === "direct" && cfg.directPreset === actionRoute;
     const mappedKey = (cfg.providerKeys?.[actionRoute] || (isSame ? cfg.directApiKey : "") || "").trim();
     const mappedUrl = (cfg.routeBaseUrls?.[actionRoute] || (isSame ? cfg.directBaseUrl : "") || DIRECT_PRESETS[actionRoute].baseUrl).trim();
+    const mappedModel = (cfg.routeModels?.[actionRoute] || (isSame ? cfg.directModel : "") || DIRECT_PRESETS[actionRoute].model).trim();
     const overrideRequiresKey = !["ollama", "custom"].includes(actionRoute);
     if (overrideRequiresKey && !mappedKey) {
       throw new Error(
         `Add your ${actionRoute} API key in Lektor extension Settings → Per-Action Routing to run this action.`
       );
     }
+    const urlErr = validateEndpointUrl(mappedUrl, overrideRequiresKey);
+    if (urlErr) {
+      throw new Error(`${actionRoute} endpoint rejected: ${urlErr}`);
+    }
     const overrideCfg = {
       ...cfg,
       directPreset: actionRoute,
       directBaseUrl: mappedUrl,
-      directModel: isSame ? cfg.directModel : DIRECT_PRESETS[actionRoute].model,
+      directModel: mappedModel,
       directApiKey: mappedKey,
     };
-    return callDirectRewrite(
-      overrideCfg,
-      text,
-      modeOverride,
-      langOverride,
-      formalityOverride,
-      instructionOverride,
-      explainOverride
-    );
+    try {
+      return await callDirectRewrite(
+        overrideCfg,
+        text,
+        modeOverride,
+        langOverride,
+        formalityOverride,
+        instructionOverride,
+        explainOverride
+      );
+    } catch (err) {
+      clearVerifiedStatusInStorage(actionRoute);
+      throw err;
+    }
   }
-  if (cfg.connectionMode === "direct") {
-    return callDirectRewrite(
-      cfg,
-      text,
-      modeOverride,
-      langOverride,
-      formalityOverride,
-      instructionOverride,
-      explainOverride
-    );
+  if (actionRoute !== "gateway" && cfg.connectionMode === "direct") {
+    try {
+      return await callDirectRewrite(
+        cfg,
+        text,
+        modeOverride,
+        langOverride,
+        formalityOverride,
+        instructionOverride,
+        explainOverride
+      );
+    } catch (err) {
+      clearVerifiedStatusInStorage(cfg.directPreset || "ollama");
+      throw err;
+    }
   }
 
   const baseUrl = (cfg.gatewayUrl || DEFAULTS.gatewayUrl).replace(/\/+$/, "");
@@ -871,10 +1119,12 @@ async function callGatewayRewrite(
       body: JSON.stringify(body),
     });
   } catch (err) {
+    clearVerifiedStatusInStorage("gateway");
     throw new Error(formatNetworkError(err, "Lektor Gateway"));
   }
 
   if (!resp.ok) {
+    clearVerifiedStatusInStorage("gateway");
     const errText = await resp.text();
     throw new Error(formatApiError(resp.status, errText, false, "Lektor Gateway"));
   }
@@ -1111,31 +1361,71 @@ chrome.tabs?.onUpdated?.addListener((tabId, changeInfo, tab) => {
 
 async function testRouteProvider(route, apiKey = "", baseUrl = "") {
   const key = String(apiKey || "").trim();
+  const customBase = String(baseUrl || "").trim().replace(/\/+$/, "");
+  if (route === "gateway") {
+    const resolvedBase = customBase || DEFAULTS.gatewayUrl;
+    const urlErr = validateEndpointUrl(resolvedBase, false);
+    if (urlErr) return { ok: false, message: urlErr, models: [] };
+    try {
+      const headers = {};
+      if (key) headers.Authorization = `Bearer ${key}`;
+      const resp = await fetch(`${resolvedBase}/v1/providers`, {
+        method: "GET",
+        headers,
+        signal: AbortSignal.timeout(8000),
+      });
+      if (resp.ok) {
+        const list = await resp.json().catch(() => []);
+        const count = Array.isArray(list) ? list.length : 0;
+        return {
+          ok: true,
+          message: `Connected · ${count} ${count === 1 ? "provider" : "providers"}`,
+          models: [],
+          providers: Array.isArray(list) ? list : [],
+        };
+      }
+      if (resp.status === 401 || resp.status === 403) return { ok: false, message: `Invalid key (${resp.status})`, models: [] };
+      return { ok: false, message: `HTTP ${resp.status}`, models: [] };
+    } catch {
+      return { ok: false, message: "Gateway unreachable", models: [] };
+    }
+  }
   if (route === "deepl") {
-    if (!key) return { ok: false, message: "Paste DeepL key first" };
+    if (!key) return { ok: false, message: "Paste DeepL key first", models: [] };
     const isFree = key.endsWith(":fx");
-    const endpoint = isFree
-      ? "https://api-free.deepl.com/v2/usage"
-      : "https://api.deepl.com/v2/usage";
+    const endpoint = customBase
+      ? `${customBase.replace(/\/translate$/, "")}/usage`
+      : (isFree
+          ? "https://api-free.deepl.com/v2/usage"
+          : "https://api.deepl.com/v2/usage");
+    const urlErr = validateEndpointUrl(endpoint, true);
+    if (urlErr) return { ok: false, message: urlErr, models: [] };
     try {
       const resp = await fetch(endpoint, {
         method: "GET",
         headers: { Authorization: `DeepL-Auth-Key ${key}` },
         signal: AbortSignal.timeout(8000),
       });
-      if (resp.ok) return { ok: true, message: isFree ? "Connected (Free :fx)" : "Connected (Pro)" };
-      if (resp.status === 401 || resp.status === 403) return { ok: false, message: `Invalid key (${resp.status})` };
-      return { ok: false, message: `HTTP ${resp.status}` };
+      if (resp.ok) return { ok: true, message: isFree ? "Connected (Free :fx)" : "Connected (Pro)", models: [] };
+      if (resp.status === 401 || resp.status === 403) return { ok: false, message: `Invalid key (${resp.status})`, models: [] };
+      return { ok: false, message: `HTTP ${resp.status}`, models: [] };
     } catch {
-      return { ok: false, message: "DeepL unreachable" };
+      return { ok: false, message: "DeepL unreachable", models: [] };
     }
   }
   const preset = DIRECT_PRESETS[route];
-  if (!preset) return { ok: true, message: "Default" };
-  if (!["ollama", "custom"].includes(route) && !key) {
-    return { ok: false, message: "Paste API key first" };
+  if (!preset) return { ok: true, message: "Default", models: [] };
+  const requiresKey = !["ollama", "custom"].includes(route);
+  if (requiresKey && !key) {
+    return { ok: false, message: "Paste API key first", models: [] };
   }
-  const resolvedBase = (String(baseUrl || "").trim() || preset.baseUrl).replace(/\/+$/, "");
+  if (!requiresKey && !customBase) {
+    return { ok: false, message: "Enter Base URL first", models: [] };
+  }
+  const resolvedBase = (customBase || preset.baseUrl).replace(/\/+$/, "");
+  const urlErr = validateEndpointUrl(resolvedBase, requiresKey);
+  if (urlErr) return { ok: false, message: urlErr, models: [] };
+
   if (route === "claude") {
     try {
       const resp = await fetch(`${resolvedBase}/v1/models`, {
@@ -1143,11 +1433,19 @@ async function testRouteProvider(route, apiKey = "", baseUrl = "") {
         headers: { "x-api-key": key, "anthropic-version": "2023-06-01" },
         signal: AbortSignal.timeout(8000),
       });
-      if (resp.ok) return { ok: true, message: "Connected" };
-      if (resp.status === 401 || resp.status === 403) return { ok: false, message: `Invalid key (${resp.status})` };
-      return { ok: false, message: `HTTP ${resp.status}` };
+      if (resp.ok) {
+        const data = await resp.json().catch(() => ({}));
+        const models = parseLiveModelIds(data, true);
+        return {
+          ok: true,
+          message: models.length ? `Connected (${models.length} ${models.length === 1 ? "model" : "models"})` : "Connected",
+          models,
+        };
+      }
+      if (resp.status === 401 || resp.status === 403) return { ok: false, message: `Invalid key (${resp.status})`, models: [] };
+      return { ok: false, message: `HTTP ${resp.status}`, models: [] };
     } catch {
-      return { ok: false, message: "Claude unreachable" };
+      return { ok: false, message: "Claude unreachable", models: [] };
     }
   }
   try {
@@ -1158,11 +1456,19 @@ async function testRouteProvider(route, apiKey = "", baseUrl = "") {
       headers,
       signal: AbortSignal.timeout(8000),
     });
-    if (resp.ok) return { ok: true, message: "Connected" };
-    if (resp.status === 401 || resp.status === 403) return { ok: false, message: `Invalid key (${resp.status})` };
-    return { ok: false, message: `HTTP ${resp.status}` };
+    if (resp.ok) {
+      const data = await resp.json().catch(() => ({}));
+      const models = parseLiveModelIds(data, false);
+      return {
+        ok: true,
+        message: models.length ? `Connected (${models.length} ${models.length === 1 ? "model" : "models"})` : "Connected",
+        models,
+      };
+    }
+    if (resp.status === 401 || resp.status === 403) return { ok: false, message: `Invalid key (${resp.status})`, models: [] };
+    return { ok: false, message: `HTTP ${resp.status}`, models: [] };
   } catch {
-    return { ok: false, message: "Server unreachable" };
+    return { ok: false, message: "Server unreachable", models: [] };
   }
 }
 
@@ -1230,6 +1536,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           selectionQuickButton: cfg.selectionQuickButton !== false,
           pausedAll,
           pausedSite,
+          tabEngines: describeTabEngines(cfg),
+          engineOptions: listAvailableTabEngines(cfg),
         });
       })
       .catch(() =>
@@ -1243,6 +1551,43 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           pausedSite: false,
         })
       );
+    return true;
+  }
+  if (msg.type === "LEKTOR_SET_TAB_ROUTE") {
+    const pillar = msg.pillar;
+    const allowedPillars = { fix: "fixRoute", rewrite: "rewriteRoute", translate: "translateRoute" };
+    const allowedRoutes = new Set(["default", "offline", "gateway", "deepl", "ollama", "gemini", "claude", "openai", "mistral", "custom"]);
+    if (!allowedPillars[pillar] || !allowedRoutes.has(msg.route)) {
+      sendResponse({ ok: false });
+      return false;
+    }
+    getConfig()
+      .then((cfg) => {
+        const isSameDefault =
+          (msg.route === "gateway" && cfg.connectionMode === "gateway") ||
+          (msg.route !== "gateway" && msg.route !== "offline" && msg.route !== "deepl" && cfg.connectionMode === "direct" && cfg.directPreset === msg.route);
+        const storedRoute = isSameDefault ? "default" : msg.route;
+        const patch = { [allowedPillars[pillar]]: storedRoute };
+        if (msg.model && typeof msg.model === "string") {
+          const safeModel = msg.model.replace(/[\x00-\x1f\x7f<>]+/g, "").trim().slice(0, 128);
+          if (safeModel) {
+            const nextModels = { ...(cfg.routeModels || {}), [msg.route]: safeModel };
+            patch.routeModels = nextModels;
+            if (cfg.connectionMode === "direct" && cfg.directPreset === msg.route) {
+              patch.directModel = safeModel;
+            }
+          }
+        }
+        const nextCfg = { ...cfg, ...patch };
+        chrome.storage.local.set(patch, () => {
+          sendResponse({
+            ok: true,
+            tabEngines: describeTabEngines(nextCfg),
+            engineOptions: listAvailableTabEngines(nextCfg),
+          });
+        });
+      })
+      .catch(() => sendResponse({ ok: false }));
     return true;
   }
   if (msg.type === "LEKTOR_SAVE_SITE_PROFILE") {

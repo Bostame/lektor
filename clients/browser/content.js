@@ -149,6 +149,9 @@
   let lastAIParams = null;
   let uiViewMode = "diff"; // "diff" | "clean"
   let protectedTermsSet = new Set();
+  let tabEngines = { fix: "", rewrite: "", translate: "" };
+  let tabEngineOptions = { fix: [], rewrite: [], translate: [] };
+  let engineMenuOpen = false;
 
   function filterProtectedHints(hints) {
     if (!protectedTermsSet.size || !Array.isArray(hints)) return hints || [];
@@ -174,6 +177,20 @@
         }
         if (typeof resp.pausedSite === "boolean") {
           isPausedSite = resp.pausedSite;
+        }
+        if (resp.tabEngines && typeof resp.tabEngines === "object") {
+          tabEngines = {
+            fix: String(resp.tabEngines.fix || ""),
+            rewrite: String(resp.tabEngines.rewrite || ""),
+            translate: String(resp.tabEngines.translate || ""),
+          };
+        }
+        if (resp.engineOptions && typeof resp.engineOptions === "object") {
+          tabEngineOptions = {
+            fix: Array.isArray(resp.engineOptions.fix) ? resp.engineOptions.fix : [],
+            rewrite: Array.isArray(resp.engineOptions.rewrite) ? resp.engineOptions.rewrite : [],
+            translate: Array.isArray(resp.engineOptions.translate) ? resp.engineOptions.translate : [],
+          };
         }
         if (isCheckingPaused()) {
           removeBadge();
@@ -227,6 +244,7 @@
     popoverAnchor = null;
     activeTarget = null;
     uiExplain = false;
+    engineMenuOpen = false;
     lastAIParams = null;
   }
 
@@ -1317,12 +1335,67 @@
           border: 1px solid var(--lk-border-subtle);
           height: 24px;
           padding: 0 8px;
-          border-radius: 6px;
+          border-radius: 7px;
           font-weight: 500;
           display: inline-flex;
           align-items: center;
+          gap: 5px;
           white-space: nowrap;
         }
+        .meta-btn {
+          cursor: pointer;
+          font-family: inherit;
+          color: var(--lk-text);
+          transition: background 0.14s ease, border-color 0.14s ease;
+        }
+        .meta-btn:hover {
+          background: rgba(255, 255, 255, 0.095);
+          border-color: rgba(255, 255, 255, 0.18);
+        }
+        .meta-dot {
+          width: 5.5px;
+          height: 5.5px;
+          border-radius: 50%;
+          background: var(--lk-suggestion);
+          flex-shrink: 0;
+        }
+        .meta-dot.offline { background: rgba(156, 163, 175, 0.55); }
+        .engine-wrap { position: relative; display: inline-flex; align-items: center; }
+        .engine-menu {
+          position: absolute;
+          top: 29px;
+          right: 0;
+          min-width: 195px;
+          max-width: 250px;
+          background: var(--lk-bg);
+          border: 1px solid var(--lk-border-control);
+          border-radius: 9px;
+          padding: 4px;
+          box-shadow: 0 12px 28px rgba(0, 0, 0, 0.48);
+          z-index: 30;
+          display: flex;
+          flex-direction: column;
+          gap: 2px;
+        }
+        .engine-opt {
+          border: none;
+          background: transparent;
+          color: var(--lk-text);
+          font-family: inherit;
+          font-size: 11.5px;
+          font-weight: 500;
+          text-align: left;
+          padding: 6px 8px;
+          border-radius: 6px;
+          cursor: pointer;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          white-space: nowrap;
+        }
+        .engine-opt:hover { background: rgba(255, 255, 255, 0.09); }
+        .engine-opt.active { color: var(--lk-accent-ink); font-weight: 600; }
         .meta.fallback {
           color: var(--lk-grammar);
           background: rgba(251, 191, 36, 0.14);
@@ -1778,6 +1851,51 @@
         [["path", { d: "M4 4l8 8M12 4l-8 8" }]]
       )
     );
+    const activeEngineMeta = tabEngines[uiPillar] || state.meta || "";
+    const curOptions = tabEngineOptions[uiPillar] || [];
+    const isOfflineEngine = activeEngineMeta.toLowerCase().startsWith("offline");
+    const engineControlEl = activeEngineMeta
+      ? curOptions.length > 0
+        ? dom(
+            "div",
+            { class: "engine-wrap" },
+            dom(
+              "button",
+              {
+                class: `meta meta-btn${state.isFallback ? " fallback" : ""}`,
+                id: "lektor-engine-btn",
+                type: "button",
+                title: "Click to switch AI engine for this tab",
+              },
+              dom("span", { class: `meta-dot${isOfflineEngine ? " offline" : ""}` }),
+              activeEngineMeta,
+              svgEl(
+                { style: "width:9px;height:9px;opacity:0.75", viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round" },
+                [["path", { d: "M4 6l4 4 4-4" }]]
+              )
+            ),
+            engineMenuOpen
+              ? dom(
+                  "div",
+                  { class: "engine-menu", id: "lektor-engine-menu" },
+                  ...curOptions.map((opt) =>
+                    dom(
+                      "button",
+                      {
+                        class: `engine-opt${opt.active ? " active" : ""}`,
+                        type: "button",
+                        "data-route": opt.route,
+                        "data-model": opt.model || "",
+                      },
+                      dom("span", null, opt.label),
+                      opt.active ? dom("span", null, "✓") : null
+                    )
+                  )
+                )
+              : null
+          )
+        : dom("span", { class: `meta${state.isFallback ? " fallback" : ""}` }, activeEngineMeta)
+      : null;
     const headerEl = dom(
       "div",
       { class: "header" },
@@ -1785,7 +1903,7 @@
       dom(
         "div",
         { class: "header-right" },
-        state.meta ? dom("span", { class: `meta${state.isFallback ? " fallback" : ""}` }, state.meta) : null,
+        engineControlEl,
         closeBtn
       )
     );
@@ -2016,6 +2134,52 @@
 
     shadow.getElementById("lektor-close")?.addEventListener("click", removePopover);
 
+    shadow.getElementById("lektor-engine-btn")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      engineMenuOpen = !engineMenuOpen;
+      renderPopover(rect, state);
+    });
+
+    if (engineMenuOpen) {
+      cardEl.addEventListener("click", (e) => {
+        if (e.target && e.target.closest && (e.target.closest("#lektor-engine-menu") || e.target.closest("#lektor-engine-btn"))) {
+          return;
+        }
+        engineMenuOpen = false;
+        renderPopover(rect, state);
+      });
+    }
+
+    shadow.querySelectorAll(".engine-opt").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const route = btn.getAttribute("data-route") || "default";
+        const model = btn.getAttribute("data-model") || "";
+        engineMenuOpen = false;
+        if (!isRuntimeAlive()) return;
+        chrome.runtime.sendMessage(
+          { type: "LEKTOR_SET_TAB_ROUTE", pillar: uiPillar, route, model },
+          (resp) => {
+            if (chrome.runtime.lastError || !resp || !resp.ok) {
+              renderPopover(rect, state);
+              return;
+            }
+            if (resp.tabEngines) tabEngines = resp.tabEngines;
+            if (resp.engineOptions) tabEngineOptions = resp.engineOptions;
+            if (uiPillar === "rewrite") {
+              runAIRewriteForActiveTarget(uiRewriteStyle || "rephrase", uiTranslateLang);
+            } else if (uiPillar === "translate") {
+              runAIRewriteForActiveTarget("translate", uiTranslateLang, uiTranslateTone);
+            } else if (state.rewrittenText !== undefined && route !== "offline") {
+              runAIRewriteForActiveTarget("fix_grammar", uiTranslateLang);
+            } else {
+              renderPopover(rect, { ...state, meta: tabEngines[uiPillar] || "" });
+            }
+          }
+        );
+      });
+    });
+
     // Draggable header bar: lets users reposition the floating HUD anywhere on screen
     headerEl.title = "Drag to move";
     headerEl.addEventListener("pointerdown", (e) => {
@@ -2079,6 +2243,7 @@
       btn.addEventListener("click", () => {
         const nextPillar = btn.getAttribute("data-pillar");
         uiPillar = nextPillar;
+        engineMenuOpen = false;
         if (nextPillar === "fix") {
           openLocalFixInPopover();
         } else if (nextPillar === "rewrite") {

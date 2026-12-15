@@ -417,7 +417,7 @@ def shot_04(icon: str) -> str:
         <div class="popup">
           <div style="display:flex;align-items:center;justify-content:space-between;">
             <div class="hud-brand"><img src="{icon}"><span>Lektor</span></div>
-            <span style="font-size:11.5px;color:#9ca3af;">v0.6.8</span>
+            <span style="font-size:11.5px;color:#9ca3af;">v0.6.9</span>
           </div>
           <div class="scard">
             <div class="skicker">Connection</div>
@@ -568,7 +568,7 @@ def shot_05(icon: str) -> str:
           </div>
           <div class="sfoot">
             <span class="sfoot-left">{svg_shield}<span>Keys encrypted in macOS Keychain</span></span>
-            <span>Check for Updates · v0.6.8</span>
+            <span>Check for Updates · v0.6.9</span>
           </div>
         </div>
       </div>
@@ -1035,20 +1035,21 @@ def hero_ecosystem(icon: str) -> str:
             <span style="display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 9px;border-radius:7px;background:rgba(13,148,136,0.18);border:1px solid rgba(13,148,136,0.40);color:#2dd4bf;font-size:11px;font-weight:620;">{svg_bulb}<span>Why</span></span>
           </div>
         </div>
-        <div class="diff-box" style="font-size:14px;margin-bottom:10px;">
-          Hi team, quick update on the rollout:<br>
+        <div class="diff-box" style="font-size:13.8px;margin-bottom:10px;">
+          Hi team, <span class="del">quick</span> <span class="ins">brief</span> update on the rollout:<br>
           - <span class="ins">Offline checks pass in ~4 ms via Harper WASM</span><br>
-          - <span class="ins">Translations route directly to DeepL (Sie/du)</span><br>
+          - <span class="ins">Translations route directly to DeepL (Sie / du)</span><br>
           - <span class="ins">Ready to move Thursday&rsquo;s launch call up</span>
         </div>
         <div class="why-card">
-          <strong style="color:#2dd4bf;">Why:</strong> Kept opening line as prose and structured the 3 action points cleanly.
+          <strong style="color:#2dd4bf;">Why:</strong> Kept opening line as prose, tightened wording, and structured the 3 action points cleanly.
         </div>
         <div class="foot-row">
           <div class="btn-row">
             <span class="btn-primary">Apply to Mail</span>
             <span class="btn-sec">Copy</span>
           </div>
+          <span style="font-size:11px;color:#8b93a1;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">⌥⌘L Fix · ⌃⌥R Rewrite · ⌃⌥T Translate</span>
           <div class="seg"><span class="active">Diff</span><span>Clean</span></div>
         </div>
       </div>
