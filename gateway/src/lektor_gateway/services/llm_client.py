@@ -227,10 +227,12 @@ class AnthropicProvider(LLMProvider):
         timeout_seconds: float = 25.0,
         connect_timeout_seconds: float = 2.0,
         max_retries: int = 2,
+        fail_fast_on_connect: bool = False,
         client: httpx.AsyncClient | None = None,
     ) -> None:
         self._model = model
         self._max_retries = max_retries
+        self._fail_fast_on_connect = fail_fast_on_connect
         self._owns_client = client is None
         self._client = client or httpx.AsyncClient(
             base_url=base_url.rstrip("/"),
@@ -389,7 +391,7 @@ def build_provider_registry(settings: Settings) -> ProviderRegistry:
             timeout_seconds=settings.llm_timeout_seconds,
             connect_timeout_seconds=settings.llm_connect_timeout_seconds,
             max_retries=settings.llm_max_retries,
-            fail_fast_on_connect=(has_fallback and settings.default_provider == "gemini"),
+            fail_fast_on_connect=(has_fallback and default_id == "gemini"),
         )
 
     if settings.openai_api_key and settings.openai_api_key.get_secret_value():
@@ -402,7 +404,7 @@ def build_provider_registry(settings: Settings) -> ProviderRegistry:
             timeout_seconds=settings.llm_timeout_seconds,
             connect_timeout_seconds=settings.llm_connect_timeout_seconds,
             max_retries=settings.llm_max_retries,
-            fail_fast_on_connect=(has_fallback and settings.default_provider == "openai"),
+            fail_fast_on_connect=(has_fallback and default_id == "openai"),
         )
 
     if settings.anthropic_api_key and settings.anthropic_api_key.get_secret_value():
@@ -413,6 +415,7 @@ def build_provider_registry(settings: Settings) -> ProviderRegistry:
             timeout_seconds=settings.llm_timeout_seconds,
             connect_timeout_seconds=settings.llm_connect_timeout_seconds,
             max_retries=settings.llm_max_retries,
+            fail_fast_on_connect=(has_fallback and default_id == "claude"),
         )
 
     if settings.mistral_api_key and settings.mistral_api_key.get_secret_value():
@@ -425,7 +428,7 @@ def build_provider_registry(settings: Settings) -> ProviderRegistry:
             timeout_seconds=settings.llm_timeout_seconds,
             connect_timeout_seconds=settings.llm_connect_timeout_seconds,
             max_retries=settings.llm_max_retries,
-            fail_fast_on_connect=(has_fallback and settings.default_provider == "mistral"),
+            fail_fast_on_connect=(has_fallback and default_id == "mistral"),
         )
 
     return ProviderRegistry(providers=providers, default_id=settings.default_provider)

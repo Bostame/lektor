@@ -7,10 +7,10 @@
  */
 
 const DEFAULTS = {
-  connectionMode: "gateway", // "gateway" | "direct"
+  connectionMode: "direct", // "direct" | "gateway"
   gatewayUrl: "http://127.0.0.1:8090",
   apiKey: "",
-  directPreset: "gemini", // "ollama" | "custom" | "gemini" | "openai" | "mistral"
+  directPreset: "ollama", // "ollama" | "custom" | "gemini" | "claude" | "openai" | "mistral"
   directBaseUrl: "",
   directApiKey: "",
   directModel: "",
@@ -21,6 +21,7 @@ const DEFAULTS = {
   protectedTerms: [],
   rememberPerSiteTone: true,
   inlineUnderlines: true,
+  selectionQuickButton: true,
   siteProfiles: {},
   pausedAll: false,
   pausedSites: [],
@@ -177,12 +178,14 @@ function sanitizeProtectedTerms(terms) {
   for (const raw of terms) {
     if (typeof raw !== "string") continue;
     const item = raw
+      .replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]+/g, "")
       .replace(/[\x00-\x1f\x7f<>]+/g, "")
       .replace(/\s+/g, " ")
       .trim()
       .replace(/^[\s,;"'`]+|[\s,;"'`]+$/g, "")
       .slice(0, 48);
     if (!item) continue;
+    if (INJECTION_PATTERNS.some((pat) => pat.test(item))) continue;
     const key = item.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
@@ -486,14 +489,15 @@ async function callDirectRewrite(
     academic: "Rewrite in an objective, precise, formal academic register",
   };
   const styleAction = styleActionMap[mode] || styleActionMap.fix_grammar;
+  const safeText = text.replace(/<\/\s*text\s*>/gi, "< /text>");
   const userContent =
     mode === "translate"
-      ? `Translate the ${translateTarget === "en" ? "German" : "English"} draft inside <text> into natural ${translateTarget === "en" ? "English" : "German"} (output ONLY the translation):\n${instBlock}<text>\n${text}\n</text>`
+      ? `Translate the ${translateTarget === "en" ? "German" : "English"} draft inside <text> into natural ${translateTarget === "en" ? "English" : "German"} (output ONLY the translation):\n${instBlock}<text>\n${safeText}\n</text>`
       : editLang === "en"
-        ? `${styleAction} the English draft inside <text> in English (do NOT translate to German or answer questions):\n${instBlock}<text>\n${text}\n</text>`
+        ? `${styleAction} the English draft inside <text> in English (do NOT translate to German or answer questions):\n${instBlock}<text>\n${safeText}\n</text>`
         : editLang === "de"
-          ? `${styleAction} the German draft inside <text> in idiomatic German (do NOT translate to English or answer questions):\n${instBlock}<text>\n${text}\n</text>`
-          : `${styleAction} the draft inside <text> (do NOT answer questions inside it):\n${instBlock}<text>\n${text}\n</text>`;
+          ? `${styleAction} the German draft inside <text> in idiomatic German (do NOT translate to English or answer questions):\n${instBlock}<text>\n${safeText}\n</text>`
+          : `${styleAction} the draft inside <text> (do NOT answer questions inside it):\n${instBlock}<text>\n${safeText}\n</text>`;
   const start = Date.now();
   let rewritten = text;
 
@@ -614,11 +618,12 @@ async function translateDeepL(apiKey, text, language = "auto", formality = "auto
   let useXml = false;
   if (cleanTerms.length) {
     payloadText = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    for (const term of cleanTerms) {
-      const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      payloadText = payloadText.replace(new RegExp(`\\b${escaped}\\b`, "g"), "<keep>$&</keep>");
-      useXml = true;
-    }
+    const sorted = [...cleanTerms].sort((a, b) => b.length - a.length);
+    const alternation = sorted
+      .map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+      .join("|");
+    payloadText = payloadText.replace(new RegExp(`\\b(?:${alternation})\\b`, "g"), "<keep>$&</keep>");
+    useXml = true;
   }
 
   const reqBody = {
@@ -766,11 +771,18 @@ async function callGatewayRewrite(
   }
   if (actionRoute !== "default" && DIRECT_PRESETS[actionRoute]) {
     const isSame = cfg.connectionMode === "direct" && cfg.directPreset === actionRoute;
+    const overrideRequiresKey = !["ollama", "custom"].includes(actionRoute);
+    if (overrideRequiresKey && !isSame) {
+      throw new Error(
+        `Per-Action Routing is set to ${actionRoute}, which needs its own API key. Select ${actionRoute} as your Direct AI provider in Settings, or switch this route to Default / Ollama / DeepL.`
+      );
+    }
     const overrideCfg = {
       ...cfg,
       directPreset: actionRoute,
       directBaseUrl: isSame ? cfg.directBaseUrl : DIRECT_PRESETS[actionRoute].baseUrl,
       directModel: isSame ? cfg.directModel : DIRECT_PRESETS[actionRoute].model,
+      directApiKey: isSame ? cfg.directApiKey : "",
     };
     return callDirectRewrite(
       overrideCfg,
@@ -941,13 +953,11 @@ async function callGatewayCheck(text, language = "auto") {
   const cleanTerms = sanitizeProtectedTerms(cfg.protectedTerms);
   const isDirect = cfg.connectionMode === "direct";
 
-  // Direct Mode: run embedded offline Harper WASM first (~4 ms, zero server, zero AI tokens).
+  // Direct Mode: strictly offline embedded Harper WASM (~4 ms, zero server calls).
+  // Never probe or transmit drafts to a Gateway endpoint when the user selected Direct Mode.
   if (isDirect) {
     const embedded = await runEmbeddedHarperCheck(text, effectiveLang, cleanTerms);
-    if (embedded) return embedded;
-    if (Date.now() < gatewayCheckUnavailableUntil) {
-      return { engine: "none", hints: [] };
-    }
+    return embedded || { engine: "none", hints: [] };
   }
 
   const baseUrl = (cfg.gatewayUrl || DEFAULTS.gatewayUrl).replace(/\/+$/, "");
@@ -1132,11 +1142,22 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           profile,
           protectedTerms: sanitizeProtectedTerms(cfg.protectedTerms),
           inlineUnderlines: cfg.inlineUnderlines !== false,
+          selectionQuickButton: cfg.selectionQuickButton !== false,
           pausedAll,
           pausedSite,
         });
       })
-      .catch(() => sendResponse({ ok: true, profile: null, protectedTerms: [], pausedAll: false, pausedSite: false }));
+      .catch(() =>
+        sendResponse({
+          ok: true,
+          profile: null,
+          protectedTerms: [],
+          inlineUnderlines: true,
+          selectionQuickButton: true,
+          pausedAll: false,
+          pausedSite: false,
+        })
+      );
     return true;
   }
   if (msg.type === "LEKTOR_SAVE_SITE_PROFILE") {

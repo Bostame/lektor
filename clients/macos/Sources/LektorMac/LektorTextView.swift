@@ -68,6 +68,7 @@ struct LektorTextView: NSViewRepresentable {
     }
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
+        context.coordinator.parent = self
         guard let textView = scrollView.documentView as? SubmitAwareTextView else { return }
         textView.hasAutoFixableHint = hasAutoFixableHint
         textView.onAcceptFirstHint = onAcceptFirstHint

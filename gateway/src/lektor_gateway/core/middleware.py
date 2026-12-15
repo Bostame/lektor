@@ -32,6 +32,10 @@ class TokenBucketRateLimiter:
 
     def allow(self, client_key: str) -> bool:
         now = time.monotonic()
+        if len(self._buckets) > 4096:
+            stale_keys = [k for k, b in self._buckets.items() if (now - b.last_refill) > 120.0]
+            for k in stale_keys:
+                del self._buckets[k]
         bucket = self._buckets[client_key]
         elapsed = now - bucket.last_refill
         bucket.tokens = min(self.capacity, bucket.tokens + elapsed * self.refill_per_sec)
@@ -59,8 +63,8 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         start = time.perf_counter()
 
         try:
-            # Skip rate limiting for health probes
-            if request.url.path.startswith("/v1/"):
+            # Rate-limit all authenticated AI & MCP endpoints (skip health probes & static /app)
+            if request.url.path.startswith("/v1/") or request.url.path == "/mcp":
                 client_ip = request.client.host if request.client else "unknown"
                 if not self.limiter.allow(client_ip):
                     return JSONResponse(

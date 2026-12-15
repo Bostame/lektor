@@ -9,6 +9,7 @@ MACOS_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 REPO_ROOT="$(cd "${MACOS_DIR}/../.." && pwd)"
 DIST_DIR="${REPO_ROOT}/dist"
 APP_BUNDLE="${DIST_DIR}/Lektor.app"
+APP_VERSION="${LEKTOR_VERSION:-0.6.4}"
 
 echo "==> Building LektorMac Universal Binary (arm64 + x86_64, release)..."
 cd "${MACOS_DIR}"
@@ -47,7 +48,7 @@ fi
 cp "${REPO_ROOT}/LICENSE" "${APP_BUNDLE}/Contents/Resources/LICENSE"
 cp "${REPO_ROOT}/THIRD_PARTY_LICENSES.md" "${APP_BUNDLE}/Contents/Resources/THIRD_PARTY_LICENSES.md"
 
-cat > "${APP_BUNDLE}/Contents/Info.plist" << 'EOF'
+cat > "${APP_BUNDLE}/Contents/Info.plist" << EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -59,9 +60,9 @@ cat > "${APP_BUNDLE}/Contents/Info.plist" << 'EOF'
     <key>CFBundleIdentifier</key>
     <string>dev.lektor.mac</string>
     <key>CFBundleVersion</key>
-    <string>0.6.4</string>
+    <string>${APP_VERSION}</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.6.4</string>
+    <string>${APP_VERSION}</string>
     <key>NSHumanReadableCopyright</key>
     <string>Copyright © 2026 Md Bayazid Bostame and Lektor Contributors. MIT License.</string>
     <key>CFBundleExecutable</key>

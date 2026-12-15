@@ -1,113 +1,77 @@
-# Lektor Enterprise Architecture
+# Lektor Architecture Reference
+
+> For the product design system and client UX contract, see [`docs/APP_BLUEPRINT.md`](APP_BLUEPRINT.md). For deployment topologies and CI/CD, see [`docs/INFRASTRUCTURE_BLUEPRINT.md`](INFRASTRUCTURE_BLUEPRINT.md) and [`docs/SELF_HOSTED_DEPLOYMENT.md`](SELF_HOSTED_DEPLOYMENT.md).
 
 ## 1. Design Principles
 
-1. **Separation of Concerns (Two-Layer Writing Stack)**
-   - **Keystroke-level checking** belongs locally in a deterministic parser (Harper, <10ms, zero network).
-   - **Semantic correction & rewriting** belongs in an LLM behind a stateless, authenticated gateway.
+1. **Two-Layer Local-First Writing Stack**
+   - **Keystroke-level checking (`0–4 ms`):** Deterministic EN/DE rule engines (`LektorCore` in Swift, `local_checker.js` in Browser) plus embedded **Harper WASM** (`~4 ms`, Chrome & Firefox MV3) and optional host `harper-cli` / self-hosted LanguageTool (`/v1/check`). Zero network calls by default.
+   - **On-demand semantic editing:** 3-pillar progressive workflow (**Fix**, **Rewrite** [6 styles + 1-line Custom Instruction], **Translate** [EN ⇄ DE with German `Sie`/`du`]) routed to any local, self-hosted, or cloud AI provider (including dedicated **DeepL API v2** for translation).
 2. **Privacy by Design**
-   - Structured JSON logs record request ID, mode, latency, character counts, and status code.
-   - **User text is never logged** in application logs, error payloads, or metrics.
-3. **Zero Vendor Lock-In**
-   - The gateway abstracts inference behind `LLMProvider` and defaults to the OpenAI `/v1/chat/completions` contract, working seamlessly with **Ollama**, **vLLM**, **llama.cpp server**, or external APIs.
+   - Structured JSON logs record `request_id`, `mode`, `language`, `provider`, `fallback_from`, `model`, `input_chars`, `output_chars`, `latency_ms`, and HTTP status.
+   - **Raw user text and rewritten text are never logged** in logs, error payloads, or metrics.
+3. **Zero Vendor Lock-In & Per-Action Routing**
+   - Clients run completely standalone in **Direct AI Mode** (Ollama, LM Studio, Apple MLX, Custom OpenAI-compatible server, Gemini, Claude, OpenAI, Mistral, DeepL) or connect to the optional **Lektor Gateway** for multi-device sharing, 2-second failover (`LEKTOR_FALLBACK_PROVIDER`), `/app` PWA, iPhone Shortcuts, and MCP.
 4. **Defense in Depth**
-   - Network layer: Private WireGuard tunnel (bind Docker port to your WireGuard interface IP when deploying).
-   - Application layer: Constant-time Bearer token verification (`hmac.compare_digest`), per-client token-bucket rate limiting, strict input length guardrails, and hardened non-root read-only Docker container (`cap_drop: [ALL]`, `no-new-privileges`).
-5. **Client Simplicity**
-   - Rich JSON API (`POST /v1/rewrite`) with structured word-level diffs for desktop/browser UIs.
-   - Plain-text API (`POST /v1/rewrite/plain`) for low-code clients like Apple Shortcuts on iPhone.
+   - Network edge: Optional Caddy 2 automatic HTTPS (`deploy/caddy/`) or WireGuard private mesh.
+   - Application layer: Constant-time Bearer verification (`hmac.compare_digest`), bounded token-bucket rate limiting across `/v1/*` and `/mcp`, fail-closed EN + DE OWASP LLM01 prompt-injection & `<text>` delimiter guards, strict CSP/framing headers on `/app`, and a non-root read-only Docker container (`uid 10001`, `cap_drop: [ALL]`, `no-new-privileges`).
 
 ---
 
-## 2. Gateway Internal Architecture
+## 2. Gateway Internal Layout
 
 ```
 gateway/src/lektor_gateway/
-├── main.py                  # FastAPI app factory, lifespan, middleware, RFC 7807 error handlers
-├── config.py                # Typed Pydantic Settings (12-factor env configuration)
+├── main.py                  # FastAPI app factory, lifespan warm-up & client shutdown, RFC 7807 handlers
+├── config.py                # Typed Pydantic Settings (env config, per-action routing, fallback, DeepL)
 ├── core/
 │   ├── logging.py           # JSON structured logger + request_id contextvar (zero PII)
-│   ├── middleware.py        # RequestID, Process-Time header, Token-Bucket Rate Limiter
+│   ├── middleware.py        # RequestID, Process-Time header, bounded Token-Bucket Rate Limiter (/v1 & /mcp)
 │   └── errors.py            # RFC 7807 Problem Details exceptions
 ├── domain/
-│   ├── models.py            # Strict Pydantic v2 contracts (RewriteMode, DiffOp, Request/Response)
-│   └── prompts.py           # Versioned, deterministic system prompts per RewriteMode
+│   ├── models.py            # Strict Pydantic v2 contracts (8 RewriteModes, Language, Formality, DiffOp)
+│   └── prompts.py           # Bilingual EN/DE prompts, <text> wrapping, OWASP LLM01 sanitizers, ---EXPLAIN---
 ├── services/
-│   ├── llm_client.py        # Abstract LLMProvider + resilient httpx OpenAICompatibleProvider
-│   ├── diff_engine.py       # Word-level diff calculator for inline visual hints
-│   └── rewriter.py          # Orchestration service combining validation, LLM, and diffing
-└── api/
-    ├── deps.py              # Dependency injection & constant-time Bearer auth
-    ├── routes_health.py     # /healthz (liveness) and /readyz (upstream LLM readiness)
-    └── routes_rewrite.py    # /v1/modes, /v1/rewrite, /v1/rewrite/plain
+│   ├── llm_client.py        # LLMProvider ABC + OpenAI-compat & native Anthropic Claude clients + Registry
+│   ├── diff_engine.py       # Bounded granular word-level LCS diff engine
+│   ├── grammar_checker.py   # Offline LanguageTool + zero-disk stdin harper-cli bridge (/v1/check)
+│   └── rewriter.py          # Orchestration: per-action routing, DeepL v2 client, SSE streaming & failover
+├── api/
+│   ├── deps.py              # Dependency injection & constant-time Bearer auth
+│   ├── routes_health.py     # /healthz, /health, and /readyz
+│   ├── routes_rewrite.py    # /v1/modes, /v1/providers, /v1/routing, /v1/check, /v1/rewrite (+ /stream, /plain)
+│   └── routes_web.py        # /app installable Mobile PWA + manifest.webmanifest with CSP headers
+├── mcp/
+│   ├── server.py            # Decoupled JSON-RPC 2.0 MCP server (POST /mcp)
+│   └── stdio.py             # Stdio MCP transport for IDEs & local coding agents
+└── web/
+    └── app.html             # Self-contained Editorial Ink & Teal Mobile PWA
 ```
 
 ---
 
-## 3. API Contract
+## 3. Core API Contract
 
-### `GET /healthz`
-Liveness probe. Returns `200 OK` when the gateway process is healthy.
-
-### `GET /readyz`
-Readiness probe. Actively checks upstream LLM reachability (`GET /models`). Returns `200 OK` or `503 Service Unavailable`.
-
-### `GET /v1/modes`
-Returns available writing modes (`fix_grammar`, `improve_clarity`, `concise`, `professional`, `casual`) with descriptions.
-
-### `POST /v1/rewrite`
-Headers: `Authorization: Bearer <LEKTOR_API_KEY>`
-
-Request:
-```json
-{
-  "text": "I has went to the store yesterday and buyed milk.",
-  "mode": "fix_grammar",
-  "preserve_formatting": true
-}
-```
-
-Response:
-```json
-{
-  "request_id": "9f2a...",
-  "mode": "fix_grammar",
-  "model": "qwen2.5:7b-instruct",
-  "original_text": "I has went to the store yesterday and buyed milk.",
-  "rewritten_text": "I went to the store yesterday and bought milk.",
-  "changed": true,
-  "diffs": [
-    {"op": "equal", "text": "I "},
-    {"op": "delete", "text": "has "},
-    {"op": "equal", "text": "went to the store yesterday and "},
-    {"op": "delete", "text": "buyed"},
-    {"op": "insert", "text": "bought"},
-    {"op": "equal", "text": " milk."}
-  ],
-  "latency_ms": 412
-}
-```
-
-### `POST /v1/rewrite/plain?mode=fix_grammar`
-Headers: `Authorization: Bearer <LEKTOR_API_KEY>`, `Content-Type: text/plain`
-Body: raw text
-Response: `200 OK`, `Content-Type: text/plain; charset=utf-8` containing only the rewritten text. Designed for hassle-free iOS Shortcuts integration.
+| Endpoint | Auth | Purpose |
+| --- | --- | --- |
+| `GET /healthz` / `GET /health` | Public | Liveness probe (zero upstream calls) |
+| `GET /readyz` | Public | Readiness probe verifying default AI provider connectivity |
+| `GET /app` | Public (API key entered in UI) | Installable mobile/cross-platform PWA (CSP + `X-Frame-Options: DENY`) |
+| `GET /v1/modes` | Bearer | Lists all 8 modes (`fix_grammar`, `rephrase`, `improve_clarity`, `concise`, `professional`, `casual`, `academic`, `translate`) |
+| `GET /v1/providers` | Bearer | Lists configured providers (`self-hosted`, `gemini`, `openai`, `claude`, `mistral`) |
+| `GET /v1/routing` | Bearer | Returns non-secret active server Per-Action Routing (`default_provider`, `fix`, `rewrite`, `translate`) |
+| `POST /v1/check` | Bearer | Offline deep grammar check via optional LanguageTool (EN+DE) or host `harper-cli` (EN) |
+| `POST /v1/rewrite` | Bearer | JSON rewrite/translate returning `rewritten_text`, `diffs`, optional `explanations`, `provider`, `fallback_from`, `latency_ms` |
+| `POST /v1/rewrite/stream` | Bearer | Pre-validated Server-Sent Events (`event: chunk` / `done` / `error`) streaming rewrite |
+| `POST /v1/rewrite/plain` | Bearer | Plain-text body & response (`?mode=&language=&formality=&instruction=`) powering 1-click `Lektor.shortcut` on iPhone/iPad |
+| `POST /mcp` | Bearer | Model Context Protocol JSON-RPC 2.0 endpoint (`lektor_rewrite`, `lektor_list_modes`) |
 
 ---
 
-## 4. Recommended Homelab Models
+## 4. Recommended Local / Self-Hosted Models
 
-For fast, accurate grammar & rewrite quality on consumer GPUs / Apple Silicon:
-- **Fastest (8 GB VRAM):** `qwen2.5:7b-instruct` or `gemma3:4b`
-- **Highest Quality (16+ GB VRAM):** `qwen2.5:14b-instruct` or `gemma3:12b`
+Verified via `make benchmark` across English + German (`Sie`/`du`) cases:
+- **Best All-Round Speed & Bilingual Accuracy (8 GB VRAM / 16–18 GB Apple Silicon):** `qwen2.5:7b-instruct` (`734 ms` warm median direct Ollama)
+- **Higher Nuance (16+ GB VRAM / 32+ GB RAM):** `qwen2.5:14b-instruct` or `gemma3:12b`
 
-Set `temperature: 0.1` for `fix_grammar` (deterministic) and `0.3` for stylistic rewrites.
-
----
-
-## 5. Open-Source Roadmap
-
-- [ ] Phase 1: Homelab Gateway + macOS Menu Bar App + iOS Shortcuts (Current)
-- [ ] Phase 2: Global macOS hotkey registration + Accessibility API direct selection (no clipboard hop)
-- [ ] Phase 3: Optional Browser Extension (Chrome/Safari/Firefox) using the same `/v1/rewrite` contract
-- [ ] Phase 4: Optional SwiftUI iOS Keyboard Extension + local Harper engine bridge
+See [`ROADMAP.md`](../ROADMAP.md) for the live project compass and upcoming milestones.

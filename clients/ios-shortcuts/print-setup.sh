@@ -22,6 +22,17 @@ echo "=================================================================="
 echo "  Lektor — iOS / iPadOS Shortcut Quick Setup"
 echo "=================================================================="
 echo ""
+echo "Recommended (1-Click Zero-Secret Template):"
+echo "  Download Lektor.shortcut from GitHub Releases or clients/ios-shortcuts/Lektor.shortcut."
+echo "  When Apple Shortcuts prompts during import, enter:"
+echo "    Gateway URL: https://lektor.yourdomain.com (or http://${HOST_IP}:8090 on LAN)"
+if [[ -n "${API_KEY}" ]]; then
+  echo "    API Key:     ${API_KEY}"
+else
+  echo "    API Key:     <your-LEKTOR_API_KEY>"
+fi
+echo ""
+echo "Manual 3-Action Fallback (LAN / WireGuard):"
 echo "Host Address: http://${HOST_IP}:8090"
 echo ""
 echo "1) Open Apple Shortcuts on your iPhone/iPad -> '+' -> Name: Lektor Fix"

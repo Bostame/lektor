@@ -81,20 +81,22 @@ flowchart LR
 - **Concurrency:** `ci-${{ github.ref }}` with `cancel-in-progress: true` prevents runner queue congestion.
 - **Runtime:** Native Node 24 actions (`actions/checkout@v7`, `actions/setup-python@v7`).
 - **Automated Gates on Every Push & PR:**
-  1. **Gateway:** `ruff check src tests` + `pytest -v` (32+ tests, including `/v1/check`, `/v1/rewrite/plain`, `/app` PWA & MCP `explain`/`instruction`/`protected_terms`)
+  1. **Gateway:** `ruff check src tests` + `pytest -v` (39+ tests, including `/v1/check`, `/v1/routing`, `/v1/rewrite/stream`, `/v1/rewrite/plain`, `/app` PWA CSP & manifest, `Lektor.shortcut` builder, and MCP)
   2. **Docker:** `docker build ./gateway` verification
-  3. **Browser Extension:** `node --test clients/browser/local_checker.test.mjs` (11+ tests, including least-privilege MV3 manifests & zero unsafe DOM HTML sinks) + Chrome & Firefox MV3 manifest validation
-  4. **macOS:** `swift run LektorCoreTests` (23+ unit tests, including CryptoKit SHA-256 verified `UpdateChecker`) + Universal `swift build -c release --arch arm64 --arch x86_64`
-- **Repository Governance & Anti-Spam Protections:** `.github/CODEOWNERS` (`* @Bostame`), structured YAML `.github/ISSUE_TEMPLATE/` forms (`blank_issues_enabled: false`), human-review `.github/pull_request_template.md`, `CODE_OF_CONDUCT.md`, and `CONTRIBUTING.md` ("Issue First, PR Second").
+  3. **Browser Extension:** `node --test clients/browser/local_checker.test.mjs` (16+ tests, including least-privilege MV3 manifests, zero unsafe DOM HTML sinks, side-by-side HUD geometry, unified defaults, and `site/index.html` JS syntax) + Chrome & Firefox MV3 manifest validation
+  4. **macOS:** `swift run LektorCoreTests` (28+ unit tests, including CryptoKit SHA-256 verified `UpdateChecker` & `LocalAIDiscovery`) + Universal `swift build -c release --arch arm64 --arch x86_64`
+- **Repository Governance & Anti-Spam Protections:** `.github/CODEOWNERS` (`* @Bostame`), GitHub `Protect main` branch ruleset, structured YAML `.github/ISSUE_TEMPLATE/` forms (`blank_issues_enabled: false`), human-review `.github/pull_request_template.md`, `CODE_OF_CONDUCT.md`, and `CONTRIBUTING.md` ("Issue First, PR Second").
 - **Release Artifacts (`make release-artifacts` + `make macos-dmg`):**
   - `Lektor-macOS-Universal-vX.Y.Z.dmg` (drag-to-Applications Universal installer — Apple Silicon + Intel)
   - `Lektor-macOS-Universal-vX.Y.Z.zip`
   - `lektor-browser-extension-vX.Y.Z.zip` (Chrome Web Store) & `lektor-browser-extension-firefox-vX.Y.Z.zip` (Firefox AMO)
+  - `Lektor-iOS-Shortcut-vX.Y.Z.shortcut` (zero-secret Apple-signed 1-click iPhone/iPad Shortcut)
   - `SHA256SUMS.txt` (integrity checksums)
 
 ---
 
 ## 5. Companion Deployment Guides
-- **Local Models on Your Own Computer (Ollama / LM Studio / llama.cpp):** See [`docs/LOCAL_MODELS.md`](LOCAL_MODELS.md).
+- **Local Models on Your Own Computer (Ollama / LM Studio / Apple MLX):** See [`docs/LOCAL_MODELS.md`](LOCAL_MODELS.md).
+- **Self-Hosted HTTPS Production Overlay (Docker + Caddy Auto-SSL):** See [`docs/SELF_HOSTED_DEPLOYMENT.md`](SELF_HOSTED_DEPLOYMENT.md) and [`deploy/caddy/`](../deploy/caddy/).
 - **Dedicated Homelab CT / Docker + WireGuard + Energy-Saving Topology:** See [`docs/HOMELAB_DEPLOYMENT.md`](HOMELAB_DEPLOYMENT.md).
 - **Guided Interactive Setup (`make setup`):** See [`scripts/setup.sh`](../scripts/setup.sh) and [`PRIVACY.md`](../PRIVACY.md).

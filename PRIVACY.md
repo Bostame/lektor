@@ -20,5 +20,5 @@
 | **Local Personalization (Glossary, Per-Site Tone & Pause List)** | Stored strictly locally on your device (hostname only for browser sites — never full URLs, paths, or page content). |
 
 ## 3. Permissions Explained
-- **macOS Accessibility (Optional):** Used *only* when you press **`⌥⌘L`** (to copy your highlighted selection and restore your clipboard) and when you click **`Apply`** / press **`⇧⌘↩`** (to paste the result back). Lektor never monitors keystrokes in the background.
-- **Browser Extension Permissions:** All authenticated gateway requests run inside the Manifest V3 background service worker so host web pages never see your `LEKTOR_API_KEY`.
+- **macOS Accessibility (Optional):** Used *only* when you press **`⌥⌘L`**, **`⌃⌥R`**, or **`⌃⌥T`** (to copy your highlighted selection and restore your clipboard) and when you click **`Apply`** / press **`⇧⌘↩`** (to paste the result back). Lektor never monitors keystrokes in the background.
+- **Browser Extension Permissions:** All authenticated gateway requests run inside the Manifest V3 background service worker so host web pages never see your `LEKTOR_API_KEY` or cloud API keys.

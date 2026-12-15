@@ -1,4 +1,4 @@
-.PHONY: help setup benchmark ios-setup gateway-install gateway-dev gateway-test gateway-lint gateway-service-install gateway-service-uninstall docker-up docker-down macos-build macos-test macos-bundle macos-dmg macos-run browser-test browser-package browser-package-firefox release-artifacts
+.PHONY: help setup benchmark ios-setup gateway-install gateway-dev gateway-test gateway-lint gateway-service-install gateway-service-uninstall docker-up docker-down macos-build macos-test macos-bundle macos-dmg macos-run browser-test browser-harper browser-package browser-package-firefox release-artifacts
 
 help:
 	@echo "Lektor — Self-Hosted AI Writing Assistant"
@@ -8,7 +8,7 @@ help:
 	@echo "  make benchmark                 Benchmark EN + DE latency across Gateway or local Ollama/MLX"
 	@echo "  make ios-setup                 Print copy-paste iPhone/iPad Shortcut URLs & headers"
 	@echo ""
-	@echo "Gateway (Homelab / Local):"
+	@echo "Gateway (Self-Hosted / Local):"
 	@echo "  make gateway-install   Install Python gateway in an isolated .venv"
 	@echo "  make gateway-dev               Run gateway locally with auto-reload"
 	@echo "  make gateway-service-install   Install silent macOS background service (auto-start)"

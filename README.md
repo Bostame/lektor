@@ -12,7 +12,7 @@ Website: **https://bostame.github.io/lektor/** · Latest Release: **https://gith
 flowchart LR
     subgraph Clients["Clients (All Platforms)"]
         Mac["macOS (Lektor.app)\n• 0 ms LektorCore + Harper\n• ⌥⌘L Fix · ⌃⌥R Rewrite · ⌃⌥T Translate\n• Right-click Services menu + Apply"]
-        Browser["Browser Extension (MV3)\n• Chrome, Brave, Edge, Arc, Firefox\n• Hover fix preview + Alt+Shift+L HUD"]
+        Browser["Browser Extension (MV3)\n• Chrome, Brave, Edge, Arc, Firefox\n• Offline Harper WASM + Selection Button + Alt+Shift+L HUD"]
         iOS["iOS, iPadOS & Android\n• Built-in /app PWA + 1-Click Apple Shortcut"]
         Agents["AI Agents / IDEs\n• MCP (/mcp & stdio)"]
     end
@@ -59,8 +59,9 @@ cd lektor
 make setup
 ```
 
-### Option 3 — Dedicated Homelab (Proxmox CT / Docker + WireGuard)
-See the full production deployment guide in [docs/HOMELAB_DEPLOYMENT.md](docs/HOMELAB_DEPLOYMENT.md).
+### Option 3 — Self-Hosted Server (Automatic HTTPS Caddy or WireGuard Homelab)
+- **Automatic HTTPS (Docker + Caddy Auto-SSL):** See [docs/SELF_HOSTED_DEPLOYMENT.md](docs/SELF_HOSTED_DEPLOYMENT.md) and [`deploy/caddy/`](deploy/caddy/).
+- **Private LAN / WireGuard Homelab CT:** See [docs/HOMELAB_DEPLOYMENT.md](docs/HOMELAB_DEPLOYMENT.md).
 
 ---
 
@@ -75,7 +76,9 @@ See the full production deployment guide in [docs/HOMELAB_DEPLOYMENT.md](docs/HO
 | [`docs/APP_BLUEPRINT.md`](docs/APP_BLUEPRINT.md) | UX design system, 3-pillar HUD, 8 modes, keyboard shortcuts & client parity |
 | [`docs/INFRASTRUCTURE_BLUEPRINT.md`](docs/INFRASTRUCTURE_BLUEPRINT.md) | Deployment topologies, fast failover, WireGuard/Docker hardening & CI/CD |
 | [`docs/LOCAL_MODELS.md`](docs/LOCAL_MODELS.md) | Step-by-step Ollama, LM Studio & llama.cpp setup + verified local benchmarks |
+| [`docs/SELF_HOSTED_DEPLOYMENT.md`](docs/SELF_HOSTED_DEPLOYMENT.md) | 3-minute automatic HTTPS deployment guide (Docker + Caddy 2 Auto-SSL) |
 | [`docs/HOMELAB_DEPLOYMENT.md`](docs/HOMELAB_DEPLOYMENT.md) | Proxmox CT / Docker + WireGuard + 2s cloud failover homelab guide |
+| [`deploy/caddy/`](deploy/caddy) | Hardened Caddy 2 reverse-proxy `Caddyfile` + Docker Compose HTTPS overlay |
 | [`docs/adr/`](docs/adr) | Architecture Decision Records (`ADR-001` .. `ADR-006`) |
 | [`Casks/lektor.rb`](Casks/lektor.rb) | Homebrew Cask formula for macOS (`brew install --cask lektor`) |
 | [`gateway/`](gateway) | FastAPI AI Gateway (`REST`, `SSE`, `plain`, `/v1/check`, `/app` PWA, `MCP`) + `LaunchAgent` + Docker |

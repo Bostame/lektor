@@ -19,11 +19,24 @@ jobs:
         id: meta
         run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
 
+      - name: Run Gateway lint & unit tests
+        working-directory: gateway
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install -q -e ".[dev]"
+          .venv/bin/ruff check src tests
+          .venv/bin/pytest -v
+
+      - name: Run Browser Extension unit tests
+        run: node --test clients/browser/local_checker.test.mjs
+
       - name: Run LektorCore unit tests
         working-directory: clients/macos
         run: swift run LektorCoreTests
 
       - name: Build Lektor.app (Universal arm64 + x86_64) and .dmg
+        env:
+          LEKTOR_VERSION: ${{ steps.meta.outputs.version }}
         run: |
           bash clients/macos/scripts/bundle-app.sh
           bash clients/macos/scripts/package-dmg.sh "${{ steps.meta.outputs.version }}"
@@ -66,5 +79,13 @@ jobs:
           if gh release view "${TAG}" >/dev/null 2>&1; then
             gh release upload "${TAG}" "${ASSETS[@]}" --clobber
           else
-            gh release create "${TAG}" "${ASSETS[@]}" --title "Lektor ${TAG}" --notes-file CHANGELOG.md
+            awk -v ver="${VER}" '
+              $0 ~ "^## \\[" ver "\\]" { in_sec=1; print; next }
+              in_sec && /^## \[/ { exit }
+              in_sec { print }
+            ' CHANGELOG.md > dist/RELEASE_NOTES.md
+            if [[ ! -s dist/RELEASE_NOTES.md ]]; then
+              cp CHANGELOG.md dist/RELEASE_NOTES.md
+            fi
+            gh release create "${TAG}" "${ASSETS[@]}" --title "Lektor ${TAG}" --notes-file dist/RELEASE_NOTES.md
           fi

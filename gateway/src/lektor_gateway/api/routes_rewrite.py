@@ -43,12 +43,27 @@ async def rewrite_json(
     return await service.rewrite(payload)
 
 
+@router.get("/routing")
+async def get_routing(
+    service: Annotated[RewriteService, Depends(get_rewrite_service)],
+) -> dict[str, str | None]:
+    """Expose non-secret active server-side Per-Action Routing for /app PWA settings."""
+    s = service._settings
+    return {
+        "default_provider": s.default_provider,
+        "fix_provider": s.fix_provider,
+        "rewrite_provider": s.rewrite_provider,
+        "translate_provider": s.translate_provider,
+    }
+
+
 @router.post("/rewrite/stream")
 async def rewrite_stream(
     payload: RewriteRequest,
     service: Annotated[RewriteService, Depends(get_rewrite_service)],
 ) -> StreamingResponse:
     """Stream rewritten tokens via Server-Sent Events for low time-to-first-token UX."""
+    service.validate_stream_request(payload)
     return StreamingResponse(
         service.rewrite_stream(payload),
         media_type="text/event-stream",
@@ -98,7 +113,22 @@ async def rewrite_plain(
     preserve_formatting: Annotated[bool, Query()] = True,
 ) -> PlainTextResponse:
     """Plain-text endpoint optimized for zero-parsing Apple Shortcuts on iPhone."""
-    raw = await request.body()
+    max_bytes = service._settings.max_input_chars * 4 + 4096
+    chunks: list[bytes] = []
+    total = 0
+    async for chunk in request.stream():
+        total += len(chunk)
+        if total > max_bytes:
+            return PlainTextResponse(
+                content=(
+                    f"Text exceeds maximum allowed length of "
+                    f"{service._settings.max_input_chars} characters."
+                ),
+                status_code=413,
+                media_type="text/plain; charset=utf-8",
+            )
+        chunks.append(chunk)
+    raw = b"".join(chunks)
     text, err = _decode_plain_body(raw)
     if err or text is None:
         return PlainTextResponse(

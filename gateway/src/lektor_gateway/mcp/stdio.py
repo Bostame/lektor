@@ -41,6 +41,16 @@ async def _serve_stdio() -> None:
                 sys.stdout.flush()
                 continue
 
+            if not isinstance(msg, dict):
+                err = {
+                    "jsonrpc": "2.0",
+                    "id": None,
+                    "error": {"code": -32600, "message": "Invalid Request"},
+                }
+                sys.stdout.write(json.dumps(err) + "\n")
+                sys.stdout.flush()
+                continue
+
             reply = await server.handle_message(msg)
             if reply is not None:
                 sys.stdout.write(json.dumps(reply, ensure_ascii=False) + "\n")

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Benchmark Lektor across any provider (Local Ollama/MLX, Homelab, or Cloud API).
+"""Benchmark Lektor across any provider (Local Ollama/MLX, Self-Hosted, or Cloud API).
 
 Usage:
     gateway/.venv/bin/python scripts/benchmark.py --url http://127.0.0.1:8090 --api-key <KEY>
@@ -63,7 +63,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Benchmark Lektor EN + DE latency & output.")
     parser.add_argument("--url", default="http://127.0.0.1:8090", help="Gateway or OpenAI-compat URL")
     parser.add_argument("--api-key", default=os.getenv("LEKTOR_API_KEY") or _load_dotenv_key())
-    parser.add_argument("--provider", default=None, help="Gateway provider override (e.g. homelab, gemini)")
+    parser.add_argument("--provider", default=None, help="Gateway provider override (e.g. self-hosted, gemini)")
     parser.add_argument("--direct", action="store_true", help="Call /chat/completions directly (Ollama/MLX/LM Studio)")
     parser.add_argument("--model", default="qwen2.5:7b-instruct", help="Model name for --direct mode")
     args = parser.parse_args()

@@ -1,0 +1,41 @@
+# =============================================================================
+# Lektor Self-Hosted HTTPS Production Overlay (Caddy Auto-SSL)
+#
+# Combines the root docker-compose.yml with Caddy 2 for zero-maintenance
+# Let's Encrypt HTTPS, keeping lektor-gateway and LanguageTool strictly on
+# the internal Docker network (only ports 80 and 443 are published).
+#
+# Start with:
+#   docker compose -f docker-compose.yml -f deploy/caddy/docker-compose.self-hosted.yml up -d --build
+#
+# Optional offline EN+DE deep grammar (LanguageTool):
+#   docker compose -f docker-compose.yml -f deploy/caddy/docker-compose.self-hosted.yml --profile languagetool up -d --build
+# =============================================================================
+
+services:
+  lektor-gateway:
+    # Override root host port publish so traffic enters ONLY through Caddy TLS
+    ports: !reset []
+    expose:
+      - "8090"
+
+  caddy:
+    image: caddy:2.8-alpine
+    container_name: lektor-caddy
+    restart: unless-stopped
+    depends_on:
+      - lektor-gateway
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      - LEKTOR_DOMAIN=${LEKTOR_DOMAIN:-lektor.yourdomain.com}
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

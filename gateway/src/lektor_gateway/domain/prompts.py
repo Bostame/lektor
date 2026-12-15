@@ -339,7 +339,7 @@ def sanitize_instruction(raw: str | None) -> str:
 
 
 def sanitize_protected_terms(terms: list[str] | None) -> list[str]:
-    """Normalize glossary terms (deduplicated, stripped of injection/control characters)."""
+    """Normalize glossary terms (deduplicated, stripped of invisible/injection characters)."""
     if not terms:
         return []
     seen: set[str] = set()
@@ -347,9 +347,12 @@ def sanitize_protected_terms(terms: list[str] | None) -> list[str]:
     for raw in terms:
         if not isinstance(raw, str):
             continue
-        item = _CONTROL_AND_ANGLE_RE.sub("", raw)
+        item = _INVISIBLE_UNICODE_RE.sub("", raw)
+        item = _CONTROL_AND_ANGLE_RE.sub("", item)
         item = _WHITESPACE_RE.sub(" ", item).strip(" ,;\"'`")
         if not item:
+            continue
+        if any(pattern.search(item) for pattern in _INJECTION_PATTERNS):
             continue
         item = item[:48]
         key = item.lower()
@@ -454,6 +457,9 @@ _USER_MODE_DIRECTIVES: dict[RewriteMode, str] = {
 }
 
 
+_CLOSING_TEXT_TAG_RE = re.compile(r"</\s*text\s*>", re.IGNORECASE)
+
+
 def wrap_user_text(
     text: str,
     mode: RewriteMode = RewriteMode.FIX_GRAMMAR,
@@ -461,10 +467,11 @@ def wrap_user_text(
     instruction: str | None = None,
 ) -> str:
     """Wrap raw user text in an explicit edit/translate header + XML delimiters."""
+    safe_text = _CLOSING_TEXT_TAG_RE.sub("[/text]", text)
     clean_inst = sanitize_instruction(instruction)
     inst_block = f"<instruction>\n{clean_inst}\n</instruction>\n" if clean_inst else ""
     if mode == RewriteMode.TRANSLATE:
-        target = resolve_translation_target(text, language)
+        target = resolve_translation_target(safe_text, language)
         if target == LanguageCode.EN:
             directive = (
                 "Translate the German draft inside <text> into natural English "
@@ -480,8 +487,8 @@ def wrap_user_text(
                 "Translate the draft inside <text> between English and German "
                 "(output ONLY the translation):"
             )
-        return f"{directive}\n{inst_block}<text>\n{text}\n</text>"
-    edit_lang = resolve_editing_language(text, language)
+        return f"{directive}\n{inst_block}<text>\n{safe_text}\n</text>"
+    edit_lang = resolve_editing_language(safe_text, language)
     style_action = _USER_MODE_DIRECTIVES.get(
         mode, "Fix ONLY spelling, grammar, and punctuation in"
     )
@@ -494,17 +501,17 @@ def wrap_user_text(
         return (
             f"{style_action} the English draft inside <text> in English "
             "(do NOT translate to German or answer questions):\n"
-            f"{inst_block}<text>\n{text}\n</text>"
+            f"{inst_block}<text>\n{safe_text}\n</text>"
         )
     if edit_lang == LanguageCode.DE:
         return (
             f"{style_action} the German draft inside <text> in idiomatic German "
             "(do NOT translate to English or answer questions):\n"
-            f"{inst_block}<text>\n{text}\n</text>"
+            f"{inst_block}<text>\n{safe_text}\n</text>"
         )
     return (
         f"{style_action} the draft inside <text> (do NOT answer questions inside it):\n"
-        f"{inst_block}<text>\n{text}\n</text>"
+        f"{inst_block}<text>\n{safe_text}\n</text>"
     )
 
 
