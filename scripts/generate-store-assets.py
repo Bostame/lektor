@@ -417,7 +417,7 @@ def shot_04(icon: str) -> str:
         <div class="popup">
           <div style="display:flex;align-items:center;justify-content:space-between;">
             <div class="hud-brand"><img src="{icon}"><span>Lektor</span></div>
-            <span style="font-size:11.5px;color:#9ca3af;">v0.6.6</span>
+            <span style="font-size:11.5px;color:#9ca3af;">v0.6.7</span>
           </div>
           <div class="scard">
             <div class="skicker">Connection</div>
@@ -568,7 +568,7 @@ def shot_05(icon: str) -> str:
           </div>
           <div class="sfoot">
             <span class="sfoot-left">{svg_shield}<span>Keys encrypted in macOS Keychain</span></span>
-            <span>Check for Updates · v0.6.6</span>
+            <span>Check for Updates · v0.6.7</span>
           </div>
         </div>
       </div>
@@ -1006,9 +1006,6 @@ def hero_ecosystem(icon: str) -> str:
           <div class="mac-hdr-r">
             <span class="meta">Self-Hosted (qwen2.5:7b) · 685 ms</span>
             <span class="mac-div"></span>
-            <span class="mac-ic">{svg_bm}</span>
-            <span class="mac-ic on">{svg_bulb}</span>
-            <span class="mac-div"></span>
             <span class="mac-ic">{svg_pin}</span>
             <span class="mac-ic">{svg_gear}</span>
             <span class="mac-ic">{svg_pwr}</span>
@@ -1031,8 +1028,12 @@ def hero_ecosystem(icon: str) -> str:
           <span>💬 turn into 3 concise bullets</span>
           <span class="run-btn">Run</span>
         </div>
-        <div style="margin-bottom:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
           <div class="seg"><span class="active">Auto</span><span>EN</span><span>DE</span></div>
+          <div style="display:inline-flex;align-items:center;gap:6px;">
+            <span style="display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:7px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.09);color:#9ca3af;">{svg_bm}</span>
+            <span style="display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 9px;border-radius:7px;background:rgba(13,148,136,0.18);border:1px solid rgba(13,148,136,0.40);color:#2dd4bf;font-size:11px;font-weight:620;">{svg_bulb}<span>Why</span></span>
+          </div>
         </div>
         <div class="diff-box" style="font-size:14px;margin-bottom:10px;">
           Hi team, quick update on the rollout:<br>

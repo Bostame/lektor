@@ -5,6 +5,15 @@ All notable changes to **Lektor** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.7] - 2026-12-15
+
+### Fixed
+- **False `DeepL translation failed (cancelled)` Banner on `⌃⌥T` (`clients/macos/Sources/LektorMac/AppState.swift`):** Ignored `NSURLErrorCancelled` / `Task.isCancelled` in the DeepL routing `catch` block and cleared `errorMessage` on successful translation so keyboard-triggered translations never display a stale cancellation error above a succeeded result.
+- **No-Op Keychain Write Guard (`clients/macos/Sources/LektorMac/AppState.swift`):** Tracked `lastPersistedSecrets` so `flushSecretsNow()` skips `SecItemUpdate` unless an API key actually changed.
+
+### Changed
+- **Restored `🔖` Saved Styles & `💡` Why to Utility Row Across All 4 Surfaces (`PopoverContentView.swift`, `clients/browser/content.js`, `app.html`, `site/index.html`, `00-hero-ecosystem.png`):** Kept the top header bar clean and uncluttered (`[Self-Hosted (<model>) v] | 📌 ? ⚙ ⏻`) with `[🔖]` and `[💡]` / `[💡 Why]` back on the right edge of the writing utility row.
+
 ## [0.6.6] - 2026-12-15
 
 ### Fixed
