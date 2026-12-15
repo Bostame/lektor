@@ -12,14 +12,6 @@ enum ConnectionMode: String, CaseIterable, Identifiable, Codable {
     case gateway = "gateway"
 
     var id: String { rawValue }
-
-    var label: String {
-        switch self {
-        case .offline: return "Local Only (0 ms · Offline)"
-        case .direct: return "Direct AI / Local Ollama (No Server)"
-        case .gateway: return "Lektor Gateway (Optional Self-Hosted)"
-        }
-    }
 }
 
 enum DirectProviderPreset: String, CaseIterable, Identifiable, Codable {
@@ -220,14 +212,6 @@ enum LanguageCode: String, CaseIterable, Identifiable, Codable {
     case de = "de"
 
     var id: String { rawValue }
-
-    var label: String {
-        switch self {
-        case .auto: return "Auto (EN / DE)"
-        case .en: return "English"
-        case .de: return "Deutsch"
-        }
-    }
 }
 
 enum FormalityLevel: String, CaseIterable, Identifiable, Codable {

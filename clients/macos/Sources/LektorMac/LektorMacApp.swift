@@ -281,7 +281,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         case .openOrFix:
             state.selectedMode = .fixGrammar
         case .rewrite:
-            state.selectedMode = .rephrase
+            state.selectedMode = state.lastRewriteStyle
         case .translate:
             state.selectedMode = .translate
         }

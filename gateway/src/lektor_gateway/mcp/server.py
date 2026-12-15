@@ -3,6 +3,7 @@
 from typing import Any
 
 from lektor_gateway import __version__
+from lektor_gateway.core.errors import LektorError
 from lektor_gateway.domain.models import (
     FormalityLevel,
     LanguageCode,
@@ -122,8 +123,12 @@ class LektorMCPServer:
                 return await self._call_tool(msg_id, tool_name, args)
 
             return self._error(msg_id, -32601, f"Method not found: {method}")
-        except Exception as exc:
-            return self._error(msg_id, -32000, str(exc))
+        except LektorError as exc:
+            return self._error(msg_id, -32000, exc.detail)
+        except (KeyError, TypeError, ValueError) as exc:
+            return self._error(msg_id, -32602, f"Invalid params: {exc}")
+        except Exception:
+            return self._error(msg_id, -32000, "Internal server error")
 
     async def _call_tool(
         self, msg_id: Any, name: str | None, args: dict[str, Any]

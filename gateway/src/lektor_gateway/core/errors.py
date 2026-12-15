@@ -42,16 +42,6 @@ class InputTooLongError(LektorError):
         )
 
 
-class RateLimitExceededError(LektorError):
-    def __init__(self) -> None:
-        super().__init__(
-            status_code=429,
-            error_type="urn:lektor:error:rate-limited",
-            title="Rate Limit Exceeded",
-            detail="Too many requests. Please slow down and try again.",
-        )
-
-
 async def lektor_error_handler(_: Request, exc: LektorError) -> JSONResponse:
     return JSONResponse(
         status_code=exc.status_code,

@@ -45,6 +45,7 @@ def create_app(
             yield
         finally:
             warmup_task.cancel()
+            await rewriter.close()
             await checker.close()
             await reg.close_all()
 

@@ -629,7 +629,7 @@ struct SettingsView: View {
                 )
             }
             .buttonStyle(.plain)
-            .help("Download, verify SHA-256, and install Lektor v\(release.version)")
+            .help("Download, verify SHA-256, and install Lektor v\(release.version). Tip: after relaunch, click Always Allow if macOS asks to unlock your saved Lektor API Keys.")
         case let .installing(version):
             HStack(spacing: 4) {
                 ProgressView()

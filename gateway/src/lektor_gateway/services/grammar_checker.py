@@ -2,7 +2,6 @@ import asyncio
 import json
 import logging
 import os
-import re
 import shutil
 import time
 from typing import Any, Literal
@@ -12,47 +11,10 @@ import httpx
 from lektor_gateway.config import Settings
 from lektor_gateway.core.errors import InputTooLongError
 from lektor_gateway.domain.models import CheckRequest, CheckResponse, GrammarHint, LanguageCode
+from lektor_gateway.domain.prompts import looks_likely_german_text
 
 logger = logging.getLogger("lektor_gateway.grammar_checker")
 
-_GERMAN_MARKERS = frozenset(
-    {
-        "ich",
-        "und",
-        "nicht",
-        "bitte",
-        "danke",
-        "wir",
-        "sie",
-        "haben",
-        "kann",
-        "werden",
-        "sehr",
-        "auch",
-        "noch",
-        "schon",
-        "oder",
-        "aber",
-        "mit",
-        "auf",
-        "aus",
-        "bei",
-        "nach",
-        "von",
-        "zum",
-        "zur",
-        "ist",
-        "sind",
-        "der",
-        "die",
-        "das",
-        "dass",
-        "ein",
-        "eine",
-        "es",
-    }
-)
-_WORD_RE = re.compile(r"[A-Za-zÄÖÜäöüß]+")
 _CANDIDATE_HARPER_PATHS = (
     "/opt/homebrew/bin/harper-cli",
     "/usr/local/bin/harper-cli",
@@ -60,14 +22,8 @@ _CANDIDATE_HARPER_PATHS = (
 
 
 def looks_likely_german(text: str) -> bool:
-    """Fast heuristic so English-only Harper skips German prose when language=auto."""
-    if any(ch in text for ch in "ßäöüÄÖÜ"):
-        return True
-    tokens = [m.group(0).lower() for m in _WORD_RE.finditer(text)]
-    if not tokens:
-        return False
-    hits = sum(1 for tok in tokens if tok in _GERMAN_MARKERS)
-    return hits >= 2 and (hits / len(tokens)) >= 0.18
+    """Delegate to the hardened quoted-title-aware EN/DE detector."""
+    return looks_likely_german_text(text)
 
 
 def _build_utf16_table(text: str) -> list[int]:
@@ -255,11 +211,13 @@ class GrammarCheckService:
                 logger.info(
                     "grammar_check",
                     extra={
-                        "engine": "languagetool",
-                        "language": req.language.value,
-                        "input_chars": len(req.text),
-                        "hint_count": len(lt_hints),
-                        "latency_ms": latency_ms,
+                        "extra_fields": {
+                            "engine": "languagetool",
+                            "language": req.language.value,
+                            "input_chars": len(req.text),
+                            "hint_count": len(lt_hints),
+                            "latency_ms": latency_ms,
+                        }
                     },
                 )
                 return CheckResponse(engine="languagetool", hints=lt_hints, latency_ms=latency_ms)
@@ -279,11 +237,13 @@ class GrammarCheckService:
             logger.info(
                 "grammar_check",
                 extra={
-                    "engine": "harper",
-                    "language": req.language.value,
-                    "input_chars": len(req.text),
-                    "hint_count": len(harper_hints),
-                    "latency_ms": latency_ms,
+                    "extra_fields": {
+                        "engine": "harper",
+                        "language": req.language.value,
+                        "input_chars": len(req.text),
+                        "hint_count": len(harper_hints),
+                        "latency_ms": latency_ms,
+                    }
                 },
             )
             return CheckResponse(engine="harper", hints=harper_hints, latency_ms=latency_ms)
@@ -316,6 +276,7 @@ class GrammarCheckService:
 
     async def _check_harper(self, text: str) -> list[GrammarHint]:
         assert self._harper_bin is not None
+        proc: asyncio.subprocess.Process | None = None
         try:
             proc = await asyncio.create_subprocess_exec(
                 self._harper_bin,
@@ -332,5 +293,10 @@ class GrammarCheckService:
                 timeout=3.0,
             )
             return parse_harper_json(stdout, text)
+        except TimeoutError:
+            if proc is not None and proc.returncode is None:
+                proc.kill()
+                await proc.wait()
+            return []
         except Exception:
             return []

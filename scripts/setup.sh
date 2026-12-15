@@ -41,8 +41,8 @@ cat << 'EOF'
      grammar checks run 100% offline on your device.
   3. On-Demand AI: When you trigger AI Rewrite, the text you submit is
      sent ONLY to the AI backend YOU choose:
-       - Homelab (Ollama/vLLM): 100% private on your own network.
-       - Cloud API (Gemini/OpenAI/Claude/Mistral): sent to that API so
+       - Self-Hosted (Ollama/vLLM): 100% private on your own network.
+       - Cloud API (Gemini/OpenAI/Claude/Mistral/DeepL): sent to that API so
          the model can return the rewritten text under its privacy policy.
   4. Permissions: Every OS/browser permission is optional and explained
      before you enable it (full details in PRIVACY.md).
@@ -72,7 +72,7 @@ fi
 GENERATED_KEY=""
 if [[ "${WRITE_ENV}" == true ]]; then
   echo "Choose your default AI provider (you can add more anytime in .env):"
-  echo "  1) Homelab AI (Ollama / vLLM / llama.cpp — 100% local & private)"
+  echo "  1) Self-Hosted AI (Ollama / vLLM / llama.cpp — 100% local & private)"
   echo "  2) Google Gemini API (Free tier available via Google AI Studio)"
   echo "  3) OpenAI / Codex API"
   echo "  4) Anthropic Claude API"
@@ -86,52 +86,63 @@ if [[ "${WRITE_ENV}" == true ]]; then
     GENERATED_KEY="lektor-$(python3 -c 'import secrets; print(secrets.token_hex(16))')"
   fi
 
-  DEFAULT_PROVIDER="homelab"
+  DEFAULT_PROVIDER="self-hosted"
   LLM_BASE_URL="http://127.0.0.1:11434/v1"
   LLM_MODEL="qwen2.5:7b-instruct"
-  EXTRA_ENV=""
+  EXTRA_KEY_NAME=""
+  EXTRA_KEY_VALUE=""
+  EXTRA_MODEL_LINE=""
 
   case "${PROVIDER_CHOICE}" in
     1)
-      DEFAULT_PROVIDER="homelab"
-      read -r -p "Homelab OpenAI-compatible URL [http://127.0.0.1:11434/v1]: " input_url
+      DEFAULT_PROVIDER="self-hosted"
+      read -r -p "Self-Hosted OpenAI-compatible URL [http://127.0.0.1:11434/v1]: " input_url
       LLM_BASE_URL="${input_url:-http://127.0.0.1:11434/v1}"
-      read -r -p "Homelab model name [qwen2.5:7b-instruct]: " input_model
+      read -r -p "Self-Hosted model name [qwen2.5:7b-instruct]: " input_model
       LLM_MODEL="${input_model:-qwen2.5:7b-instruct}"
       ;;
     2)
       DEFAULT_PROVIDER="gemini"
       read -r -s -p "Google AI Studio API key: " api_secret; echo ""
-      EXTRA_ENV="LEKTOR_GEMINI_API_KEY=${api_secret}\nLEKTOR_GEMINI_MODEL=gemini-3.5-flash-lite"
+      EXTRA_KEY_NAME="LEKTOR_GEMINI_API_KEY"
+      EXTRA_KEY_VALUE="${api_secret}"
+      EXTRA_MODEL_LINE="LEKTOR_GEMINI_MODEL=gemini-3.5-flash-lite"
       ;;
     3)
       DEFAULT_PROVIDER="openai"
       read -r -s -p "OpenAI API key: " api_secret; echo ""
-      EXTRA_ENV="LEKTOR_OPENAI_API_KEY=${api_secret}\nLEKTOR_OPENAI_MODEL=gpt-4o-mini"
+      EXTRA_KEY_NAME="LEKTOR_OPENAI_API_KEY"
+      EXTRA_KEY_VALUE="${api_secret}"
+      EXTRA_MODEL_LINE="LEKTOR_OPENAI_MODEL=gpt-4o-mini"
       ;;
     4)
       DEFAULT_PROVIDER="claude"
       read -r -s -p "Anthropic API key: " api_secret; echo ""
-      EXTRA_ENV="LEKTOR_ANTHROPIC_API_KEY=${api_secret}\nLEKTOR_ANTHROPIC_MODEL=claude-3-5-haiku-latest"
+      EXTRA_KEY_NAME="LEKTOR_ANTHROPIC_API_KEY"
+      EXTRA_KEY_VALUE="${api_secret}"
+      EXTRA_MODEL_LINE="LEKTOR_ANTHROPIC_MODEL=claude-3-5-haiku-latest"
       ;;
     5)
       DEFAULT_PROVIDER="mistral"
       read -r -s -p "Mistral API key: " api_secret; echo ""
-      EXTRA_ENV="LEKTOR_MISTRAL_API_KEY=${api_secret}\nLEKTOR_MISTRAL_MODEL=mistral-small-latest"
+      EXTRA_KEY_NAME="LEKTOR_MISTRAL_API_KEY"
+      EXTRA_KEY_VALUE="${api_secret}"
+      EXTRA_MODEL_LINE="LEKTOR_MISTRAL_MODEL=mistral-small-latest"
       ;;
   esac
 
   {
-    echo "LEKTOR_HOST=127.0.0.1"
-    echo "LEKTOR_PORT=8090"
-    echo "LEKTOR_LOG_LEVEL=INFO"
-    echo "LEKTOR_API_KEY=${GENERATED_KEY}"
-    echo "LEKTOR_DEFAULT_PROVIDER=${DEFAULT_PROVIDER}"
-    echo "LEKTOR_LLM_BASE_URL=${LLM_BASE_URL}"
-    echo "LEKTOR_LLM_API_KEY=ollama"
-    echo "LEKTOR_LLM_MODEL=${LLM_MODEL}"
-    if [[ -n "${EXTRA_ENV}" ]]; then
-      printf "%b\n" "${EXTRA_ENV}"
+    printf '%s\n' "LEKTOR_HOST=127.0.0.1"
+    printf '%s\n' "LEKTOR_PORT=8090"
+    printf '%s\n' "LEKTOR_LOG_LEVEL=INFO"
+    printf 'LEKTOR_API_KEY=%s\n' "${GENERATED_KEY}"
+    printf 'LEKTOR_DEFAULT_PROVIDER=%s\n' "${DEFAULT_PROVIDER}"
+    printf 'LEKTOR_LLM_BASE_URL=%s\n' "${LLM_BASE_URL}"
+    printf '%s\n' "LEKTOR_LLM_API_KEY=ollama"
+    printf 'LEKTOR_LLM_MODEL=%s\n' "${LLM_MODEL}"
+    if [[ -n "${EXTRA_KEY_NAME}" ]]; then
+      printf '%s=%s\n' "${EXTRA_KEY_NAME}" "${EXTRA_KEY_VALUE}"
+      printf '%s\n' "${EXTRA_MODEL_LINE}"
     fi
   } > "${ENV_FILE}"
   chmod 600 "${ENV_FILE}"

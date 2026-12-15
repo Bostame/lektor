@@ -11,7 +11,7 @@ final class AppState: ObservableObject {
         didSet { UserDefaults.standard.set(directPreset.rawValue, forKey: "lektor.directPreset") }
     }
     @Published var directAPIKey: String {
-        didSet { KeychainStore.save(directAPIKey, account: "direct_api_key") }
+        didSet { scheduleSecretSave() }
     }
     @Published var directBaseURL: String {
         didSet { UserDefaults.standard.set(directBaseURL, forKey: "lektor.directBaseURL") }
@@ -30,7 +30,7 @@ final class AppState: ObservableObject {
         didSet { UserDefaults.standard.set(translateRoute.rawValue, forKey: "lektor.route.translate") }
     }
     @Published var deeplAPIKey: String {
-        didSet { KeychainStore.save(deeplAPIKey, account: "deepl_api_key") }
+        didSet { scheduleSecretSave() }
     }
     @Published var discoveredLocalServers: [DiscoveredLocalServer] = []
     @Published var isDetectingLocalAI: Bool = false
@@ -43,7 +43,7 @@ final class AppState: ObservableObject {
         didSet { UserDefaults.standard.set(gatewayURL, forKey: "lektor.gatewayURL") }
     }
     @Published var apiKey: String {
-        didSet { KeychainStore.save(apiKey, account: "gateway_api_key") }
+        didSet { scheduleSecretSave() }
     }
     @Published var customPresets: [StylePreset] {
         didSet {
@@ -299,14 +299,30 @@ final class AppState: ObservableObject {
     private var debounceTask: Task<Void, Never>?
     private var deepCheckTask: Task<Void, Never>?
     private var activeRewriteTask: Task<Void, Never>?
+    private var secretSaveTask: Task<Void, Never>?
     private var lastRewrittenInput: String = ""
+
+    private func scheduleSecretSave() {
+        secretSaveTask?.cancel()
+        secretSaveTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            guard !Task.isCancelled, let self else { return }
+            self.flushSecretsNow()
+        }
+    }
+
+    func flushSecretsNow() {
+        secretSaveTask?.cancel()
+        secretSaveTask = nil
+        KeychainStore.saveBundle(
+            LektorSecretBundle(gateway: apiKey, direct: directAPIKey, deepl: deeplAPIKey)
+        )
+    }
 
     init() {
         let savedGatewayURL = UserDefaults.standard.string(forKey: "lektor.gatewayURL") ?? "http://127.0.0.1:8090"
-        let savedAPIKey = KeychainStore.loadOrMigrate(
-            account: "gateway_api_key",
-            legacyDefaultsKey: "lektor.apiKey"
-        )
+        let secrets = KeychainStore.loadBundle()
+        let savedAPIKey = secrets.gateway
         self.gatewayURL = savedGatewayURL
         self.apiKey = savedAPIKey
 
@@ -323,17 +339,14 @@ final class AppState: ObservableObject {
         } else {
             self.directPreset = .gemini
         }
-        let savedDirectKey = KeychainStore.loadOrMigrate(
-            account: "direct_api_key",
-            legacyDefaultsKey: "lektor.directAPIKey"
-        )
+        let savedDirectKey = secrets.direct
         self.directAPIKey = savedDirectKey
         self.directBaseURL = UserDefaults.standard.string(forKey: "lektor.directBaseURL") ?? ""
         self.directModel = UserDefaults.standard.string(forKey: "lektor.directModel") ?? ""
         self.fixRoute = ActionRoute(rawValue: UserDefaults.standard.string(forKey: "lektor.route.fix") ?? "") ?? .inherit
         self.rewriteRoute = ActionRoute(rawValue: UserDefaults.standard.string(forKey: "lektor.route.rewrite") ?? "") ?? .inherit
         self.translateRoute = ActionRoute(rawValue: UserDefaults.standard.string(forKey: "lektor.route.translate") ?? "") ?? .inherit
-        self.deeplAPIKey = KeychainStore.loadOrMigrate(account: "deepl_api_key", legacyDefaultsKey: "lektor.deeplAPIKey")
+        self.deeplAPIKey = secrets.deepl
 
         if let data = UserDefaults.standard.data(forKey: "lektor.customPresets"),
            let decoded = try? JSONDecoder().decode([StylePreset].self, from: data) {
@@ -737,11 +750,6 @@ final class AppState: ObservableObject {
             return
         }
 
-        if connectionMode == .offline {
-            errorMessage = ErrorPresenter.offlineModeMessage(for: selectedMode)
-            return
-        }
-
         let activeRoute = routeForTab(activePrimaryTab)
         if activeRoute == .offline {
             if !localHints.isEmpty {
@@ -793,13 +801,23 @@ final class AppState: ObservableObject {
         let effectivePreset = activeRoute.directPreset ?? directPreset
         let usingDirectOverride = (activeRoute.directPreset != nil)
 
-        if !usingDirectOverride,
-           connectionMode == .direct,
-           directPreset.showsAPIKeyInput,
-           directPreset != .custom,
-           directAPIKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            errorMessage = ErrorPresenter.missingKeyMessage(for: directPreset)
+        if !usingDirectOverride && connectionMode == .offline {
+            errorMessage = ErrorPresenter.offlineModeMessage(for: selectedMode)
             return
+        }
+
+        if (usingDirectOverride || connectionMode == .direct),
+           effectivePreset.showsAPIKeyInput,
+           effectivePreset != .custom {
+            let trimmedKey = directAPIKey.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmedKey.isEmpty {
+                errorMessage = ErrorPresenter.missingKeyMessage(for: effectivePreset)
+                return
+            }
+            if usingDirectOverride && effectivePreset != directPreset {
+                errorMessage = "To route this action to \(effectivePreset.shortLabel), select \(effectivePreset.shortLabel) in Direct AI Settings with its API key (or configure it on your Gateway)."
+                return
+            }
         }
 
         isLoading = true

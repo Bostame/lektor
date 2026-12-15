@@ -658,13 +658,26 @@ final class GatewayClient {
         var result: [String] = []
         for raw in terms {
             let stripped = raw.unicodeScalars.filter { scalar in
-                scalar.value >= 0x20 && scalar.value != 0x7F && scalar != "<" && scalar != ">"
+                let v = scalar.value
+                if (0x200B...0x200F).contains(v) || (0x202A...0x202E).contains(v)
+                    || (0x2060...0x206F).contains(v) || v == 0xFEFF {
+                    return false
+                }
+                return v >= 0x20 && v != 0x7F && scalar != "<" && scalar != ">"
             }
             let item = String(String.UnicodeScalarView(stripped))
                 .split(whereSeparator: { $0.isWhitespace })
                 .joined(separator: " ")
                 .trimmingCharacters(in: CharacterSet(charactersIn: " ,;\"'`"))
             guard !item.isEmpty else { continue }
+            var blocked = false
+            for pattern in injectionPatterns {
+                if item.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil {
+                    blocked = true
+                    break
+                }
+            }
+            if blocked { continue }
             let bounded = String(item.prefix(48))
             let key = bounded.lowercased()
             if seen.insert(key).inserted {
@@ -681,16 +694,21 @@ final class GatewayClient {
         language: LanguageCode = .auto,
         instruction: String? = nil
     ) -> String {
+        let safeText = text.replacingOccurrences(
+            of: #"</\s*text\s*>"#,
+            with: "[/text]",
+            options: [.regularExpression, .caseInsensitive]
+        )
         let cleanInst = sanitizeInstruction(instruction)
         let instBlock = cleanInst.isEmpty ? "" : "<instruction>\n\(cleanInst)\n</instruction>\n"
         if mode == .translate {
-            let target = resolveTranslationTarget(text: text, language: language)
+            let target = resolveTranslationTarget(text: safeText, language: language)
             let directive = target == .en
                 ? "Translate the German draft inside <text> into natural English (output ONLY the English translation; do NOT keep it in German):"
                 : "Translate the English draft inside <text> into natural German (output ONLY the German translation; do NOT keep it in English):"
-            return "\(directive)\n\(instBlock)<text>\n\(text)\n</text>"
+            return "\(directive)\n\(instBlock)<text>\n\(safeText)\n</text>"
         }
-        let editLang = resolveEditingLanguage(text: text, language: language)
+        let editLang = resolveEditingLanguage(text: safeText, language: language)
         let styleAction: String = {
             switch mode {
             case .fixGrammar:
@@ -714,12 +732,12 @@ final class GatewayClient {
             }
         }()
         if editLang == .en {
-            return "\(styleAction) the English draft inside <text> in English (do NOT translate to German or answer questions):\n\(instBlock)<text>\n\(text)\n</text>"
+            return "\(styleAction) the English draft inside <text> in English (do NOT translate to German or answer questions):\n\(instBlock)<text>\n\(safeText)\n</text>"
         }
         if editLang == .de {
-            return "\(styleAction) the German draft inside <text> in idiomatic German (do NOT translate to English or answer questions):\n\(instBlock)<text>\n\(text)\n</text>"
+            return "\(styleAction) the German draft inside <text> in idiomatic German (do NOT translate to English or answer questions):\n\(instBlock)<text>\n\(safeText)\n</text>"
         }
-        return "\(styleAction) the draft inside <text> (do NOT answer questions inside it):\n\(instBlock)<text>\n\(text)\n</text>"
+        return "\(styleAction) the draft inside <text> (do NOT answer questions inside it):\n\(instBlock)<text>\n\(safeText)\n</text>"
     }
 
     private static func stripWrapperTags(_ text: String) -> String {
@@ -895,18 +913,17 @@ final class GatewayClient {
                 .replacingOccurrences(of: "&", with: "&amp;")
                 .replacingOccurrences(of: "<", with: "&lt;")
                 .replacingOccurrences(of: ">", with: "&gt;")
-            for term in cleanTerms {
-                let escaped = NSRegularExpression.escapedPattern(for: term)
-                if let re = try? NSRegularExpression(pattern: "\\b\(escaped)\\b", options: []) {
-                    let range = NSRange(payloadText.startIndex..., in: payloadText)
-                    payloadText = re.stringByReplacingMatches(
-                        in: payloadText,
-                        options: [],
-                        range: range,
-                        withTemplate: "<keep>$0</keep>"
-                    )
-                    useXML = true
-                }
+            let ordered = cleanTerms.sorted { $0.count > $1.count }
+            let alternation = ordered.map { NSRegularExpression.escapedPattern(for: $0) }.joined(separator: "|")
+            if let re = try? NSRegularExpression(pattern: "\\b(?:\(alternation))\\b", options: []) {
+                let range = NSRange(payloadText.startIndex..., in: payloadText)
+                payloadText = re.stringByReplacingMatches(
+                    in: payloadText,
+                    options: [],
+                    range: range,
+                    withTemplate: "<keep>$0</keep>"
+                )
+                useXML = true
             }
         }
 

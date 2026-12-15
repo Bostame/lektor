@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Lektor — Local-first, open-source writing polish</title>
-  <meta name="description" content="A quiet, open-source, zero-telemetry writing assistant for English and German. 0 ms local checks paired with any AI model you choose — on your laptop, your own server, or your own API key." />
+  <title>Lektor — Local-first, open-source writing studio</title>
+  <meta name="description" content="A quiet, zero-telemetry writing assistant for English and German. Offline grammar in 0–4 ms paired with any AI model you choose — on macOS, Chrome, Firefox, iPhone, and MCP." />
   <link rel="icon" type="image/svg+xml" href="./lektor-icon.svg" />
   <style>
     :root {
@@ -17,20 +17,19 @@
       --ink-tertiary: #7b7971;
       --rule: #e5e2d9;
       --rule-strong: #d4d0c5;
-      --del-fg: #b91c1c;
-      --del-bg: #fef2f2;
-      --ins-fg: #047857;
-      --ins-bg: #ecfdf5;
       --accent: #0d9488;
+      --accent-hover: #0f766e;
       --accent-ink: #0f766e;
       --amber: #d97706;
       --green: #059669;
+      --ins-fg: #047857;
       --hud-bg: rgba(20, 22, 26, 0.965);
-      --hud-surface: rgba(255, 255, 255, 0.05);
-      --hud-border: rgba(255, 255, 255, 0.10);
+      --hud-surface: rgba(255, 255, 255, 0.045);
+      --hud-border: rgba(255, 255, 255, 0.08);
+      --hud-border-control: rgba(255, 255, 255, 0.12);
       --hud-ink: #f4f5f7;
       --hud-muted: #9ca3af;
-      --shadow-hud: 0 24px 64px -16px rgba(15, 15, 13, 0.28), 0 4px 16px rgba(15, 15, 13, 0.12);
+      --shadow-hud: 0 28px 72px -18px rgba(15, 15, 13, 0.34), 0 4px 16px rgba(15, 15, 13, 0.14);
       --shadow-card: 0 1px 2px rgba(20, 20, 18, 0.04), 0 10px 30px rgba(20, 20, 18, 0.05);
       --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
       --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Helvetica, Arial, sans-serif;
@@ -38,26 +37,23 @@
     }
 
     html[data-theme="dark"] {
-      --paper: #0f0f0e;
-      --paper-subtle: #161614;
-      --surface: #181816;
-      --surface-muted: #20201d;
-      --ink: #f4f3ee;
-      --ink-secondary: #a6a59e;
-      --ink-tertiary: #76756f;
-      --rule: #282824;
-      --rule-strong: #383833;
-      --del-fg: #fca5a5;
-      --del-bg: rgba(248, 113, 113, 0.13);
-      --ins-fg: #6ee7b7;
-      --ins-bg: rgba(52, 211, 153, 0.13);
+      --paper: #0f1115;
+      --paper-subtle: #14161a;
+      --surface: #16191f;
+      --surface-muted: #1e222a;
+      --ink: #f4f5f7;
+      --ink-secondary: #9ca3af;
+      --ink-tertiary: #767d8a;
+      --rule: rgba(255, 255, 255, 0.08);
+      --rule-strong: rgba(255, 255, 255, 0.15);
       --accent: #0d9488;
+      --accent-hover: #0f9f93;
       --accent-ink: #2dd4bf;
       --amber: #fbbf24;
       --green: #34d399;
-      --hud-bg: rgba(20, 22, 26, 0.965);
-      --shadow-hud: 0 30px 80px -16px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.08);
-      --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 14px 36px rgba(0, 0, 0, 0.4);
+      --ins-fg: #34d399;
+      --shadow-hud: 0 32px 84px -16px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.08);
+      --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.36), 0 14px 36px rgba(0, 0, 0, 0.38);
     }
 
     * { box-sizing: border-box; }
@@ -69,17 +65,17 @@
       color: var(--ink);
       font-family: var(--sans);
       font-size: 16px;
-      line-height: 1.65;
+      line-height: 1.62;
       -webkit-font-smoothing: antialiased;
       background-image: radial-gradient(
-        ellipse 80% 45% at 50% -10%,
-        color-mix(in srgb, var(--accent) 8%, transparent),
-        transparent 70%
+        ellipse 75% 42% at 50% -10%,
+        color-mix(in srgb, var(--accent) 9%, transparent),
+        transparent 72%
       );
     }
 
     .container {
-      max-width: 980px;
+      max-width: 1120px;
       margin: 0 auto;
       padding: 0 24px;
     }
@@ -104,34 +100,23 @@
     .brand {
       display: inline-flex;
       align-items: center;
-      gap: 10px;
+      gap: 9px;
       text-decoration: none;
       color: var(--ink);
-      font-weight: 650;
+      font-weight: 660;
       font-size: 16px;
       letter-spacing: -0.02em;
-    }
-    .brand img { width: 26px; height: 26px; border-radius: 7px; }
-    .brand-tag {
-      font-family: var(--mono);
-      font-size: 10.5px;
-      font-weight: 500;
-      color: var(--ink-tertiary);
-      padding: 2px 7px;
-      border: 1px solid var(--rule);
-      border-radius: 999px;
-      background: var(--surface);
     }
     .nav-links {
       display: flex;
       align-items: center;
-      gap: 20px;
+      gap: 22px;
       font-size: 13.5px;
     }
     .nav-links a {
       color: var(--ink-secondary);
       text-decoration: none;
-      transition: color 0.15s ease;
+      transition: color 0.14s ease;
     }
     .nav-links a:hover { color: var(--ink); }
     .theme-btn {
@@ -146,18 +131,23 @@
       color: var(--ink-secondary);
       cursor: pointer;
       font-size: 14px;
-      transition: all 0.15s ease;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
     }
-    .theme-btn:hover { color: var(--ink); border-color: var(--rule-strong); }
+    .theme-btn:hover {
+      background: var(--surface-muted);
+      border-color: var(--rule-strong);
+      color: var(--ink);
+    }
 
     /* Hero */
     .hero {
-      padding: 72px 0 68px;
+      padding: 64px 0 68px;
       border-bottom: 1px solid var(--rule);
     }
-    .hero-top {
-      max-width: 720px;
-      margin-bottom: 42px;
+    .hero-head {
+      max-width: 740px;
+      margin: 0 auto 38px;
+      text-align: center;
     }
     .eyebrow {
       display: inline-flex;
@@ -168,11 +158,11 @@
       letter-spacing: 0.04em;
       text-transform: uppercase;
       color: var(--ink-secondary);
-      padding: 5px 10px;
+      padding: 5px 11px;
       border-radius: 7px;
       border: 1px solid var(--rule);
       background: var(--surface);
-      margin: 0 0 22px;
+      margin: 0 0 20px;
     }
     .eyebrow-dot {
       width: 7px;
@@ -183,27 +173,27 @@
     }
     h1 {
       font-family: var(--serif);
-      font-size: clamp(40px, 6vw, 60px);
+      font-size: clamp(38px, 5.6vw, 58px);
       font-weight: 500;
       line-height: 1.06;
       letter-spacing: -0.03em;
-      margin: 0 0 20px;
-      max-width: 16ch;
+      margin: 0 auto 18px;
+      max-width: 17ch;
     }
     .lede {
       font-size: 18px;
-      line-height: 1.62;
+      line-height: 1.6;
       color: var(--ink-secondary);
-      max-width: 58ch;
-      margin: 0 0 30px;
+      max-width: 56ch;
+      margin: 0 auto 28px;
     }
     .lede strong { color: var(--ink); font-weight: 600; }
     .actions {
       display: flex;
       flex-wrap: wrap;
-      gap: 12px;
+      justify-content: center;
+      gap: 11px;
       align-items: center;
-      margin-bottom: 20px;
     }
     .btn {
       display: inline-flex;
@@ -212,61 +202,96 @@
       padding: 10px 18px;
       border-radius: 8px;
       font-size: 14.5px;
-      font-weight: 550;
+      font-weight: 560;
       text-decoration: none;
       white-space: nowrap;
       border: 1px solid var(--rule);
-      transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+      transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease;
     }
     .btn:hover { transform: translateY(-1px); }
     .btn-primary {
-      background: #0d9488;
+      background: var(--accent);
       color: #ffffff;
       border-color: rgba(255, 255, 255, 0.14);
-      box-shadow: 0 2px 10px rgba(13, 148, 136, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      box-shadow: 0 4px 14px rgba(13, 148, 136, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.14);
     }
-    .btn-primary:hover { background: #0f766e; }
+    .btn-primary:hover { background: var(--accent-hover); }
     .btn-ghost {
       background: var(--surface);
       color: var(--ink);
     }
     .btn-ghost:hover { background: var(--surface-muted); border-color: var(--rule-strong); }
-    .compat-strip {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px 14px;
-      font-family: var(--mono);
-      font-size: 11.5px;
-      color: var(--ink-tertiary);
+    .install-note {
+      margin: 14px auto 0;
+      font-size: 12.5px;
+      color: var(--ink-secondary);
+      line-height: 1.55;
+      max-width: 68ch;
     }
-    .compat-strip span::before { content: "· "; opacity: 0.5; }
-    .compat-strip span:first-child::before { content: ""; }
+    .install-note a { color: var(--accent-ink); text-decoration: none; font-weight: 560; }
+    .install-note a:hover { text-decoration: underline; }
 
-    /* Interactive Authentic Lektor 3-Pillar HUD Showcase */
-    .hud-stage {
-      position: relative;
-      padding: 16px 0 8px;
-      display: flex;
-      justify-content: center;
+    /* Flagship Multi-Device Hero Frame */
+    .hero-visual {
+      margin: 0 0 44px;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid var(--rule-strong);
+      background: #0b0d11;
+      box-shadow: var(--shadow-hud);
+      cursor: zoom-in;
+      transition: transform 0.18s ease, border-color 0.18s ease;
     }
-    .hud-stage::before {
-      content: "";
-      position: absolute;
-      inset: 0 12% 0 12%;
-      background: radial-gradient(ellipse at 50% 45%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 68%);
-      pointer-events: none;
-      z-index: 0;
+    .hero-visual:hover {
+      transform: translateY(-2px);
+      border-color: color-mix(in srgb, var(--accent) 46%, var(--rule-strong));
     }
-    .hud-window {
-      position: relative;
-      z-index: 1;
+    .hero-visual img {
+      display: block;
       width: 100%;
-      max-width: 640px;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+    }
+
+    /* Interactive 3-Pillar Playground */
+    .playground-wrap {
+      display: grid;
+      grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
+      gap: 28px;
+      align-items: center;
+    }
+    .playground-copy h2 {
+      font-size: clamp(24px, 3vw, 30px);
+      margin-bottom: 10px;
+    }
+    .playground-copy p {
+      font-size: 14.5px;
+      color: var(--ink-secondary);
+      margin: 0 0 14px;
+    }
+    .playground-hints {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--ink-secondary);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .playground-hints li::before {
+      content: "→ ";
+      color: var(--accent-ink);
+      font-family: var(--mono);
+    }
+
+    .hud-window {
+      width: 100%;
       background: var(--hud-bg);
       color: var(--hud-ink);
-      border: 1px solid var(--hud-border);
+      border: 1px solid var(--hud-border-control);
       border-radius: 14px;
-      padding: 16px;
+      padding: 15px 16px;
       box-shadow: var(--shadow-hud);
       backdrop-filter: blur(22px);
       -webkit-backdrop-filter: blur(22px);
@@ -275,7 +300,8 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 12px;
+      gap: 10px;
+      margin-bottom: 11px;
       font-size: 14px;
       font-weight: 650;
     }
@@ -284,52 +310,68 @@
       align-items: center;
       gap: 8px;
     }
-    .hud-brand img { width: 18px; height: 18px; border-radius: 4px; }
+    .hud-header-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
     .hud-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
       font-family: var(--mono);
       font-size: 11px;
       font-weight: 500;
       color: var(--hud-muted);
-      padding: 3px 8px;
+      height: 24px;
+      padding: 0 8px;
       border-radius: 6px;
       background: var(--hud-surface);
       border: 1px solid var(--hud-border);
+      white-space: nowrap;
     }
-
-    /* 3-Pillar Top Bar */
+    .dot-green {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #34d399;
+      flex-shrink: 0;
+    }
     .hud-pillars {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 3px;
       padding: 3px;
-      background: rgba(255, 255, 255, 0.045);
-      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: var(--hud-surface);
+      border: 1px solid var(--hud-border);
       border-radius: 10px;
       margin-bottom: 10px;
     }
     .hud-pillar {
       border: 1px solid transparent;
       border-radius: 7.5px;
-      padding: 7px 10px;
+      padding: 6.5px 10px;
       font-family: var(--sans);
       font-size: 12.5px;
       font-weight: 550;
-      color: #a1a7b3;
+      color: var(--hud-muted);
       background: transparent;
       cursor: pointer;
       white-space: nowrap;
-      transition: all 0.16s ease;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
     }
-    .hud-pillar:hover { color: #f4f5f7; background: rgba(255, 255, 255, 0.045); }
+    .hud-pillar:hover { color: var(--hud-ink); background: rgba(255, 255, 255, 0.05); }
     .hud-pillar.active {
-      background: rgba(255, 255, 255, 0.12);
-      border-color: rgba(255, 255, 255, 0.13);
+      background: rgba(255, 255, 255, 0.125);
+      border-color: var(--hud-border-control);
       color: #f8fafc;
+      font-weight: 600;
       box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
     }
     .hud-pillar.active svg { color: #2dd4bf; }
 
-    /* Rewrite Sub-strip */
     .hud-substrip {
       display: none;
       grid-template-columns: repeat(6, 1fr);
@@ -337,36 +379,96 @@
       padding: 3px;
       background: rgba(255, 255, 255, 0.04);
       border-radius: 8px;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
     }
-    .hud-substrip.visible { display: grid; animation: fadeIn 0.16s ease; }
+    .hud-substrip.visible { display: grid; animation: fadeIn 0.14s ease; }
     .hud-style-btn {
       border: 1px solid transparent;
       border-radius: 6px;
-      padding: 5px 4px;
+      padding: 4.5px 4px;
       font-family: var(--sans);
       font-size: 11px;
       font-weight: 500;
       color: var(--hud-muted);
       background: transparent;
       cursor: pointer;
-      transition: all 0.15s ease;
+      transition: background 0.14s ease, color 0.14s ease;
     }
-    .hud-style-btn:hover { color: #fff; }
+    .hud-style-btn:hover { color: var(--hud-ink); }
     .hud-style-btn.active {
       color: #fff;
-      background: rgba(255, 255, 255, 0.12);
-      border-color: rgba(255, 255, 255, 0.16);
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.125);
+      border-color: var(--hud-border-control);
     }
 
-    /* Utility Row */
+    .hud-inst {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      height: 30px;
+      padding: 0 5px 0 10px;
+      margin-bottom: 10px;
+      border-radius: 7px;
+      background: var(--hud-surface);
+      border: 1px solid var(--hud-border);
+      font-size: 12px;
+      color: #d1d5db;
+    }
+    .hud-inst.visible { display: flex; }
+    .hud-inst.active { border-color: rgba(13, 148, 136, 0.52); }
+    .hud-inst-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .hud-inst-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .hud-inst-clear {
+      border: none;
+      background: transparent;
+      color: var(--hud-muted);
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .hud-inst-clear:hover { color: var(--hud-ink); background: rgba(255, 255, 255, 0.08); }
+    .hud-inst-run {
+      border: none;
+      background: rgba(13, 148, 136, 0.22);
+      color: #2dd4bf;
+      border-radius: 5px;
+      height: 20px;
+      padding: 0 9px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.14s ease;
+    }
+    .hud-inst-run:hover { background: rgba(13, 148, 136, 0.34); }
+    .hud-inst-run.active { background: #0d9488; color: #fff; }
+
     .hud-util {
       display: flex;
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 6px;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
     .hud-util-group {
       display: inline-flex;
@@ -381,8 +483,8 @@
       padding: 2px;
       height: 24px;
       border-radius: 7px;
-      background: rgba(255, 255, 255, 0.055);
-      border: 1px solid rgba(255, 255, 255, 0.11);
+      background: var(--hud-surface);
+      border: 1px solid var(--hud-border);
     }
     .hud-mini-pill {
       display: inline-flex;
@@ -399,62 +501,64 @@
       background: transparent;
       cursor: pointer;
       white-space: nowrap;
-      flex-shrink: 0;
-      transition: all 0.14s ease;
+      transition: background 0.14s ease, color 0.14s ease;
     }
-    .hud-mini-pill:hover { color: #fff; }
+    .hud-mini-pill:hover { color: var(--hud-ink); }
     .hud-mini-pill.active {
       color: #fff;
-      background: rgba(255, 255, 255, 0.16);
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.15);
     }
     .hud-chip {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
+      justify-content: center;
+      gap: 4px;
+      min-width: 26px;
       height: 24px;
-      padding: 0 9px;
+      padding: 0 7px;
       border-radius: 7px;
-      font-size: 11.5px;
-      font-weight: 500;
-      color: rgba(245, 245, 247, 0.9);
-      background: rgba(255, 255, 255, 0.065);
-      border: 1px solid rgba(255, 255, 255, 0.11);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--hud-muted);
+      background: var(--hud-surface);
+      border: 1px solid var(--hud-border);
       cursor: pointer;
       font-family: var(--sans);
       white-space: nowrap;
-      flex-shrink: 0;
-      transition: all 0.15s ease;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
     }
-    .hud-chip:hover { background: rgba(255, 255, 255, 0.12); }
+    .hud-chip:hover {
+      background: rgba(255, 255, 255, 0.09);
+      color: var(--hud-ink);
+    }
     .hud-chip.active {
-      background: rgba(13, 148, 136, 0.18);
-      border-color: rgba(13, 148, 136, 0.42);
+      padding: 0 9px;
+      background: rgba(13, 148, 136, 0.16);
+      border-color: rgba(13, 148, 136, 0.36);
       color: #2dd4bf;
     }
-    .dot-green {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: #34d399;
+    .hud-chip.active:hover {
+      background: rgba(13, 148, 136, 0.24);
+      color: #2dd4bf;
     }
     .hidden { display: none !important; }
 
-    /* HUD Result Box */
     .hud-box {
       background: rgba(255, 255, 255, 0.035);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 10px;
-      padding: 15px 16px;
-      font-size: 15px;
-      line-height: 1.68;
-      color: #f4f5f7;
+      border: 1px solid var(--hud-border);
+      border-radius: 9px;
+      padding: 13px 14px;
+      font-size: 14.5px;
+      line-height: 1.62;
+      color: var(--hud-ink);
       transition: opacity 0.14s ease;
     }
     .hud-box .del {
       color: #fca5a5;
       background: rgba(248, 113, 113, 0.13);
       text-decoration: line-through;
-      padding: 1px 5px;
+      padding: 1px 4px;
       border-radius: 4px;
       margin-right: 3px;
     }
@@ -462,17 +566,17 @@
       color: #6ee7b7;
       background: rgba(52, 211, 153, 0.13);
       font-weight: 560;
-      padding: 1px 5px;
+      padding: 1px 4px;
       border-radius: 4px;
     }
     .hud-why {
-      margin-top: 12px;
+      margin-top: 10px;
       padding: 9px 11px;
-      border-radius: 7px;
-      background: rgba(13, 148, 136, 0.11);
-      border: 1px solid rgba(13, 148, 136, 0.22);
+      border-radius: 8px;
+      background: rgba(13, 148, 136, 0.09);
+      border: 1px solid rgba(13, 148, 136, 0.24);
       font-size: 12.5px;
-      color: rgba(244, 245, 247, 0.86);
+      color: rgba(244, 245, 247, 0.88);
     }
     .hud-footer {
       display: flex;
@@ -480,14 +584,15 @@
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 8px;
-      margin-top: 12px;
+      margin-top: 10px;
       font-size: 11.5px;
       color: var(--hud-muted);
     }
     .hud-pill-seg {
       display: inline-flex;
-      background: rgba(255, 255, 255, 0.07);
-      border-radius: 6px;
+      background: var(--hud-surface);
+      border: 1px solid var(--hud-border);
+      border-radius: 7px;
       padding: 2px;
     }
     .hud-seg-btn {
@@ -497,12 +602,13 @@
       font-size: 11px;
       font-weight: 550;
       padding: 3px 9px;
-      border-radius: 4.5px;
+      border-radius: 5px;
       cursor: pointer;
     }
     .hud-seg-btn.active {
-      background: rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.15);
       color: #fff;
+      font-weight: 600;
     }
 
     /* Sections */
@@ -515,277 +621,62 @@
       font-size: 11.5px;
       text-transform: uppercase;
       letter-spacing: 0.06em;
-      color: var(--ink-tertiary);
-      margin: 0 0 10px;
+      color: var(--accent-ink);
+      margin: 0 0 8px;
     }
     h2 {
       font-family: var(--serif);
-      font-size: clamp(28px, 3.8vw, 36px);
+      font-size: clamp(28px, 3.6vw, 36px);
       font-weight: 500;
       letter-spacing: -0.025em;
-      line-height: 1.15;
-      margin: 0 0 14px;
+      line-height: 1.14;
+      margin: 0 0 12px;
     }
     .section-intro {
       color: var(--ink-secondary);
       max-width: 62ch;
-      margin: 0 0 36px;
-      font-size: 16px;
-    }
-
-    /* Bento / Feature Cards */
-    .grid-3 {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
-      gap: 16px;
-    }
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--rule);
-      border-radius: 14px;
-      padding: 22px 22px 20px;
-      box-shadow: var(--shadow-card);
-      transition: border-color 0.16s ease, transform 0.16s ease;
-    }
-    .card:hover {
-      border-color: var(--rule-strong);
-      transform: translateY(-2px);
-    }
-    .card-kicker {
-      font-family: var(--mono);
-      font-size: 11px;
-      color: var(--accent);
-      margin: 0 0 8px;
-      letter-spacing: 0.03em;
-    }
-    .card h3 {
-      font-size: 16px;
-      font-weight: 600;
-      margin: 0 0 8px;
-      letter-spacing: -0.015em;
-    }
-    .card p {
-      margin: 0;
-      font-size: 14.5px;
-      color: var(--ink-secondary);
-      line-height: 1.6;
+      margin: 0 0 32px;
+      font-size: 15.5px;
     }
     code {
       font-family: var(--mono);
-      font-size: 0.88em;
+      font-size: 0.87em;
       padding: 1px 5px;
       border-radius: 5px;
       background: var(--surface-muted);
       border: 1px solid var(--rule);
     }
-
-    /* Verified Benchmarks */
-    .bench-card {
-      background: var(--surface);
-      border: 1px solid var(--rule);
-      border-radius: 14px;
-      padding: 24px;
-      box-shadow: var(--shadow-card);
-    }
-    .bench-row {
-      display: grid;
-      grid-template-columns: 230px 1fr 90px;
-      align-items: center;
-      gap: 16px;
-      padding: 11px 0;
-      border-bottom: 1px solid var(--rule);
-    }
-    .bench-row:last-child { border-bottom: none; padding-bottom: 0; }
-    .bench-row:first-child { padding-top: 0; }
-    .bench-label { font-size: 14px; font-weight: 550; }
-    .bench-sub { display: block; font-size: 12px; color: var(--ink-tertiary); font-weight: 400; }
-    .bench-track {
-      height: 10px;
-      background: var(--surface-muted);
-      border-radius: 999px;
-      overflow: hidden;
-    }
-    .bench-fill {
-      height: 100%;
-      border-radius: 999px;
-    }
-    .bench-fill.instant { width: 4%; background: var(--green); }
-    .bench-fill.local { width: 64%; background: var(--accent); }
-    .bench-fill.cloud { width: 73%; background: #38bdf8; }
-    .bench-fill.gateway { width: 92%; background: var(--amber); }
-    .bench-val {
-      text-align: right;
-      font-family: var(--mono);
-      font-size: 13px;
-      font-weight: 600;
-    }
-
-    /* Platform Matrix */
-    .platform-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 14px;
-    }
-    .plat {
-      background: var(--surface);
-      border: 1px solid var(--rule);
-      border-radius: 12px;
-      padding: 18px;
-    }
-    .plat-status {
-      display: inline-block;
-      font-family: var(--mono);
-      font-size: 10.5px;
-      padding: 2px 7px;
-      border-radius: 999px;
-      margin-bottom: 10px;
-      background: color-mix(in srgb, var(--green) 14%, transparent);
-      color: var(--ins-fg);
-    }
-    .plat-status.planned {
-      background: var(--surface-muted);
-      color: var(--ink-tertiary);
-    }
-    .plat h3 { font-size: 15px; margin: 0 0 6px; }
-    .plat p { font-size: 13.5px; color: var(--ink-secondary); margin: 0; }
-
-    /* Shortcuts Table */
-    .shortcut-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 14.5px;
-      background: var(--surface);
-      border: 1px solid var(--rule);
-      border-radius: 12px;
-      overflow: hidden;
-      box-shadow: var(--shadow-card);
-    }
-    .shortcut-table th, .shortcut-table td {
-      text-align: left;
-      padding: 13px 16px;
-      border-bottom: 1px solid var(--rule);
-    }
-    .shortcut-table tr:last-child td { border-bottom: none; }
-    .shortcut-table th {
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--ink-tertiary);
-      background: var(--surface-muted);
-      font-family: var(--mono);
-    }
     kbd {
       font-family: var(--mono);
-      font-size: 12px;
-      padding: 2px 7px;
+      font-size: 11.5px;
+      padding: 2px 6px;
       border: 1px solid var(--rule-strong);
       border-radius: 5px;
       background: var(--surface-muted);
       color: var(--ink);
     }
 
-    /* Deployment Tabs + Copy Button */
-    .deploy-tabs {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin-bottom: 16px;
-    }
-    .deploy-tab {
-      font-family: var(--sans);
-      font-size: 13.5px;
-      font-weight: 550;
-      padding: 7px 14px;
-      border-radius: 8px;
-      border: 1px solid var(--rule);
-      background: var(--surface);
-      color: var(--ink-secondary);
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-    .deploy-tab:hover { color: var(--ink); border-color: var(--rule-strong); }
-    .deploy-tab.active {
-      background: var(--ink);
-      color: var(--paper);
-      border-color: var(--ink);
-    }
-    .deploy-panel { display: none; }
-    .deploy-panel.active { display: block; animation: fadeIn 0.18s ease; }
-    @keyframes fadeIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
-    .code-wrap {
-      position: relative;
-      margin-top: 12px;
-    }
-    pre {
-      margin: 0;
-      padding: 18px 20px;
-      background: var(--surface);
-      border: 1px solid var(--rule);
-      border-radius: 12px;
-      overflow-x: auto;
-      font-family: var(--mono);
-      font-size: 13px;
-      line-height: 1.65;
-      color: var(--ink);
-      box-shadow: var(--shadow-card);
-    }
-    pre code {
-      padding: 0;
-      border: none;
-      background: transparent;
-      font-size: inherit;
-    }
-    .copy-btn {
-      position: absolute;
-      top: 10px;
-      right: 10px;
-      border: 1px solid var(--rule);
-      background: var(--surface-muted);
-      color: var(--ink-secondary);
-      font-family: var(--mono);
-      font-size: 11px;
-      padding: 4px 9px;
-      border-radius: 6px;
-      cursor: pointer;
-      transition: all 0.14s ease;
-    }
-    .copy-btn:hover { color: var(--ink); border-color: var(--rule-strong); }
-    .doc-links {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px 22px;
-      margin-top: 22px;
-      font-size: 14px;
-    }
-    .doc-links a {
-      color: var(--accent);
-      text-decoration: none;
-      font-weight: 550;
-    }
-    .doc-links a:hover { text-decoration: underline; }
-
-    /* Gallery & Lightbox */
+    /* Visual Gallery */
     .gallery-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 20px;
-      margin-top: 28px;
     }
     .shot-card {
+      margin: 0;
       background: var(--surface);
       border: 1px solid var(--rule);
       border-radius: 14px;
       overflow: hidden;
       box-shadow: var(--shadow-card);
-      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+      transition: transform 0.16s ease, border-color 0.16s ease;
       cursor: zoom-in;
       display: flex;
       flex-direction: column;
     }
     .shot-card:hover {
       transform: translateY(-2px);
-      border-color: rgba(13, 148, 136, 0.42);
-      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.16);
+      border-color: color-mix(in srgb, var(--accent) 44%, var(--rule));
     }
     .shot-card img {
       width: 100%;
@@ -798,18 +689,9 @@
     .shot-meta {
       padding: 15px 18px 17px;
     }
-    .shot-kicker {
-      font-family: var(--mono);
-      font-size: 11px;
-      font-weight: 600;
-      letter-spacing: 0.07em;
-      text-transform: uppercase;
-      color: var(--accent);
-      margin: 0 0 4px;
-    }
     .shot-meta h3 {
       margin: 0 0 5px;
-      font-size: 16px;
+      font-size: 15.5px;
       font-weight: 630;
       letter-spacing: -0.015em;
     }
@@ -819,6 +701,244 @@
       color: var(--ink-secondary);
       line-height: 1.5;
     }
+
+    /* Proof: Comparison + Benchmarks */
+    .proof-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 20px;
+      align-items: start;
+    }
+    .compare-wrap, .bench-card {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: 14px;
+      box-shadow: var(--shadow-card);
+    }
+    .compare-wrap { overflow: hidden; }
+    .compare-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+    .compare-table th, .compare-table td {
+      text-align: left;
+      padding: 12px 15px;
+      border-bottom: 1px solid var(--rule);
+      vertical-align: top;
+    }
+    .compare-table tr:last-child td { border-bottom: none; }
+    .compare-table th {
+      font-family: var(--mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-tertiary);
+      background: var(--surface-muted);
+    }
+    .compare-table td:first-child { font-weight: 600; width: 25%; }
+    .compare-good { color: var(--accent-ink); font-weight: 600; }
+    .compare-muted { color: var(--ink-secondary); }
+
+    .bench-card { padding: 20px 22px; }
+    .bench-title {
+      font-size: 14px;
+      font-weight: 640;
+      margin: 0 0 4px;
+    }
+    .bench-caption {
+      font-size: 12.5px;
+      color: var(--ink-secondary);
+      margin: 0 0 16px;
+    }
+    .bench-row {
+      display: grid;
+      grid-template-columns: 1fr 72px;
+      gap: 6px 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--rule);
+    }
+    .bench-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .bench-label { font-size: 13px; font-weight: 580; }
+    .bench-sub { display: block; font-size: 11.5px; color: var(--ink-tertiary); font-weight: 400; }
+    .bench-val {
+      text-align: right;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      font-weight: 650;
+      align-self: center;
+    }
+    .bench-track {
+      grid-column: 1 / -1;
+      height: 7px;
+      background: var(--surface-muted);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bench-fill { height: 100%; border-radius: 999px; }
+    .bench-fill.instant { width: 5%; background: var(--green); }
+    .bench-fill.harper { width: 10%; background: var(--green); }
+    .bench-fill.local { width: 64%; background: var(--accent); }
+    .bench-fill.cloud { width: 73%; background: #38bdf8; }
+    .bench-fill.gateway { width: 92%; background: var(--amber); }
+
+    /* Ecosystem & Shortcuts */
+    .platform-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+    .plat {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: 12px;
+      padding: 17px;
+      box-shadow: var(--shadow-card);
+    }
+    .plat-status {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      margin-bottom: 9px;
+      background: color-mix(in srgb, var(--green) 14%, transparent);
+      color: var(--ins-fg);
+    }
+    .plat h3 { font-size: 15px; margin: 0 0 6px; }
+    .plat p { font-size: 13px; color: var(--ink-secondary); margin: 0; line-height: 1.5; }
+    .roadmap-note {
+      font-size: 13px;
+      color: var(--ink-secondary);
+      margin: 0 0 24px;
+    }
+
+    .shortcut-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: var(--shadow-card);
+    }
+    .shortcut-table th, .shortcut-table td {
+      text-align: left;
+      padding: 11px 16px;
+      border-bottom: 1px solid var(--rule);
+    }
+    .shortcut-table tr:last-child td { border-bottom: none; }
+    .shortcut-table th {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-tertiary);
+      background: var(--surface-muted);
+      font-family: var(--mono);
+    }
+
+    /* Setup Tabs */
+    .deploy-tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .deploy-tab {
+      font-family: var(--sans);
+      font-size: 13.5px;
+      font-weight: 560;
+      padding: 7px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--rule);
+      background: var(--surface);
+      color: var(--ink-secondary);
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+    .deploy-tab:hover { color: var(--ink); border-color: var(--rule-strong); }
+    .deploy-tab.active {
+      background: var(--ink);
+      color: var(--paper);
+      border-color: var(--ink);
+    }
+    .deploy-panel { display: none; }
+    .deploy-panel.active { display: block; animation: fadeIn 0.16s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+    .code-wrap { position: relative; margin-top: 12px; }
+    pre {
+      margin: 0;
+      padding: 17px 20px;
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: 12px;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.65;
+      color: var(--ink);
+      box-shadow: var(--shadow-card);
+    }
+    pre code { padding: 0; border: none; background: transparent; font-size: inherit; }
+    .copy-btn {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      border: 1px solid var(--rule);
+      background: var(--surface-muted);
+      color: var(--ink-secondary);
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 4px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .copy-btn:hover { color: var(--ink); border-color: var(--rule-strong); }
+    .doc-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 22px;
+      margin-top: 20px;
+      font-size: 13.5px;
+    }
+    .doc-links a {
+      color: var(--accent-ink);
+      text-decoration: none;
+      font-weight: 560;
+    }
+    .doc-links a:hover { text-decoration: underline; }
+
+    /* Community & Footer */
+    .community-box {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: 16px;
+      padding: 28px 30px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 20px;
+      box-shadow: var(--shadow-card);
+    }
+    .community-box h3 { margin: 0 0 6px; font-size: 21px; font-family: var(--serif); font-weight: 500; }
+    .community-box p { margin: 0; font-size: 14.5px; color: var(--ink-secondary); max-width: 56ch; }
+
+    footer {
+      padding: 34px 0 54px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13px;
+      color: var(--ink-secondary);
+    }
+    footer a { color: var(--ink-secondary); text-decoration: none; }
+    footer a:hover { color: var(--ink); }
+
+    /* Lightbox */
     .lightbox {
       position: fixed;
       inset: 0;
@@ -835,15 +955,8 @@
       cursor: zoom-out;
     }
     .lightbox.open { display: flex; }
-    .lightbox-stage {
-      position: relative;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      max-width: min(1160px, 94vw);
-    }
     .lightbox img {
-      max-width: min(1160px, 92vw);
+      max-width: min(1200px, 92vw);
       max-height: 82vh;
       border-radius: 14px;
       border: 1px solid rgba(255, 255, 255, 0.16);
@@ -870,123 +983,20 @@
       transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
     }
     .lightbox-close { top: 20px; right: 20px; width: 34px; height: 34px; font-size: 16px; }
-    .lightbox-close:hover { background: rgba(239, 68, 68, 0.16); border-color: rgba(239, 68, 68, 0.4); color: #f87171; }
+    .lightbox-close:hover { background: rgba(248, 113, 113, 0.16); border-color: rgba(248, 113, 113, 0.4); color: #f87171; }
     .lightbox-nav { top: 50%; transform: translateY(-50%); width: 38px; height: 38px; font-size: 18px; }
-    .lightbox-nav:hover { background: rgba(13, 148, 136, 0.2); border-color: rgba(13, 148, 136, 0.48); color: #2dd4bf; }
+    .lightbox-nav:hover { background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.28); color: #fff; }
     .lightbox-prev { left: 18px; }
     .lightbox-next { right: 18px; }
 
-    /* Comparison Table */
-    .compare-wrap {
-      background: var(--surface);
-      border: 1px solid var(--rule);
-      border-radius: 14px;
-      overflow: hidden;
-      box-shadow: var(--shadow-card);
-      margin-top: 26px;
+    @media (max-width: 920px) {
+      .playground-wrap, .proof-grid { grid-template-columns: 1fr; }
+      .platform-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
-    .compare-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 14px;
-    }
-    .compare-table th, .compare-table td {
-      text-align: left;
-      padding: 13px 18px;
-      border-bottom: 1px solid var(--rule);
-      vertical-align: top;
-    }
-    .compare-table tr:last-child td { border-bottom: none; }
-    .compare-table th {
-      font-size: 12px;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--ink-secondary);
-      background: var(--surface-muted);
-      font-weight: 650;
-    }
-    .compare-table td:first-child { font-weight: 600; width: 28%; }
-    .compare-good { color: var(--accent); font-weight: 600; }
-    .compare-muted { color: var(--ink-secondary); }
-
-    /* Hero micro-note & HUD Custom Instruction */
-    .install-note {
-      margin: 12px 0 0;
-      font-size: 12.5px;
-      color: var(--ink-secondary);
-      line-height: 1.5;
-    }
-    .install-note a { color: var(--accent); text-decoration: none; font-weight: 550; }
-    .install-note a:hover { text-decoration: underline; }
-    .hud-inst {
-      display: none;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      height: 30px;
-      padding: 0 5px 0 10px;
-      margin: -3px 0 10px;
-      border-radius: 7px;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(255, 255, 255, 0.09);
-      font-size: 12px;
-      color: #d1d5db;
-    }
-    .hud-inst.visible { display: flex; }
-    .hud-inst.active { border-color: rgba(13, 148, 136, 0.55); }
-    .hud-inst-left { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .hud-inst-run {
-      border: none;
-      background: rgba(13, 148, 136, 0.22);
-      color: #2dd4bf;
-      border-radius: 5px;
-      height: 20px;
-      padding: 0 9px;
-      font-size: 11px;
-      font-weight: 600;
-      cursor: pointer;
-      flex-shrink: 0;
-      transition: background 0.14s ease;
-    }
-    .hud-inst-run:hover { background: rgba(13, 148, 136, 0.36); }
-    .hud-inst-run.active { background: #0d9488; color: #fff; }
-    .theme-btn:hover { border-color: rgba(13, 148, 136, 0.42); color: var(--accent); }
-    .hud-chip:hover { border-color: rgba(13, 148, 136, 0.38); color: #2dd4bf; background: rgba(13, 148, 136, 0.12); }
-
-    /* Community Callout */
-    .community-box {
-      background: var(--surface);
-      border: 1px solid var(--rule);
-      border-radius: 16px;
-      padding: 28px 30px;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 20px;
-      box-shadow: var(--shadow-card);
-    }
-    .community-box h3 { margin: 0 0 6px; font-size: 20px; font-family: var(--serif); font-weight: 500; }
-    .community-box p { margin: 0; font-size: 14.5px; color: var(--ink-secondary); max-width: 54ch; }
-
-    footer {
-      padding: 36px 0 56px;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: 12px;
-      font-size: 13.5px;
-      color: var(--ink-secondary);
-    }
-    footer a { color: var(--ink-secondary); text-decoration: none; }
-    footer a:hover { color: var(--ink); }
-
     @media (max-width: 680px) {
       .nav-links a.hide-sm { display: none; }
       .hud-substrip { grid-template-columns: repeat(3, 1fr); }
-      .gallery-grid { grid-template-columns: 1fr; }
-      .bench-row { grid-template-columns: 1fr; gap: 6px; }
-      .bench-val { text-align: left; }
+      .gallery-grid, .platform-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -1012,9 +1022,9 @@
         <span>Lektor</span>
       </a>
       <nav class="nav-links">
-        <a href="#gallery" class="hide-sm">Gallery</a>
-        <a href="#features" class="hide-sm">Features</a>
-        <a href="#compare" class="hide-sm">Compare</a>
+        <a href="#gallery" class="hide-sm">Showcase</a>
+        <a href="#compare" class="hide-sm">Why Lektor</a>
+        <a href="#ecosystem" class="hide-sm">Ecosystem</a>
         <a href="#setup">Setup</a>
         <a href="https://github.com/Bostame/lektor">GitHub</a>
         <button class="theme-btn" id="themeToggle" title="Toggle light / dark theme" aria-label="Toggle theme">◐</button>
@@ -1023,8 +1033,9 @@
   </header>
 
   <main class="container">
+    <!-- SECTION 1: FLAGSHIP HERO + INTERACTIVE PLAYGROUND -->
     <section class="hero">
-      <div class="hero-top">
+      <div class="hero-head">
         <p class="eyebrow"><span class="eyebrow-dot"></span> Local-First · English &amp; Deutsch</p>
         <h1>A quiet writing studio that belongs to you.</h1>
         <p class="lede">
@@ -1035,15 +1046,32 @@
 
         <div class="actions">
           <a class="btn btn-primary" href="https://github.com/Bostame/lektor/releases/latest">Download v0.6.4</a>
-          <a class="btn btn-ghost" href="#setup">Setup Guide</a>
+          <a class="btn btn-ghost" href="#setup">2-Minute Setup</a>
         </div>
         <p class="install-note">
-          macOS Universal (<code>brew install --cask lektor</code> or <code>.dmg</code> — first launch: <strong>Privacy &amp; Security → Open Anyway</strong>) · <a href="https://addons.mozilla.org/en-US/firefox/addon/lektor/">Firefox</a> &amp; Chrome store listings in review.
+          macOS Universal (<code>brew install --cask lektor</code> or <code>.dmg</code> — first launch: <strong>Privacy &amp; Security → Open Anyway</strong>) · <a href="https://addons.mozilla.org/en-US/firefox/addon/lektor/">Firefox</a> &amp; Chrome · <a href="https://github.com/Bostame/lektor/releases/latest">iPhone <code>Lektor.shortcut</code></a>
         </p>
       </div>
 
-      <!-- Authentic Interactive 3-Pillar Lektor HUD Simulator -->
-      <div class="hud-stage" aria-label="Interactive Lektor 3-pillar HUD preview">
+      <figure class="hero-visual" data-lightbox="./assets/00-hero-ecosystem.png" data-caption="Lektor across Chrome & Firefox (offline Harper WASM + Selection Quick Button), macOS Native HUD, and iPhone 1-Click Shortcut.">
+        <img src="./assets/00-hero-ecosystem.png" alt="Lektor writing studio across Chrome inline underlines, macOS 3-pillar HUD with Why bullets, and iPhone 9-mode Shortcut" />
+      </figure>
+
+      <div class="playground-wrap" aria-label="Interactive Lektor 3-pillar HUD preview">
+        <div class="playground-copy">
+          <p class="section-kicker">Try the HUD</p>
+          <h2>Pick your intent before spending a token.</h2>
+          <p>
+            Click through <strong>Fix</strong>, <strong>Rewrite</strong> (6 styles + 1-line custom instruction),
+            and <strong>Translate</strong> (with explicit German <code>Sie</code> / <code>du</code>) to preview the exact interface shared across macOS and browsers.
+          </p>
+          <ul class="playground-hints">
+            <li>Toggle the lightbulb icon to inspect opt-in <strong>Why</strong> bullets.</li>
+            <li>Switch between word-level <strong>Diff</strong> and copy-ready <strong>Clean</strong>.</li>
+            <li>Keys stay in macOS Keychain or isolated MV3 background workers.</li>
+          </ul>
+        </div>
+
         <div class="hud-window">
           <div class="hud-header">
             <span class="hud-brand">
@@ -1064,17 +1092,18 @@
               </svg>
               Lektor
             </span>
-            <span class="hud-badge" id="hud-meta">Local + Harper</span>
+            <div class="hud-header-right">
+              <span class="hud-badge"><span class="dot-green"></span><span id="hud-provider-label">Offline · 0 tokens</span></span>
+              <span class="hud-badge" id="hud-meta">Local + Harper · ~4 ms</span>
+            </div>
           </div>
 
-          <!-- 3 Primary Pillars -->
           <div class="hud-pillars" role="tablist">
             <button class="hud-pillar active" data-pillar="fix"><svg style="width:13px;height:13px;vertical-align:-2px;margin-right:4px" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.2"/><path d="M5.4 8.2l1.8 1.8 3.5-3.8"/></svg>Fix</button>
             <button class="hud-pillar" data-pillar="rewrite"><svg style="width:13px;height:13px;vertical-align:-2px;margin-right:4px" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11.2 2.4l2.4 2.4-7.4 7.4-3 .6.6-3 7.4-7.4z"/><path d="M9.6 4l2.4 2.4"/></svg>Rewrite</button>
             <button class="hud-pillar" data-pillar="translate"><svg style="width:13px;height:13px;vertical-align:-2px;margin-right:4px" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5h10M10.5 3L13 5.5 10.5 8M13 10.5H3M5.5 8L3 10.5 5.5 13"/></svg>Translate</button>
           </div>
 
-          <!-- Contextual Rewrite Styles + 1-Line Custom Instruction -->
           <div class="hud-substrip" id="hud-substrip">
             <button class="hud-style-btn active" data-style="rephrase">Rephrase</button>
             <button class="hud-style-btn" data-style="clarity">Clarity</button>
@@ -1083,15 +1112,18 @@
             <button class="hud-style-btn" data-style="casual">Casual</button>
             <button class="hud-style-btn" data-style="academic">Academic</button>
           </div>
+
           <div class="hud-inst" id="hud-inst">
             <span class="hud-inst-left">
               <svg style="width:12px;height:12px;color:#9ca3af;flex-shrink:0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5h11a1 1 0 0 1 1 1v6.2a1 1 0 0 1-1 1H6.5L3 14v-2.3h-.5a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1z"/></svg>
               <span>Instruction: &ldquo;make this 3 bullet points&rdquo;</span>
             </span>
-            <button class="hud-inst-run" id="hud-inst-run" type="button" title="Toggle custom instruction preview">Run</button>
+            <div class="hud-inst-controls">
+              <button class="hud-inst-clear hidden" id="hud-inst-clear" type="button" title="Clear custom instruction" aria-label="Clear custom instruction">×</button>
+              <button class="hud-inst-run" id="hud-inst-run" type="button">Run</button>
+            </div>
           </div>
 
-          <!-- Unified Utility Row -->
           <div class="hud-util">
             <div class="hud-util-group">
               <div class="hud-pill-group" title="Language">
@@ -1100,25 +1132,24 @@
                 <button class="hud-mini-pill" data-hud-lang="de">DE</button>
               </div>
               <div class="hud-pill-group hidden" id="hud-tone-group" title="Translation tone (German Sie / du)">
-                <button class="hud-mini-pill" data-hud-tone="auto"><svg style="width:11.5px;height:11.5px" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="6" cy="5.5" r="2.2"/><path d="M2.2 13c.4-2.1 1.9-3.2 3.8-3.2s3.4 1.1 3.8 3.2"/><circle cx="11.2" cy="6.2" r="1.7"/><path d="M10.8 9.8c1.4.2 2.5 1.1 2.9 2.7"/></svg>Auto</button>
-                <button class="hud-mini-pill active" data-hud-tone="formal">Formal</button>
-                <button class="hud-mini-pill" data-hud-tone="casual">Casual</button>
+                <button class="hud-mini-pill" data-hud-tone="auto">Auto</button>
+                <button class="hud-mini-pill active" data-hud-tone="formal">Formal (Sie)</button>
+                <button class="hud-mini-pill" data-hud-tone="casual">Casual (du)</button>
               </div>
-              <span class="hud-chip" style="cursor:default;"><span class="dot-green"></span> <span id="hud-provider-label">Ollama · qwen2.5</span></span>
             </div>
-            <div class="hud-util-group">
-              <button class="hud-chip" id="hud-why-btn" title="Explain changes (Why)"><svg style="width:12px;height:12px" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M5.7 11.4c0-1.1-.6-1.8-1.2-2.6a4.5 4.5 0 1 1 7 0c-.6.8-1.2 1.5-1.2 2.6"/><path d="M6 13.4h4M6.6 11.4h2.8"/></svg><span id="hud-why-label" class="hidden">Why</span></button>
-            </div>
+            <button class="hud-chip" id="hud-why-btn" title="Explain changes (Why)" aria-label="Toggle Why explanations">
+              <svg style="width:12px;height:12px" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M5.7 11.4c0-1.1-.6-1.8-1.2-2.6a4.5 4.5 0 1 1 7 0c-.6.8-1.2 1.5-1.2 2.6"/><path d="M6 13.4h4M6.6 11.4h2.8"/></svg>
+              <span id="hud-why-label" class="hidden">Why</span>
+            </button>
           </div>
 
-          <!-- Live Diff / Clean Card -->
           <div class="hud-box" id="hud-box">
             <div id="hud-output"></div>
-            <div class="hud-why" id="hud-why"></div>
+            <div class="hud-why hidden" id="hud-why"></div>
           </div>
 
           <div class="hud-footer">
-            <span>Fix <kbd style="background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.16);color:#f5f5f7;">⌥⌘L</kbd> · Rewrite <kbd style="background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.16);color:#f5f5f7;">⌃⌥R</kbd> · Translate <kbd style="background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.16);color:#f5f5f7;">⌃⌥T</kbd> · Apply <kbd style="background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.16);color:#f5f5f7;">⇧⌘↩</kbd></span>
+            <span><kbd style="background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.16);color:#f4f5f7;">⌥⌘L</kbd> Fix · <kbd style="background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.16);color:#f4f5f7;">⌃⌥R</kbd> Rewrite · <kbd style="background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.16);color:#f4f5f7;">⌃⌥T</kbd> Translate</span>
             <div class="hud-pill-seg">
               <button class="hud-seg-btn active" data-view="diff">Diff</button>
               <button class="hud-seg-btn" data-view="clean">Clean</button>
@@ -1128,229 +1159,185 @@
       </div>
     </section>
 
+    <!-- SECTION 2: VISUAL SHOWCASE GALLERY -->
     <section id="gallery" class="block">
-      <h2>Every killer feature, across macOS, browser, and mobile.</h2>
+      <p class="section-kicker">Visual Showcase</p>
+      <h2>Every killer workflow, one unified interface.</h2>
       <p class="section-intro">
-        One unified Editorial Ink &amp; Teal interface. Click any screen to view full size.
+        Click any screen to inspect full size. Same Editorial Ink &amp; Teal controls across macOS, browsers, and mobile.
       </p>
       <div class="gallery-grid">
-        <figure class="shot-card" data-lightbox="./assets/01-inline-underlines.png" data-caption="Offline Harper WASM inline underlines & 1-click hover quick-fix card — zero server required.">
+        <figure class="shot-card" data-lightbox="./assets/01-inline-underlines.png" data-caption="Offline Harper WASM inline underlines, 1-click hover quick-fix card, and optional Selection Quick Button inside Gmail, GitHub, Slack & Notion.">
           <img src="./assets/01-inline-underlines.png" alt="Offline Harper WASM inline underlines and 1-click hover quick-fix card inside Gmail" loading="lazy" />
           <figcaption class="shot-meta">
-            <h3>Offline inline underlines</h3>
-            <p>Flat 2 px spelling and grammar bars via bundled Harper WASM (~4 ms) with 1-click hover fixes.</p>
+            <h3>Offline inline underlines &amp; quick-fix</h3>
+            <p>Flat 2 px spelling and grammar bars via bundled Harper WASM (~4 ms) plus an optional 1-click pen button beside highlighted text.</p>
           </figcaption>
         </figure>
-        <figure class="shot-card" data-lightbox="./assets/02-rewrite-hud.png" data-caption="3-pillar Rewrite HUD with 6 styles, custom 1-line instructions, and word-level diffs.">
+        <figure class="shot-card" data-lightbox="./assets/02-rewrite-hud.png" data-caption="3-pillar Rewrite HUD with 6 writing styles, 1-line custom instructions, and granular word-level diffs.">
           <img src="./assets/02-rewrite-hud.png" alt="Lektor 3-pillar Rewrite HUD with 6 styles, custom instruction, and word-level diff" loading="lazy" />
           <figcaption class="shot-meta">
-            <h3>Rewrite &amp; custom instructions</h3>
-            <p>Six writing styles plus an optional 1-line instruction bar with word-level Diff / Clean view.</p>
+            <h3>Rewrite &amp; 1-line instructions</h3>
+            <p>Six styles plus an OWASP-guarded instruction bar with word-level Diff / Clean toggle and surgical in-place replacement.</p>
           </figcaption>
         </figure>
         <figure class="shot-card" data-lightbox="./assets/03-bilingual-translate.png" data-caption="Bilingual English ⇄ German translation with explicit Formal (Sie) and Casual (du) register control.">
           <img src="./assets/03-bilingual-translate.png" alt="Bilingual English to German translation with explicit Formal Sie and Casual du register control" loading="lazy" />
           <figcaption class="shot-meta">
-            <h3>German Sie / du translation</h3>
-            <p>Explicit Formal (Sie) or Casual (du) control while normal writing modes stay same-language locked.</p>
+            <h3>German Sie / du &amp; same-language lock</h3>
+            <p>Explicit Formal (Sie) or Casual (du) register for German while Fix &amp; Rewrite stay strictly locked to your draft&rsquo;s language.</p>
           </figcaption>
         </figure>
-        <figure class="shot-card" data-lightbox="./assets/05-local-detect-deepl.png" data-caption="1-click Local AI auto-detect for Ollama, LM Studio, and MLX plus Per-Action Routing with native DeepL Translate API.">
+        <figure class="shot-card" data-lightbox="./assets/05-local-detect-deepl.png" data-caption="1-click Local AI auto-detect for Ollama, LM Studio, and Apple MLX plus Per-Action Routing with native DeepL Translate API.">
           <img src="./assets/05-local-detect-deepl.png" alt="Lektor Settings with 1-click Local AI auto-detect and Per-Action Routing using Offline Fix, Ollama Rewrite, and DeepL Translate API" loading="lazy" />
           <figcaption class="shot-meta">
             <h3>Local AI scan &amp; per-action routing</h3>
-            <p>Auto-detect Ollama, LM Studio, or MLX in 1 click — and route Fix, Rewrite, and Translate independently (incl. DeepL).</p>
+            <p>Discover Ollama, LM Studio, or MLX on 127.0.0.1 in one click — and route Fix, Rewrite, and Translate independently (incl. DeepL).</p>
           </figcaption>
         </figure>
-        <figure class="shot-card" data-lightbox="./assets/06-macos-hud-why.png" data-caption="Native macOS frosted-glass HUD with opt-in Why explanations, word-level diffs, and 1-click SHA-256 verified updates.">
+        <figure class="shot-card" data-lightbox="./assets/06-macos-hud-why.png" data-caption="Native macOS frosted-glass HUD with opt-in Why explanations, protected glossary, and 1-click SHA-256 verified updates.">
           <img src="./assets/06-macos-hud-why.png" alt="Native macOS Lektor HUD showing word-level grammar diff and opt-in Why explanation bullets" loading="lazy" />
           <figcaption class="shot-meta">
             <h3>Native macOS HUD &amp; Why bullets</h3>
-            <p>Borderless SwiftUI HUD across Mail, Slack, and IDEs with opt-in Why explanations and SHA-256 self-updates.</p>
+            <p>Universal SwiftUI frosted HUD across Mail, Slack, and IDEs with opt-in Why bullets, Keychain storage, and SHA-256 self-updates.</p>
           </figcaption>
         </figure>
-        <figure class="shot-card" data-lightbox="./assets/04-privacy-settings.png" data-caption="Protected Terms glossary and hostname-only per-site tone memory — stored strictly on your device.">
-          <img src="./assets/04-privacy-settings.png" alt="Lektor Settings showing Protected Terms glossary, inline underlines toggle, and hostname-only tone memory" loading="lazy" />
+        <figure class="shot-card" data-lightbox="./assets/07-mobile-ios-shortcut.png" data-caption="Zero-secret 1-click Apple Shortcut (9 modes + scrollable preview before copying) alongside the installable /app mobile PWA.">
+          <img src="./assets/07-mobile-ios-shortcut.png" alt="iPhone running Lektor 9-mode Apple Shortcut with Preview Before Copy and installable /app PWA" loading="lazy" />
           <figcaption class="shot-meta">
-            <h3>Protected glossary &amp; tone memory</h3>
-            <p>Protect up to 50 brand terms and recall tone per app or hostname — stored strictly on your device.</p>
+            <h3>iPhone 1-click Shortcut &amp; /app PWA</h3>
+            <p>All 9 desktop modes including Ask Lektor on iPhone via Share Sheet or Back Tap with scrollable preview — plus an installable mobile PWA.</p>
           </figcaption>
         </figure>
       </div>
     </section>
 
-    <section id="features" class="block">
-      <h2>Fast by default. Private by design.</h2>
-      <div class="grid-3" style="margin-top:24px;">
-        <div class="card">
-          <h3>0–4 ms offline grammar</h3>
-          <p>
-            Deterministic EN/DE rules (<code>z. B.</code>, <code>d. h.</code>, <code>im Voraus</code>) plus bundled <strong>Harper WASM</strong> catch spelling and grammar with zero network calls.
-          </p>
-        </div>
-        <div class="card">
-          <h3>Fix, Rewrite, or Translate</h3>
-          <p>
-            Pick your intent before spending a token: 6 Rewrite styles, 1-line Custom Instructions, explicit <strong>EN ⇄ DE</strong> translation, and opt-in <strong>Why</strong> bullets.
-          </p>
-        </div>
-        <div class="card">
-          <h3>German Sie / du &amp; glossary</h3>
-          <p>
-            Formal maps to <code>Sie</code>, Casual to <code>du</code>, with per-app/hostname tone memory and up to 50 Protected Terms kept untouched.
-          </p>
-        </div>
-        <div class="card">
-          <h3>Auto-detected local AI &amp; per-action routing</h3>
-          <p>
-            1-click loopback scan finds <strong>Ollama</strong>, <strong>LM Studio</strong>, or <strong>Apple MLX</strong> models with zero copy-paste — or route Fix, Rewrite, and Translate independently (including native <strong>DeepL</strong>).
-          </p>
-        </div>
-        <div class="card">
-          <h3>Optional 2-second failover</h3>
-          <p>
-            Self-host the 40 MB Docker Gateway on a low-power CT so sleeping GPU servers fail over automatically to a fallback provider in ≤ 2 s.
-          </p>
-        </div>
-        <div class="card">
-          <h3>Keychain &amp; OWASP guards</h3>
-          <p>
-            Keys live in macOS Keychain or isolated MV3 background workers. Zero text logging, RAM-only undo, EN/DE prompt-injection guards, and SHA-256 verified updates.
-          </p>
-        </div>
-      </div>
-    </section>
-
+    <!-- SECTION 3: WHY LEKTOR — COMPARISON & VERIFIED BENCHMARKS -->
     <section id="compare" class="block">
-      <h2>How Lektor compares.</h2>
-      <div class="compare-wrap">
-        <table class="compare-table">
-          <thead>
-            <tr>
-              <th></th>
-              <th>Lektor</th>
-              <th>Typical Cloud Checkers</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>Offline Grammar</td>
-              <td class="compare-good">0 ms rules + bundled Harper WASM (~4 ms)</td>
-              <td class="compare-muted">Requires cloud round-trip</td>
-            </tr>
-            <tr>
-              <td>Telemetry &amp; Logs</td>
-              <td class="compare-good">Zero telemetry, zero text logging</td>
-              <td class="compare-muted">Cloud accounts &amp; usage tracking</td>
-            </tr>
-            <tr>
-              <td>AI Backend</td>
-              <td class="compare-good">Auto-detected Ollama / LM Studio / MLX + per-action routing (incl. DeepL)</td>
-              <td class="compare-muted">Locked to vendor's cloud</td>
-            </tr>
-            <tr>
-              <td>German Sie / du</td>
-              <td class="compare-good">Explicit register + same-language lock</td>
-              <td class="compare-muted">English-first; frequent register drift</td>
-            </tr>
-            <tr>
-              <td>Personalization</td>
-              <td class="compare-good">Local glossary &amp; hostname-only tone memory</td>
-              <td class="compare-muted">Synced to vendor cloud profile</td>
-            </tr>
-            <tr>
-              <td>Updates &amp; Cost</td>
-              <td class="compare-good">1-click SHA-256 updates · Free (MIT)</td>
-              <td class="compare-muted">$12–$30/month subscriptions</td>
-            </tr>
-          </tbody>
-        </table>
+      <p class="section-kicker">Why Lektor</p>
+      <h2>Cloud-grade polish, zero cloud lock-in.</h2>
+      <p class="section-intro">
+        Built for writers who want instant offline catches, predictable bilingual German/English output, and verifiable local speed.
+      </p>
+
+      <div class="proof-grid">
+        <div class="compare-wrap">
+          <table class="compare-table">
+            <thead>
+              <tr>
+                <th>Capability</th>
+                <th>Lektor</th>
+                <th>Typical Cloud Tools</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Offline Grammar</td>
+                <td class="compare-good">0 ms rules + bundled Harper WASM (~4 ms)</td>
+                <td class="compare-muted">Cloud round-trip required</td>
+              </tr>
+              <tr>
+                <td>Privacy &amp; Keys</td>
+                <td class="compare-good">Zero telemetry, zero text logging, Keychain</td>
+                <td class="compare-muted">Cloud accounts &amp; telemetry</td>
+              </tr>
+              <tr>
+                <td>AI Routing</td>
+                <td class="compare-good">Auto-detected Ollama / MLX + DeepL per action</td>
+                <td class="compare-muted">Locked to one vendor model</td>
+              </tr>
+              <tr>
+                <td>German Sie / du</td>
+                <td class="compare-good">Explicit register + Neue Rechtschreibung</td>
+                <td class="compare-muted">English-first; register drift</td>
+              </tr>
+              <tr>
+                <td>Glossary &amp; Memory</td>
+                <td class="compare-good">50 Protected Terms + hostname-only tone memory</td>
+                <td class="compare-muted">Synced to vendor cloud profile</td>
+              </tr>
+              <tr>
+                <td>Cost &amp; License</td>
+                <td class="compare-good">Free forever (MIT) · SHA-256 self-updates</td>
+                <td class="compare-muted">$12–$30/month subscriptions</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="bench-card">
+          <div class="bench-title">Verified Latency (<code>make benchmark</code>)</div>
+          <p class="bench-caption">Median across 4 bilingual EN + DE cases on an 18 GB Apple Silicon laptop.</p>
+
+          <div class="bench-row">
+            <div class="bench-label">Local Rules (LektorCore / JS)<span class="bench-sub">Duden, spelling &amp; formatting · offline</span></div>
+            <div class="bench-val" style="color:var(--ins-fg);">0 ms</div>
+            <div class="bench-track"><div class="bench-fill instant"></div></div>
+          </div>
+          <div class="bench-row">
+            <div class="bench-label">Bundled Harper WASM<span class="bench-sub">Offline EN grammar inside Chrome &amp; Firefox</span></div>
+            <div class="bench-val" style="color:var(--ins-fg);">~4 ms</div>
+            <div class="bench-track"><div class="bench-fill harper"></div></div>
+          </div>
+          <div class="bench-row">
+            <div class="bench-label">Local qwen2.5:7b-instruct<span class="bench-sub">Direct Ollama · warm · 100% offline</span></div>
+            <div class="bench-val">734 ms</div>
+            <div class="bench-track"><div class="bench-fill local"></div></div>
+          </div>
+          <div class="bench-row">
+            <div class="bench-label">Cloud gemini-3.5-flash-lite<span class="bench-sub">Via Gateway · streaming SSE</span></div>
+            <div class="bench-val">839 ms</div>
+            <div class="bench-track"><div class="bench-fill cloud"></div></div>
+          </div>
+          <div class="bench-row">
+            <div class="bench-label">Self-Hosted Gateway + qwen2.5:7b<span class="bench-sub">2-second failover + MCP &amp; iOS ready</span></div>
+            <div class="bench-val">1,144 ms</div>
+            <div class="bench-track"><div class="bench-fill gateway"></div></div>
+          </div>
+        </div>
       </div>
     </section>
 
-    <section id="benchmarks" class="block">
-      <p class="section-kicker">Verified Latency · EN + DE</p>
-      <h2>Local laptop AI that keeps up with the cloud.</h2>
+    <!-- SECTION 4: ECOSYSTEM & CONTROLS -->
+    <section id="ecosystem" class="block">
+      <p class="section-kicker">Ecosystem &amp; Controls</p>
+      <h2>Works everywhere you write — keyboard or mouse.</h2>
       <p class="section-intro">
-        Measured with the included <code>make benchmark</code> suite across 4 bilingual cases (EN Fix,
-        EN Rephrase, DE Formal <code>Sie</code>, DE Casual <code>du</code>) on an 18 GB Apple Silicon laptop.
+        Use any client standalone in Direct Mode, or connect desktop, browser, phone, and AI agents through one optional Self-Hosted Gateway.
       </p>
-      <div class="bench-card">
-        <div class="bench-row">
-          <div class="bench-label">Local Rules (LektorCore / JS)<span class="bench-sub">Offline spelling, formatting &amp; Duden</span></div>
-          <div class="bench-track"><div class="bench-fill instant"></div></div>
-          <div class="bench-val" style="color:var(--ins-fg);">0 ms</div>
-        </div>
-        <div class="bench-row">
-          <div class="bench-label">Embedded Harper WASM<span class="bench-sub">Offline EN grammar inside Chrome &amp; Firefox MV3</span></div>
-          <div class="bench-track"><div class="bench-fill instant" style="width:10%;"></div></div>
-          <div class="bench-val" style="color:var(--ins-fg);">~4 ms</div>
-        </div>
-        <div class="bench-row">
-          <div class="bench-label">Local qwen2.5:7b-instruct<span class="bench-sub">Direct Ollama · warm · 100% offline</span></div>
-          <div class="bench-track"><div class="bench-fill local"></div></div>
-          <div class="bench-val">734 ms</div>
-        </div>
-        <div class="bench-row">
-          <div class="bench-label">Cloud gemini-3.5-flash-lite<span class="bench-sub">Via Lektor Gateway · streaming SSE</span></div>
-          <div class="bench-track"><div class="bench-fill cloud"></div></div>
-          <div class="bench-val">839 ms</div>
-        </div>
-        <div class="bench-row">
-          <div class="bench-label">Local qwen2.5:7b via Gateway<span class="bench-sub">Full bilingual prompts + MCP / iOS ready</span></div>
-          <div class="bench-track"><div class="bench-fill gateway"></div></div>
-          <div class="bench-val">1,144 ms</div>
-        </div>
-      </div>
-    </section>
 
-    <section id="platforms" class="block">
-      <p class="section-kicker">Ecosystem</p>
-      <h2>One protocol across desktop, browser, mobile, and agents.</h2>
-      <p class="section-intro">
-        Use any client standalone in Direct Mode, or connect them all through one optional Gateway.
-      </p>
       <div class="platform-grid">
         <div class="plat">
           <span class="plat-status">Ready · Universal</span>
           <h3>macOS HUD App</h3>
-          <p>Native SwiftUI/AppKit borderless frosted HUD. Universal binary for Apple Silicon &amp; Intel Macs with Keychain storage and 1-click SHA-256 verified updates.</p>
+          <p>Native SwiftUI/AppKit borderless HUD for Apple Silicon &amp; Intel Macs with Keychain encryption and 1-click SHA-256 updates.</p>
         </div>
         <div class="plat">
           <span class="plat-status">Ready · MV3 + WASM</span>
           <h3>Chrome &amp; Firefox</h3>
-          <p>Pure-DOM Manifest V3 extension with embedded offline <strong>Harper WASM</strong> (~4 ms EN grammar), toggleable inline underlines, 3-pillar HUD + <strong>Why</strong> explanations, and surgical in-place replacement.</p>
+          <p>Pure-DOM MV3 extension with offline Harper WASM, inline underlines, optional Selection Quick Button, and per-site Pause.</p>
         </div>
         <div class="plat">
-          <span class="plat-status">Ready · PWA + 1-Click Shortcut</span>
-          <h3>iOS, iPadOS &amp; Android</h3>
-          <p>Built-in installable Web App at <code>/app</code> (Add to Home Screen) plus a 1-click, zero-secret Apple Shortcut (all 9 modes incl. <strong>Ask Lektor</strong> + scrollable preview before pasting).</p>
+          <span class="plat-status">Ready · Shortcut + PWA</span>
+          <h3>iPhone, iPad &amp; Android</h3>
+          <p>Zero-secret 1-click Apple Shortcut (all 9 modes + Preview Before Copy) plus an installable <code>/app</code> Web App.</p>
         </div>
         <div class="plat">
           <span class="plat-status">Ready · JSON-RPC 2.0</span>
           <h3>AI Agents (MCP)</h3>
           <p>Decoupled Model Context Protocol server over HTTP (<code>/mcp</code>) and <code>stdio</code> for IDEs and local agents.</p>
         </div>
-        <div class="plat">
-          <span class="plat-status planned">Roadmap · v0.8.0+</span>
-          <h3>Native Windows &amp; Linux</h3>
-          <p>Browser Extension &amp; <code>/app</code> Web App work today; planned lightweight Tauri v2 companion tray app with embedded <code>harper-core</code>.</p>
-        </div>
       </div>
-    </section>
 
-    <section id="shortcuts" class="block">
-      <p class="section-kicker">Ergonomics</p>
-      <h2>Simple shortcuts, effortless mouse control.</h2>
-      <p class="section-intro">
-        Click anywhere on a pill with the pointer, or keep your hands on the keyboard inside Mail,
-        Slack, Notes, VS Code, or any browser tab.
+      <p class="roadmap-note">
+        <strong>Windows &amp; Linux:</strong> Browser Extension and <code>/app</code> PWA work today. A native Tauri v2 companion tray app (with embedded <code>harper-core</code>) is next on the <a href="https://github.com/Bostame/lektor/blob/main/ROADMAP.md" style="color:var(--accent-ink);text-decoration:none;font-weight:560;">roadmap (v0.8.0+)</a>.
       </p>
+
       <table class="shortcut-table">
         <thead>
           <tr>
-            <th>Shortcut</th>
-            <th>Context</th>
+            <th>Trigger</th>
+            <th>Surface</th>
             <th>Action</th>
           </tr>
         </thead>
@@ -1363,135 +1350,119 @@
           <tr>
             <td><kbd>⌃⌥R</kbd> / <kbd>⌃⌥T</kbd></td>
             <td>Any macOS app</td>
-            <td>1-step capture &amp; instantly <strong>Rewrite (Rephrase)</strong> or <strong>Translate (EN ⇄ DE)</strong></td>
+            <td>1-step capture &amp; run your last <strong>Rewrite</strong> style or <strong>Translate (EN ⇄ DE)</strong></td>
           </tr>
           <tr>
-            <td>Right-Click → Services</td>
-            <td>Any macOS app</td>
-            <td>Mouse-only <strong>Lektor: Fix / Rewrite / Translate</strong> in Mail, Notes, Safari, Pages &amp; Slack</td>
-          </tr>
-          <tr>
-            <td><kbd>⌘1</kbd> <kbd>⌘2</kbd> <kbd>⌘3</kbd></td>
+            <td><kbd>⌘1</kbd> <kbd>⌘2</kbd> <kbd>⌘3</kbd> · <kbd>⇧⌘↩</kbd></td>
             <td>Lektor.app</td>
-            <td>Switch Fix · Rewrite (tap <kbd>⌘2</kbd> again to cycle styles) · Translate</td>
+            <td>Switch Fix / Rewrite / Translate · Apply result back into Mail, Slack, Notes, or VS Code</td>
           </tr>
           <tr>
-            <td><kbd>Tab</kbd> / <kbd>⇧⌘F</kbd></td>
-            <td>Lektor.app</td>
-            <td>Accept next / fix all instant 0 ms local spelling &amp; formatting hints</td>
-          </tr>
-          <tr>
-            <td><kbd>⌘↩</kbd> / <kbd>⇧⌘↩</kbd></td>
-            <td>Lektor.app</td>
-            <td>Run streaming AI Fix/Rewrite/Translate · Apply result back into calling app</td>
-          </tr>
-          <tr>
-            <td><kbd>⌘E</kbd> / <kbd>Esc</kbd></td>
-            <td>Lektor.app</td>
-            <td>Toggle Explain ("Why" bullets) · Smoothly close the HUD</td>
-          </tr>
-          <tr>
-            <td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd></td>
+            <td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> or Pen Button</td>
             <td>Chrome / Firefox / Edge</td>
-            <td>Open the frosted-glass Pre-AI Tone Strip over any web text field</td>
+            <td>Open the side-by-side HUD on any web field or highlighted text (no overlap)</td>
+          </tr>
+          <tr>
+            <td>Share Sheet / Back Tap</td>
+            <td>iPhone &amp; iPad</td>
+            <td>Run <code>Lektor.shortcut</code> from WhatsApp, Mail, or Notes with scrollable Preview Before Copy</td>
           </tr>
         </tbody>
       </table>
     </section>
 
+    <!-- SECTION 5: START IN 2 MINUTES -->
     <section id="setup" class="block">
       <p class="section-kicker">Zero Forced Architecture</p>
-      <h2>Run it your way in under two minutes.</h2>
+      <h2>Start in under two minutes.</h2>
       <p class="section-intro">
-        Stay 100% offline on your laptop, point at any existing server, paste your own API key, or
-        deploy the optional Docker Gateway on a low-power CT.
+        Run 100% offline on your laptop, deploy automatic HTTPS with Docker + Caddy, paste your own API key, or import the 1-click iPhone Shortcut.
       </p>
 
       <div class="deploy-tabs" role="tablist">
         <button class="deploy-tab active" data-deploy="laptop">Laptop Local AI</button>
-        <button class="deploy-tab" data-deploy="custom">Any Custom Server</button>
-        <button class="deploy-tab" data-deploy="direct">Cloud API Key</button>
-        <button class="deploy-tab" data-deploy="gateway">Optional Homelab CT</button>
+        <button class="deploy-tab" data-deploy="server">Self-Hosted HTTPS</button>
+        <button class="deploy-tab" data-deploy="direct">Cloud Key / Offline</button>
+        <button class="deploy-tab" data-deploy="iphone">iPhone 1-Click Shortcut</button>
       </div>
 
       <div class="deploy-panel active" id="deploy-laptop">
         <p style="color:var(--ink-secondary);margin:0;">
           Run <code>qwen2.5:7b-instruct</code> directly on your laptop via <strong>Ollama</strong>,
-          <strong>LM Studio</strong>, or <strong>Apple MLX</strong> — zero terminal or gateway required inside Lektor.
+          <strong>LM Studio</strong>, or <strong>Apple MLX</strong> — then click <strong>Detect Local</strong> in Settings with zero copy-paste.
         </p>
         <div class="code-wrap">
           <button class="copy-btn" data-copy>Copy</button>
-          <pre><code># 1. Install Ollama &amp; pull a fast EN + DE model
+          <pre><code># 1. Install Ollama &amp; pull a fast bilingual EN + DE model
 ollama pull qwen2.5:7b-instruct
 
 # 2. In Lektor.app or Browser Extension → Settings:
-#    Connection Mode: Direct AI / Local Ollama (No Server)
-#    Provider: Local Ollama  |  URL: http://127.0.0.1:11434/v1</code></pre>
+#    Connection Mode: Direct AI  →  click "Detect Local"
+#    Optional: route Translate to DeepL API under Per-Action Routing</code></pre>
         </div>
       </div>
 
-      <div class="deploy-panel" id="deploy-custom">
+      <div class="deploy-panel" id="deploy-server">
         <p style="color:var(--ink-secondary);margin:0;">
-          Already running <strong>vLLM</strong>, <strong>LiteLLM</strong>, <strong>Open WebUI</strong>,
-          <strong>LocalAI</strong>, or your own reverse-proxied endpoint? Connect directly — no Gateway required.
+          ~40 MB non-root Docker Gateway with automatic Let&rsquo;s Encrypt HTTPS via Caddy — powers macOS, Browsers, iPhone Shortcuts, <code>/app</code> PWA, and MCP with 2-second failover.
         </p>
         <div class="code-wrap">
           <button class="copy-btn" data-copy>Copy</button>
-          <pre><code># In Lektor.app or Browser Extension → Settings:
-#   Connection Mode: Direct AI / Local Ollama (No Server)
-#   Provider: Custom Server / API
-#   Base URL: https://your-server.example/v1
-#   Model:    your-model-name   |   API Key: optional</code></pre>
+          <pre><code>git clone https://github.com/Bostame/lektor.git &amp;&amp; cd lektor
+cp .env.example .env &amp;&amp; chmod 600 .env
+# Set LEKTOR_DOMAIN=lektor.yourdomain.com, LEKTOR_API_KEY=&lt;openssl rand -hex 32&gt;,
+# LEKTOR_DEFAULT_PROVIDER=self-hosted (optional: LEKTOR_FALLBACK_PROVIDER=gemini)
+docker compose -f docker-compose.yml -f deploy/caddy/docker-compose.self-hosted.yml up -d --build</code></pre>
         </div>
       </div>
 
       <div class="deploy-panel" id="deploy-direct">
         <p style="color:var(--ink-secondary);margin:0;">
-          Download the Universal macOS <code>.dmg</code> (or install via Homebrew Cask), pick Gemini,
-          Anthropic Claude, OpenAI, or Mistral, paste your key into macOS Keychain — or stay in
-          <strong>Local Only (0 ms + Harper)</strong> mode forever.
+          Install the Universal macOS app via Homebrew Cask or <code>.dmg</code>, connect Gemini, Claude, OpenAI, or Mistral in Keychain — or stay in <strong>Offline (0 ms + Harper)</strong> mode forever.
         </p>
         <div class="code-wrap">
           <button class="copy-btn" data-copy>Copy</button>
-          <pre><code># Install macOS Universal app via Homebrew Cask (optional: add Harper offline grammar)
+          <pre><code># Install macOS Universal app via Homebrew Cask (+ optional offline Harper grammar)
 brew tap Bostame/lektor https://github.com/Bostame/lektor
 brew install --cask lektor
 brew install harper</code></pre>
         </div>
       </div>
 
-      <div class="deploy-panel" id="deploy-gateway">
+      <div class="deploy-panel" id="deploy-iphone">
         <p style="color:var(--ink-secondary);margin:0;">
-          Optional ~40 MB non-root Docker container for an always-on CT / Raspberry Pi: serves macOS,
-          Browsers, iOS Shortcuts, and MCP 24/7 with automatic 2-second failover when your GPU host sleeps.
+          Zero secrets baked in. Download the Apple-signed <code>Lektor.shortcut</code> from Releases, enter your HTTPS Gateway URL &amp; Bearer key once, and trigger from any app via Share Sheet or Back Tap.
         </p>
         <div class="code-wrap">
           <button class="copy-btn" data-copy>Copy</button>
-          <pre><code>git clone https://github.com/Bostame/lektor.git &amp;&amp; cd lektor
-cp .env.example .env &amp;&amp; chmod 600 .env
-# Set LEKTOR_DEFAULT_PROVIDER=homelab &amp; LEKTOR_FALLBACK_PROVIDER=gemini
-docker compose up -d --build
-make ios-setup   # prints ready-to-paste iPhone Shortcut URLs</code></pre>
+          <pre><code># 1. Open Releases on iPhone Safari and tap "Lektor.shortcut"
+https://github.com/Bostame/lektor/releases/latest
+
+# 2. When Shortcuts asks during import:
+#    Gateway URL: https://lektor.yourdomain.com
+#    API Key:     your LEKTOR_API_KEY
+
+# Optional: bind Settings → Accessibility → Touch → Back Tap → Double Tap → Lektor</code></pre>
         </div>
       </div>
 
       <div class="doc-links">
         <a href="https://github.com/Bostame/lektor/blob/main/docs/LOCAL_MODELS.md">Laptop Local Models →</a>
-        <a href="https://github.com/Bostame/lektor/blob/main/docs/HOMELAB_DEPLOYMENT.md">Custom Server &amp; Homelab CT →</a>
+        <a href="https://github.com/Bostame/lektor/blob/main/docs/SELF_HOSTED_DEPLOYMENT.md">Self-Hosted HTTPS Guide →</a>
+        <a href="https://github.com/Bostame/lektor/blob/main/clients/ios-shortcuts/README.md">iPhone Shortcut How-To →</a>
         <a href="https://github.com/Bostame/lektor/blob/main/docs/APP_BLUEPRINT.md">App Blueprint →</a>
         <a href="https://github.com/Bostame/lektor/blob/main/docs/INFRASTRUCTURE_BLUEPRINT.md">Infrastructure Blueprint →</a>
-        <a href="https://github.com/Bostame/lektor/blob/main/clients/browser/STORE_LISTING.md">Browser Store Kit →</a>
       </div>
     </section>
 
+    <!-- SECTION 6: OPEN SOURCE, FREE FOREVER -->
     <section class="block" style="border-bottom: none; padding-bottom: 16px;">
       <div class="community-box">
         <div>
           <h3>Open source, free forever.</h3>
           <p>
-            Lektor is MIT-licensed and zero-telemetry with Architecture Decision Records, living
-            blueprints, and automated Python, JavaScript, and Universal Swift CI on every commit.
-            If it saves you time, you can contribute or sponsor ongoing development.
+            Lektor is MIT-licensed and zero-telemetry, with living blueprints, Architecture Decision Records,
+            and automated Python, JavaScript, and Universal Swift CI on every commit.
           </p>
         </div>
         <div style="display:flex; gap:10px; flex-wrap:wrap;">
@@ -1500,7 +1471,7 @@ make ios-setup   # prints ready-to-paste iPhone Shortcut URLs</code></pre>
             Sponsor on GitHub
           </a>
           <a class="btn btn-ghost" href="https://github.com/Bostame/lektor/blob/main/CONTRIBUTING.md">Contribute</a>
-          <a class="btn btn-ghost" href="https://github.com/Bostame/lektor/blob/main/ROADMAP.md">View Roadmap</a>
+          <a class="btn btn-ghost" href="https://github.com/Bostame/lektor/blob/main/ROADMAP.md">Roadmap</a>
         </div>
       </div>
     </section>
@@ -1521,9 +1492,7 @@ make ios-setup   # prints ready-to-paste iPhone Shortcut URLs</code></pre>
   <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Full-size screenshot preview">
     <button class="lightbox-close" id="lightbox-close" type="button" aria-label="Close">✕</button>
     <button class="lightbox-nav lightbox-prev" id="lightbox-prev" type="button" aria-label="Previous">‹</button>
-    <div class="lightbox-stage">
-      <img id="lightbox-img" src="" alt="" />
-    </div>
+    <img id="lightbox-img" src="" alt="" />
     <p class="lightbox-caption" id="lightbox-caption"></p>
     <button class="lightbox-nav lightbox-next" id="lightbox-next" type="button" aria-label="Next">›</button>
   </div>
@@ -1547,8 +1516,8 @@ make ios-setup   # prints ready-to-paste iPhone Shortcut URLs</code></pre>
     const state = {
       pillar: "fix",
       style: "rephrase",
-      lang: "auto",   // auto | en | de
-      tone: "formal", // formal | casual
+      lang: "auto",
+      tone: "formal",
       view: "diff",
       showWhy: false,
       useInstruction: false,
@@ -1570,71 +1539,71 @@ make ios-setup   # prints ready-to-paste iPhone Shortcut URLs</code></pre>
         why: "<strong>Why:</strong> Applied Duden spacing (z. B., d. h.) and corrected Rechtschreibung (ein bisschen, im Voraus) with zero API calls."
       },
       "rewrite:instruction": {
-        meta: "ollama · 685 ms · Custom",
-        provider: "Ollama · qwen2.5",
+        meta: "685 ms · Custom",
+        provider: "Self-Hosted (qwen2.5:7b)",
         diff: 'Hi Sarah, thanks for joining the call earlier.<br><br>- <span class="ins">Finalize the deployment checklist by Thursday</span><br>- <span class="ins">Migrate the database backups to Proxmox over the weekend</span><br>- <span class="ins">Send the release notes to the team on Monday morning</span><br><br>Best regards, Alex',
         clean: "Hi Sarah, thanks for joining the call earlier.\n\n- Finalize the deployment checklist by Thursday\n- Migrate the database backups to Proxmox over the weekend\n- Send the release notes to the team on Monday morning\n\nBest regards, Alex",
         why: "<strong>Why:</strong> Preserved your opening greeting and sign-off as plain prose while converting only the body action items into 3 bullets (OWASP LLM01 guarded)."
       },
       "rewrite:rephrase": {
-        meta: "ollama · 648 ms",
+        meta: "648 ms",
         provider: "Ollama · qwen2.5",
         diff: '<span class="del">In my opinion we basically need to make the app simpler so normal people can use it.</span><span class="ins">We should simplify the app so everyday users can navigate it effortlessly.</span>',
         clean: "We should simplify the app so everyday users can navigate it effortlessly.",
         why: "<strong>Why:</strong> Replaced filler ('In my opinion', 'basically') with crisp, idiomatic phrasing preserving exact intent."
       },
       "rewrite:clarity": {
-        meta: "ollama · 680 ms",
+        meta: "680 ms",
         provider: "Ollama · qwen2.5",
         diff: '<span class="del">The thing that caused the delay was the server not being reachable when we tried.</span><span class="ins">The delay happened because the server was unreachable during our attempt.</span>',
         clean: "The delay happened because the server was unreachable during our attempt.",
         why: "<strong>Why:</strong> Turned nested passive wording into a direct, scannable cause-and-effect sentence."
       },
       "rewrite:concise": {
-        meta: "ollama · 540 ms",
+        meta: "540 ms",
         provider: "Ollama · qwen2.5",
         diff: 'Please <span class="del">be advised that we will be deploying</span><span class="ins">note we are deploying</span> the update <span class="del">at this point in time</span><span class="ins">today</span>.',
         clean: "Please note we are deploying the update today.",
         why: "<strong>Why:</strong> Cut bureaucratic filler by 45% while preserving the announcement."
       },
       "rewrite:formal": {
-        meta: "ollama · 820 ms · Sie",
+        meta: "820 ms · Sie",
         provider: "Ollama · qwen2.5",
         diff: '<span class="del">hallo, kannst du mir bis morgen die neuen zahlen schicken? danke im vorraus.</span><span class="ins">Guten Tag, könnten Sie mir bitte bis morgen die aktuellen Zahlen zusenden? Vielen Dank im Voraus.</span>',
         clean: "Guten Tag, könnten Sie mir bitte bis morgen die aktuellen Zahlen zusenden? Vielen Dank im Voraus.",
         why: "<strong>Why:</strong> Formal mode automatically applies German Sie/Ihr register, noun capitalization (Zahlen), and business phrasing."
       },
       "rewrite:casual": {
-        meta: "ollama · 760 ms · du",
+        meta: "760 ms · du",
         provider: "Ollama · qwen2.5",
         diff: '<span class="del">Sehr geehrte Kollegen, ich werde heute leider verspätet eintreffen.</span><span class="ins">Hey zusammen, ich bin heute leider etwas später dran!</span>',
         clean: "Hey zusammen, ich bin heute leider etwas später dran!",
         why: "<strong>Why:</strong> Casual mode switches naturally to warm team chat tone (German: du/ihr)."
       },
       "rewrite:academic": {
-        meta: "gemini · 790 ms",
+        meta: "790 ms",
         provider: "Gemini · fallback",
         diff: '<span class="del">A lot of studies show that local models are getting way faster on laptops now.</span><span class="ins">Recent empirical studies demonstrate substantial latency reductions for quantized models running locally on consumer hardware.</span>',
         clean: "Recent empirical studies demonstrate substantial latency reductions for quantized models running locally on consumer hardware.",
         why: "<strong>Why:</strong> Replaced colloquialisms ('a lot of', 'way faster') with precise scholarly terminology."
       },
       "translate:formal": {
-        meta: "ollama · 780 ms · EN → DE (Sie)",
-        provider: "Ollama · qwen2.5",
+        meta: "310 ms · EN → DE (Sie)",
+        provider: "DeepL API",
         diff: 'Könnten Sie mir bitte die aktualisierte Präsentation vor dem morgigen Meeting zusenden? Vielen Dank im Voraus.',
         clean: "Könnten Sie mir bitte die aktualisierte Präsentation vor dem morgigen Meeting zusenden? Vielen Dank im Voraus.",
         why: "<strong>Source (EN):</strong> &ldquo;Could you please send me the updated deck before tomorrow's meeting? Thanks in advance.&rdquo; → Translated in formal German (Sie)."
       },
       "translate:casual": {
-        meta: "ollama · 710 ms · EN → DE (du)",
-        provider: "Ollama · qwen2.5",
+        meta: "305 ms · EN → DE (du)",
+        provider: "DeepL API",
         diff: 'Kannst du mir bitte noch die neue Präsentation vor dem Meeting morgen schicken? Danke dir vorab!',
         clean: "Kannst du mir bitte noch die neue Präsentation vor dem Meeting morgen schicken? Danke dir vorab!",
         why: "<strong>Source (EN):</strong> &ldquo;Could you please send me the updated deck before tomorrow's meeting? Thanks in advance.&rdquo; → Translated in casual German (du)."
       },
       "translate:en": {
-        meta: "ollama · 620 ms · DE → EN",
-        provider: "Ollama · qwen2.5",
+        meta: "290 ms · DE → EN",
+        provider: "DeepL API",
         diff: "Could you please send me the updated deployment checklist before Thursday? Thanks in advance.",
         clean: "Could you please send me the updated deployment checklist before Thursday? Thanks in advance.",
         why: "<strong>Source (DE):</strong> &ldquo;Könnten Sie mir bitte die aktualisierte Deployment-Checkliste bis Donnerstag zusenden? Vielen Dank im Voraus.&rdquo; → Natural English."
@@ -1646,6 +1615,7 @@ make ios-setup   # prints ready-to-paste iPhone Shortcut URLs</code></pre>
       const substrip = document.getElementById("hud-substrip");
       const instBar = document.getElementById("hud-inst");
       const instRun = document.getElementById("hud-inst-run");
+      const instClear = document.getElementById("hud-inst-clear");
       const toneGroup = document.getElementById("hud-tone-group");
 
       substrip.classList.toggle("visible", state.pillar === "rewrite");
@@ -1653,6 +1623,7 @@ make ios-setup   # prints ready-to-paste iPhone Shortcut URLs</code></pre>
       instBar.classList.toggle("active", state.useInstruction);
       instRun.classList.toggle("active", state.useInstruction);
       instRun.textContent = state.useInstruction ? "Active ✓" : "Run";
+      instClear.classList.toggle("hidden", !state.useInstruction);
       toneGroup.classList.toggle("hidden", state.pillar !== "translate");
       document.querySelectorAll("[data-hud-lang]").forEach((b) =>
         b.classList.toggle("active", b.dataset.hudLang === state.lang)
@@ -1681,7 +1652,7 @@ make ios-setup   # prints ready-to-paste iPhone Shortcut URLs</code></pre>
         whyEl.innerHTML = d.why;
         whyEl.classList.toggle("hidden", !state.showWhy);
         box.style.opacity = "1";
-      }, 80);
+      }, 75);
     }
 
     document.querySelectorAll(".hud-pillar").forEach((btn) => {
@@ -1708,7 +1679,44 @@ make ios-setup   # prints ready-to-paste iPhone Shortcut URLs</code></pre>
       renderHUD();
     });
 
-    // Lightbox for visual gallery (click + ←/→/Esc navigation)
+    document.getElementById("hud-inst-clear").addEventListener("click", () => {
+      state.useInstruction = false;
+      renderHUD();
+    });
+
+    document.querySelectorAll("[data-hud-lang]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.lang = btn.dataset.hudLang;
+        renderHUD();
+      });
+    });
+
+    document.querySelectorAll("[data-hud-tone]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.tone = btn.dataset.hudTone;
+        renderHUD();
+      });
+    });
+
+    document.getElementById("hud-why-btn").addEventListener("click", (e) => {
+      state.showWhy = !state.showWhy;
+      e.currentTarget.classList.toggle("active", state.showWhy);
+      document.getElementById("hud-why-label").classList.toggle("hidden", !state.showWhy);
+      renderHUD();
+    });
+
+    document.querySelectorAll(".hud-seg-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".hud-seg-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.view = btn.dataset.view;
+        renderHUD();
+      });
+    });
+
+    renderHUD();
+
+    // Lightbox for hero & gallery (click + ←/→/Esc navigation)
     const lb = document.getElementById("lightbox");
     const lbImg = document.getElementById("lightbox-img");
     const lbCap = document.getElementById("lightbox-caption");
@@ -1746,38 +1754,6 @@ make ios-setup   # prints ready-to-paste iPhone Shortcut URLs</code></pre>
       else if (e.key === "ArrowRight") openLightbox(lbIndex + 1);
     });
 
-    document.querySelectorAll("[data-hud-lang]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.lang = btn.dataset.hudLang;
-        renderHUD();
-      });
-    });
-
-    document.querySelectorAll("[data-hud-tone]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.tone = btn.dataset.hudTone;
-        renderHUD();
-      });
-    });
-
-    document.getElementById("hud-why-btn").addEventListener("click", (e) => {
-      state.showWhy = !state.showWhy;
-      e.currentTarget.classList.toggle("active", state.showWhy);
-      document.getElementById("hud-why-label").classList.toggle("hidden", !state.showWhy);
-      renderHUD();
-    });
-
-    document.querySelectorAll(".hud-seg-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".hud-seg-btn").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        state.view = btn.dataset.view;
-        renderHUD();
-      });
-    });
-
-    renderHUD();
-
     // Deployment tabs
     document.querySelectorAll(".deploy-tab").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -1792,9 +1768,13 @@ make ios-setup   # prints ready-to-paste iPhone Shortcut URLs</code></pre>
     document.querySelectorAll("[data-copy]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const code = btn.parentElement.querySelector("code").textContent;
-        await navigator.clipboard.writeText(code);
         const orig = btn.textContent;
-        btn.textContent = "Copied!";
+        try {
+          await navigator.clipboard.writeText(code);
+          btn.textContent = "Copied!";
+        } catch {
+          btn.textContent = "Copy failed";
+        }
         setTimeout(() => { btn.textContent = orig; }, 1400);
       });
     });

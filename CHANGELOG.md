@@ -5,6 +5,38 @@ All notable changes to **Lektor** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Optional Browser Selection Quick Button (`clients/browser/content.js`, `popup.html`, `popup.js`, `background.js`):** Subtle `26×26 px` pure-DOM Shadow DOM fountain-pen button appears beside highlighted text (≥ 4 chars) on any webpage to launch the Lektor HUD in 1 click (toggleable via **Selection quick button** in General settings; hides on scroll, click-away, Escape, or Pause).
+- **Generic Self-Hosted HTTPS Caddy Template (`deploy/caddy/`, `docs/SELF_HOSTED_DEPLOYMENT.md`):** Drop-in Caddy 2 automatic Let's Encrypt HTTPS overlay blocking `/docs` and `/openapi.json` while keeping `lektor-gateway` and optional LanguageTool strictly on the internal Docker network.
+- **Mobile `/app` PWA Server Routing Visibility & Live `Why` Re-Run (`routes_rewrite.py`, `app.html`):** Added non-secret `GET /v1/routing` so `/app` displays active server Per-Action Routing in Settings, added `✕` dismiss on `Suggested Changes`, and made toggling `Why` ON live re-run the current result.
+- **Flagship Multi-Device Website Redesign (`site/index.html`, `scripts/generate-store-assets.py`):** Collapsed 9 repetitive sections into 6 zero-duplicate editorial sections on a `1120 px` canvas, added `00-hero-ecosystem.png` (`1600×900` Chrome + macOS + iPhone studio stage) and `07-mobile-ios-shortcut.png`, and added a `Custom` badge on Browser Popup `Per-Action Routing`.
+
+### Changed
+- **Single-Prompt macOS Keychain Bundle (`KeychainStore.swift`, `AppState.swift`, `SettingsView.swift`):** Consolidated Gateway, Direct AI, and DeepL API keys into a single encrypted Keychain item (`lektor_api_keys`) labeled **`"Lektor API Keys"`** (replacing raw `"dev.lektor.mac"`), debounced Keychain writes, safely migrated legacy items, and added a calm `Always Allow` tip on the 1-click updater.
+- **Cross-Surface Editorial Ink & Teal Token Parity:** Aligned `/app` PWA (`#14161a` surface, `0.045`/`0.125`/`0.08`/`0.12` opacities, `#f87171`), Browser Extension shadow sheets, macOS adaptive `accentInk` (`#2DD4BF` dark / `#0F766E` light), and Website hover rules (`AGENTS.md` Rule 9).
+- **CI, Release & Supply-Chain Hardening (`.github/workflows/*`, `scripts/fetch-harper-wasm.sh`, `bundle-app.sh`):** Added job-scoped least-privilege GitHub Actions `permissions`, gated Release tags on Gateway + Browser + Swift tests, injected tag version dynamically into `Info.plist`, extracted per-version Release notes from `CHANGELOG.md`, and pinned SHA-256 hashes for all Harper WASM + JS glue files.
+
+### Fixed
+- **Gateway Stability & Security (`llm_client.py`, `middleware.py`, `routes_rewrite.py`, `routes_web.py`, `rewriter.py`, `grammar_checker.py`, `prompts.py`, `mcp/`, `install-macos-service.sh`):** Fixed `AnthropicProvider._fail_fast_on_connect` `AttributeError` crash, rate-limited `/mcp` + bounded IP bucket memory, added CSP/framing/referrer headers on `/app`, pre-validated `/v1/rewrite/stream` + emitted SSE `event: error` on mid-stream errors, pooled DeepL `httpx.AsyncClient` with single-pass longest-first `<keep>` wrapping, hardened `sanitize_protected_terms` & neutralized `</text>` across Python/Swift/JS, sanitized MCP exceptions, killed timed-out `harper-cli` child processes, and defaulted macOS LaunchAgent bind to `127.0.0.1`.
+- **Browser Extension Bugs (`background.js`, `content.js`):** Prevented Direct Mode `/v1/check` fallback from leaking German drafts to `127.0.0.1:8090`, aligned `DEFAULTS` (`direct` + `ollama`), guarded Per-Action cloud routing against sending wrong/empty keys, added monotonic request sequencing (`aiRequestSeq`) to prevent stale AI responses overwriting newer tabs, filtered Protected Terms in `showFixedConfirmation`, and added `try/catch` around clipboard writes.
+- **macOS Client Bugs (`AppState.swift`, `LektorMacApp.swift`, `PopoverContentView.swift`, `LektorTextView.swift`, `UpdateChecker.swift`):** Fixed `⌃⌥R` to honor `lastRewriteStyle`, allowed DeepL Translate routing when connection mode is `Offline`, prevented cross-provider key reuse on cloud overrides, archived undo history on result `✕` dismiss, synced `LektorTextView.Coordinator.parent`, and made `/usr/bin/ditto` extraction non-blocking async.
+
+## [0.6.4] - 2026-12-14
+
+### Added
+- **1-Click Zero-Secret Apple Shortcut (`clients/ios-shortcuts/build_shortcut.py`, `Lektor.shortcut`):** Auditable Python builder + Apple-signed zero-secret `Lektor.shortcut` with native Import Questions, trailing-`/` & `Bearer ` auto-cleanup, dual Share Sheet / Back Tap trigger, all 9 desktop modes (including OWASP-guarded `?instruction=` for **`✨ Ask Lektor…`**), and scrollable `Show Alert` preview before copying.
+- **Smart 5-Quadrant Side-by-Side Browser HUD & Draggable Header (`clients/browser/content.js`):** Flex-column HUD eliminates double scrollbars, positions non-overlapping beside active inputs (Right / Left for Gmail Compose / Below / Above / Top-Right fallback), and supports header drag repositioning.
+- **Expanded Legal & License Packaging (`THIRD_PARTY_LICENSES.md`, `PRIVACY.md`, `Makefile`, `bundle-app.sh`):** Added DeepL/LM Studio/Proxmox/WireGuard/Homebrew/GitHub/Microsoft notices and bundled `LICENSE` + `THIRD_PARTY_LICENSES.md` into `.app` and Chrome/Firefox store zips.
+
+### Changed
+- **Renamed `"Homelab"` → `"Self-Hosted (<short-model>)"` Across All 4 Surfaces:** Cleaner, universally understood provider labeling while preserving backwards-compatible `"homelab"` alias in `.env` and API requests.
+- **Sharper Explicit Rewrite Directives (`prompts.py`, `background.js`, `GatewayClient.swift`):** Placed mode-specific style instructions directly above `<text>` so all 6 Rewrite modes transform drafts distinctly on 7B models.
+
+### Fixed
+- **Chrome MV3 Host-Permission Persistence (`clients/browser/popup.js`):** Persisted settings to `chrome.storage.local` before invoking `chrome.permissions.request` so Chrome closing the popup during permission approval never drops Gateway URL or API key inputs.
+
 ## [0.6.3] - 2026-12-14
 
 ### Added

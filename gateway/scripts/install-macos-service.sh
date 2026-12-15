@@ -35,7 +35,7 @@ cat > "${PLIST_PATH}" << EOF
         <string>lektor_gateway.main:create_app</string>
         <string>--factory</string>
         <string>--host</string>
-        <string>0.0.0.0</string>
+        <string>127.0.0.1</string>
         <string>--port</string>
         <string>8090</string>
     </array>

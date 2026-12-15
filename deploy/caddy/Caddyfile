@@ -1,0 +1,41 @@
+# =============================================================================
+# Lektor Self-Hosted HTTPS Reverse Proxy (Caddy 2)
+#
+# Automatic Let's Encrypt TLS (HTTP/2 + HTTP/3), strict security headers,
+# and zero public exposure of Swagger/OpenAPI docs.
+#
+# Usage:
+#   1. Point a DNS A/AAAA record (e.g. lektor.yourdomain.com) to your server
+#      and open TCP ports 80 & 443.
+#   2. Set LEKTOR_DOMAIN=lektor.yourdomain.com in your .env file.
+#   3. Run:
+#        docker compose -f docker-compose.yml -f deploy/caddy/docker-compose.self-hosted.yml up -d --build
+# =============================================================================
+
+{$LEKTOR_DOMAIN:lektor.yourdomain.com} {
+	encode zstd gzip
+
+	# Baseline transport & browser hardening headers
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+
+	# Reject oversized bodies early at the edge (matches LEKTOR_MAX_INPUT_CHARS)
+	request_body {
+		max_size 64KB
+	}
+
+	# Hide root landing probe & Swagger/OpenAPI schemas from internet scanners
+	@blocked path / /docs /docs/* /redoc /redoc/* /openapi.json
+	respond @blocked 404
+
+	# Proxy authenticated Lektor API (/v1/*), MCP (/mcp), health (/health), and PWA (/app)
+	reverse_proxy lektor-gateway:8090 {
+		header_up X-Forwarded-Proto {scheme}
+		header_up X-Real-IP {remote_host}
+		flush_interval -1
+	}
+}

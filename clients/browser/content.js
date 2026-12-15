@@ -113,9 +113,13 @@
   let badgeHost = null;
   let underlineHost = null;
   let wordFixHost = null;
+  let selectionBtnHost = null;
+  let selectionBtnTimer = null;
   let inlineUnderlinesEnabled = true;
+  let selectionQuickButtonEnabled = true;
   let isPausedAll = false;
   let isPausedSite = false;
+  let aiRequestSeq = 0;
   const currentPageHost = (window.location?.hostname || "").toLowerCase();
   function isCheckingPaused() {
     return isPausedAll || isPausedSite;
@@ -162,6 +166,9 @@
         if (typeof resp.inlineUnderlines === "boolean") {
           inlineUnderlinesEnabled = resp.inlineUnderlines;
         }
+        if (typeof resp.selectionQuickButton === "boolean") {
+          selectionQuickButtonEnabled = resp.selectionQuickButton;
+        }
         if (typeof resp.pausedAll === "boolean") {
           isPausedAll = resp.pausedAll;
         }
@@ -170,6 +177,7 @@
         }
         if (isCheckingPaused()) {
           removeBadge();
+          removeSelectionButton();
         }
         if (resp.profile) {
           if (resp.profile.language) uiTranslateLang = resp.profile.language;
@@ -214,11 +222,173 @@
   }
 
   function removePopover() {
+    aiRequestSeq++;
     clearPopoverDOM();
     popoverAnchor = null;
     activeTarget = null;
     uiExplain = false;
     lastAIParams = null;
+  }
+
+  function removeSelectionButton() {
+    if (selectionBtnTimer) {
+      clearTimeout(selectionBtnTimer);
+      selectionBtnTimer = null;
+    }
+    if (selectionBtnHost) {
+      selectionBtnHost.remove();
+      selectionBtnHost = null;
+    }
+  }
+
+  function getActiveTextSelection() {
+    const activeEl = document.activeElement;
+    if (
+      activeEl &&
+      (activeEl.tagName === "TEXTAREA" || activeEl.tagName === "INPUT") &&
+      isEditableElement(activeEl)
+    ) {
+      const start = activeEl.selectionStart ?? 0;
+      const end = activeEl.selectionEnd ?? 0;
+      if (end > start) {
+        const text = (activeEl.value || "").slice(start, end);
+        if (text.trim().length >= 4) {
+          const rect = activeEl.getBoundingClientRect();
+          if (rect.width > 0 && rect.height > 0) {
+            return { text, rect };
+          }
+        }
+      }
+      return null;
+    }
+
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return null;
+    const text = sel.toString();
+    if (text.trim().length < 4) return null;
+    const range = sel.getRangeAt(0);
+    const rects = range.getClientRects();
+    const anchorRect = (rects && rects.length ? rects[rects.length - 1] : null) || range.getBoundingClientRect();
+    if (!anchorRect || (anchorRect.width < 2 && anchorRect.height < 2)) return null;
+    return { text, rect: anchorRect };
+  }
+
+  function showSelectionButton(anchorRect) {
+    if (!selectionQuickButtonEnabled || isCheckingPaused() || popoverHost || !isRuntimeAlive()) {
+      removeSelectionButton();
+      return;
+    }
+    const size = 26;
+    const gap = 6;
+    let left = anchorRect.right + gap;
+    let top = anchorRect.top + (anchorRect.height - size) / 2;
+    if (left + size > window.innerWidth - 10) {
+      left = Math.max(10, anchorRect.right - size);
+      top = anchorRect.bottom + gap;
+    }
+    if (top + size > window.innerHeight - 10) {
+      top = Math.max(10, anchorRect.top - size - gap);
+    }
+    left = Math.max(8, Math.min(window.innerWidth - size - 8, left));
+    top = Math.max(8, Math.min(window.innerHeight - size - 8, top));
+
+    if (!selectionBtnHost) {
+      selectionBtnHost = document.createElement("div");
+      selectionBtnHost.id = "lektor-selection-btn-host";
+      selectionBtnHost.attachShadow({ mode: "open" });
+      document.documentElement.appendChild(selectionBtnHost);
+    }
+
+    const selStyle = styleNode(`
+      * { box-sizing: border-box; }
+      @keyframes selIn {
+        from { opacity: 0; transform: scale(0.92) translateY(2px); }
+        to   { opacity: 1; transform: scale(1) translateY(0); }
+      }
+      .sel-btn {
+        position: fixed;
+        top: ${top.toFixed(1)}px;
+        left: ${left.toFixed(1)}px;
+        width: ${size}px;
+        height: ${size}px;
+        padding: 0;
+        border-radius: 7px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: rgba(20, 22, 26, 0.95);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        z-index: 2147483645;
+        outline: none;
+        animation: selIn 0.12s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+      }
+      .sel-btn:hover {
+        background: rgba(28, 31, 37, 0.98);
+        border-color: rgba(45, 212, 191, 0.45);
+        transform: translateY(-1px);
+      }
+      .sel-btn:focus-visible {
+        border-color: rgba(45, 212, 191, 0.65);
+      }
+      .sel-icon {
+        width: 15px;
+        height: 15px;
+        display: block;
+      }
+    `);
+
+    const btn = dom(
+      "button",
+      {
+        class: "sel-btn",
+        id: "lektor-sel-trigger",
+        type: "button",
+        title: "Open Lektor on selection (Alt+Shift+L)",
+        "aria-label": "Open Lektor on selected text",
+      },
+      brandMarkSvg("sel-icon")
+    );
+    selectionBtnHost.shadowRoot.replaceChildren(selStyle, btn);
+
+    btn.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    });
+    btn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      removeSelectionButton();
+      triggerAIRewrite(null);
+    });
+  }
+
+  function scheduleSelectionButtonCheck() {
+    if (selectionBtnTimer) {
+      clearTimeout(selectionBtnTimer);
+      selectionBtnTimer = null;
+    }
+    if (!selectionQuickButtonEnabled || isCheckingPaused() || popoverHost || !isRuntimeAlive()) {
+      removeSelectionButton();
+      return;
+    }
+    selectionBtnTimer = setTimeout(() => {
+      selectionBtnTimer = null;
+      if (!selectionQuickButtonEnabled || isCheckingPaused() || popoverHost) {
+        removeSelectionButton();
+        return;
+      }
+      const sel = getActiveTextSelection();
+      if (!sel) {
+        removeSelectionButton();
+        return;
+      }
+      showSelectionButton(sel.rect);
+    }, 130);
   }
 
   function clearBadgeTimers() {
@@ -1205,10 +1375,14 @@
           white-space: nowrap;
           transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, padding 0.14s ease;
         }
-        .why-btn.active { padding: 0 8.5px; }
         .why-btn svg { width: 11.5px; height: 11.5px; flex-shrink: 0; }
         .why-btn:hover { background: rgba(255, 255, 255, 0.085); color: var(--lk-text); }
-        .why-btn.active { background: rgba(13, 148, 136, 0.16); border-color: rgba(13, 148, 136, 0.34); color: var(--lk-accent-ink); }
+        .why-btn.active {
+          padding: 0 8.5px;
+          background: rgba(13, 148, 136, 0.16);
+          border-color: rgba(13, 148, 136, 0.34);
+          color: var(--lk-accent-ink);
+        }
         .why-btn.active:hover { background: rgba(13, 148, 136, 0.22); color: var(--lk-accent-ink); }
         .explain-card {
           background: rgba(13, 148, 136, 0.08);
@@ -1315,7 +1489,7 @@
           font-family: inherit;
           outline: none;
         }
-        .inst-input::placeholder { color: #71717a; }
+        .inst-input::placeholder { color: var(--lk-muted); opacity: 0.72; }
         .inst-clear {
           border: none;
           background: transparent;
@@ -1397,13 +1571,13 @@
           font-size: 13.5px;
           line-height: 1.56;
         }
-        .diff::-webkit-scrollbar, .local-panel::-webkit-scrollbar { width: 5px; }
-        .diff::-webkit-scrollbar-track, .local-panel::-webkit-scrollbar-track { background: transparent; }
-        .diff::-webkit-scrollbar-thumb, .local-panel::-webkit-scrollbar-thumb {
+        .diff::-webkit-scrollbar { width: 5px; }
+        .diff::-webkit-scrollbar-track { background: transparent; }
+        .diff::-webkit-scrollbar-thumb {
           background: rgba(255, 255, 255, 0.18);
           border-radius: 999px;
         }
-        .diff::-webkit-scrollbar-thumb:hover, .local-panel::-webkit-scrollbar-thumb:hover {
+        .diff::-webkit-scrollbar-thumb:hover {
           background: rgba(255, 255, 255, 0.30);
         }
         .del {
@@ -2042,10 +2216,14 @@
     });
 
     shadow.getElementById("lektor-copy")?.addEventListener("click", async () => {
-      await navigator.clipboard.writeText(state.rewrittenText);
       const btn = shadow.getElementById("lektor-copy");
-      if (btn) btn.textContent = "Copied!";
-      setTimeout(removePopover, 700);
+      try {
+        await navigator.clipboard.writeText(state.rewrittenText);
+        if (btn) btn.textContent = "Copied!";
+        setTimeout(removePopover, 700);
+      } catch {
+        if (btn) btn.textContent = "Copy blocked";
+      }
     });
 
     document.documentElement.appendChild(popoverHost);
@@ -2118,7 +2296,7 @@
       return;
     }
     const text = getElementText(el);
-    const remaining = window.__lektorLocal.checkLocalText(text, "auto");
+    const remaining = filterProtectedHints(window.__lektorLocal.checkLocalText(text, "auto"));
     if (remaining.length > 0) {
       updateCornerBadge(el);
       return;
@@ -2273,7 +2451,7 @@
           background: rgba(20, 22, 26, 0.955);
           backdrop-filter: blur(14px);
           -webkit-backdrop-filter: blur(14px);
-          color: #f5f5f7;
+          color: #f4f5f7;
           border: 1px solid rgba(255,255,255,0.16);
           border-radius: 8px;
           padding: 3.5px 8px 3.5px 9px;
@@ -2312,7 +2490,7 @@
           ${alignLeft ? "left: 0;" : "right: 0;"}
           width: 296px;
           max-width: calc(100vw - 24px);
-          background: rgba(22, 24, 28, 0.96);
+          background: rgba(20, 22, 26, 0.96);
           backdrop-filter: blur(20px);
           -webkit-backdrop-filter: blur(20px);
           color: #f4f5f7;
@@ -2345,7 +2523,7 @@
           gap: 6px;
           font-size: 11px;
           font-weight: 600;
-          color: #c7c7cc;
+          color: #9ca3af;
           margin-bottom: 8px;
         }
         .pv-head-left {
@@ -2364,8 +2542,8 @@
           display: inline-flex;
           align-items: center;
           gap: 4px;
-          border: 1px solid rgba(255, 255, 255, 0.09);
-          background: rgba(255, 255, 255, 0.05);
+          border: 1px solid rgba(255, 255, 255, 0.08);
+          background: rgba(255, 255, 255, 0.045);
           color: #f4f5f7;
           border-radius: 7px;
           padding: 3px 8px;
@@ -2381,11 +2559,11 @@
         .pv-orig { color: #fbbf24; text-decoration: line-through; }
         .pv-orig.spelling { color: #f87171; }
         .pv-orig.format { color: #38bdf8; }
-        .pv-arr { color: #8e8e93; }
+        .pv-arr { color: #9ca3af; }
         .pv-sugg { color: #34d399; font-weight: 600; }
         .pv-more {
           font-size: 11px;
-          color: #8e8e93;
+          color: #9ca3af;
           align-self: center;
           padding: 0 3px;
         }
@@ -2560,6 +2738,7 @@
       return;
     }
     lastAIParams = { mode, language, formality };
+    const reqId = ++aiRequestSeq;
     renderPopover(target.rect, {
       loading: true,
       meta: mode === "translate" ? "Translating…" : "Polishing…",
@@ -2583,6 +2762,7 @@
           instruction: uiPillar === "rewrite" ? uiCustomInstruction : "",
         },
         (resp) => {
+          if (reqId !== aiRequestSeq || !popoverHost) return;
           if (chrome.runtime.lastError || !resp || !resp.ok) {
             renderPopover(target.rect, {
               error:
@@ -2756,6 +2936,7 @@
   }
 
   function triggerAIRewrite(mode) {
+    removeSelectionButton();
     const target = captureSelection();
     if (!target) return;
 
@@ -2839,7 +3020,11 @@
       const clickedPopover = popoverHost && path.includes(popoverHost);
       const clickedBadge = badgeHost && path.includes(badgeHost);
       const clickedWordFix = wordFixHost && path.includes(wordFixHost);
+      const clickedSelBtn = selectionBtnHost && path.includes(selectionBtnHost);
 
+      if (selectionBtnHost && !clickedSelBtn) {
+        removeSelectionButton();
+      }
       if (popoverHost && !clickedPopover && !clickedBadge) {
         removePopover();
       }
@@ -2854,6 +3039,34 @@
         (!focusedEditable || !path.includes(focusedEditable))
       ) {
         removeBadge();
+      }
+    },
+    true
+  );
+
+  document.addEventListener(
+    "mouseup",
+    (e) => {
+      const path = typeof e.composedPath === "function" ? e.composedPath() : [];
+      if (
+        (popoverHost && path.includes(popoverHost)) ||
+        (badgeHost && path.includes(badgeHost)) ||
+        (selectionBtnHost && path.includes(selectionBtnHost))
+      ) {
+        return;
+      }
+      scheduleSelectionButtonCheck();
+    },
+    true
+  );
+
+  document.addEventListener(
+    "keyup",
+    (e) => {
+      if (e.key === "Shift" || e.shiftKey || e.key === "a" || e.key === "A") {
+        scheduleSelectionButtonCheck();
+      } else if (selectionBtnHost) {
+        removeSelectionButton();
       }
     },
     true
@@ -2907,23 +3120,31 @@
     "scroll",
     () => {
       removeWordFixCard();
+      removeSelectionButton();
       if (badgeHost) repositionBadge(focusedEditable);
     },
     true
   );
 
   window.addEventListener("resize", () => {
+    removeSelectionButton();
     if (badgeHost) repositionBadge(focusedEditable);
   });
 
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) removeBadge();
+    if (document.hidden) {
+      removeBadge();
+      removeSelectionButton();
+    }
   });
 
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && popoverHost) {
-      removePopover();
-      return;
+    if (e.key === "Escape") {
+      if (selectionBtnHost) removeSelectionButton();
+      if (popoverHost) {
+        removePopover();
+        return;
+      }
     }
     // Reliable in-page fallback for Alt+Shift+L (even if Chrome didn't bind chrome.commands)
     if (e.altKey && e.shiftKey && (e.code === "KeyL" || e.key.toLowerCase() === "l")) {
@@ -2944,6 +3165,10 @@
         if (typeof msg.inlineUnderlines === "boolean") {
           inlineUnderlinesEnabled = msg.inlineUnderlines;
         }
+        if (typeof msg.selectionQuickButton === "boolean") {
+          selectionQuickButtonEnabled = msg.selectionQuickButton;
+          if (!selectionQuickButtonEnabled) removeSelectionButton();
+        }
         if (typeof msg.pausedAll === "boolean") {
           isPausedAll = msg.pausedAll;
         }
@@ -2952,6 +3177,7 @@
         }
         if (isCheckingPaused()) {
           removeBadge();
+          removeSelectionButton();
         } else if (!inlineUnderlinesEnabled) {
           removeUnderlines();
         } else if (focusedEditable) {
@@ -2971,6 +3197,10 @@
       if (changes.inlineUnderlines) {
         inlineUnderlinesEnabled = changes.inlineUnderlines.newValue !== false;
       }
+      if (changes.selectionQuickButton) {
+        selectionQuickButtonEnabled = changes.selectionQuickButton.newValue !== false;
+        if (!selectionQuickButtonEnabled) removeSelectionButton();
+      }
       if (changes.protectedTerms) {
         const nextTerms = changes.protectedTerms.newValue;
         protectedTermsSet = new Set(
@@ -2980,6 +3210,7 @@
       if (changes.pausedAll || changes.pausedSites || changes.inlineUnderlines || changes.protectedTerms) {
         if (isCheckingPaused()) {
           removeBadge();
+          removeSelectionButton();
         } else if (!inlineUnderlinesEnabled) {
           removeUnderlines();
         } else if (focusedEditable) {

@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import base64
 import pathlib
+import shutil
 import struct
 import subprocess
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT_DIR = ROOT / "clients" / "browser" / "store-assets"
+SITE_ASSETS_DIR = ROOT / "site" / "assets"
 ICON_PATH = ROOT / "clients" / "browser" / "icons" / "icon-128.png"
 CHROME_BINS = [
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
@@ -23,6 +25,9 @@ def find_chrome() -> str:
     for candidate in CHROME_BINS:
         if pathlib.Path(candidate).exists():
             return candidate
+        resolved = shutil.which(candidate)
+        if resolved:
+            return resolved
     raise RuntimeError("No local Chrome/Brave binary found for store asset rendering.")
 
 
@@ -412,7 +417,7 @@ def shot_04(icon: str) -> str:
         <div class="popup">
           <div style="display:flex;align-items:center;justify-content:space-between;">
             <div class="hud-brand"><img src="{icon}"><span>Lektor</span></div>
-            <span style="font-size:11.5px;color:#9ca3af;">v0.6.3</span>
+            <span style="font-size:11.5px;color:#9ca3af;">v0.6.4</span>
           </div>
           <div class="scard">
             <div class="skicker">Connection</div>
@@ -563,7 +568,7 @@ def shot_05(icon: str) -> str:
           </div>
           <div class="sfoot">
             <span class="sfoot-left">{svg_shield}<span>Keys encrypted in macOS Keychain</span></span>
-            <span>Check for Updates · v0.6.3</span>
+            <span>Check for Updates · v0.6.4</span>
           </div>
         </div>
       </div>
@@ -656,6 +661,364 @@ def shot_06(icon: str) -> str:
         </div>
       </div>
     </div></body></html>"""
+
+
+def shot_07_mobile(icon: str) -> str:
+    return f"""<!doctype html><html><head><meta charset="utf-8"><style>{BASE_CSS}
+    .phones {{ display: flex; align-items: center; gap: 22px; }}
+    .iphone {{
+      width: 288px; height: 590px; border-radius: 38px; padding: 12px;
+      background: linear-gradient(160deg, #272b33 0%, #15171c 100%);
+      border: 1px solid rgba(255,255,255,0.16);
+      box-shadow: 0 30px 68px rgba(0,0,0,0.62), inset 0 1px 0 rgba(255,255,255,0.12);
+      display: flex; flex-direction: column;
+    }}
+    .screen {{
+      flex: 1; border-radius: 28px; background: #14161a; overflow: hidden;
+      display: flex; flex-direction: column; padding: 12px 13px; position: relative;
+      border: 1px solid rgba(255,255,255,0.06);
+    }}
+    .island {{
+      width: 78px; height: 20px; border-radius: 999px; background: #07080a;
+      margin: 0 auto 12px; flex-shrink: 0;
+    }}
+    .ios-sheet {{
+      background: rgba(255,255,255,0.045); border: 1px solid rgba(255,255,255,0.09);
+      border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 5px;
+    }}
+    .ios-title {{
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 12px; font-weight: 650; color: #f4f5f7; padding: 2px 4px 6px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }}
+    .ios-row {{
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 6.5px 9px; border-radius: 8px; font-size: 11.5px; color: #e5e7eb;
+      background: rgba(255,255,255,0.03);
+    }}
+    .ios-row.hot {{
+      background: rgba(13, 148, 136, 0.22); border: 1px solid rgba(45, 212, 191, 0.42);
+      color: #2dd4bf; font-weight: 620;
+    }}
+    .ios-alert {{
+      margin-top: 10px; background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 11px;
+    }}
+    .ios-alert-h {{ font-size: 11px; font-weight: 680; color: #2dd4bf; margin-bottom: 5px; }}
+    .ios-alert-b {{ font-size: 11.5px; line-height: 1.48; color: #e5e7eb; margin-bottom: 9px; }}
+    .ios-alert-btns {{ display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }}
+    .ios-ab {{
+      text-align: center; padding: 6px 0; border-radius: 8px; font-size: 11.5px; font-weight: 620;
+      background: rgba(255,255,255,0.08); color: #cbd5e1;
+    }}
+    .ios-ab.ok {{ background: #0d9488; color: #fff; }}
+    .pwa-top {{ display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }}
+    .pwa-brand {{ display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 680; }}
+    .pwa-brand img {{ width: 16px; height: 16px; border-radius: 4px; }}
+    .pwa-pill {{ font-size: 10px; color: #34d399; background: rgba(52,211,153,0.12); border: 1px solid rgba(52,211,153,0.28); padding: 2px 7px; border-radius: 999px; }}
+    .pwa-seg {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 3px; border-radius: 9px; background: rgba(255,255,255,0.045); border: 1px solid rgba(255,255,255,0.08); margin-bottom: 10px; }}
+    .pwa-seg span {{ text-align: center; padding: 5px 0; border-radius: 6px; font-size: 11px; color: #9ca3af; font-weight: 560; }}
+    .pwa-seg span.active {{ background: rgba(255,255,255,0.125); color: #fff; }}
+    .pwa-card {{
+      background: rgba(255,255,255,0.045); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 11px; padding: 11px; font-size: 12px; line-height: 1.56; color: #f4f5f7;
+      margin-bottom: 9px;
+    }}
+    .pwa-why {{
+      background: rgba(13,148,136,0.10); border: 1px solid rgba(13,148,136,0.28);
+      border-radius: 10px; padding: 9px 10px; font-size: 11px; line-height: 1.46; color: #d1d5db;
+      margin-bottom: 10px;
+    }}
+    .pwa-btn {{
+      background: #0d9488; color: #fff; text-align: center; padding: 8px 0;
+      border-radius: 9px; font-size: 12px; font-weight: 630;
+    }}
+    .pwa-foot {{ margin-top: auto; font-size: 10px; color: #9ca3af; text-align: center; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.08); }}
+    </style></head><body>
+    <div class="canvas">
+      <div class="left">
+        <div class="brand-chip"><img src="{icon}"><span>Lektor</span></div>
+        <div class="kicker">IPHONE · IPAD · ANDROID PWA</div>
+        <h1>Polish in any app on mobile.</h1>
+        <p class="lead">Install the zero-secret 1-click Apple Shortcut (all 9 modes + scrollable preview before copying) or add your Gateway&rsquo;s /app PWA straight to your Home Screen.</p>
+        <div class="badges">
+          <span class="badge teal">1-Click Lektor.shortcut</span>
+          <span class="badge">Preview Before Copy</span>
+          <span class="badge">Installable /app PWA</span>
+        </div>
+      </div>
+      <div class="stage">
+        <div class="phones">
+          <div class="iphone">
+            <div class="screen">
+              <div class="island"></div>
+              <div class="ios-sheet">
+                <div class="ios-title"><span>Lektor Shortcut</span><span style="color:#9ca3af;font-weight:500;">9 modes</span></div>
+                <div class="ios-row"><span>✓ Fix Grammar</span><span style="color:#9ca3af;">EN · DE</span></div>
+                <div class="ios-row"><span>✎ Rephrase / Clarity / Concise</span></div>
+                <div class="ios-row hot"><span>💼 Formal (Sie)</span><span>Selected</span></div>
+                <div class="ios-row"><span>⇄ Translate (EN ⇄ DE)</span></div>
+                <div class="ios-row"><span>✨ Ask Lektor…</span><span style="color:#2dd4bf;">Custom</span></div>
+              </div>
+              <div class="ios-alert">
+                <div class="ios-alert-h">Preview Result</div>
+                <div class="ios-alert-b">Guten Tag, könnten Sie mir bitte die aktualisierte Übersicht bis morgen zusenden? Vielen Dank im Voraus.</div>
+                <div class="ios-alert-btns">
+                  <div class="ios-ab">Cancel</div>
+                  <div class="ios-ab ok">Copy Result</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="iphone">
+            <div class="screen">
+              <div class="island"></div>
+              <div class="pwa-top">
+                <span class="pwa-brand"><img src="{icon}"><span>Lektor</span></span>
+                <span class="pwa-pill">● Self-Hosted</span>
+              </div>
+              <div class="pwa-seg">
+                <span class="active">Fix</span><span>Rewrite</span><span>Translate</span>
+              </div>
+              <div class="pwa-card">
+                <div style="font-size:10px;color:#9ca3af;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:5px;">Suggested Changes</div>
+                We <span class="del">could of</span> <span class="ins">could have</span> sent the update earlier, <span class="del">becuase</span> <span class="ins">because</span> the server is ready.
+              </div>
+              <div class="pwa-why">
+                <div style="color:#2dd4bf;font-weight:650;margin-bottom:3px;">Why</div>
+                • Corrected &ldquo;could of&rdquo; → &ldquo;could have&rdquo; and typo &ldquo;becuase&rdquo;.
+              </div>
+              <div class="pwa-btn">Copy Result</div>
+              <div class="pwa-foot">Self-Hosted (qwen2.5:7b) · 685 ms · /app PWA</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div></body></html>"""
+
+
+def hero_ecosystem(icon: str) -> str:
+    return f"""<!doctype html><html><head><meta charset="utf-8"><style>{BASE_CSS}
+    body {{
+      background:
+        radial-gradient(ellipse 65% 55% at 22% 18%, rgba(13, 148, 136, 0.22), transparent 65%),
+        radial-gradient(ellipse 55% 50% at 85% 82%, rgba(56, 189, 248, 0.14), transparent 65%),
+        linear-gradient(180deg, #111419 0%, #0b0d11 100%);
+    }}
+    .hero-stage {{
+      width: 100%; height: 100%; position: relative; padding: 38px 46px;
+      display: grid; grid-template-columns: 1.08fr 1fr 276px; gap: 26px; align-items: center;
+    }}
+    .surface-col {{ display: flex; flex-direction: column; gap: 12px; min-width: 0; }}
+    .surface-tag {{
+      display: inline-flex; align-items: center; gap: 7px; width: fit-content;
+      font-size: 11.5px; font-weight: 630; letter-spacing: 0.05em; text-transform: uppercase;
+      color: #9ca3af; background: rgba(255,255,255,0.045); border: 1px solid rgba(255,255,255,0.09);
+      padding: 5px 10px; border-radius: 7px;
+    }}
+    .surface-tag b {{ color: #2dd4bf; font-weight: 700; }}
+    .browser-win {{
+      border-radius: 14px; overflow: hidden; background: #ffffff; color: #18181b;
+      border: 1px solid rgba(255,255,255,0.16);
+      box-shadow: 0 28px 70px rgba(0,0,0,0.58);
+      position: relative;
+    }}
+    .b-chrome {{
+      background: #1c1f26; padding: 10px 14px; display: flex; align-items: center; gap: 10px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }}
+    .b-dots {{ display: flex; gap: 6px; }}
+    .b-dots span {{ width: 9px; height: 9px; border-radius: 50%; background: rgba(255,255,255,0.18); }}
+    .b-url {{
+      flex: 1; background: rgba(255,255,255,0.07); color: #9ca3af; font-size: 11.5px;
+      padding: 4px 10px; border-radius: 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }}
+    .m-head {{ background: #f3f6fc; padding: 12px 18px; font-size: 14px; font-weight: 650; color: #1e293b; border-bottom: 1px solid #e2e8f0; }}
+    .m-meta {{ padding: 9px 18px; border-bottom: 1px solid #f1f5f9; font-size: 13px; color: #64748b; }}
+    .m-body {{ padding: 20px 20px 58px; font-size: 16px; line-height: 1.7; color: #18181b; position: relative; min-height: 292px; }}
+    .m-p2 {{ margin-top: 92px; }}
+    .u-gr {{ border-bottom: 2.5px solid #f59e0b; padding-bottom: 1px; background: rgba(245, 158, 11, 0.14); border-radius: 3px; }}
+    .u-sp {{ border-bottom: 2.5px solid #ef4444; padding-bottom: 1px; }}
+    .sel-hi {{ background: rgba(13, 148, 136, 0.18); border-radius: 3px; padding: 2px 4px; }}
+    .sel-micro {{
+      display: inline-flex; align-items: center; justify-content: center; vertical-align: middle;
+      width: 24px; height: 24px; border-radius: 6px; margin-left: 6px;
+      background: #14161a; border: 1px solid rgba(45, 212, 191, 0.55);
+      box-shadow: 0 6px 16px rgba(0,0,0,0.34);
+    }}
+    .sel-micro img {{ width: 14px; height: 14px; }}
+    .wf-mini {{
+      position: absolute; top: 54px; left: 42px; width: 206px; padding: 8px 10px;
+      border-radius: 10px; background: rgba(20,22,26,0.97); color: #f4f5f7;
+      border: 1px solid rgba(255,255,255,0.14); box-shadow: 0 14px 30px rgba(0,0,0,0.36);
+    }}
+    .wf-mini-h {{ display: flex; align-items: center; gap: 6px; font-size: 11px; color: #9ca3af; font-weight: 600; margin-bottom: 7px; }}
+    .wf-mini-b {{ display: flex; align-items: center; justify-content: space-between; background: #0d9488; color: #fff; font-weight: 640; font-size: 13px; padding: 6px 10px; border-radius: 7px; }}
+    .corner-p {{
+      position: absolute; right: 16px; bottom: 16px;
+      display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px;
+      border-radius: 8px; background: rgba(20,22,26,0.96); color: #34d399;
+      font-weight: 640; font-size: 12.5px; border: 1px solid rgba(255,255,255,0.15);
+      box-shadow: 0 8px 20px rgba(0,0,0,0.34);
+    }}
+    .corner-p img {{ width: 16px; height: 16px; border-radius: 4px; }}
+    .mac-hud {{
+      width: 100%; border-radius: 15px; padding: 18px;
+      background: rgba(20, 22, 26, 0.975);
+      border: 1px solid rgba(255,255,255,0.14);
+      box-shadow: 0 32px 74px rgba(0,0,0,0.66), inset 0 1px 0 rgba(255,255,255,0.08);
+    }}
+    .why-chip {{
+      display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 7px;
+      background: rgba(13, 148, 136, 0.18); border: 1px solid rgba(13, 148, 136, 0.42);
+      color: #2dd4bf; font-size: 11px; font-weight: 620;
+    }}
+    .why-card {{
+      background: rgba(13, 148, 136, 0.09); border: 1px solid rgba(13, 148, 136, 0.28);
+      border-radius: 9px; padding: 10px 12px; margin-bottom: 12px;
+      font-size: 12px; line-height: 1.5; color: #d1d5db;
+    }}
+    .phone-frame {{
+      width: 276px; height: 616px; border-radius: 38px; padding: 11px;
+      background: linear-gradient(160deg, #272b33 0%, #15171c 100%);
+      border: 1px solid rgba(255,255,255,0.16);
+      box-shadow: 0 32px 72px rgba(0,0,0,0.66), inset 0 1px 0 rgba(255,255,255,0.12);
+      display: flex; flex-direction: column;
+    }}
+    .phone-screen {{
+      flex: 1; border-radius: 28px; background: #14161a; padding: 12px;
+      display: flex; flex-direction: column; gap: 9px; border: 1px solid rgba(255,255,255,0.06);
+    }}
+    .island {{ width: 72px; height: 19px; border-radius: 999px; background: #07080a; margin: 0 auto 4px; }}
+    .ios-box {{
+      background: rgba(255,255,255,0.045); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 13px; padding: 9px; display: flex; flex-direction: column; gap: 4.5px;
+    }}
+    .ios-r {{
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 6px 8px; border-radius: 7px; font-size: 11.5px; color: #e5e7eb;
+      background: rgba(255,255,255,0.03);
+    }}
+    .ios-r.on {{ background: rgba(13,148,136,0.22); border: 1px solid rgba(45,212,191,0.4); color: #2dd4bf; font-weight: 620; }}
+    .ios-prev {{
+      background: rgba(255,255,255,0.055); border: 1px solid rgba(255,255,255,0.11);
+      border-radius: 13px; padding: 10px; font-size: 11.5px; line-height: 1.48; color: #e5e7eb;
+    }}
+    .ios-cta {{ display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }}
+    .ios-cta span {{ text-align: center; padding: 6px 0; border-radius: 7px; font-size: 11px; font-weight: 620; background: rgba(255,255,255,0.08); color: #cbd5e1; }}
+    .ios-cta span.ok {{ background: #0d9488; color: #fff; }}
+    .bottom-strip {{
+      position: absolute; bottom: 26px; left: 46px; right: 46px;
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 12.5px; color: #9ca3af; padding-top: 14px;
+      border-top: 1px solid rgba(255,255,255,0.08);
+    }}
+    .bottom-strip b {{ color: #f4f5f7; font-weight: 600; }}
+    </style></head><body>
+    <div class="hero-stage">
+      <div class="surface-col">
+        <span class="surface-tag"><b>Chrome &amp; Firefox</b> · Offline Harper WASM</span>
+        <div class="browser-win">
+          <div class="b-chrome">
+            <div class="b-dots"><span></span><span></span><span></span></div>
+            <div class="b-url">mail.google.com — Compose</div>
+          </div>
+          <div class="m-head">New Message</div>
+          <div class="m-meta">To: engineering@company.com · Subject: Q3 Rollout</div>
+          <div class="m-body">
+            <div>We <span class="u-gr">could of</span> shipped the update earlier, <span class="u-sp">becuase</span> every check runs offline.</div>
+            <div class="m-p2"><span class="sel-hi">Can we move the launch call to Thursday?</span><span class="sel-micro"><img src="{icon}"></span></div>
+            <div class="wf-mini">
+              <div class="wf-mini-h"><span style="width:6px;height:6px;border-radius:50%;background:#f59e0b;display:inline-block;"></span><span>Grammar · ~4 ms</span></div>
+              <div class="wf-mini-b"><span>could have</span><span style="opacity:.78;text-decoration:line-through;font-size:11.5px;">could of</span></div>
+            </div>
+          </div>
+          <div class="corner-p"><span>Fix (2)</span><img src="{icon}"></div>
+        </div>
+      </div>
+
+      <div class="surface-col">
+        <span class="surface-tag"><b>macOS Native HUD</b> · ⌥⌘L Anywhere</span>
+        <div class="mac-hud">
+          <div class="hud-top">
+            <div class="hud-brand"><img src="{icon}"><span>Lektor</span></div>
+            <span class="meta">Self-Hosted (qwen2.5:7b) · 685 ms</span>
+          </div>
+          <div class="pillars">
+            <div class="pillar">✓ Fix</div>
+            <div class="pillar active"><span>✎</span> Rewrite</div>
+            <div class="pillar">⇄ Translate</div>
+          </div>
+          <div class="substrip">
+            <div class="sub">Rephrase</div>
+            <div class="sub">Clarity</div>
+            <div class="sub">Concise</div>
+            <div class="sub active">Formal</div>
+            <div class="sub">Casual</div>
+            <div class="sub">Academic</div>
+          </div>
+          <div class="inst">
+            <span>💬 turn into 3 concise bullets</span>
+            <span class="run-btn">Run</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <div class="seg"><span class="active">Auto</span><span>EN</span><span>DE</span></div>
+            <span class="why-chip">💡 Why</span>
+          </div>
+          <div class="diff-box" style="font-size:13.8px;margin-bottom:10px;">
+            Hi team, quick update on the rollout:<br>
+            - <span class="ins">Offline checks pass in ~4 ms via Harper WASM</span><br>
+            - <span class="ins">Translations route directly to DeepL (Sie/du)</span><br>
+            - <span class="ins">Ready to move Thursday&rsquo;s launch call up</span>
+          </div>
+          <div class="why-card">
+            <strong style="color:#2dd4bf;">Why:</strong> Kept opening line as prose and structured the 3 action points cleanly.
+          </div>
+          <div class="foot-row">
+            <div class="btn-row">
+              <span class="btn-primary">Apply to Mail</span>
+              <span class="btn-sec">Copy</span>
+            </div>
+            <div class="seg"><span class="active">Diff</span><span>Clean</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="surface-col">
+        <span class="surface-tag"><b>iPhone</b> · Shortcut + /app</span>
+        <div class="phone-frame">
+          <div class="phone-screen">
+            <div class="island"></div>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:0 2px;">
+              <span style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:680;"><img src="{icon}" style="width:16px;height:16px;border-radius:4px;">Lektor</span>
+              <span style="font-size:10px;color:#34d399;background:rgba(52,211,153,0.12);border:1px solid rgba(52,211,153,0.28);padding:2px 7px;border-radius:999px;">9 Modes</span>
+            </div>
+            <div class="ios-box">
+              <div class="ios-r"><span>✓ Fix Grammar</span></div>
+              <div class="ios-r"><span>✎ Rephrase · Clarity · Concise</span></div>
+              <div class="ios-r on"><span>⇄ Translate (DE · Sie)</span><span>✓</span></div>
+              <div class="ios-r"><span>✨ Ask Lektor…</span><span style="color:#2dd4bf;">Custom</span></div>
+            </div>
+            <div class="ios-prev">
+              <div style="font-size:10.5px;color:#2dd4bf;font-weight:680;margin-bottom:5px;">Preview Before Copy</div>
+              Könnten wir das Launch-Gespräch bitte auf Donnerstag verschieben?
+              <div class="ios-cta">
+                <span>Cancel</span>
+                <span class="ok">Copy Result</span>
+              </div>
+            </div>
+            <div style="margin-top:auto;font-size:10.5px;color:#9ca3af;text-align:center;padding-top:6px;border-top:1px solid rgba(255,255,255,0.08);">
+              Zero secrets baked in · Works in WhatsApp, Mail &amp; Notes
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="bottom-strip">
+      <span><b>Lektor</b> — Unified Editorial Ink &amp; Teal across macOS, Chrome/Firefox, iPhone &amp; MCP</span>
+      <span>0 ms Local Rules · ~4 ms Harper WASM · Ollama · DeepL · Zero Telemetry</span>
+    </div>
+    </body></html>"""
 
 
 def promo_small(icon: str) -> str:
@@ -772,8 +1135,9 @@ def render_png(chrome: str, html: str, out_path: pathlib.Path, width: int, heigh
 def main() -> None:
     chrome = find_chrome()
     OUT_DIR.mkdir(parents=True, exist_ok=True)
+    SITE_ASSETS_DIR.mkdir(parents=True, exist_ok=True)
     icon = icon_data_uri()
-    jobs = [
+    store_jobs = [
         ("01-inline-underlines.png", shot_01(icon), 1280, 800),
         ("02-rewrite-hud.png", shot_02(icon), 1280, 800),
         ("03-bilingual-translate.png", shot_03(icon), 1280, 800),
@@ -783,8 +1147,18 @@ def main() -> None:
         ("promo-small-440x280.png", promo_small(icon), 440, 280),
         ("promo-marquee-1400x560.png", promo_marquee(icon), 1400, 560),
     ]
-    for name, html, w, h in jobs:
-        render_png(chrome, html, OUT_DIR / name, w, h)
+    for name, html, w, h in store_jobs:
+        out_path = OUT_DIR / name
+        render_png(chrome, html, out_path, w, h)
+        if name.startswith(("01-", "02-", "03-", "04-", "05-", "06-")):
+            shutil.copy2(out_path, SITE_ASSETS_DIR / name)
+
+    site_only_jobs = [
+        ("00-hero-ecosystem.png", hero_ecosystem(icon), 1600, 900),
+        ("07-mobile-ios-shortcut.png", shot_07_mobile(icon), 1280, 800),
+    ]
+    for name, html, w, h in site_only_jobs:
+        render_png(chrome, html, SITE_ASSETS_DIR / name, w, h)
 
 
 if __name__ == "__main__":

@@ -266,3 +266,39 @@ def test_legacy_homelab_provider_alias_resolves_to_self_hosted(client: TestClien
     )
     assert r.status_code == 200
     assert r.json()["provider"] == "self-hosted"
+
+
+def test_stream_prevalidates_oversized_input_and_pwa_security_headers(
+    client: TestClient,
+) -> None:
+    # Oversized text must fail with clean RFC 7807 413 before opening SSE stream
+    r_stream = client.post(
+        "/v1/rewrite/stream",
+        headers=AUTH_HEADERS,
+        json={"text": "x" * 501, "mode": "fix_grammar"},
+    )
+    assert r_stream.status_code == 413
+    assert r_stream.json()["type"] == "urn:lektor:error:input-too-long"
+
+    # /app PWA serves strict security headers and Editorial Ink manifest colors
+    r_app = client.get("/app")
+    assert r_app.status_code == 200
+    assert "Content-Security-Policy" in r_app.headers
+    assert r_app.headers.get("X-Frame-Options") == "DENY"
+    assert r_app.headers.get("X-Content-Type-Options") == "nosniff"
+
+    r_manifest = client.get("/app/manifest.webmanifest")
+    assert r_manifest.status_code == 200
+    assert r_manifest.json()["background_color"] == "#0f1115"
+    assert r_manifest.json()["theme_color"] == "#14161a"
+
+
+def test_anthropic_provider_initializes_fail_fast_attribute() -> None:
+    from lektor_gateway.services.llm_client import AnthropicProvider
+
+    p = AnthropicProvider(api_key="test-key", model="claude-3-5-haiku-latest")
+    assert p._fail_fast_on_connect is False
+    p2 = AnthropicProvider(
+        api_key="test-key", model="claude-3-5-haiku-latest", fail_fast_on_connect=True
+    )
+    assert p2._fail_fast_on_connect is True

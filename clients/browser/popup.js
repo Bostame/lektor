@@ -15,6 +15,7 @@ const DEFAULTS = {
   protectedTerms: [],
   rememberPerSiteTone: true,
   inlineUnderlines: true,
+  selectionQuickButton: true,
   siteProfiles: {},
   pausedAll: false,
   pausedSites: [],
@@ -29,6 +30,7 @@ const fields = Object.keys(DEFAULTS).filter(
     k !== "protectedTerms" &&
     k !== "rememberPerSiteTone" &&
     k !== "inlineUnderlines" &&
+    k !== "selectionQuickButton" &&
     k !== "siteProfiles" &&
     k !== "pausedAll" &&
     k !== "pausedSites"
@@ -47,13 +49,17 @@ const directFields = document.getElementById("directFields");
 const protectedTermsInput = document.getElementById("protectedTermsInput");
 const rememberPerSiteTone = document.getElementById("rememberPerSiteTone");
 const inlineUnderlines = document.getElementById("inlineUnderlines");
+const selectionQuickButton = document.getElementById("selectionQuickButton");
 const siteProfilesSub = document.getElementById("siteProfilesSub");
 const resetSitesBtn = document.getElementById("resetSitesBtn");
 const siteChipsRow = document.getElementById("siteChipsRow");
 const detectLocalBtn = document.getElementById("detectLocalBtn");
 const detectedModelsWrap = document.getElementById("detectedModelsWrap");
 const detectedModelSelect = document.getElementById("detectedModelSelect");
+const fixRouteSel = document.getElementById("fixRoute");
+const rewriteRouteSel = document.getElementById("rewriteRoute");
 const translateRouteSel = document.getElementById("translateRoute");
+const routingCustomBadge = document.getElementById("routingCustomBadge");
 const deeplKeyWrap = document.getElementById("deeplKeyWrap");
 
 const tabGeneralBtn = document.getElementById("tabGeneral");
@@ -123,6 +129,11 @@ function syncVisibility() {
   gatewayFields?.classList.toggle("hidden", isDirect);
   directFields?.classList.toggle("hidden", !isDirect);
   deeplKeyWrap?.classList.toggle("hidden", translateRouteSel?.value !== "deepl");
+  const hasCustomRoute =
+    (fixRouteSel?.value && fixRouteSel.value !== "default") ||
+    (rewriteRouteSel?.value && rewriteRouteSel.value !== "default") ||
+    (translateRouteSel?.value && translateRouteSel.value !== "default");
+  routingCustomBadge?.classList.toggle("hidden", !hasCustomRoute);
 
   const preset = directPresetSel?.value || "ollama";
   const needsBaseUrl = preset === "ollama" || preset === "custom";
@@ -393,6 +404,9 @@ function saveSettings(andTest = false) {
   if (inlineUnderlines) {
     payload.inlineUnderlines = Boolean(inlineUnderlines.checked);
   }
+  if (selectionQuickButton) {
+    payload.selectionQuickButton = Boolean(selectionQuickButton.checked);
+  }
   payload.pausedAll = currentPausedAll;
   payload.pausedSites = currentPausedSites;
 
@@ -478,6 +492,9 @@ chrome.storage.local.get(DEFAULTS, (cfg) => {
   if (inlineUnderlines) {
     inlineUnderlines.checked = cfg.inlineUnderlines !== false;
   }
+  if (selectionQuickButton) {
+    selectionQuickButton.checked = cfg.selectionQuickButton !== false;
+  }
   currentSiteProfiles =
     cfg.siteProfiles && typeof cfg.siteProfiles === "object" ? { ...cfg.siteProfiles } : {};
   currentPausedAll = Boolean(cfg.pausedAll);
@@ -502,6 +519,8 @@ modeGatewayBtn?.addEventListener("click", () => {
   syncVisibility();
 });
 directPresetSel?.addEventListener("change", syncVisibility);
+fixRouteSel?.addEventListener("change", syncVisibility);
+rewriteRouteSel?.addEventListener("change", syncVisibility);
 translateRouteSel?.addEventListener("change", syncVisibility);
 
 quickPauseBtn?.addEventListener("click", () => {
@@ -555,6 +574,15 @@ inlineUnderlines?.addEventListener("change", () => {
     setStatus(enabled ? "Inline underlines on" : "Inline underlines off");
   });
   notifyActiveTabSettings({ inlineUnderlines: enabled });
+});
+
+selectionQuickButton?.addEventListener("change", () => {
+  const enabled = Boolean(selectionQuickButton.checked);
+  chrome.storage.local.set({ selectionQuickButton: enabled }, () => {
+    if (chrome.runtime.lastError) return;
+    setStatus(enabled ? "Selection button on" : "Selection button off");
+  });
+  notifyActiveTabSettings({ selectionQuickButton: enabled });
 });
 
 detectLocalBtn?.addEventListener("click", () => {

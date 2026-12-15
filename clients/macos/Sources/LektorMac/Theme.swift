@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Shared Lektor "Editorial Ink & Teal" design tokens.
@@ -8,8 +9,13 @@ enum LektorTheme {
     static let accent = Color(red: 0.051, green: 0.580, blue: 0.533)
     /// Pressed / subtle dark shift (#0F766E).
     static let accentPressed = Color(red: 0.059, green: 0.463, blue: 0.431)
-    /// Crisp Editorial Teal ink (#2DD4BF) for active tab icons, focus accents & shimmer highlights.
-    static let accentInk = Color(red: 0.176, green: 0.831, blue: 0.749)
+    /// Adaptive Editorial Teal ink (#2DD4BF dark / #0F766E light) for active tab icons & focus accents.
+    static let accentInk = Color(nsColor: NSColor(name: nil) { appearance in
+        let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        return isDark
+            ? NSColor(red: 0.176, green: 0.831, blue: 0.749, alpha: 1.0)
+            : NSColor(red: 0.059, green: 0.463, blue: 0.431, alpha: 1.0)
+    })
     /// Editorial Emerald (#34D399) for suggestions, insertions & connected status (matches logo).
     static let suggestion = Color(red: 0.204, green: 0.827, blue: 0.600)
     /// Muted Editorial Coral (#F87171) for spelling hints & diff deletions.

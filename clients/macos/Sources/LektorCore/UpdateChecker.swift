@@ -270,9 +270,19 @@ public enum UpdateChecker {
         proc.arguments = ["-xk", zipFile.path, extractDir.path]
         proc.standardOutput = FileHandle.nullDevice
         proc.standardError = FileHandle.nullDevice
+        let exitCode: Int32
         do {
-            try proc.run()
-            proc.waitUntilExit()
+            exitCode = try await withCheckedThrowingContinuation { continuation in
+                proc.terminationHandler = { finished in
+                    continuation.resume(returning: finished.terminationStatus)
+                }
+                do {
+                    try proc.run()
+                } catch {
+                    proc.terminationHandler = nil
+                    continuation.resume(throwing: error)
+                }
+            }
         } catch {
             try? fm.removeItem(at: stagingDir)
             throw UpdateInstallError.extractFailed("Could not extract archive.")
@@ -281,7 +291,7 @@ public enum UpdateChecker {
         try? fm.removeItem(at: zipFile)
         let stagedApp = extractDir.appendingPathComponent("Lektor.app", isDirectory: true)
         let infoPlist = stagedApp.appendingPathComponent("Contents/Info.plist")
-        guard proc.terminationStatus == 0, fm.fileExists(atPath: infoPlist.path) else {
+        guard exitCode == 0, fm.fileExists(atPath: infoPlist.path) else {
             try? fm.removeItem(at: stagingDir)
             throw UpdateInstallError.extractFailed("Verified archive did not contain Lektor.app.")
         }

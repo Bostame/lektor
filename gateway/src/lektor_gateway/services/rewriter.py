@@ -24,7 +24,7 @@ from lektor_gateway.domain.prompts import (
     wrap_user_text,
 )
 from lektor_gateway.services.diff_engine import compute_word_diff
-from lektor_gateway.services.llm_client import LLMProvider, ProviderRegistry
+from lektor_gateway.services.llm_client import LLMProvider, ProviderRegistry, canonical_provider_id
 
 logger = logging.getLogger("lektor.rewriter")
 
@@ -35,6 +35,19 @@ class RewriteService:
     def __init__(self, registry: ProviderRegistry, settings: Settings) -> None:
         self._registry = registry
         self._settings = settings
+        self._deepl_client: httpx.AsyncClient | None = None
+
+    def _get_deepl_client(self) -> httpx.AsyncClient:
+        if self._deepl_client is None or self._deepl_client.is_closed:
+            self._deepl_client = httpx.AsyncClient(
+                timeout=self._settings.llm_timeout_seconds,
+                limits=httpx.Limits(max_keepalive_connections=4, keepalive_expiry=60.0),
+            )
+        return self._deepl_client
+
+    async def close(self) -> None:
+        if self._deepl_client is not None and not self._deepl_client.is_closed:
+            await self._deepl_client.aclose()
 
     def _resolve_provider_id(self, req: RewriteRequest) -> str | None:
         """Resolve explicit request pin -> optional per-pillar override -> default."""
@@ -72,13 +85,14 @@ class RewriteService:
             payload_text = (
                 req.text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
             )
-            for term in clean_terms:
-                payload_text = re.sub(
-                    rf"\b{re.escape(term)}\b",
-                    lambda m: f"<keep>{m.group(0)}</keep>",
-                    payload_text,
-                )
-                use_xml = True
+            # Single-pass alternation sorted longest-first prevents nested <keep> corruption
+            # even when a protected term literally matches "keep".
+            ordered = sorted(clean_terms, key=len, reverse=True)
+            pattern = re.compile(
+                r"\b(?:" + "|".join(re.escape(term) for term in ordered) + r")\b"
+            )
+            payload_text = pattern.sub(lambda m: f"<keep>{m.group(0)}</keep>", payload_text)
+            use_xml = True
 
         body: dict[str, object] = {
             "text": [payload_text],
@@ -96,20 +110,23 @@ class RewriteService:
 
         start = time.perf_counter()
         try:
-            async with httpx.AsyncClient(timeout=self._settings.llm_timeout_seconds) as hc:
-                resp = await hc.post(
-                    endpoint,
-                    headers={
-                        "Authorization": f"DeepL-Auth-Key {key}",
-                        "Content-Type": "application/json",
-                    },
-                    json=body,
-                )
+            hc = self._get_deepl_client()
+            resp = await hc.post(
+                endpoint,
+                headers={
+                    "Authorization": f"DeepL-Auth-Key {key}",
+                    "Content-Type": "application/json",
+                },
+                json=body,
+            )
         except httpx.HTTPError as exc:
             raise UpstreamLLMError(f"DeepL request failed: {exc}") from exc
         if resp.status_code >= 400:
             raise UpstreamLLMError(f"DeepL returned HTTP {resp.status_code}")
-        data = resp.json()
+        try:
+            data = resp.json()
+        except ValueError as exc:
+            raise UpstreamLLMError("Malformed JSON response from DeepL.") from exc
         translated = str((data.get("translations") or [{}])[0].get("text") or req.text).strip()
         if use_xml:
             translated = (
@@ -138,13 +155,22 @@ class RewriteService:
 
     def _get_fallback_provider(self, req: RewriteRequest, primary_id: str) -> LLMProvider | None:
         """Return optional fallback provider only when caller did not pin an explicit provider."""
-        fallback_id = (self._settings.fallback_provider or "").strip().lower()
+        raw_fb = (self._settings.fallback_provider or "").strip().lower()
+        fallback_id = canonical_provider_id(raw_fb) if raw_fb else ""
         if req.provider is not None or not fallback_id or fallback_id == primary_id:
             return None
         try:
             return self._registry.get(fallback_id)
         except Exception:
             return None
+
+    def validate_stream_request(self, req: RewriteRequest) -> None:
+        """Validate input bounds & provider before opening an SSE StreamingResponse."""
+        if len(req.text) > self._settings.max_input_chars:
+            raise InputTooLongError(self._settings.max_input_chars)
+        resolved_id = self._resolve_provider_id(req)
+        if resolved_id != "deepl":
+            self._registry.get(resolved_id)
 
     async def rewrite(self, req: RewriteRequest) -> RewriteResponse:
         if len(req.text) > self._settings.max_input_chars:
@@ -274,19 +300,29 @@ class RewriteService:
             ):
                 chunks.append(delta)
                 yield f"event: delta\ndata: {json.dumps({'delta': delta}, ensure_ascii=False)}\n\n"
-        except UpstreamLLMError:
+        except UpstreamLLMError as exc:
             fallback = self._get_fallback_provider(req, provider.provider_id)
             if chunks or fallback is None:
-                raise
+                err_payload = json.dumps({"detail": exc.detail}, ensure_ascii=False)
+                yield f"event: error\ndata: {err_payload}\n\n"
+                return
             fallback_from = provider.provider_id
             provider = fallback
-            async for delta in provider.stream_complete(
-                system_prompt=system_prompt,
-                user_text=wrapped_text,
-                temperature=temperature,
-            ):
-                chunks.append(delta)
-                yield f"event: delta\ndata: {json.dumps({'delta': delta}, ensure_ascii=False)}\n\n"
+            try:
+                async for delta in provider.stream_complete(
+                    system_prompt=system_prompt,
+                    user_text=wrapped_text,
+                    temperature=temperature,
+                ):
+                    chunks.append(delta)
+                    yield (
+                        f"event: delta\ndata: "
+                        f"{json.dumps({'delta': delta}, ensure_ascii=False)}\n\n"
+                    )
+            except UpstreamLLMError as fb_exc:
+                err_payload = json.dumps({"detail": fb_exc.detail}, ensure_ascii=False)
+                yield f"event: error\ndata: {err_payload}\n\n"
+                return
 
         rewritten, explanations = split_rewritten_and_explanations("".join(chunks), req.explain)
         latency_ms = int((time.perf_counter() - start) * 1000)

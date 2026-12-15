@@ -1,18 +1,37 @@
 import Foundation
 import Security
 
+/// Consolidated encrypted secrets stored as a single macOS Keychain entry ("Lektor API Keys")
+/// so ad-hoc updates trigger at most one Keychain authorization prompt instead of three.
+struct LektorSecretBundle: Codable, Equatable {
+    var gateway: String = ""
+    var direct: String = ""
+    var deepl: String = ""
+
+    var isEmpty: Bool {
+        gateway.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        direct.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        deepl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+}
+
 /// Enterprise secret-at-rest storage backed by macOS Keychain (Security.framework).
-/// Transparently migrates any legacy plaintext UserDefaults key and removes it from disk.
+/// Transparently migrates legacy per-account Keychain items & plaintext UserDefaults keys
+/// only after confirming Keychain persistence succeeded.
 enum KeychainStore {
     private static let service = "dev.lektor.mac"
+    private static let bundleAccount = "lektor_api_keys"
+    private static let friendlyLabel = "Lektor API Keys"
+    private static let friendlyDescription = "Saved Lektor API keys (never shared outside your chosen AI server)"
 
-    static func save(_ value: String, account: String) {
+    @discardableResult
+    static func save(_ value: String, account: String) -> Bool {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
             delete(account: account)
-            return
+            return true
         }
-        guard let data = trimmed.data(using: .utf8) else { return }
+        guard let data = trimmed.data(using: .utf8) else { return false }
 
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
@@ -21,15 +40,21 @@ enum KeychainStore {
         ]
         let attributes: [String: Any] = [
             kSecValueData as String: data,
+            kSecAttrLabel as String: friendlyLabel,
+            kSecAttrDescription as String: friendlyDescription,
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
         ]
 
         let status = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+        if status == errSecSuccess {
+            return true
+        }
         if status == errSecItemNotFound {
             var addQuery = query
             addQuery.merge(attributes) { _, new in new }
-            SecItemAdd(addQuery as CFDictionary, nil)
+            return SecItemAdd(addQuery as CFDictionary, nil) == errSecSuccess
         }
+        return false
     }
 
     static func load(account: String) -> String? {
@@ -59,20 +84,61 @@ enum KeychainStore {
         SecItemDelete(query as CFDictionary)
     }
 
-    /// Loads from Keychain, or seamlessly migrates a legacy UserDefaults key and deletes the plaintext copy.
-    static func loadOrMigrate(account: String, legacyDefaultsKey: String) -> String {
-        if let existing = load(account: account) {
-            // Ensure any leftover legacy plaintext entry is purged.
-            if UserDefaults.standard.object(forKey: legacyDefaultsKey) != nil {
-                UserDefaults.standard.removeObject(forKey: legacyDefaultsKey)
+    /// Saves all Lektor API keys into a single labeled Keychain item ("Lektor API Keys").
+    @discardableResult
+    static func saveBundle(_ bundle: LektorSecretBundle) -> Bool {
+        let clean = LektorSecretBundle(
+            gateway: bundle.gateway.trimmingCharacters(in: .whitespacesAndNewlines),
+            direct: bundle.direct.trimmingCharacters(in: .whitespacesAndNewlines),
+            deepl: bundle.deepl.trimmingCharacters(in: .whitespacesAndNewlines)
+        )
+        if clean.isEmpty {
+            delete(account: bundleAccount)
+            return true
+        }
+        guard let data = try? JSONEncoder().encode(clean),
+              let json = String(data: data, encoding: .utf8) else {
+            return false
+        }
+        return save(json, account: bundleAccount)
+    }
+
+    /// Loads the consolidated bundle, migrating any legacy per-account Keychain items
+    /// or plaintext UserDefaults keys safely (purging old entries only after verified save).
+    static func loadBundle() -> LektorSecretBundle {
+        if let raw = load(account: bundleAccount),
+           let data = raw.data(using: .utf8),
+           let decoded = try? JSONDecoder().decode(LektorSecretBundle.self, from: data) {
+            purgeLegacyUserDefaults()
+            return decoded
+        }
+
+        let legacyGateway = load(account: "gateway_api_key")
+            ?? UserDefaults.standard.string(forKey: "lektor.apiKey") ?? ""
+        let legacyDirect = load(account: "direct_api_key")
+            ?? UserDefaults.standard.string(forKey: "lektor.directAPIKey") ?? ""
+        let legacyDeepL = load(account: "deepl_api_key")
+            ?? UserDefaults.standard.string(forKey: "lektor.deeplAPIKey") ?? ""
+
+        let migrated = LektorSecretBundle(
+            gateway: legacyGateway.trimmingCharacters(in: .whitespacesAndNewlines),
+            direct: legacyDirect.trimmingCharacters(in: .whitespacesAndNewlines),
+            deepl: legacyDeepL.trimmingCharacters(in: .whitespacesAndNewlines)
+        )
+        if !migrated.isEmpty && saveBundle(migrated) {
+            delete(account: "gateway_api_key")
+            delete(account: "direct_api_key")
+            delete(account: "deepl_api_key")
+            purgeLegacyUserDefaults()
+        }
+        return migrated
+    }
+
+    private static func purgeLegacyUserDefaults() {
+        for key in ["lektor.apiKey", "lektor.directAPIKey", "lektor.deeplAPIKey"] {
+            if UserDefaults.standard.object(forKey: key) != nil {
+                UserDefaults.standard.removeObject(forKey: key)
             }
-            return existing
         }
-        if let legacy = UserDefaults.standard.string(forKey: legacyDefaultsKey), !legacy.isEmpty {
-            save(legacy, account: account)
-            UserDefaults.standard.removeObject(forKey: legacyDefaultsKey)
-            return legacy
-        }
-        return ""
     }
 }

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#16181c" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#14161a" media="(prefers-color-scheme: dark)" />
   <meta name="theme-color" content="#f4f3ef" media="(prefers-color-scheme: light)" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -42,10 +42,10 @@
         --bg: #0f1115;
         --surface: rgba(20, 22, 26, 0.965);
         --surface-solid: rgba(255, 255, 255, 0.045);
-        --surface-soft: rgba(255, 255, 255, 0.05);
-        --surface-elevated: rgba(255, 255, 255, 0.12);
-        --border: rgba(255, 255, 255, 0.085);
-        --border-strong: rgba(255, 255, 255, 0.13);
+        --surface-soft: rgba(255, 255, 255, 0.045);
+        --surface-elevated: rgba(255, 255, 255, 0.125);
+        --border: rgba(255, 255, 255, 0.08);
+        --border-strong: rgba(255, 255, 255, 0.12);
         --text: #f4f5f7;
         --muted: #9ca3af;
         --accent: #0d9488;
@@ -54,7 +54,7 @@
         --accent-soft: rgba(13, 148, 136, 0.18);
         --green: #34d399;
         --green-bg: rgba(52, 211, 153, 0.13);
-        --red: #fca5a5;
+        --red: #f87171;
         --red-bg: rgba(248, 113, 113, 0.13);
         --amber: #fbbf24;
         --amber-bg: rgba(251, 191, 36, 0.15);
@@ -818,6 +818,10 @@
               <svg class="select-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
             </div>
           </div>
+          <div id="serverRoutingRow" class="settings-field hidden">
+            <span class="settings-label">Server Per-Action Routing</span>
+            <span id="serverRoutingMeta" class="toggle-sub"></span>
+          </div>
           <div class="settings-field">
             <label class="settings-label" for="glossaryInput">Protected Terms (comma-separated)</label>
             <input id="glossaryInput" type="text" autocomplete="off" placeholder="Ollama, WireGuard, Proxmox…" />
@@ -948,6 +952,7 @@
             <button id="cleanTab" type="button">Clean</button>
           </div>
           <span id="metaPill" class="meta-pill"></span>
+          <button id="dismissResultBtn" class="icon-btn" type="button" title="Dismiss result" aria-label="Dismiss result" style="width:24px;height:24px;border-radius:6px;font-size:13px;">✕</button>
         </div>
       </div>
       <div id="outputBox" class="output"></div>
@@ -1242,6 +1247,7 @@
             .join("");
           if ([...sel.options].some((o) => o.value === savedProv)) sel.value = savedProv;
           state.connected = true;
+          loadServerRouting();
           syncSettingsView();
           return { ok: true, status: 200 };
         } catch {
@@ -1477,7 +1483,18 @@
           scheduleAutoRunOnControlChange();
         })
       );
-      $("whyBtn").addEventListener("click", () => { state.explain = !state.explain; syncUI(); });
+      $("whyBtn").addEventListener("click", () => {
+        state.explain = !state.explain;
+        syncUI();
+        if (
+          state.explain &&
+          state.lastResult &&
+          (!state.lastResult.explanations || !state.lastResult.explanations.length) &&
+          $("inputText").value.trim()
+        ) {
+          runRewrite();
+        }
+      });
       function persistGlossaryInput() {
         const terms = parseGlossary($("glossaryInput").value);
         $("glossaryInput").value = terms.join(", ");
@@ -1648,12 +1665,39 @@
       });
       $("diffTab").addEventListener("click", () => { state.viewMode = "diff"; renderResult(); });
       $("cleanTab").addEventListener("click", () => { state.viewMode = "clean"; renderResult(); });
+      $("dismissResultBtn").addEventListener("click", () => {
+        state.lastResult = null;
+        renderResult();
+        onInputChanged();
+      });
       $("copyBtn").addEventListener("click", async () => {
         if (!state.lastResult) return;
-        await navigator.clipboard.writeText(state.lastResult.rewritten_text);
-        $("copyBtn").textContent = "Copied";
-        setTimeout(() => { $("copyBtn").textContent = "Copy Result"; }, 1200);
+        try {
+          await navigator.clipboard.writeText(state.lastResult.rewritten_text);
+          $("copyBtn").textContent = "Copied";
+          setTimeout(() => { $("copyBtn").textContent = "Copy Result"; }, 1200);
+        } catch {
+          showError("Clipboard copy blocked by browser — select the result text and copy manually.");
+        }
       });
+      async function loadServerRouting() {
+        try {
+          const resp = await fetch("/v1/routing", { headers: headers() });
+          if (!resp.ok) return;
+          const r = await resp.json();
+          const parts = [];
+          if (r.fix_provider) parts.push(`Fix: ${r.fix_provider}`);
+          if (r.rewrite_provider) parts.push(`Rewrite: ${r.rewrite_provider}`);
+          if (r.translate_provider) parts.push(`Translate: ${r.translate_provider}`);
+          const row = $("serverRoutingRow");
+          if (parts.length) {
+            $("serverRoutingMeta").textContent = parts.join(" · ");
+            row.classList.remove("hidden");
+          } else {
+            row.classList.add("hidden");
+          }
+        } catch {}
+      }
       $("useAsInputBtn").addEventListener("click", () => {
         if (!state.lastResult) return;
         $("inputText").value = state.lastResult.rewritten_text;

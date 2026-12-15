@@ -1082,7 +1082,7 @@ struct PopoverContentView: View {
 
                 Button {
                     withAnimation(.easeOut(duration: 0.16)) {
-                        state.lastResult = nil
+                        state.archiveAndClearLastResult()
                     }
                 } label: {
                     Image(systemName: "xmark")

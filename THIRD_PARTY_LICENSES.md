@@ -12,7 +12,7 @@
 ## 2. Direct Runtime Dependencies (100% MIT-Compatible)
 
 ### macOS Client (`clients/macos/`)
-- **Zero third-party packages.** Built exclusively against Apple macOS system frameworks (`Foundation`, `AppKit`, `SwiftUI`, `Carbon`, `Security`).
+- **Zero third-party packages.** Built exclusively against Apple macOS system frameworks (`Foundation`, `AppKit`, `SwiftUI`, `Carbon`, `Security`, `CryptoKit`).
 
 ### Browser Extension (`clients/browser/`), Mobile Web App (`/app` PWA), & Website (`site/`)
 - **Core UI & rules:** Pure vanilla HTML, CSS, ES2022 JavaScript, and original SVG/PNG brand assets created specifically for Lektor.
