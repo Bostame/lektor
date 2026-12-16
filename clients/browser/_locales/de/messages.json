@@ -1,0 +1,10 @@
+{
+  "extName": {
+    "message": "Lektor — Privater KI-Schreibassistent",
+    "description": "Erweiterungsname im Chrome Web Store und bei Firefox Add-ons"
+  },
+  "extDescription": {
+    "message": "Minimalistische, lokale Grammarly-Alternative für mehrsprachiges Schreiben — mit eigenem Modell, Server oder Lektor Gateway.",
+    "description": "Kurzbeschreibung der Erweiterung in Browser-Stores"
+  }
+}

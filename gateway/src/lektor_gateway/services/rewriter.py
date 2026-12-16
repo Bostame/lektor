@@ -17,8 +17,10 @@ from lektor_gateway.domain.models import (
     RewriteResponse,
 )
 from lektor_gateway.domain.prompts import (
+    LANGUAGE_META,
     build_system_prompt,
     is_hijacked_output,
+    normalize_language_pair,
     resolve_translation_target,
     sanitize_protected_terms,
     split_rewritten_and_explanations,
@@ -76,8 +78,11 @@ class RewriteService:
             if is_free
             else "https://api.deepl.com/v2/translate"
         )
-        target = resolve_translation_target(req.text, req.language)
-        target_lang = "EN-US" if target == LanguageCode.EN else "DE"
+        target = resolve_translation_target(req.text, req.language, req.language_pair)
+        if target == LanguageCode.AUTO:
+            _, target = normalize_language_pair(req.language_pair)
+        meta = LANGUAGE_META[target]
+        target_lang = meta.deepl_target
 
         clean_terms = sanitize_protected_terms(req.protected_terms)
         payload_text = req.text
@@ -100,7 +105,7 @@ class RewriteService:
             "target_lang": target_lang,
             "preserve_formatting": True,
         }
-        if target_lang == "DE":
+        if meta.deepl_supports_formality:
             if req.formality == FormalityLevel.FORMAL:
                 body["formality"] = "prefer_more"
             elif req.formality == FormalityLevel.INFORMAL:
@@ -191,12 +196,14 @@ class RewriteService:
             source_text=req.text,
             instruction=req.instruction,
             protected_terms=req.protected_terms,
+            language_pair=req.language_pair,
         )
         wrapped_text = wrap_user_text(
             req.text,
             mode=req.mode,
             language=req.language,
             instruction=req.instruction,
+            language_pair=req.language_pair,
         )
         start = time.perf_counter()
         fallback_from: str | None = None
@@ -232,12 +239,14 @@ class RewriteService:
                 source_text=req.text,
                 instruction=None,
                 protected_terms=req.protected_terms,
+                language_pair=req.language_pair,
             )
             safe_user = wrap_user_text(
                 req.text,
                 mode=req.mode,
                 language=req.language,
                 instruction=None,
+                language_pair=req.language_pair,
             )
             raw_output = await provider.complete(
                 system_prompt=safe_sys,
@@ -307,12 +316,14 @@ class RewriteService:
             source_text=req.text,
             instruction=req.instruction,
             protected_terms=req.protected_terms,
+            language_pair=req.language_pair,
         )
         wrapped_text = wrap_user_text(
             req.text,
             mode=req.mode,
             language=req.language,
             instruction=req.instruction,
+            language_pair=req.language_pair,
         )
         start = time.perf_counter()
         chunks: list[str] = []
@@ -361,12 +372,14 @@ class RewriteService:
                 source_text=req.text,
                 instruction=None,
                 protected_terms=req.protected_terms,
+                language_pair=req.language_pair,
             )
             safe_wrapped = wrap_user_text(
                 req.text,
                 mode=req.mode,
                 language=req.language,
                 instruction=None,
+                language_pair=req.language_pair,
             )
             try:
                 safe_raw = await provider.complete(

@@ -7,10 +7,11 @@ from lektor_gateway.core.errors import LektorError
 from lektor_gateway.domain.models import (
     FormalityLevel,
     LanguageCode,
+    LanguageInfo,
     RewriteMode,
     RewriteRequest,
 )
-from lektor_gateway.domain.prompts import list_mode_info
+from lektor_gateway.domain.prompts import LANGUAGE_META, list_mode_info
 from lektor_gateway.services.llm_client import ProviderRegistry
 from lektor_gateway.services.rewriter import RewriteService
 
@@ -20,8 +21,9 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
         "name": "lektor_rewrite",
         "description": (
-            "Proofread, rewrite, or explicitly translate (EN <-> DE via mode='translate') text "
-            "using Lektor's configured AI provider. Normal rewrite modes never translate."
+            "Proofread, rewrite, or explicitly translate (mode='translate' between any configured "
+            "language pair, default EN <-> DE) text using Lektor's configured AI provider. "
+            "Normal rewrite modes never translate."
         ),
         "inputSchema": {
             "type": "object",
@@ -36,17 +38,33 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                     "type": "string",
                     "enum": [lang.value for lang in LanguageCode],
                     "default": LanguageCode.AUTO.value,
+                    "description": (
+                        "Target/editing language (auto, en, de, fr, es, it, nl, pt, pl, sv, tr)."
+                    ),
+                },
+                "language_pair": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [lang.value for lang in LanguageCode if lang != LanguageCode.AUTO],
+                    },
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "description": (
+                        "Optional [primary, secondary] language pair used when language='auto' "
+                        "and mode='translate' (defaults to ['en', 'de'])."
+                    ),
                 },
                 "formality": {
                     "type": "string",
                     "enum": [f.value for f in FormalityLevel],
                     "default": FormalityLevel.AUTO.value,
-                    "description": "Register control (e.g. German formal 'Sie' vs informal 'du').",
+                    "description": "Register control (e.g. DE Sie/du, FR vous/tu, ES usted/tú).",
                 },
                 "provider": {
                     "type": "string",
                     "description": (
-                        "Optional provider (self-hosted, gemini, openai, claude, mistral)."
+                        "Optional provider (self-hosted, gemini, openai, claude, mistral, deepl)."
                     ),
                 },
                 "preserve_formatting": {"type": "boolean", "default": True},
@@ -78,6 +96,14 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
         "name": "lektor_list_providers",
         "description": "List configured Lektor AI providers and the active default.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "lektor_list_languages",
+        "description": (
+            "List supported Lektor writing/translation languages and whether DeepL "
+            "formality (Formal/Casual register) is supported for each language."
+        ),
         "inputSchema": {"type": "object", "properties": {}},
     },
 ]
@@ -141,11 +167,27 @@ class LektorMCPServer:
             providers = [p.model_dump(mode="json") for p in self._registry.list_info()]
             return self._tool_result(msg_id, providers)
 
+        if name == "lektor_list_languages":
+            langs = [
+                LanguageInfo(
+                    code=meta.code,
+                    name=meta.name,
+                    deepl_supports_formality=meta.deepl_supports_formality,
+                ).model_dump(mode="json")
+                for meta in LANGUAGE_META.values()
+            ]
+            return self._tool_result(msg_id, langs)
+
         if name == "lektor_rewrite":
+            raw_pair = args.get("language_pair")
+            parsed_pair: tuple[LanguageCode, LanguageCode] | None = None
+            if isinstance(raw_pair, list) and len(raw_pair) == 2:
+                parsed_pair = (LanguageCode(raw_pair[0]), LanguageCode(raw_pair[1]))
             req = RewriteRequest(
                 text=args["text"],
                 mode=RewriteMode(args.get("mode", RewriteMode.FIX_GRAMMAR.value)),
                 language=LanguageCode(args.get("language", LanguageCode.AUTO.value)),
+                language_pair=parsed_pair,
                 formality=FormalityLevel(args.get("formality", FormalityLevel.AUTO.value)),
                 provider=args.get("provider"),
                 preserve_formatting=bool(args.get("preserve_formatting", True)),

@@ -348,6 +348,11 @@ class ProviderRegistry:
             raise UnknownProviderError(target, list(self._providers.keys()))
         return provider
 
+    def register(self, provider: LLMProvider) -> None:
+        """Dynamically register an additional provider (e.g. auto-discovered local models)."""
+        if provider.provider_id not in self._providers:
+            self._providers[provider.provider_id] = provider
+
     def list_info(self) -> list[ProviderInfo]:
         return [
             ProviderInfo(
@@ -392,7 +397,11 @@ def build_provider_registry(settings: Settings) -> ProviderRegistry:
     seen_self_hosted_models = {primary_model_key}
     for raw_extra in settings.llm_extra_models.split(","):
         extra_model = raw_extra.strip()
-        if not extra_model or extra_model.lower() in seen_self_hosted_models:
+        if (
+            not extra_model
+            or extra_model.lower() in seen_self_hosted_models
+            or extra_model.lower() == "auto"
+        ):
             continue
         pid = _extra_self_hosted_provider_id(extra_model)
         if not pid or pid in providers:
@@ -461,3 +470,55 @@ def build_provider_registry(settings: Settings) -> ProviderRegistry:
         )
 
     return ProviderRegistry(providers=providers, default_id=settings.default_provider)
+
+
+_NON_CHAT_MODEL_RE = re.compile(
+    r"(?:embed|bge-|minilm|rerank|whisper|tts-|dall-e|imagen|moderation|audio|realtime|transcribe)",
+    re.IGNORECASE,
+)
+
+
+async def auto_discover_self_hosted_models(settings: Settings, registry: ProviderRegistry) -> int:
+    """When LEKTOR_LLM_EXTRA_MODELS includes 'auto', discover pulled models via GET /models."""
+    tokens = {t.strip().lower() for t in settings.llm_extra_models.split(",") if t.strip()}
+    if "auto" not in tokens:
+        return 0
+    base = settings.llm_base_url.rstrip("/")
+    headers = {"Authorization": f"Bearer {settings.llm_api_key.get_secret_value()}"}
+    try:
+        async with httpx.AsyncClient(timeout=2.5) as hc:
+            resp = await hc.get(f"{base}/models", headers=headers)
+            if resp.status_code != 200:
+                return 0
+            payload = resp.json()
+    except Exception:
+        return 0
+
+    existing_models = {info.model.strip().lower() for info in registry.list_info()}
+    added = 0
+    for item in payload.get("data") or []:
+        if not isinstance(item, dict):
+            continue
+        name = str(item.get("id") or "").strip()
+        if not name or _NON_CHAT_MODEL_RE.search(name) or name.lower() in existing_models:
+            continue
+        pid = _extra_self_hosted_provider_id(name)
+        if not pid:
+            continue
+        existing_models.add(name.lower())
+        registry.register(
+            OpenAICompatibleProvider(
+                provider_id=pid,
+                label="Self-Hosted AI",
+                base_url=settings.llm_base_url,
+                api_key=settings.llm_api_key.get_secret_value(),
+                model=name,
+                timeout_seconds=settings.llm_timeout_seconds,
+                connect_timeout_seconds=settings.llm_connect_timeout_seconds,
+                max_retries=settings.llm_max_retries,
+            )
+        )
+        added += 1
+        if added >= 8:
+            break
+    return added

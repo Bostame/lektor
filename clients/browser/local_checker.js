@@ -128,8 +128,8 @@
       }
     }
 
-    // 7. English a/an article agreement + common grammar rules (skipped when explicitly German)
-    if (language !== "de") {
+    // 7. English a/an article agreement + common grammar rules (only for English or Auto)
+    if (language === "en" || language === "auto") {
       const articleRe = /\b(a|an|A|An)\s+([A-Za-z]+)\b/g;
       while ((m = articleRe.exec(text)) !== null) {
         const article = m[1];

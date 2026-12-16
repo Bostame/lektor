@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="auto">
 <head>
   <meta charset="utf-8" />
   <title>Lektor Settings</title>
@@ -7,6 +7,10 @@
     :root {
       color-scheme: dark;
       --lk-bg: #14161a;
+      --lk-footer-glass: rgba(20, 22, 26, 0.84);
+      --lk-popover-bg: #1b1e24;
+      --lk-input-bg: rgba(255, 255, 255, 0.045);
+      --lk-nested-card: rgba(255, 255, 255, 0.03);
       --lk-surface-quiet: rgba(255, 255, 255, 0.045);
       --lk-surface-elevated: rgba(255, 255, 255, 0.125);
       --lk-border-subtle: rgba(255, 255, 255, 0.08);
@@ -16,21 +20,89 @@
       --lk-accent: #0d9488;
       --lk-accent-hover: #0f9f93;
       --lk-accent-ink: #2dd4bf;
+      --lk-accent-soft: rgba(13, 148, 136, 0.16);
+      --lk-accent-border: rgba(13, 148, 136, 0.34);
       --lk-suggestion: #34d399;
       --lk-spelling: #f87171;
       --lk-grammar: #fbbf24;
       --lk-format: #38bdf8;
+      --lk-nib: #f8fafc;
+      --lk-nib-cut: #14161a;
+      --lk-switch-off: rgba(255, 255, 255, 0.16);
+      --lk-chip-bg: rgba(255, 255, 255, 0.07);
+      --lk-secondary-bg: rgba(255, 255, 255, 0.08);
+      --lk-hover: rgba(255, 255, 255, 0.13);
       --lk-radius-card: 11px;
       --lk-radius-control: 8px;
       --lk-radius-chip: 6px;
       --lk-motion-fast: 120ms ease-out;
       --lk-motion-ui: 140ms ease-out;
     }
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --lk-bg: #f4f3ef;
+      --lk-footer-glass: rgba(244, 243, 239, 0.84);
+      --lk-popover-bg: #ffffff;
+      --lk-input-bg: #ffffff;
+      --lk-nested-card: rgba(255, 255, 255, 0.72);
+      --lk-surface-quiet: rgba(15, 23, 42, 0.036);
+      --lk-surface-elevated: #ffffff;
+      --lk-border-subtle: rgba(15, 23, 42, 0.09);
+      --lk-border-control: rgba(15, 23, 42, 0.14);
+      --lk-text: #14161a;
+      --lk-muted: #5c6370;
+      --lk-accent: #0d9488;
+      --lk-accent-hover: #0f766e;
+      --lk-accent-ink: #0f766e;
+      --lk-accent-soft: rgba(13, 148, 136, 0.12);
+      --lk-accent-border: rgba(13, 148, 136, 0.32);
+      --lk-suggestion: #047857;
+      --lk-spelling: #b91c1c;
+      --lk-grammar: #b45309;
+      --lk-format: #0369a1;
+      --lk-nib: #14161a;
+      --lk-nib-cut: #f4f3ef;
+      --lk-switch-off: rgba(15, 23, 42, 0.18);
+      --lk-chip-bg: rgba(15, 23, 42, 0.06);
+      --lk-secondary-bg: rgba(15, 23, 42, 0.06);
+      --lk-hover: rgba(15, 23, 42, 0.11);
+    }
+    @media (prefers-color-scheme: light) {
+      :root[data-theme="auto"] {
+        color-scheme: light;
+        --lk-bg: #f4f3ef;
+        --lk-footer-glass: rgba(244, 243, 239, 0.84);
+        --lk-popover-bg: #ffffff;
+        --lk-input-bg: #ffffff;
+        --lk-nested-card: rgba(255, 255, 255, 0.72);
+        --lk-surface-quiet: rgba(15, 23, 42, 0.036);
+        --lk-surface-elevated: #ffffff;
+        --lk-border-subtle: rgba(15, 23, 42, 0.09);
+        --lk-border-control: rgba(15, 23, 42, 0.14);
+        --lk-text: #14161a;
+        --lk-muted: #5c6370;
+        --lk-accent: #0d9488;
+        --lk-accent-hover: #0f766e;
+        --lk-accent-ink: #0f766e;
+        --lk-accent-soft: rgba(13, 148, 136, 0.12);
+        --lk-accent-border: rgba(13, 148, 136, 0.32);
+        --lk-suggestion: #047857;
+        --lk-spelling: #b91c1c;
+        --lk-grammar: #b45309;
+        --lk-format: #0369a1;
+        --lk-nib: #14161a;
+        --lk-nib-cut: #f4f3ef;
+        --lk-switch-off: rgba(15, 23, 42, 0.18);
+        --lk-chip-bg: rgba(15, 23, 42, 0.06);
+        --lk-secondary-bg: rgba(15, 23, 42, 0.06);
+        --lk-hover: rgba(15, 23, 42, 0.11);
+      }
+    }
     * { box-sizing: border-box; }
     html, body {
       margin: 0;
       padding: 0;
-      width: 444px;
+      width: 480px;
       background: var(--lk-bg);
       color: var(--lk-text);
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
@@ -45,7 +117,7 @@
     }
     /* Subtle dark scrollbar only if user expands multiple Per-Action Routing cards */
     .scroll-body {
-      padding: 0 15px 12px;
+      padding: 4px 15px 12px;
       overflow-y: auto;
       scrollbar-width: thin;
       scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
@@ -82,6 +154,26 @@
       display: block;
       flex-shrink: 0;
     }
+    .pause-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+    .pause-popover {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      width: 288px;
+      padding: 10px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--lk-border-control);
+      background: var(--lk-popover-bg);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 40;
+    }
     .pause-pill {
       display: inline-flex;
       align-items: center;
@@ -101,7 +193,7 @@
     }
     .pause-pill svg { width: 11.5px; height: 11.5px; flex-shrink: 0; }
     .pause-pill:hover {
-      background: rgba(255, 255, 255, 0.09);
+      background: var(--lk-hover);
       color: var(--lk-text);
     }
     .pause-pill.paused {
@@ -204,9 +296,9 @@
     }
     label {
       display: block;
-      font-size: 11px;
-      color: var(--lk-muted);
-      font-weight: 500;
+      font-size: 12px;
+      color: var(--lk-text);
+      font-weight: 580;
       line-height: 1.3;
     }
     .select-wrap {
@@ -227,8 +319,8 @@
       height: 30px;
       padding: 0 10px;
       border-radius: 9px;
-      border: 1px solid var(--lk-border-subtle);
-      background: var(--lk-surface-quiet);
+      border: 1px solid var(--lk-border-control);
+      background: var(--lk-input-bg);
       color: var(--lk-text);
       font-size: 12px;
       font-family: inherit;
@@ -246,6 +338,20 @@
     .row > div { flex: 1; min-width: 0; }
     .row3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
     .row3 select { font-size: 11.5px; padding: 0 21px 0 7px; }
+    .pair-row { display: flex; align-items: center; gap: 6px; }
+    .pair-row .select-wrap { flex: 1; min-width: 0; }
+    .pair-swap-btn {
+      width: 28px; height: 28px; padding: 0; flex: 0 0 auto; border-radius: 7px;
+      border: 1px solid var(--lk-accent-border); background: var(--lk-accent-soft);
+      color: var(--lk-accent-ink);
+      display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    .pair-swap-btn svg { width: 13px; height: 13px; flex-shrink: 0; }
+    .pair-swap-btn:hover { background: rgba(13, 148, 136, 0.24); }
+    #panelGeneral .settings-card { padding: 9px 11px; gap: 6px; }
+    #panelGeneral .divider { margin: 0; }
+    #panelGeneral .toggle-row { gap: 8px; }
+    #panelGeneral .toggle-sub { font-size: 10.5px; }
     .inline-action-row {
       display: flex;
       align-items: center;
@@ -297,12 +403,17 @@
       font-weight: 600;
       color: var(--lk-text);
     }
+    #panelAi label {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--lk-muted);
+    }
     .route-linked-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      background: rgba(255, 255, 255, 0.025);
+      background: var(--lk-nested-card);
       border: 1px solid var(--lk-border-subtle);
       border-radius: 10px;
       padding: 7px 10px;
@@ -322,7 +433,7 @@
       padding: 0;
       border-radius: 7px;
       border: 1px solid var(--lk-border-subtle);
-      background: rgba(255, 255, 255, 0.06);
+      background: var(--lk-secondary-bg);
       color: var(--lk-muted);
       display: inline-flex;
       align-items: center;
@@ -330,12 +441,12 @@
       flex-shrink: 0;
     }
     .icon-reset-btn:hover {
-      background: rgba(255, 255, 255, 0.12);
+      background: var(--lk-hover);
       color: var(--lk-text);
     }
     .icon-reset-btn svg { width: 11.5px; height: 11.5px; }
     .route-card {
-      background: rgba(255, 255, 255, 0.025);
+      background: var(--lk-nested-card);
       border: 1px solid var(--lk-border-subtle);
       border-radius: 10px;
       padding: 9px 10px;
@@ -350,7 +461,7 @@
     }
     .divider {
       height: 1px;
-      background: rgba(255, 255, 255, 0.075);
+      background: var(--lk-border-subtle);
     }
     .pref-block {
       display: flex;
@@ -406,7 +517,7 @@
     .slider {
       position: absolute;
       inset: 0;
-      background: rgba(255, 255, 255, 0.16);
+      background: var(--lk-switch-off);
       border-radius: 999px;
       transition: background 0.16s ease;
     }
@@ -438,10 +549,10 @@
       height: 22px;
       padding: 0 7.5px;
       border-radius: 6px;
-      background: rgba(255, 255, 255, 0.07);
-      border: 1px solid rgba(255, 255, 255, 0.09);
+      background: var(--lk-chip-bg);
+      border: 1px solid var(--lk-border-subtle);
       font-size: 11px;
-      color: #e5e7eb;
+      color: var(--lk-text);
     }
     .chip-x {
       border: none;
@@ -453,7 +564,7 @@
       line-height: 1;
       cursor: pointer;
     }
-    .chip-x:hover { color: #ffffff; }
+    .chip-x:hover { color: var(--lk-text); }
 
     button {
       border: 1px solid transparent;
@@ -487,20 +598,12 @@
       border-radius: 7px;
       flex-shrink: 0;
     }
-    .primary {
-      background: var(--lk-accent);
-      border-color: rgba(255, 255, 255, 0.14);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
-      color: #ffffff;
-      flex: 1;
-    }
-    .primary:hover { background: var(--lk-accent-hover); }
     .secondary {
-      background: rgba(255, 255, 255, 0.08);
+      background: var(--lk-secondary-bg);
       border-color: var(--lk-border-control);
       color: var(--lk-text);
     }
-    .secondary:hover { background: rgba(255, 255, 255, 0.13); }
+    .secondary:hover { background: var(--lk-hover); }
     .btn-ok {
       background: rgba(52, 211, 153, 0.16) !important;
       border-color: rgba(52, 211, 153, 0.42) !important;
@@ -521,7 +624,7 @@
       justify-content: space-between;
       font-size: 11.5px;
       font-weight: 560;
-      color: #d1d5db;
+      color: var(--lk-text);
       padding: 2px 0;
       outline: none;
       border-radius: 6px;
@@ -559,30 +662,64 @@
     }
 
     .pinned-foot {
-      padding: 10px 15px 12px;
+      padding: 11px 15px 13px;
       border-top: 1px solid var(--lk-border-subtle);
-      background: var(--lk-bg);
+      background: var(--lk-footer-glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
       flex-shrink: 0;
     }
-    .actions { display: flex; gap: 8px; align-items: center; }
-    #status {
-      font-size: 11px;
-      color: var(--lk-suggestion);
-      margin-top: 5px;
-      line-height: 1.35;
-    }
-    #status:empty { display: none; }
     .footer-meta {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      margin-top: 7px;
+      gap: 8px;
     }
+    .footer-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .save-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 26px;
+      padding: 0 12px;
+      border-radius: 7px;
+      border: 1px solid var(--lk-border-control);
+      background: var(--lk-secondary-bg);
+      color: var(--lk-text);
+      font-size: 11.5px;
+      font-weight: 560;
+      line-height: 1;
+      flex-shrink: 0;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+    .save-pill:hover { background: var(--lk-hover); }
+    .save-pill svg {
+      width: 11.5px;
+      height: 11.5px;
+      flex-shrink: 0;
+      display: none;
+    }
+    .save-pill.btn-ok svg { display: block; }
+    #status {
+      font-size: 10.5px;
+      color: var(--lk-suggestion);
+      margin-top: 5px;
+      line-height: 1.3;
+    }
+    #status:empty { display: none; }
     .hint {
       font-size: 10.5px;
       color: var(--lk-muted);
-      line-height: 1.35;
+      line-height: 1.3;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .ver {
       font-size: 10.5px;
@@ -592,6 +729,101 @@
       white-space: nowrap;
       flex-shrink: 0;
     }
+    .footer-ver-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .ver-link {
+      border: none;
+      background: transparent;
+      padding: 0;
+      height: auto;
+      font-size: 10.5px;
+      font-weight: 500;
+      color: var(--lk-muted);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .ver-link:hover { color: var(--lk-text); }
+    .ver-link.has-update {
+      color: var(--lk-accent-ink);
+      font-weight: 600;
+    }
+    .ver-link.up-to-date {
+      color: var(--lk-suggestion);
+    }
+    .update-split-pill {
+      display: inline-flex;
+      align-items: center;
+      height: 20px;
+      border-radius: 6px;
+      border: 1px solid var(--lk-border-subtle);
+      background: var(--lk-surface-quiet);
+      overflow: hidden;
+    }
+    .update-split-pill .ver-link {
+      height: 100%;
+      padding: 0 7px;
+      font-size: 10.5px;
+      border-radius: 0;
+    }
+    .update-split-pill .ver-link:hover { background: var(--lk-hover); }
+    .update-split-sep {
+      width: 1px;
+      height: 11px;
+      background: var(--lk-border-subtle);
+      flex-shrink: 0;
+    }
+    .auto-toggle-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 100%;
+      padding: 0 7px;
+      border: none;
+      border-radius: 0;
+      background: transparent;
+      color: var(--lk-muted);
+      font-size: 10.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .auto-toggle-btn:hover { background: var(--lk-hover); color: var(--lk-text); }
+    .auto-toggle-btn .auto-dot {
+      width: 5.5px;
+      height: 5.5px;
+      border-radius: 50%;
+      background: var(--lk-switch-off);
+      flex-shrink: 0;
+      transition: background 0.14s ease;
+    }
+    .auto-toggle-btn[aria-pressed="true"] {
+      color: var(--lk-accent-ink);
+    }
+    .auto-toggle-btn[aria-pressed="true"] .auto-dot {
+      background: var(--lk-accent);
+    }
+    .toggle-row.disabled { opacity: 0.55; pointer-events: none; }
+    .update-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 19px;
+      padding: 0 7px;
+      border-radius: 999px;
+      border: 1px solid var(--lk-accent-border);
+      background: var(--lk-accent-soft);
+      color: var(--lk-accent-ink);
+      font-size: 10.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background 0.14s ease;
+    }
+    .update-pill:hover { background: rgba(13, 148, 136, 0.26); }
     .hidden { display: none !important; }
   </style>
 </head>
@@ -605,42 +837,28 @@
             <stop offset="100%" stop-color="#34D399"/>
           </linearGradient>
         </defs>
-        <path d="M16 3.5L23 15.2L19.4 23.8H12.6L9 15.2L16 3.5Z" fill="#F8FAFC"/>
-        <path d="M16 3.5V14.2" stroke="#14161A" stroke-width="1.7" stroke-linecap="round"/>
-        <circle cx="16" cy="15.2" r="1.8" fill="#14161A"/>
+        <path d="M16 3.5L23 15.2L19.4 23.8H12.6L9 15.2L16 3.5Z" fill="var(--lk-nib)"/>
+        <path d="M16 3.5V14.2" stroke="var(--lk-nib-cut)" stroke-width="1.7" stroke-linecap="round"/>
+        <circle cx="16" cy="15.2" r="1.8" fill="var(--lk-nib-cut)"/>
         <rect x="7.5" y="26.3" width="17" height="2.4" rx="1.2" fill="url(#lkUnderline)"/>
       </svg>
       <span>Lektor</span>
+      <a id="updateHeaderPill" class="update-pill hidden" href="https://github.com/Bostame/lektor/releases/latest" target="_blank" rel="noopener noreferrer" title="New Lektor release available on GitHub"></a>
     </span>
-    <button id="quickPauseBtn" class="pause-pill" type="button" title="Pause or resume Lektor on this site">
-      <svg id="quickPauseIcon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-        <rect x="3.5" y="2.5" width="3" height="11" rx="1"/>
-        <rect x="9.5" y="2.5" width="3" height="11" rx="1"/>
-      </svg>
-      <span id="quickPauseLabel">Pause</span>
-    </button>
-  </header>
-
-  <nav class="tab-bar" role="tablist" aria-label="Lektor Settings Tabs">
-    <button id="tabGeneral" class="tab-btn active" type="button" role="tab" aria-selected="true" data-tab="general">
-      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="2.2"/><path d="M13 8a5 5 0 0 0-.08-.85l1.3-1.02-1.22-2.12-1.56.62a4.9 4.9 0 0 0-1.48-.85L9.72 2.1H7.28l-.24 1.68a4.9 4.9 0 0 0-1.48.85L4 4.01 2.78 6.13l1.3 1.02a5 5 0 0 0 0 1.7l-1.3 1.02L4 11.99l1.56-.62c.44.36.94.64 1.48.85l.24 1.68h2.44l.24-1.68c.54-.21 1.04-.49 1.48-.85l1.56.62 1.22-2.12-1.3-1.02c.05-.28.08-.56.08-.85z"/></svg>
-      <span>General</span>
-    </button>
-    <button id="tabAi" class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="ai">
-      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2l1.4 3.6L13 7l-3.6 1.4L8 12l-1.4-3.6L3 7l3.6-1.4L8 2z"/></svg>
-      <span>AI &amp; Routing</span>
-    </button>
-  </nav>
-
-  <main class="scroll-body">
-    <!-- TAB 1: GENERAL (Zero-scroll) -->
-    <section id="panelGeneral" class="stack">
-      <div class="settings-card">
-        <div class="kicker">Site &amp; Pause</div>
+    <div class="pause-wrap">
+      <button id="quickPauseBtn" class="pause-pill" type="button" aria-haspopup="true" aria-expanded="false" title="Pause Lektor on this site or across all sites">
+        <svg id="quickPauseIcon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+          <rect x="3.5" y="2.5" width="3" height="11" rx="1"/>
+          <rect x="9.5" y="2.5" width="3" height="11" rx="1"/>
+        </svg>
+        <span id="quickPauseLabel">Pause</span>
+      </button>
+      <div id="pausePopover" class="pause-popover hidden" role="dialog" aria-label="Pause options">
+        <div class="kicker" data-i18n="settings.sitePause">Site &amp; Pause</div>
         <div id="pauseSiteRow" class="toggle-row">
           <div class="toggle-copy">
             <span id="pauseSiteTitle" class="toggle-title">Pause on this site</span>
-            <span class="toggle-sub">Hide inline underlines &amp; corner pill on this hostname</span>
+            <span id="pauseSiteSub" class="toggle-sub" data-i18n="settings.pauseThisSiteSub">Hide inline underlines &amp; corner pill on this hostname</span>
           </div>
           <div class="toggle-controls">
             <label class="switch amber" aria-label="Pause on this site">
@@ -649,15 +867,15 @@
             </label>
           </div>
         </div>
-        <div class="divider"></div>
+        <div id="pauseSiteDivider" class="divider"></div>
         <div class="pref-block">
           <div class="toggle-row">
             <div class="toggle-copy">
-              <span class="toggle-title">Pause on all sites</span>
-              <span id="pausedSitesSub" class="toggle-sub">Temporarily disable automatic checks everywhere</span>
+              <span class="toggle-title" data-i18n="settings.pauseAllSites">Pause on all sites</span>
+              <span id="pausedSitesSub" class="toggle-sub">Temporarily hide underlines &amp; corner pill everywhere</span>
             </div>
             <div class="toggle-controls">
-              <button id="clearPausedBtn" class="secondary btn-compact hidden" type="button">Resume All</button>
+              <button id="clearPausedBtn" class="secondary btn-compact hidden" type="button" data-i18n="btn.resumeAll">Resume All</button>
               <label class="switch amber" aria-label="Pause on all sites">
                 <input id="pauseAllToggle" type="checkbox" />
                 <span class="slider"></span>
@@ -667,13 +885,29 @@
           <div id="pausedChipsRow" class="chips-row hidden"></div>
         </div>
       </div>
+    </div>
+  </header>
 
+  <nav class="tab-bar" role="tablist" aria-label="Lektor Settings Tabs">
+    <button id="tabGeneral" class="tab-btn active" type="button" role="tab" aria-selected="true" data-tab="general">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="2.2"/><path d="M13 8a5 5 0 0 0-.08-.85l1.3-1.02-1.22-2.12-1.56.62a4.9 4.9 0 0 0-1.48-.85L9.72 2.1H7.28l-.24 1.68a4.9 4.9 0 0 0-1.48.85L4 4.01 2.78 6.13l1.3 1.02a5 5 0 0 0 0 1.7l-1.3 1.02L4 11.99l1.56-.62c.44.36.94.64 1.48.85l.24 1.68h2.44l.24-1.68c.54-.21 1.04-.49 1.48-.85l1.56.62 1.22-2.12-1.3-1.02c.05-.28.08-.56.08-.85z"/></svg>
+      <span data-i18n="settings.general">General</span>
+    </button>
+    <button id="tabAi" class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="ai">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2l1.4 3.6L13 7l-3.6 1.4L8 12l-1.4-3.6L3 7l3.6-1.4L8 2z"/></svg>
+      <span data-i18n="settings.aiRouting">AI &amp; Routing</span>
+    </button>
+  </nav>
+
+  <main class="scroll-body">
+    <!-- TAB 1: GENERAL (Zero-scroll) -->
+    <section id="panelGeneral" class="stack">
       <div class="settings-card">
-        <div class="kicker">Writing &amp; Glossary</div>
+        <div class="kicker" data-i18n="settings.writingGlossary">Writing &amp; Glossary</div>
         <div class="toggle-row">
           <div class="toggle-copy">
-            <span class="toggle-title">Inline underlines</span>
-            <span class="toggle-sub">Editorial bars &amp; 1-click hover quick-fix inside fields</span>
+            <span class="toggle-title" data-i18n="settings.inlineUnderlines">Inline underlines</span>
+            <span class="toggle-sub" data-i18n="settings.inlineUnderlinesSub">Editorial bars &amp; 1-click hover quick-fix inside fields</span>
           </div>
           <div class="toggle-controls">
             <label class="switch" aria-label="Inline underlines">
@@ -687,8 +921,8 @@
 
         <div class="toggle-row">
           <div class="toggle-copy">
-            <span class="toggle-title">Selection quick button</span>
-            <span class="toggle-sub">Show a 1-click pen icon beside highlighted text</span>
+            <span class="toggle-title" data-i18n="settings.selectionQuickBtn">Selection quick button</span>
+            <span class="toggle-sub" data-i18n="settings.selectionQuickBtnSub">Show a 1-click pen icon beside highlighted text</span>
           </div>
           <div class="toggle-controls">
             <label class="switch" aria-label="Selection quick button">
@@ -703,8 +937,8 @@
         <div class="pref-block">
           <div class="toggle-row">
             <div class="toggle-copy">
-              <span class="toggle-title">Remember tone per site</span>
-              <span id="siteProfilesSub" class="toggle-sub">Recalls Formal/Casual &amp; language per host</span>
+              <span class="toggle-title" data-i18n="settings.rememberToneSite">Remember tone per site</span>
+              <span id="siteProfilesSub" class="toggle-sub" data-i18n="settings.rememberToneSiteSub">Recalls Formal/Casual &amp; language per host</span>
             </div>
             <div class="toggle-controls">
               <button id="resetSitesBtn" class="icon-reset-btn hidden" type="button" title="Clear remembered sites" aria-label="Clear remembered sites">
@@ -724,7 +958,7 @@
         <div class="pref-block">
           <div class="toggle-row">
             <div class="toggle-copy">
-              <span class="toggle-title">Protected Terms (Glossary)</span>
+              <span class="toggle-title" data-i18n="settings.protectedTerms">Protected Terms (Glossary)</span>
               <span id="protectedTermsSub" class="toggle-sub">Never flagged locally or altered/translated by AI (0/50)</span>
             </div>
             <div class="toggle-controls">
@@ -734,15 +968,81 @@
             </div>
           </div>
           <div class="inline-action-row">
-            <input id="protectedTermsInput" type="text" placeholder="Add brand or term (e.g. Ollama, WireGuard)…" />
-            <button id="addTermBtn" class="secondary btn-input" type="button">Add</button>
+            <input id="protectedTermsInput" type="text" data-i18n-placeholder="placeholder.glossary" placeholder="Add brand or term (e.g. Ollama, WireGuard)…" />
+            <button id="addTermBtn" class="secondary btn-input" type="button" data-i18n="btn.add">Add</button>
           </div>
           <div id="termsChipsRow" class="chips-row hidden"></div>
         </div>
+      </div>
 
-        <div class="row3">
+      <div class="settings-card">
+        <div class="kicker" data-i18n="settings.languageAppearance">Language &amp; Appearance</div>
+        <div class="field">
+          <label for="primaryLanguage" data-i18n="settings.languagePair">Language Pair</label>
+          <div class="pair-row">
+            <div class="select-wrap">
+              <select id="primaryLanguage" aria-label="Primary language">
+                <option value="en">English</option>
+                <option value="de">German</option>
+                <option value="fr">French</option>
+                <option value="es">Spanish</option>
+                <option value="it">Italian</option>
+                <option value="nl">Dutch</option>
+                <option value="pt">Portuguese</option>
+                <option value="pl">Polish</option>
+                <option value="sv">Swedish</option>
+                <option value="tr">Turkish</option>
+              </select>
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
+            </div>
+            <button id="swapLangPairBtn" class="pair-swap-btn" type="button" title="Swap primary and secondary language" aria-label="Swap languages"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5h10M10.5 3L13 5.5 10.5 8M13 10.5H3M5.5 8L3 10.5 5.5 13"/></svg></button>
+            <div class="select-wrap">
+              <select id="secondaryLanguage" aria-label="Secondary language">
+                <option value="en">English</option>
+                <option value="de" selected>German</option>
+                <option value="fr">French</option>
+                <option value="es">Spanish</option>
+                <option value="it">Italian</option>
+                <option value="nl">Dutch</option>
+                <option value="pt">Portuguese</option>
+                <option value="pl">Polish</option>
+                <option value="sv">Swedish</option>
+                <option value="tr">Turkish</option>
+              </select>
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
+            </div>
+          </div>
+        </div>
+        <div class="divider"></div>
+        <input id="language" type="hidden" value="auto" />
+        <div class="row">
           <div class="field">
-            <label for="mode">Default Tone</label>
+            <label for="uiLanguage" data-i18n="settings.uiLanguage">Interface Language</label>
+            <div class="select-wrap">
+              <select id="uiLanguage" aria-label="Interface language">
+                <option value="auto">Auto (System)</option>
+                <option value="en">English</option>
+                <option value="de">Deutsch</option>
+              </select>
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
+            </div>
+          </div>
+          <div class="field">
+            <label for="themeMode" data-i18n="settings.theme">Theme</label>
+            <div class="select-wrap">
+              <select id="themeMode" aria-label="Theme">
+                <option value="auto">Auto (System)</option>
+                <option value="dark">Dark</option>
+                <option value="light">Light</option>
+              </select>
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
+            </div>
+          </div>
+        </div>
+        <div class="divider"></div>
+        <div class="row">
+          <div class="field">
+            <label for="mode" data-i18n="settings.defaultTone">Default Tone</label>
             <div class="select-wrap">
               <select id="mode">
                 <option value="fix_grammar">Fix</option>
@@ -758,18 +1058,7 @@
             </div>
           </div>
           <div class="field">
-            <label for="language">Language</label>
-            <div class="select-wrap">
-              <select id="language">
-                <option value="auto">Auto</option>
-                <option value="en">English</option>
-                <option value="de">Deutsch</option>
-              </select>
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
-            </div>
-          </div>
-          <div class="field">
-            <label for="formality">Formality</label>
+            <label for="formality" data-i18n="settings.formality">Formality</label>
             <div class="select-wrap">
               <select id="formality">
                 <option value="auto">Auto</option>
@@ -788,7 +1077,13 @@
       <div class="settings-card">
         <div class="kicker-row">
           <span class="kicker">Default Engine</span>
-          <span id="defaultConnBadge" class="conn-badge"></span>
+          <span class="route-head-actions">
+            <span id="defaultConnBadge" class="conn-badge"></span>
+            <button id="testBtn" class="secondary btn-compact" type="button" data-i18n="btn.test" title="Test Default Engine connection (0 tokens)">Test</button>
+            <button id="resetConnBtn" class="icon-reset-btn" type="button" title="Reset Default Engine fields to defaults" aria-label="Reset Default Engine">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a5 5 0 1 0 1.4-3.5L3 6"/><path d="M3 2.8V6h3.2"/></svg>
+            </button>
+          </span>
         </div>
         <input id="connectionMode" type="hidden" value="direct" />
         <input id="directPreset" type="hidden" value="ollama" />
@@ -928,18 +1223,27 @@
   </main>
 
   <footer class="pinned-foot">
-    <div class="actions">
-      <button id="saveBtn" class="primary" type="button">Save Settings</button>
-      <button id="testBtn" class="secondary" type="button">Test</button>
-      <button id="resetConnBtn" class="icon-reset-btn" style="width:30px;height:30px;border-radius:8px;" type="button" title="Reset active connection fields to defaults" aria-label="Reset Default Engine">
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a5 5 0 1 0 1.4-3.5L3 6"/><path d="M3 2.8V6h3.2"/></svg>
-      </button>
+    <div class="footer-meta">
+      <span class="footer-left">
+        <button id="saveBtn" class="save-pill" type="button" title="Save Settings">
+          <svg id="saveCheckIcon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg>
+          <span id="saveBtnLabel" data-i18n="btn.save">Save</span>
+        </button>
+        <span class="hint" data-i18n="footer.shortcutHint">Alt+Shift+L or right-click</span>
+      </span>
+      <span class="footer-ver-group">
+        <span class="update-split-pill">
+          <button id="checkUpdateBtn" class="ver-link" type="button" title="Check GitHub Releases for a newer Lektor version (zero telemetry)">Check updates</button>
+          <span class="update-split-sep" aria-hidden="true"></span>
+          <button id="autoCheckUpdates" class="auto-toggle-btn" type="button" aria-pressed="true" title="Toggle automatic daily update checks (zero telemetry)">
+            <span class="auto-dot" aria-hidden="true"></span>
+            <span data-i18n="btn.auto">Auto</span>
+          </button>
+        </span>
+        <span id="extVersionLabel" class="ver">v0.7.0</span>
+      </span>
     </div>
     <div id="status"></div>
-    <div class="footer-meta">
-      <span class="hint">Press <strong>Alt+Shift+L</strong> or right-click selected text.</span>
-      <span class="ver">v0.6.11</span>
-    </div>
   </footer>
   <script src="popup.js"></script>
 </body>

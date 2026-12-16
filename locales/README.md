@@ -1,0 +1,16 @@
+# Lektor UI Localizations (`locales/`)
+
+Lektor ships with **English (`en`)** and **German (`de`)** interface localizations built in across macOS (`Lektor.app`), the Browser Extension (Chrome/Firefox `_locales/` + runtime switcher), and the Phone `/app` PWA.
+
+> **Writing Languages vs. UI Language**
+> - **Writing & Translation Languages (10 built-in):** `EN`, `DE`, `FR`, `ES`, `IT`, `NL`, `PT`, `PL`, `SV`, `TR` — configurable in **Settings → Language Pair**.
+> - **Interface Language (`i18n`):** `Auto (System)`, `English`, `Deutsch` — plus community packs below.
+
+## How to Contribute a New UI Language
+
+1. Copy [`en.json`](./en.json) to `<lang>.json` (e.g. `fr.json`, `es.json`, `tr.json`).
+2. Translate every value while keeping:
+   - Placeholder tokens intact (`{app}`, `{count}`, `{host}`, `{pair}`, `{l1}`, `{l2}`, `{version}`).
+   - Compact pill labels short (`tab.*`, `style.*`, `btn.*`) so buttons never clip or wrap inside the `552 pt` macOS HUD or `444 px` Browser Extension popup.
+3. Optionally add a matching WebExtension store metadata file at `clients/browser/_locales/<lang>/messages.json`.
+4. Open a pull request against `main` — maintainers will wire the new locale into `UILanguage` (`L10n.swift`, `popup.js`, `content.js`, and `app.html`) and verify layout widths!

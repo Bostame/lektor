@@ -17,7 +17,11 @@ from lektor_gateway.core.middleware import RequestContextMiddleware
 from lektor_gateway.mcp.http_router import router as mcp_router
 from lektor_gateway.mcp.server import LektorMCPServer
 from lektor_gateway.services.grammar_checker import GrammarCheckService
-from lektor_gateway.services.llm_client import ProviderRegistry, build_provider_registry
+from lektor_gateway.services.llm_client import (
+    ProviderRegistry,
+    auto_discover_self_hosted_models,
+    build_provider_registry,
+)
 from lektor_gateway.services.rewriter import RewriteService
 
 
@@ -39,8 +43,12 @@ def create_app(
         app.state.rewriter = rewriter
         app.state.checker = checker
         app.state.mcp = LektorMCPServer(rewriter=rewriter, registry=reg)
-        # Non-blocking connection warm-up so the first rewrite avoids cold TLS handshake.
-        warmup_task = asyncio.create_task(reg.get().health_check())
+        # Non-blocking connection warm-up + optional auto-discovery of extra local models.
+        async def _startup_tasks() -> None:
+            await auto_discover_self_hosted_models(cfg, reg)
+            await reg.get().health_check()
+
+        warmup_task = asyncio.create_task(_startup_tasks())
         try:
             yield
         finally:

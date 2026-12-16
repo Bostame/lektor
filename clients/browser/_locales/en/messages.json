@@ -1,0 +1,10 @@
+{
+  "extName": {
+    "message": "Lektor — Private AI Writing Assistant",
+    "description": "Extension name displayed in Chrome Web Store and Firefox Add-ons"
+  },
+  "extDescription": {
+    "message": "Minimalistic, local-first Grammarly alternative for multilingual writing powered by your own model, server, or Lektor Gateway.",
+    "description": "Extension summary displayed in browser store listings"
+  }
+}

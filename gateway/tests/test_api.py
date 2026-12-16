@@ -359,3 +359,60 @@ def test_providers_endpoint_lists_deepl_as_translate_only_when_configured() -> N
         assert tc.get("/docs").status_code == 404
         assert tc.get("/redoc").status_code == 404
         assert tc.get("/openapi.json").status_code == 404
+
+
+def test_mcp_and_rest_support_configurable_language_pairs(
+    client: TestClient, fake_providers: dict[str, FakeLLMProvider]
+) -> None:
+    r = client.post(
+        "/v1/rewrite",
+        headers=AUTH_HEADERS,
+        json={
+            "text": "Thank you for your quick reply.",
+            "mode": "translate",
+            "language": "auto",
+            "language_pair": ["en", "fr"],
+            "formality": "formal",
+        },
+    )
+    assert r.status_code == 200
+    assert "into natural French" in (fake_providers["self-hosted"].last_user_text or "")
+
+    mcp_list = client.post(
+        "/mcp",
+        headers=AUTH_HEADERS,
+        json={"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}},
+    )
+    assert mcp_list.status_code == 200
+    rewrite_tool = next(
+        t for t in mcp_list.json()["result"]["tools"] if t["name"] == "lektor_rewrite"
+    )
+    assert "fr" in rewrite_tool["inputSchema"]["properties"]["language"]["enum"]
+    assert "language_pair" in rewrite_tool["inputSchema"]["properties"]
+
+    mcp_call = client.post(
+        "/mcp",
+        headers=AUTH_HEADERS,
+        json={
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "tools/call",
+            "params": {
+                "name": "lektor_rewrite",
+                "arguments": {
+                    "text": "Hola, gracias por tu ayuda con el proyecto.",
+                    "mode": "translate",
+                    "language": "auto",
+                    "language_pair": ["en", "es"],
+                },
+            },
+        },
+    )
+    assert mcp_call.status_code == 200
+    assert "into natural English" in (fake_providers["self-hosted"].last_user_text or "")
+
+    r_langs = client.get("/v1/languages", headers=AUTH_HEADERS)
+    assert r_langs.status_code == 200
+    codes = [item["code"] for item in r_langs.json()]
+    assert "en" in codes and "de" in codes and "fr" in codes and "tr" in codes
+    assert len(codes) == 10

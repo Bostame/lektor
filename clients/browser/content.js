@@ -143,7 +143,93 @@
   let uiPillar = "fix"; // "fix" | "rewrite" | "translate"
   let uiRewriteStyle = "rephrase";
   let uiTranslateLang = "auto";
+  let uiLanguagePair = ["en", "de"];
+  let uiLangPref = "auto";
+  let uiThemePref = "auto";
   let uiTranslateTone = "auto";
+
+  function isHudLightMode() {
+    if (uiThemePref === "light") return true;
+    if (uiThemePref === "dark") return false;
+    return Boolean(window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches);
+  }
+
+  const HUD_I18N = {
+    en: {
+      "tab.fix": "Fix",
+      "tab.rewrite": "Rewrite",
+      "tab.translate": "Translate",
+      "style.rephrase": "Rephrase",
+      "style.clarity": "Clarity",
+      "style.concise": "Concise",
+      "style.formal": "Formal",
+      "style.casual": "Casual",
+      "style.academic": "Academic",
+      "tone.auto": "Auto",
+      "tone.formal": "Formal",
+      "tone.casual": "Casual",
+      "btn.aiFix": "AI Fix",
+      "btn.fix": "Fix",
+      "btn.fixAll": "Fix All ({count})",
+      "btn.accept": "Accept (Replace)",
+      "btn.copy": "Copy",
+      "btn.diff": "Diff",
+      "btn.clean": "Clean",
+      "btn.run": "Run",
+      "btn.why": "Why",
+      "btn.openLektor": "Open Lektor",
+      "placeholder.ask": 'Optional instruction (e.g. "turn into 3 bullets")…',
+      "local.hints": "Instant Hints (Local • 0 ms)",
+      "local.hintsEngine": "Instant Hints (Local + {engine})",
+      "local.clean": "Local · No local issues",
+      "local.cleanEngine": "Local + {engine} · No local issues",
+    },
+    de: {
+      "tab.fix": "Prüfen",
+      "tab.rewrite": "Umformulieren",
+      "tab.translate": "Übersetzen",
+      "style.rephrase": "Neu",
+      "style.clarity": "Klarer",
+      "style.concise": "Kürzer",
+      "style.formal": "Formell",
+      "style.casual": "Locker",
+      "style.academic": "Akademisch",
+      "tone.auto": "Auto",
+      "tone.formal": "Formell",
+      "tone.casual": "Locker",
+      "btn.aiFix": "KI Prüfen",
+      "btn.fix": "Prüfen",
+      "btn.fixAll": "Alle ({count})",
+      "btn.accept": "Übernehmen",
+      "btn.copy": "Kopieren",
+      "btn.diff": "Diff",
+      "btn.clean": "Text",
+      "btn.run": "Start",
+      "btn.why": "Warum",
+      "btn.openLektor": "Lektor öffnen",
+      "placeholder.ask": "Optionale Anweisung (z. B. ‚3 Stichpunkte‘)…",
+      "local.hints": "Sofort-Hinweise (Lokal • 0 ms)",
+      "local.hintsEngine": "Sofort-Hinweise (Lokal + {engine})",
+      "local.clean": "Lokal · Keine lokalen Fehler",
+      "local.cleanEngine": "Lokal + {engine} · Keine lokalen Fehler",
+    },
+  };
+
+  function uiT(key, params = null) {
+    const code =
+      uiLangPref === "de" || uiLangPref === "en"
+        ? uiLangPref
+        : (navigator.language || "en").toLowerCase().startsWith("de")
+          ? "de"
+          : "en";
+    let str = (HUD_I18N[code] && HUD_I18N[code][key]) || HUD_I18N.en[key] || key;
+    if (params) {
+      for (const [k, v] of Object.entries(params)) {
+        str = str.replaceAll(`{${k}}`, String(v));
+      }
+    }
+    return str;
+  }
   let uiCustomInstruction = "";
   let uiExplain = false;
   let lastAIParams = null;
@@ -191,6 +277,18 @@
             rewrite: Array.isArray(resp.engineOptions.rewrite) ? resp.engineOptions.rewrite : [],
             translate: Array.isArray(resp.engineOptions.translate) ? resp.engineOptions.translate : [],
           };
+        }
+        if (Array.isArray(resp.languagePair) && resp.languagePair.length === 2) {
+          uiLanguagePair = [String(resp.languagePair[0] || "en"), String(resp.languagePair[1] || "de")];
+          if (uiTranslateLang !== "auto" && !uiLanguagePair.includes(uiTranslateLang)) {
+            uiTranslateLang = "auto";
+          }
+        }
+        if (typeof resp.uiLanguage === "string") {
+          uiLangPref = resp.uiLanguage;
+        }
+        if (typeof resp.themeMode === "string") {
+          uiThemePref = resp.themeMode;
         }
         if (isCheckingPaused()) {
           removeBadge();
@@ -1259,6 +1357,29 @@
           --lk-grammar: #fbbf24;
           --lk-format: #38bdf8;
         }
+        ${
+          isHudLightMode()
+            ? `:host {
+          --lk-panel: rgba(247, 247, 245, 0.975);
+          --lk-surface-quiet: rgba(15, 23, 42, 0.045);
+          --lk-surface-elevated: #ffffff;
+          --lk-border-subtle: rgba(15, 23, 42, 0.09);
+          --lk-border-control: rgba(15, 23, 42, 0.14);
+          --lk-text: #14161a;
+          --lk-muted: #5c6370;
+          --lk-accent: #0d9488;
+          --lk-accent-hover: #0f766e;
+          --lk-accent-ink: #0f766e;
+          --lk-suggestion: #047857;
+          --lk-spelling: #b91c1c;
+          --lk-grammar: #b45309;
+          --lk-format: #0369a1;
+        }
+        .card { box-shadow: 0 18px 44px rgba(15, 23, 42, 0.16), 0 1px 2px rgba(15, 23, 42, 0.06); }
+        .explain-card { color: #1f2937; }
+        .engine-menu { background: #ffffff; box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14); }`
+            : ""
+        }
         @keyframes lektorPopIn {
           from { opacity: 0; transform: translateY(-5px) scale(0.985); }
           to   { opacity: 1; transform: translateY(0) scale(1); }
@@ -1699,12 +1820,12 @@
         }
         .btn:focus-visible { border-color: rgba(255, 255, 255, 0.34); }
         .btn-primary {
-          background: var(--lk-accent);
-          border-color: rgba(255, 255, 255, 0.14);
-          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
-          color: #ffffff;
+          background: var(--lk-surface-elevated);
+          border-color: var(--lk-border-control);
+          color: var(--lk-text);
+          font-weight: 600;
         }
-        .btn-primary:hover { background: var(--lk-accent-hover); }
+        .btn-primary:hover { filter: brightness(1.08); }
         .btn-secondary {
           background: rgba(255, 255, 255, 0.08);
           border-color: var(--lk-border-control);
@@ -1918,7 +2039,7 @@
           { viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", "stroke-width": "1.6", "stroke-linecap": "round", "stroke-linejoin": "round" },
           [["circle", { cx: "8", cy: "8", r: "6.2" }], ["path", { d: "M5.4 8.2l1.8 1.8 3.5-3.8" }]]
         ),
-        "Fix"
+        uiT("tab.fix")
       ),
       dom(
         "button",
@@ -1927,7 +2048,7 @@
           { viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" },
           [["path", { d: "M11.2 2.4l2.4 2.4-7.4 7.4-3 .6.6-3 7.4-7.4z" }], ["path", { d: "M9.6 4l2.4 2.4" }]]
         ),
-        "Rewrite"
+        uiT("tab.rewrite")
       ),
       dom(
         "button",
@@ -1936,7 +2057,7 @@
           { viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", "stroke-width": "1.6", "stroke-linecap": "round", "stroke-linejoin": "round" },
           [["path", { d: "M3 5.5h10M10.5 3L13 5.5 10.5 8M13 10.5H3M5.5 8L3 10.5 5.5 13" }]]
         ),
-        "Translate"
+        uiT("tab.translate")
       )
     );
 
@@ -1949,12 +2070,12 @@
               "div",
               { class: "substrip" },
               ...[
-                ["rephrase", "Rephrase"],
-                ["improve_clarity", "Clarity"],
-                ["concise", "Concise"],
-                ["professional", "Formal"],
-                ["casual", "Casual"],
-                ["academic", "Academic"],
+                ["rephrase", uiT("style.rephrase")],
+                ["improve_clarity", uiT("style.clarity")],
+                ["concise", uiT("style.concise")],
+                ["professional", uiT("style.formal")],
+                ["casual", uiT("style.casual")],
+                ["academic", uiT("style.academic")],
               ].map(([key, label]) =>
                 dom("button", { class: `sub-btn${uiRewriteStyle === key ? " active" : ""}`, "data-style": key }, label)
               )
@@ -1971,7 +2092,7 @@
                 id: "lektor-instruction",
                 type: "text",
                 maxlength: "240",
-                placeholder: 'Optional instruction (e.g. "turn into 3 bullets")…',
+                placeholder: uiT("placeholder.ask"),
                 value: uiCustomInstruction,
               }),
               dom(
@@ -1987,7 +2108,7 @@
                   [["path", { d: "M4.5 4.5l7 7M11.5 4.5l-7 7" }]]
                 )
               ),
-              dom("button", { class: "inst-go", id: "lektor-instruction-run", type: "button", title: "Apply instruction (Enter)" }, "Run")
+              dom("button", { class: "inst-go", id: "lektor-instruction-run", type: "button", title: "Apply instruction (Enter)" }, uiT("btn.run"))
             )
           )
         : null;
@@ -2004,7 +2125,9 @@
           "div",
           {
             class: "pill-group",
-            title: isTranslate ? "Target language (Auto flips EN ⇄ DE)" : "Input language (Auto never translates)",
+            title: isTranslate
+              ? `Target language (Auto flips ${uiLanguagePair[0].toUpperCase()} ⇄ ${uiLanguagePair[1].toUpperCase()})`
+              : "Input language (Auto never translates)",
           },
           dom(
             "button",
@@ -2018,13 +2141,21 @@
             ),
             "Auto"
           ),
-          dom("button", { class: `mini-pill${uiTranslateLang === "en" ? " active" : ""}`, "data-tlang": "en" }, "EN"),
-          dom("button", { class: `mini-pill${uiTranslateLang === "de" ? " active" : ""}`, "data-tlang": "de" }, "DE")
+          dom(
+            "button",
+            { class: `mini-pill${uiTranslateLang === uiLanguagePair[0] ? " active" : ""}`, "data-tlang": uiLanguagePair[0] },
+            uiLanguagePair[0].toUpperCase()
+          ),
+          dom(
+            "button",
+            { class: `mini-pill${uiTranslateLang === uiLanguagePair[1] ? " active" : ""}`, "data-tlang": uiLanguagePair[1] },
+            uiLanguagePair[1].toUpperCase()
+          )
         ),
         isTranslate
           ? dom(
               "div",
-              { class: "pill-group", title: "Translation tone (German Sie / du)" },
+              { class: "pill-group", title: "Translation tone: Auto, Formal, or Casual" },
               dom(
                 "button",
                 { class: `mini-pill${uiTranslateTone === "auto" ? " active" : ""}`, "data-ttone": "auto" },
@@ -2039,8 +2170,8 @@
                 ),
                 "Auto"
               ),
-              dom("button", { class: `mini-pill${uiTranslateTone === "formal" ? " active" : ""}`, "data-ttone": "formal" }, "Formal"),
-              dom("button", { class: `mini-pill${uiTranslateTone === "informal" ? " active" : ""}`, "data-ttone": "informal" }, "Casual")
+              dom("button", { class: `mini-pill${uiTranslateTone === "formal" ? " active" : ""}`, "data-ttone": "formal" }, uiT("tone.formal")),
+              dom("button", { class: `mini-pill${uiTranslateTone === "informal" ? " active" : ""}`, "data-ttone": "informal" }, uiT("tone.casual"))
             )
           : null
       ),
@@ -2070,15 +2201,15 @@
             dom(
               "div",
               { class: "action-left" },
-              state.canReplace ? dom("button", { class: "btn btn-primary", id: "lektor-accept" }, "Accept (Replace)") : null,
-              dom("button", { class: "btn btn-secondary", id: "lektor-copy" }, "Copy")
+              state.canReplace ? dom("button", { class: "btn btn-primary", id: "lektor-accept" }, uiT("btn.accept")) : null,
+              dom("button", { class: "btn btn-secondary", id: "lektor-copy" }, uiT("btn.copy"))
             ),
             !state.isTranslation && state.changed
               ? dom(
                   "div",
                   { class: "seg" },
-                  dom("button", { class: `seg-btn${uiViewMode === "diff" ? " active" : ""}`, "data-view": "diff" }, "Diff"),
-                  dom("button", { class: `seg-btn${uiViewMode === "clean" ? " active" : ""}`, "data-view": "clean" }, "Clean")
+                  dom("button", { class: `seg-btn${uiViewMode === "diff" ? " active" : ""}`, "data-view": "diff" }, uiT("btn.diff")),
+                  dom("button", { class: `seg-btn${uiViewMode === "clean" ? " active" : ""}`, "data-view": "clean" }, uiT("btn.clean"))
                 )
               : null
           )
@@ -2104,7 +2235,7 @@
                   ["path", { d: "M6 13.4h4M6.6 11.4h2.8" }],
                 ]
               ),
-              "Why"
+              uiT("btn.why")
             ),
             ...explainList.map((line) => dom("div", null, `• ${line}`))
           )
@@ -2755,12 +2886,12 @@
           transition: background 0.14s ease, border-color 0.14s ease;
         }
         .pv-btn-primary {
-          background: #0d9488;
-          border-color: rgba(255, 255, 255, 0.14);
-          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
-          color: #ffffff;
+          background: rgba(255, 255, 255, 0.13);
+          border-color: rgba(255, 255, 255, 0.18);
+          color: #f4f5f7;
+          font-weight: 600;
         }
-        .pv-btn-primary:hover { background: #0f9f93; }
+        .pv-btn-primary:hover { background: rgba(255, 255, 255, 0.18); }
         .pv-btn-secondary {
           background: rgba(255, 255, 255, 0.08);
           border-color: rgba(255, 255, 255, 0.12);
@@ -2797,8 +2928,8 @@
         dom(
           "div",
           { class: "pv-actions" },
-          dom("button", { class: "pv-btn pv-btn-primary", id: "lektor-pv-fix-all" }, `Fix All (${hints.length})`),
-          dom("button", { class: "pv-btn pv-btn-secondary", id: "lektor-pv-open" }, "Open Lektor")
+          dom("button", { class: "pv-btn pv-btn-primary", id: "lektor-pv-fix-all" }, uiT("btn.fixAll", { count: hints.length })),
+          dom("button", { class: "pv-btn pv-btn-secondary", id: "lektor-pv-open" }, uiT("btn.openLektor"))
         )
       ),
       dom(
@@ -2946,17 +3077,33 @@
               .trim();
           })();
           const provKey = String(data.provider || "").trim().toLowerCase();
+          const prettyNames = {
+            deepl: "DeepL API",
+            ollama: "Local",
+            gemini: "Gemini",
+            claude: "Claude",
+            openai: "OpenAI",
+            mistral: "Mistral",
+            custom: "Custom",
+          };
           const baseProvider =
-            provKey === "self-hosted" || provKey === "self_hosted" || provKey === "homelab"
-              ? (shortModel ? `Self-Hosted (${shortModel})` : "Self-Hosted")
-              : data.provider;
+            provKey === "deepl"
+              ? "DeepL API"
+              : provKey === "self-hosted" || provKey === "self_hosted" || provKey === "homelab" || provKey.startsWith("self-hosted:")
+                ? (shortModel ? `Self-Hosted (${shortModel})` : "Self-Hosted")
+                : prettyNames[provKey]
+                  ? (shortModel ? `${prettyNames[provKey]} (${shortModel})` : prettyNames[provKey])
+                  : (shortModel ? `${data.provider} (${shortModel})` : data.provider);
           const providerTag = isFallback
             ? `${baseProvider} (fallback)`
             : baseProvider;
+          const latText = data.latency_ms >= 1000
+            ? `${(data.latency_ms / 1000).toFixed(1)} s`
+            : `${data.latency_ms} ms`;
           const isTranslation = mode === "translate" || data.mode === "translate";
           uiViewMode = isTranslation ? "clean" : "diff";
           renderPopover(target.rect, {
-            meta: `${providerTag} • ${data.latency_ms} ms`,
+            meta: `${providerTag} · ${latText}`,
             isFallback,
             isTranslation,
             changed: data.changed,
@@ -2984,22 +3131,25 @@
   }
 
   function buildLocalFixPanel(hints, engineName) {
+    const isFixOffline = String(tabEngines.fix || "").toLowerCase().startsWith("offline");
     const label = engineName
-      ? `Instant Hints (Local + ${engineName})`
-      : "Instant Hints (Local • 0 ms)";
+      ? uiT("local.hintsEngine", { engine: engineName })
+      : uiT("local.hints");
     const cleanLabel = engineName
-      ? `Local + ${engineName} · No local issues`
-      : "Local · No local issues";
+      ? uiT("local.cleanEngine", { engine: engineName })
+      : uiT("local.clean");
     const bolt = boltSvg("width:12px;height:12px;color:#fbbf24;flex-shrink:0", null);
-    const aiBtn = dom(
-      "button",
-      { class: "btn btn-primary", id: "lektor-run-ai-fix" },
-      svgEl(
-        { viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" },
-        [["path", { d: "M8 2l1.4 3.6L13 7l-3.6 1.4L8 12l-1.4-3.6L3 7l3.6-1.4L8 2z" }]]
-      ),
-      dom("span", null, "AI Fix")
-    );
+    const aiBtn = isFixOffline
+      ? null
+      : dom(
+          "button",
+          { class: "btn btn-primary", id: "lektor-run-ai-fix" },
+          svgEl(
+            { viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" },
+            [["path", { d: "M8 2l1.4 3.6L13 7l-3.6 1.4L8 12l-1.4-3.6L3 7l3.6-1.4L8 2z" }]]
+          ),
+          dom("span", null, uiT("btn.aiFix"))
+        );
     if (!hints || !hints.length) {
       return dom(
         "div",
@@ -3034,7 +3184,11 @@
         dom(
           "div",
           { class: "action-left" },
-          dom("button", { class: "btn btn-secondary", id: "lektor-popover-fix-all" }, `Fix All (${hints.length})`),
+          dom(
+            "button",
+            { class: `btn ${isFixOffline ? "btn-primary" : "btn-secondary"}`, id: "lektor-popover-fix-all" },
+            uiT("btn.fixAll", { count: hints.length })
+          ),
           aiBtn
         )
       ),
@@ -3323,7 +3477,11 @@
   }, true);
 
   if (isRuntimeAlive()) {
-    chrome.runtime.onMessage.addListener((msg) => {
+    chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+      if (msg.type === "LEKTOR_PING_HOST") {
+        sendResponse({ host: currentPageHost || "" });
+        return;
+      }
       if (msg.type === "LEKTOR_TRIGGER_SELECTION") {
         triggerAIRewrite(msg.mode);
       } else if (msg.type === "LEKTOR_SETTINGS_UPDATED") {
@@ -3339,6 +3497,18 @@
         }
         if (Array.isArray(msg.pausedSites)) {
           isPausedSite = Boolean(currentPageHost && msg.pausedSites.includes(currentPageHost));
+        }
+        if (Array.isArray(msg.languagePair) && msg.languagePair.length === 2) {
+          uiLanguagePair = [String(msg.languagePair[0] || "en"), String(msg.languagePair[1] || "de")];
+          if (uiTranslateLang !== "auto" && !uiLanguagePair.includes(uiTranslateLang)) {
+            uiTranslateLang = "auto";
+          }
+        }
+        if (typeof msg.uiLanguage === "string") {
+          uiLangPref = msg.uiLanguage;
+        }
+        if (typeof msg.themeMode === "string") {
+          uiThemePref = msg.themeMode;
         }
         if (isCheckingPaused()) {
           removeBadge();
@@ -3371,6 +3541,20 @@
         protectedTermsSet = new Set(
           Array.isArray(nextTerms) ? nextTerms.map((t) => String(t).toLowerCase()) : []
         );
+      }
+      if (changes.uiLanguage) {
+        uiLangPref = String(changes.uiLanguage.newValue || "auto");
+      }
+      if (changes.themeMode) {
+        uiThemePref = String(changes.themeMode.newValue || "auto");
+      }
+      if (changes.primaryLanguage || changes.secondaryLanguage) {
+        const p1 = changes.primaryLanguage ? String(changes.primaryLanguage.newValue || "en") : uiLanguagePair[0];
+        const p2 = changes.secondaryLanguage ? String(changes.secondaryLanguage.newValue || "de") : uiLanguagePair[1];
+        uiLanguagePair = p1 === p2 ? [p1, p1 === "de" ? "en" : "de"] : [p1, p2];
+        if (uiTranslateLang !== "auto" && !uiLanguagePair.includes(uiTranslateLang)) {
+          uiTranslateLang = "auto";
+        }
       }
       if (changes.pausedAll || changes.pausedSites || changes.inlineUnderlines || changes.protectedTerms) {
         if (isCheckingPaused()) {

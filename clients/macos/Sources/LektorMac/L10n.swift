@@ -1,0 +1,262 @@
+import Foundation
+
+enum ThemeMode: String, CaseIterable, Identifiable {
+    case auto = "auto"
+    case dark = "dark"
+    case light = "light"
+
+    var id: String { rawValue }
+
+    func label(locale: UILanguage) -> String {
+        switch self {
+        case .auto: return L10n.t("theme.auto", locale: locale)
+        case .dark: return L10n.t("theme.dark", locale: locale)
+        case .light: return L10n.t("theme.light", locale: locale)
+        }
+    }
+}
+
+enum UILanguage: String, CaseIterable, Identifiable {
+    case auto = "auto"
+    case en = "en"
+    case de = "de"
+
+    var id: String { rawValue }
+
+    var resolvedCode: String {
+        switch self {
+        case .en: return "en"
+        case .de: return "de"
+        case .auto:
+            let preferred = Locale.preferredLanguages.first?.lowercased() ?? "en"
+            return preferred.hasPrefix("de") ? "de" : "en"
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .auto: return L10n.t("settings.uiLanguageAuto", locale: self)
+        case .en: return "English"
+        case .de: return "Deutsch"
+        }
+    }
+}
+
+/// Zero-dependency UI Localization table synchronized with `locales/en.json` and `locales/de.json`.
+enum L10n {
+    private static let en: [String: String] = [
+        "tab.fix": "Fix",
+        "tab.rewrite": "Rewrite",
+        "tab.translate": "Translate",
+        "style.rephrase": "Rephrase",
+        "style.clarity": "Clarity",
+        "style.concise": "Concise",
+        "style.formal": "Formal",
+        "style.casual": "Casual",
+        "style.academic": "Academic",
+        "lang.auto": "Auto",
+        "tone.auto": "Auto",
+        "tone.formal": "Formal",
+        "tone.casual": "Casual",
+        "btn.translate": "Translate",
+        "btn.aiPrefix": "AI",
+        "btn.clear": "Clear",
+        "btn.copyResult": "Copy Result",
+        "btn.copied": "Copied!",
+        "btn.useAsInput": "Use as Input",
+        "btn.applyTo": "Apply to {app}",
+        "btn.rewriteClipboard": "Rewrite Clipboard",
+        "btn.save": "Save",
+        "btn.cancel": "Cancel",
+        "btn.test": "Test",
+        "btn.testing": "Testing…",
+        "btn.add": "Add",
+        "btn.run": "Run",
+        "btn.enable": "Enable",
+        "btn.active": "Active",
+        "btn.detectLocal": "Detect Local",
+        "btn.scanning": "Scanning…",
+        "btn.fixAll": "Fix All ({count})",
+        "btn.prev": "← Prev",
+        "btn.startWriting": "Start Writing",
+        "btn.checkUpdates": "Check for Updates",
+        "btn.checking": "Checking…",
+        "btn.upToDate": "Up to date",
+        "btn.installVersion": "Install v{version}",
+        "btn.retryUpdate": "Retry update",
+        "btn.why": "Why",
+        "btn.diff": "Diff",
+        "btn.clean": "Clean",
+        "btn.openSettings": "Open Settings",
+        "result.suggestedChanges": "Suggested Changes",
+        "result.looksGreat": "Looks great — no changes needed",
+        "result.translation": "Translation ({pair})",
+        "result.streaming": "Streaming Suggestion…",
+        "result.instantHints": "Instant Hints (Local • 0 ms)",
+        "result.instantHintsEngine": "Instant Hints (Local + {engine})",
+        "placeholder.askLektor": "Optional instruction (e.g. \"turn into 3 bullets\")…",
+        "placeholder.glossary": "Add brand or term (e.g. Ollama, WireGuard)…",
+        "settings.title": "Settings",
+        "settings.defaultEngine": "DEFAULT ENGINE",
+        "settings.languageAppearance": "LANGUAGE & APPEARANCE",
+        "settings.writingShortcuts": "WRITING & SHORTCUTS",
+        "settings.perActionRouting": "Per-Action Routing",
+        "settings.custom": "Custom",
+        "settings.optional": "Optional",
+        "settings.languagePair": "Language Pair",
+        "settings.languagePairSub": "Sets the 3-slot HUD switcher (Auto · {l1} · {l2}) and Auto Translate direction",
+        "settings.uiLanguage": "Interface Language",
+        "settings.uiLanguageSub": "Auto follows your system language (English & Deutsch built-in)",
+        "settings.uiLanguageAuto": "Auto (System)",
+        "settings.theme": "Theme",
+        "theme.auto": "Auto (System)",
+        "theme.dark": "Dark",
+        "theme.light": "Light",
+        "btn.auto": "Auto",
+        "settings.liveAI": "Live AI while typing",
+        "settings.liveAISub": "Auto-run AI ~0.45s after pausing (best with free local models)",
+        "settings.rememberToneApp": "Remember tone per app",
+        "settings.rememberToneAppSub": "Auto-recalls Formal/Casual & language per app (stored locally)",
+        "settings.rememberToneAppCount": "Auto-recalls Formal/Casual & language ({count} remembered)",
+        "settings.grammarPrefix": "Grammar",
+        "settings.protectedTerms": "Protected Terms (Glossary)",
+        "settings.protectedTermsSub": "Never flagged locally or altered/translated by AI ({count}/50)",
+        "settings.autoUpdates": "Check for updates automatically",
+        "settings.autoUpdatesSub": "Checks GitHub Releases once per day (zero telemetry)",
+        "settings.shortcutPermission": "Shortcut Permission",
+        "settings.shortcutPermissionSub": "Global hotkeys ⌥⌘L, ⌃⌥R, ⌃⌥T across all apps",
+        "settings.keysEncrypted": "Keys encrypted in macOS Keychain",
+        "tooltip.settings": "Settings",
+        "tooltip.saveDone": "Save & Done",
+        "tooltip.shortcuts": "Keyboard Shortcuts",
+        "tooltip.quit": "Quit Lektor",
+        "tooltip.savedStyles": "Saved Styles",
+        "tooltip.swapPair": "Swap primary and secondary language",
+        "tooltip.pin": "Auto-hides when clicking away — click to pin window on top",
+        "tooltip.unpin": "Pinned on top — click to auto-hide when clicking another app",
+        "footer.shortcuts": "⇧⌘↩ apply · ⌘↩ AI",
+    ]
+
+    private static let de: [String: String] = [
+        "tab.fix": "Prüfen",
+        "tab.rewrite": "Umformulieren",
+        "tab.translate": "Übersetzen",
+        "style.rephrase": "Neu",
+        "style.clarity": "Klarer",
+        "style.concise": "Kürzer",
+        "style.formal": "Formell",
+        "style.casual": "Locker",
+        "style.academic": "Akademisch",
+        "lang.auto": "Auto",
+        "tone.auto": "Auto",
+        "tone.formal": "Formell",
+        "tone.casual": "Locker",
+        "btn.translate": "Übersetzen",
+        "btn.aiPrefix": "KI",
+        "btn.clear": "Leeren",
+        "btn.copyResult": "Kopieren",
+        "btn.copied": "Kopiert!",
+        "btn.useAsInput": "Übernehmen",
+        "btn.applyTo": "In {app} einfügen",
+        "btn.rewriteClipboard": "Zwischenablage",
+        "btn.save": "Speichern",
+        "btn.cancel": "Abbrechen",
+        "btn.test": "Testen",
+        "btn.testing": "Prüft…",
+        "btn.add": "Hinzufügen",
+        "btn.run": "Start",
+        "btn.enable": "Aktivieren",
+        "btn.active": "Aktiv",
+        "btn.detectLocal": "Lokal suchen",
+        "btn.scanning": "Sucht…",
+        "btn.fixAll": "Alle ({count})",
+        "btn.prev": "← Zurück",
+        "btn.startWriting": "Loslegen",
+        "btn.checkUpdates": "Nach Updates suchen",
+        "btn.checking": "Prüft…",
+        "btn.upToDate": "Aktuell",
+        "btn.installVersion": "v{version} installieren",
+        "btn.retryUpdate": "Erneut prüfen",
+        "btn.why": "Warum",
+        "btn.diff": "Diff",
+        "btn.clean": "Text",
+        "btn.openSettings": "Einstellungen",
+        "result.suggestedChanges": "Vorschlag",
+        "result.looksGreat": "Sieht gut aus — keine Änderungen nötig",
+        "result.translation": "Übersetzung ({pair})",
+        "result.streaming": "Vorschlag wird erstellt…",
+        "result.instantHints": "Sofort-Hinweise (Lokal • 0 ms)",
+        "result.instantHintsEngine": "Sofort-Hinweise (Lokal + {engine})",
+        "placeholder.askLektor": "Optionale Anweisung (z. B. ‚3 Stichpunkte‘)…",
+        "placeholder.glossary": "Marke oder Begriff (z. B. Ollama, WireGuard)…",
+        "settings.title": "Einstellungen",
+        "settings.defaultEngine": "STANDARD-ENGINE",
+        "settings.languageAppearance": "SPRACHE & DESIGN",
+        "settings.writingShortcuts": "SCHREIBEN & KURZBEFEHLE",
+        "settings.perActionRouting": "Routing pro Aktion",
+        "settings.custom": "Angepasst",
+        "settings.optional": "Optional",
+        "settings.languagePair": "Sprachpaar",
+        "settings.languagePairSub": "Steuert den HUD-Umschalter (Auto · {l1} · {l2}) und Auto-Übersetzen",
+        "settings.uiLanguage": "Oberflächensprache",
+        "settings.uiLanguageSub": "Auto folgt der Systemsprache (English & Deutsch integriert)",
+        "settings.uiLanguageAuto": "Auto (System)",
+        "settings.theme": "Design",
+        "theme.auto": "Auto (System)",
+        "theme.dark": "Dunkel",
+        "theme.light": "Hell",
+        "btn.auto": "Auto",
+        "settings.liveAI": "Live-KI beim Tippen",
+        "settings.liveAISub": "KI ~0,45 s nach Pause automatisch ausführen (ideal für lokale Modelle)",
+        "settings.rememberToneApp": "Ton pro App merken",
+        "settings.rememberToneAppSub": "Merkt Formell/Locker & Sprache pro App (nur lokal)",
+        "settings.rememberToneAppCount": "Merkt Formell/Locker & Sprache ({count} gemerkt)",
+        "settings.grammarPrefix": "Grammatik",
+        "settings.protectedTerms": "Geschützte Begriffe (Glossar)",
+        "settings.protectedTermsSub": "Werden lokal nicht markiert und von der KI nicht verändert ({count}/50)",
+        "settings.autoUpdates": "Automatisch nach Updates suchen",
+        "settings.autoUpdatesSub": "Prüft GitHub Releases einmal täglich (ohne Telemetrie)",
+        "settings.shortcutPermission": "Kurzbefehl-Berechtigung",
+        "settings.shortcutPermissionSub": "Globale Tastenkürzel ⌥⌘L, ⌃⌥R, ⌃⌥T in allen Apps",
+        "settings.keysEncrypted": "Schlüssel im macOS-Schlüsselbund verschlüsselt",
+        "tooltip.settings": "Einstellungen",
+        "tooltip.saveDone": "Speichern & Fertig",
+        "tooltip.shortcuts": "Tastenkürzel",
+        "tooltip.quit": "Lektor beenden",
+        "tooltip.savedStyles": "Gespeicherte Stile",
+        "tooltip.swapPair": "Primär- und Sekundärsprache tauschen",
+        "tooltip.pin": "Blendet beim Wegklicken aus — klicken zum Anpinnen",
+        "tooltip.unpin": "Immer im Vordergrund — klicken zum automatischen Ausblenden",
+        "footer.shortcuts": "⇧⌘↩ anwenden · ⌘↩ KI",
+    ]
+
+    static func t(_ key: String, locale: UILanguage, _ params: [String: String] = [:]) -> String {
+        let code = locale.resolvedCode
+        var value = (code == "de" ? de[key] : nil) ?? en[key] ?? key
+        for (k, v) in params {
+            value = value.replacingOccurrences(of: "{\(k)}", with: v)
+        }
+        return value
+    }
+
+    static func tabLabel(_ tab: PrimaryTab, locale: UILanguage) -> String {
+        switch tab {
+        case .fix: return t("tab.fix", locale: locale)
+        case .rewrite: return t("tab.rewrite", locale: locale)
+        case .translate: return t("tab.translate", locale: locale)
+        }
+    }
+
+    static func styleLabel(_ mode: RewriteMode, locale: UILanguage) -> String {
+        switch mode {
+        case .fixGrammar: return t("tab.fix", locale: locale)
+        case .rephrase: return t("style.rephrase", locale: locale)
+        case .improveClarity: return t("style.clarity", locale: locale)
+        case .concise: return t("style.concise", locale: locale)
+        case .professional: return t("style.formal", locale: locale)
+        case .casual: return t("style.casual", locale: locale)
+        case .academic: return t("style.academic", locale: locale)
+        case .translate: return t("tab.translate", locale: locale)
+        }
+    }
+}

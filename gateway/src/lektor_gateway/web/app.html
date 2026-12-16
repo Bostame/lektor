@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="auto">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -16,7 +16,7 @@
     :root {
       --bg: #f4f3ef;
       --surface: rgba(255, 255, 255, 0.94);
-      --surface-solid: #fafaf8;
+      --surface-solid: #ffffff;
       --surface-soft: rgba(15, 23, 42, 0.045);
       --surface-elevated: #ffffff;
       --border: rgba(15, 23, 42, 0.09);
@@ -38,7 +38,7 @@
       --shadow: 0 12px 32px rgba(15, 23, 42, 0.07), 0 1px 2px rgba(15, 23, 42, 0.04);
     }
     @media (prefers-color-scheme: dark) {
-      :root {
+      :root:not([data-theme="light"]) {
         --bg: #0f1115;
         --surface: rgba(20, 22, 26, 0.965);
         --surface-solid: rgba(255, 255, 255, 0.045);
@@ -61,6 +61,29 @@
         --cyan: #38bdf8;
         --shadow: 0 22px 54px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.06);
       }
+    }
+    :root[data-theme="dark"] {
+      --bg: #0f1115;
+      --surface: rgba(20, 22, 26, 0.965);
+      --surface-solid: rgba(255, 255, 255, 0.045);
+      --surface-soft: rgba(255, 255, 255, 0.045);
+      --surface-elevated: rgba(255, 255, 255, 0.125);
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.12);
+      --text: #f4f5f7;
+      --muted: #9ca3af;
+      --accent: #0d9488;
+      --accent-hover: #0f9f93;
+      --accent-ink: #2dd4bf;
+      --accent-soft: rgba(13, 148, 136, 0.18);
+      --green: #34d399;
+      --green-bg: rgba(52, 211, 153, 0.13);
+      --red: #f87171;
+      --red-bg: rgba(248, 113, 113, 0.13);
+      --amber: #fbbf24;
+      --amber-bg: rgba(251, 191, 36, 0.15);
+      --cyan: #38bdf8;
+      --shadow: 0 22px 54px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.06);
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
@@ -438,12 +461,17 @@
       border-radius: 7px;
     }
     .btn.primary {
-      background: var(--accent);
-      border-color: rgba(255, 255, 255, 0.14);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
-      color: #ffffff;
+      background: var(--surface-elevated);
+      border-color: var(--border-strong);
+      color: var(--text);
+      font-weight: 600;
     }
-    .btn.primary:hover { background: var(--accent-hover); }
+    .btn.primary:hover { filter: brightness(1.06); }
+    .btn.btn-ok {
+      background: var(--green-bg);
+      border-color: rgba(52, 211, 153, 0.42);
+      color: var(--green);
+    }
     .btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .counter { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
     .counter.warn { color: var(--amber); font-weight: 600; }
@@ -712,6 +740,15 @@
       background: var(--border);
       margin: 1px 0;
     }
+    .pair-row { display: flex; align-items: center; gap: 6px; }
+    .pair-row .select-wrap { flex: 1; min-width: 0; }
+    .pair-swap-btn {
+      width: 34px; height: 34px; flex: 0 0 auto; border-radius: 7px;
+      border: 1px solid var(--accent-border); background: var(--accent-soft);
+      color: var(--accent-ink); cursor: pointer; display: inline-flex;
+      align-items: center; justify-content: center; font: inherit;
+    }
+    .pair-swap-btn:active { opacity: 0.8; }
     .toggle-row {
       display: flex;
       align-items: center;
@@ -850,12 +887,12 @@
 
       <div id="settingsPanel" class="settings-panel hidden">
         <div class="settings-head">
-          <span class="settings-title">Settings</span>
+          <span class="settings-title" data-i18n="settings.title">Settings</span>
           <span id="connStatusPill" class="status-pill"><span class="status-dot"></span><span id="connStatusText">Not connected</span></span>
         </div>
 
         <div class="settings-card">
-          <span class="settings-kicker">Gateway Connection</span>
+          <span class="settings-kicker" data-i18n="settings.gatewayConn">Gateway Connection</span>
           <div class="settings-field">
             <label class="settings-label" for="apiKeyInput">Bearer API Key</label>
             <input id="apiKeyInput" type="password" autocomplete="off" placeholder="Paste LEKTOR_API_KEY…" />
@@ -864,16 +901,16 @@
             <span id="settingsErrorText"></span>
           </div>
           <div class="settings-actions">
-            <button id="disconnectBtn" class="btn danger hidden" type="button">Disconnect</button>
+            <button id="disconnectBtn" class="btn danger hidden" type="button" data-i18n="btn.disconnect">Disconnect</button>
             <span class="spacer"></span>
-            <button id="saveKeyBtn" class="btn primary" type="button">Save &amp; Connect</button>
+            <button id="saveKeyBtn" class="btn" type="button" data-i18n="btn.saveConnect">Save &amp; Connect</button>
           </div>
         </div>
 
         <div id="providerSection" class="settings-card hidden">
-          <span class="settings-kicker">AI Engine &amp; Preferences</span>
+          <span class="settings-kicker" data-i18n="settings.aiPrefs">AI Engine &amp; Preferences</span>
           <div class="settings-field">
-            <label class="settings-label" for="providerSelect">AI Provider</label>
+            <label class="settings-label" for="providerSelect" data-i18n="settings.aiProvider">AI Provider</label>
             <div class="select-wrap">
               <select id="providerSelect" aria-label="AI Provider">
                 <option value="">Auto (Gateway Default)</option>
@@ -882,11 +919,71 @@
             </div>
           </div>
           <div id="serverRoutingRow" class="settings-field hidden">
-            <span class="settings-label">Server Per-Action Routing</span>
+            <span class="settings-label" data-i18n="settings.serverRouting">Server Per-Action Routing</span>
             <span id="serverRoutingMeta" class="toggle-sub"></span>
           </div>
           <div class="settings-field">
-            <label class="settings-label" for="glossaryInput">Protected Terms (comma-separated)</label>
+            <label class="settings-label" for="primaryLangSelect" data-i18n="settings.languagePair">Language Pair</label>
+            <div class="pair-row">
+              <div class="select-wrap">
+                <select id="primaryLangSelect" aria-label="Primary language">
+                  <option value="en">English</option>
+                  <option value="de">German</option>
+                  <option value="fr">French</option>
+                  <option value="es">Spanish</option>
+                  <option value="it">Italian</option>
+                  <option value="nl">Dutch</option>
+                  <option value="pt">Portuguese</option>
+                  <option value="pl">Polish</option>
+                  <option value="sv">Swedish</option>
+                  <option value="tr">Turkish</option>
+                </select>
+                <svg class="select-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
+              </div>
+              <button id="swapLangPairBtn" class="pair-swap-btn" type="button" title="Swap languages" aria-label="Swap languages">⇄</button>
+              <div class="select-wrap">
+                <select id="secondaryLangSelect" aria-label="Secondary language">
+                  <option value="en">English</option>
+                  <option value="de" selected>German</option>
+                  <option value="fr">French</option>
+                  <option value="es">Spanish</option>
+                  <option value="it">Italian</option>
+                  <option value="nl">Dutch</option>
+                  <option value="pt">Portuguese</option>
+                  <option value="pl">Polish</option>
+                  <option value="sv">Swedish</option>
+                  <option value="tr">Turkish</option>
+                </select>
+                <svg class="select-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
+              </div>
+            </div>
+          </div>
+          <div class="pair-row" style="gap:8px;align-items:flex-end;">
+            <div class="settings-field" style="flex:1;">
+              <label class="settings-label" for="uiLangSelect" data-i18n="settings.uiLanguage">Interface Language</label>
+              <div class="select-wrap">
+                <select id="uiLangSelect" aria-label="Interface language">
+                  <option value="auto">Auto (System)</option>
+                  <option value="en">English</option>
+                  <option value="de">Deutsch</option>
+                </select>
+                <svg class="select-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
+              </div>
+            </div>
+            <div class="settings-field" style="flex:1;">
+              <label class="settings-label" for="themeModeSelect" data-i18n="settings.theme">Theme</label>
+              <div class="select-wrap">
+                <select id="themeModeSelect" aria-label="Theme">
+                  <option value="auto">Auto (System)</option>
+                  <option value="dark">Dark</option>
+                  <option value="light">Light</option>
+                </select>
+                <svg class="select-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
+              </div>
+            </div>
+          </div>
+          <div class="settings-field">
+            <label class="settings-label" for="glossaryInput" data-i18n="settings.protectedTerms">Protected Terms (comma-separated)</label>
             <input id="glossaryInput" type="text" autocomplete="off" placeholder="Ollama, WireGuard, Proxmox…" />
           </div>
           <div class="settings-divider"></div>
@@ -915,35 +1012,35 @@
       <div class="pillars" role="tablist">
         <button class="pillar active" data-pillar="fix" type="button">
           <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.2"/><path d="M5.4 8.2l1.8 1.8 3.5-3.8"/></svg>
-          Fix
+          <span data-i18n="tab.fix">Fix</span>
         </button>
         <button class="pillar" data-pillar="rewrite" type="button">
           <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11.2 2.4l2.4 2.4-7.4 7.4-3 .6.6-3 7.4-7.4z"/><path d="M9.6 4l2.4 2.4"/></svg>
-          Rewrite
+          <span data-i18n="tab.rewrite">Rewrite</span>
         </button>
         <button class="pillar" data-pillar="translate" type="button">
           <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5h10M10.5 3L13 5.5 10.5 8M13 10.5H3M5.5 8L3 10.5 5.5 13"/></svg>
-          Translate
+          <span data-i18n="tab.translate">Translate</span>
         </button>
       </div>
 
       <div id="rewriteGroup" class="rewrite-group hidden">
         <div id="rewriteStrip" class="substrip">
-          <button class="subpill active" data-style="rephrase" type="button">Rephrase</button>
-          <button class="subpill" data-style="improve_clarity" type="button">Clarity</button>
-          <button class="subpill" data-style="concise" type="button">Concise</button>
-          <button class="subpill" data-style="professional" type="button">Formal</button>
-          <button class="subpill" data-style="casual" type="button">Casual</button>
-          <button class="subpill" data-style="academic" type="button">Academic</button>
+          <button class="subpill active" data-style="rephrase" type="button" data-i18n="style.rephrase">Rephrase</button>
+          <button class="subpill" data-style="improve_clarity" type="button" data-i18n="style.clarity">Clarity</button>
+          <button class="subpill" data-style="concise" type="button" data-i18n="style.concise">Concise</button>
+          <button class="subpill" data-style="professional" type="button" data-i18n="style.formal">Formal</button>
+          <button class="subpill" data-style="casual" type="button" data-i18n="style.casual">Casual</button>
+          <button class="subpill" data-style="academic" type="button" data-i18n="style.academic">Academic</button>
         </div>
 
         <div id="instructionRow" class="inst-row">
           <svg class="ic-sm" style="color:var(--muted)" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5h11a1 1 0 0 1 1 1v6.2a1 1 0 0 1-1 1H6.5L3 14v-2.3h-.5a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1z"/></svg>
-          <input id="instructionInput" type="text" maxlength="240" placeholder="Optional instruction (e.g. &quot;turn into 3 bullets&quot;)…" />
+          <input id="instructionInput" type="text" maxlength="240" data-i18n-placeholder="placeholder.ask" placeholder="Optional instruction (e.g. &quot;turn into 3 bullets&quot;)…" />
           <button id="instructionClearBtn" class="inst-clear hidden" type="button" title="Clear instruction">
             <svg class="ic-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>
           </button>
-          <button id="instructionRunBtn" class="inst-run" type="button" title="Apply instruction (Enter)">Run</button>
+          <button id="instructionRunBtn" class="inst-run" type="button" title="Apply instruction (Enter)" data-i18n="btn.run">Run</button>
         </div>
       </div>
 
@@ -953,33 +1050,33 @@
             <svg class="ic-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="8" cy="8" r="6.2"/><path d="M1.8 8h12.4M8 1.8c1.9 1.9 1.9 10.5 0 12.4M8 1.8c-1.9 1.9-1.9 10.5 0 12.4"/></svg>
             Auto
           </button>
-          <button class="mini-pill" data-lang="en" type="button">EN</button>
-          <button class="mini-pill" data-lang="de" type="button">DE</button>
+          <button class="mini-pill" id="langPrimaryBtn" data-lang="en" type="button">EN</button>
+          <button class="mini-pill" id="langSecondaryBtn" data-lang="de" type="button">DE</button>
         </div>
 
-        <div id="toneWrap" class="pill-group hidden" role="group" aria-label="Translation tone" title="Translation tone (German Sie / du)">
+        <div id="toneWrap" class="pill-group hidden" role="group" aria-label="Translation tone" title="Translation tone: Auto, Formal, or Casual">
           <button class="mini-pill active" data-tone="auto" type="button">
             <svg class="ic-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="6" cy="5.5" r="2.2"/><path d="M2.2 13c.4-2.1 1.9-3.2 3.8-3.2s3.4 1.1 3.8 3.2"/><circle cx="11.2" cy="6.2" r="1.7"/><path d="M10.8 9.8c1.4.2 2.5 1.1 2.9 2.7"/></svg>
             Auto
           </button>
-          <button class="mini-pill" data-tone="formal" type="button">Formal</button>
-          <button class="mini-pill" data-tone="informal" type="button">Casual</button>
+          <button class="mini-pill" data-tone="formal" type="button" data-i18n="tone.formal">Formal</button>
+          <button class="mini-pill" data-tone="informal" type="button" data-i18n="tone.casual">Casual</button>
         </div>
 
         <span class="spacer"></span>
 
         <button id="whyBtn" class="why-chip" type="button" title="Explain changes (Why)">
           <svg class="ic-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M5.7 11.4c0-1.1-.6-1.8-1.2-2.6a4.5 4.5 0 1 1 7 0c-.6.8-1.2 1.5-1.2 2.6"/><path d="M6 13.4h4M6.6 11.4h2.8"/></svg>
-          <span id="whyLabel" class="hidden">Why</span>
+          <span id="whyLabel" class="hidden" data-i18n="btn.why">Why</span>
         </button>
       </div>
 
-      <textarea id="inputText" placeholder="Paste or type English or German text…"></textarea>
+      <textarea id="inputText" data-i18n-placeholder="placeholder.input" placeholder="Paste or type text to proofread, rewrite, or translate…"></textarea>
 
       <div class="actions">
         <div class="actions-left">
-          <button id="pasteBtn" class="btn" type="button">Paste</button>
-          <button id="clearBtn" class="btn" type="button">Clear</button>
+          <button id="pasteBtn" class="btn" type="button" data-i18n="btn.paste">Paste</button>
+          <button id="clearBtn" class="btn" type="button" data-i18n="btn.clear">Clear</button>
         </div>
         <div class="actions-right">
           <span id="counter" class="counter">0w · 0c</span>
@@ -1024,12 +1121,12 @@
       </div>
       <div class="actions">
         <div class="actions-left">
-          <button id="copyBtn" class="btn primary" type="button">Copy Result</button>
-          <button id="useAsInputBtn" class="btn" type="button">Use as Input</button>
+          <button id="copyBtn" class="btn primary" type="button" data-i18n="btn.copyResult">Copy Result</button>
+          <button id="useAsInputBtn" class="btn" type="button" data-i18n="btn.useAsInput">Use as Input</button>
         </div>
         <div class="seg">
-          <button id="diffTab" class="active" type="button">Diff</button>
-          <button id="cleanTab" type="button">Clean</button>
+          <button id="diffTab" class="active" type="button" data-i18n="btn.diff">Diff</button>
+          <button id="cleanTab" type="button" data-i18n="btn.clean">Clean</button>
         </div>
       </div>
     </section>
@@ -1042,8 +1139,10 @@
       const GLOSSARY_STORAGE_KEY = "lektor_pwa_glossary";
       const REMEMBER_TONE_KEY = "lektor_pwa_remember_tone";
       const LAST_PREFS_KEY = "lektor_pwa_last_prefs";
+      const LANG_PAIR_KEY = "lektor_pwa_lang_pair";
       const MAX_CHARS = 8000;
-      const VALID_LANGS = new Set(["auto", "en", "de"]);
+      const VALID_LANGS = new Set(["auto", "en", "de", "fr", "es", "it", "nl", "pt", "pl", "sv", "tr"]);
+      const CONCRETE_LANGS = new Set(["en", "de", "fr", "es", "it", "nl", "pt", "pl", "sv", "tr"]);
       const VALID_TONES = new Set(["auto", "formal", "informal"]);
       const VALID_STYLES = new Set(["rephrase", "improve_clarity", "concise", "professional", "casual", "academic"]);
       const STYLE_SHORT = {
@@ -1076,10 +1175,21 @@
       const ICON_GEAR = `<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="2.3"/><path d="M13.2 8a5.2 5.2 0 0 0-.08-.9l1.38-1.08-1.3-2.25-1.66.66a5.1 5.1 0 0 0-1.56-.9L9.72 1.8h-2.6l-.26 1.73a5.1 5.1 0 0 0-1.56.9l-1.66-.66-1.3 2.25L3.72 7.1a5.2 5.2 0 0 0 0 1.8L2.34 9.98l1.3 2.25 1.66-.66c.47.38 1 .68 1.56.9l.26 1.73h2.6l.26-1.73c.56-.22 1.09-.52 1.56-.9l1.66.66 1.3-2.25-1.38-1.08c.05-.3.08-.6.08-.9z"/></svg>`;
       const ICON_DONE = `<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.2"/><path d="M5.4 8.2l1.8 1.8 3.5-3.8"/></svg>`;
 
+      function loadLanguagePair() {
+        try {
+          const raw = JSON.parse(localStorage.getItem(LANG_PAIR_KEY) || "null");
+          if (Array.isArray(raw) && raw.length === 2 && CONCRETE_LANGS.has(raw[0]) && CONCRETE_LANGS.has(raw[1]) && raw[0] !== raw[1]) {
+            return [raw[0], raw[1]];
+          }
+        } catch {}
+        return ["en", "de"];
+      }
+
       const state = {
         pillar: "fix",
         rewriteStyle: "rephrase",
         language: "auto",
+        languagePair: loadLanguagePair(),
         formality: "auto",
         rememberTone: localStorage.getItem(REMEMBER_TONE_KEY) !== "0",
         explain: false,
@@ -1129,8 +1239,8 @@
         const parts = [];
         if (state.language !== "auto") parts.push(state.language.toUpperCase());
         if (state.rewriteStyle !== "rephrase") parts.push(STYLE_SHORT[state.rewriteStyle] || state.rewriteStyle);
-        if (state.formality === "formal") parts.push("Formal (Sie)");
-        else if (state.formality === "informal") parts.push("Casual (du)");
+        if (state.formality === "formal") parts.push("Formal");
+        else if (state.formality === "informal") parts.push("Casual");
         const hasSaved = state.rememberTone && parts.length > 0;
         if (sub) {
           sub.textContent = hasSaved
@@ -1195,6 +1305,21 @@
         document.querySelectorAll(".subpill").forEach((b) =>
           b.classList.toggle("active", b.dataset.style === state.rewriteStyle)
         );
+        const p1 = state.languagePair[0] || "en";
+        const p2 = state.languagePair[1] || "de";
+        if ($("langPrimaryBtn")) {
+          $("langPrimaryBtn").dataset.lang = p1;
+          $("langPrimaryBtn").textContent = p1.toUpperCase();
+        }
+        if ($("langSecondaryBtn")) {
+          $("langSecondaryBtn").dataset.lang = p2;
+          $("langSecondaryBtn").textContent = p2.toUpperCase();
+        }
+        if ($("primaryLangSelect")) $("primaryLangSelect").value = p1;
+        if ($("secondaryLangSelect")) $("secondaryLangSelect").value = p2;
+        if (state.language !== "auto" && state.language !== p1 && state.language !== p2) {
+          state.language = "auto";
+        }
         document.querySelectorAll("[data-lang]").forEach((b) =>
           b.classList.toggle("active", b.dataset.lang === state.language)
         );
@@ -1347,6 +1472,7 @@
           if ([...sel.options].some((o) => o.value === savedProv)) sel.value = savedProv;
           syncQuickProviderOptions();
           state.connected = true;
+          loadLanguages();
           loadServerRouting();
           syncSettingsView();
           return { ok: true, status: 200 };
@@ -1460,7 +1586,7 @@
         $("resultCard").classList.remove("hidden");
         $("resultTitle").textContent =
           res.mode === "translate"
-            ? "Translation (EN ⇄ DE)"
+            ? `Translation (${(state.languagePair[0] || "en").toUpperCase()} ⇄ ${(state.languagePair[1] || "de").toUpperCase()})`
             : (res.changed ? "Suggested Changes" : "Looks great — no changes needed");
         $("copyBtn").className = "btn primary";
         $("diffTab").classList.toggle("active", state.viewMode === "diff");
@@ -1475,12 +1601,22 @@
         };
         const provKey = String(res.provider || "").trim().toLowerCase();
         const sm = shortModel(res.model);
+        const prettyNames = {
+          deepl: "DeepL API",
+          gemini: "Gemini",
+          claude: "Claude",
+          openai: "OpenAI",
+          mistral: "Mistral",
+          custom: "Custom",
+        };
         const provLabel =
           provKey === "deepl"
             ? "DeepL API"
             : provKey === "self-hosted" || provKey === "self_hosted" || provKey === "homelab" || provKey.startsWith("self-hosted:")
               ? (sm ? `Self-Hosted (${sm})` : "Self-Hosted")
-              : res.provider;
+              : prettyNames[provKey]
+                ? (sm ? `${prettyNames[provKey]} (${sm})` : prettyNames[provKey])
+                : (sm ? `${res.provider} (${sm})` : res.provider);
         const latText = res.latency_ms >= 1000
           ? `${(res.latency_ms / 1000).toFixed(1)} s`
           : `${res.latency_ms} ms`;
@@ -1521,6 +1657,7 @@
             text,
             mode: activeMode(),
             language: state.language,
+            language_pair: state.languagePair,
             formality: effectiveFormality(),
             explain: state.explain,
             preserve_formatting: true,
@@ -1704,6 +1841,34 @@
           runAI();
         }
       });
+      function updateLanguagePair(nextPrimary, nextSecondary) {
+        const p1 = CONCRETE_LANGS.has(nextPrimary) ? nextPrimary : "en";
+        const p2 = (CONCRETE_LANGS.has(nextSecondary) && nextSecondary !== p1)
+          ? nextSecondary
+          : (p1 === "de" ? "en" : "de");
+        state.languagePair = [p1, p2];
+        try { localStorage.setItem(LANG_PAIR_KEY, JSON.stringify(state.languagePair)); } catch {}
+        syncUI();
+      }
+      if ($("primaryLangSelect")) {
+        $("primaryLangSelect").addEventListener("change", () => {
+          const next = $("primaryLangSelect").value;
+          const other = next === state.languagePair[1] ? state.languagePair[0] : state.languagePair[1];
+          updateLanguagePair(next, other);
+        });
+      }
+      if ($("secondaryLangSelect")) {
+        $("secondaryLangSelect").addEventListener("change", () => {
+          const next = $("secondaryLangSelect").value;
+          const other = next === state.languagePair[0] ? state.languagePair[1] : state.languagePair[0];
+          updateLanguagePair(other, next);
+        });
+      }
+      if ($("swapLangPairBtn")) {
+        $("swapLangPairBtn").addEventListener("click", () => {
+          updateLanguagePair(state.languagePair[1], state.languagePair[0]);
+        });
+      }
       $("glossaryInput").addEventListener("change", () => {
         persistGlossaryInput();
         scheduleCheck();
@@ -1802,6 +1967,21 @@
           showError("Clipboard copy blocked by browser — select the result text and copy manually.");
         }
       });
+      async function loadLanguages() {
+        try {
+          const resp = await fetch("/v1/languages", { headers: headers() });
+          if (!resp.ok) return;
+          const langs = await resp.json();
+          if (!Array.isArray(langs) || !langs.length) return;
+          const optsHtml = langs
+            .map((l) => `<option value="${escapeHtml(l.code)}">${escapeHtml(l.name)}</option>`)
+            .join("");
+          if ($("primaryLangSelect")) $("primaryLangSelect").innerHTML = optsHtml;
+          if ($("secondaryLangSelect")) $("secondaryLangSelect").innerHTML = optsHtml;
+          syncUI();
+        } catch {}
+      }
+
       async function loadServerRouting() {
         try {
           const resp = await fetch("/v1/routing", { headers: headers() });
@@ -1840,6 +2020,122 @@
           }
         } catch {}
       }
+
+      const UI_LANG_KEY = "lektor_pwa_ui_lang";
+      const PWA_I18N = {
+        en: {
+          "tab.fix": "Fix",
+          "tab.rewrite": "Rewrite",
+          "tab.translate": "Translate",
+          "style.rephrase": "Rephrase",
+          "style.clarity": "Clarity",
+          "style.concise": "Concise",
+          "style.formal": "Formal",
+          "style.casual": "Casual",
+          "style.academic": "Academic",
+          "tone.formal": "Formal",
+          "tone.casual": "Casual",
+          "btn.why": "Why",
+          "btn.run": "Run",
+          "btn.paste": "Paste",
+          "btn.clear": "Clear",
+          "btn.copyResult": "Copy Result",
+          "btn.useAsInput": "Use as Input",
+          "btn.diff": "Diff",
+          "btn.clean": "Clean",
+          "settings.title": "Settings",
+          "settings.gatewayConn": "Gateway Connection",
+          "settings.aiPrefs": "AI Engine & Preferences",
+          "settings.aiProvider": "AI Provider",
+          "settings.serverRouting": "Server Per-Action Routing",
+          "settings.languagePair": "Language Pair",
+          "settings.uiLanguage": "Interface Language",
+          "settings.theme": "Theme",
+          "settings.protectedTerms": "Protected Terms (comma-separated)",
+          "btn.saveConnect": "Save & Connect",
+          "btn.disconnect": "Disconnect",
+          "placeholder.ask": 'Optional instruction (e.g. "turn into 3 bullets")…',
+          "placeholder.input": "Paste or type text to proofread, rewrite, or translate…",
+        },
+        de: {
+          "tab.fix": "Prüfen",
+          "tab.rewrite": "Umformulieren",
+          "tab.translate": "Übersetzen",
+          "style.rephrase": "Neu",
+          "style.clarity": "Klarer",
+          "style.concise": "Kürzer",
+          "style.formal": "Formell",
+          "style.casual": "Locker",
+          "style.academic": "Akademisch",
+          "tone.formal": "Formell",
+          "tone.casual": "Locker",
+          "btn.why": "Warum",
+          "btn.run": "Start",
+          "btn.paste": "Einfügen",
+          "btn.clear": "Leeren",
+          "btn.copyResult": "Kopieren",
+          "btn.useAsInput": "Übernehmen",
+          "btn.diff": "Diff",
+          "btn.clean": "Text",
+          "settings.title": "Einstellungen",
+          "settings.gatewayConn": "Gateway-Verbindung",
+          "settings.aiPrefs": "KI-Engine & Einstellungen",
+          "settings.aiProvider": "KI-Anbieter",
+          "settings.serverRouting": "Server-Routing pro Aktion",
+          "settings.languagePair": "Sprachpaar",
+          "settings.uiLanguage": "Oberflächensprache",
+          "settings.theme": "Design",
+          "settings.protectedTerms": "Geschützte Begriffe (kommagetrennt)",
+          "btn.saveConnect": "Speichern & Verbinden",
+          "btn.disconnect": "Trennen",
+          "placeholder.ask": "Optionale Anweisung (z. B. ‚3 Stichpunkte‘)…",
+          "placeholder.input": "Text eingeben oder einfügen zum Prüfen, Umformulieren oder Übersetzen…",
+        },
+      };
+
+      function resolvePwaLocale(pref) {
+        if (pref === "de" || pref === "en") return pref;
+        return (navigator.language || "en").toLowerCase().startsWith("de") ? "de" : "en";
+      }
+
+      function applyPwaI18n(pref) {
+        const dict = PWA_I18N[resolvePwaLocale(pref)] || PWA_I18N.en;
+        document.querySelectorAll("[data-i18n]").forEach((el) => {
+          const key = el.getAttribute("data-i18n");
+          if (key && dict[key]) el.textContent = dict[key];
+        });
+        document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+          const key = el.getAttribute("data-i18n-placeholder");
+          if (key && dict[key]) el.setAttribute("placeholder", dict[key]);
+        });
+      }
+
+      const THEME_STORAGE_KEY = "lektor_pwa_theme";
+      function applyPwaTheme(mode) {
+        const normalized = mode === "dark" || mode === "light" ? mode : "auto";
+        document.documentElement.setAttribute("data-theme", normalized);
+      }
+      const savedTheme = localStorage.getItem(THEME_STORAGE_KEY) || "auto";
+      if ($("themeModeSelect")) {
+        $("themeModeSelect").value = savedTheme;
+        $("themeModeSelect").addEventListener("change", (e) => {
+          const next = e.target.value || "auto";
+          localStorage.setItem(THEME_STORAGE_KEY, next);
+          applyPwaTheme(next);
+        });
+      }
+      applyPwaTheme(savedTheme);
+
+      const savedUiLang = localStorage.getItem(UI_LANG_KEY) || "auto";
+      if ($("uiLangSelect")) {
+        $("uiLangSelect").value = savedUiLang;
+        $("uiLangSelect").addEventListener("change", (e) => {
+          const next = e.target.value || "auto";
+          localStorage.setItem(UI_LANG_KEY, next);
+          applyPwaI18n(next);
+        });
+      }
+      applyPwaI18n(savedUiLang);
 
       loadRememberedPrefs();
       $("apiKeyInput").value = state.apiKey;

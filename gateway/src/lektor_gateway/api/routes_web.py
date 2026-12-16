@@ -42,7 +42,7 @@ async def pwa_manifest() -> JSONResponse:
         content={
             "name": "Lektor — Private Writing Assistant",
             "short_name": "Lektor",
-            "description": "Self-hosted English & German grammar, rewrite, and translation studio.",
+            "description": "Self-hosted multilingual grammar, rewrite, and translation studio.",
             "start_url": "/app",
             "display": "standalone",
             "background_color": "#0f1115",

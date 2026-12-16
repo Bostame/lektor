@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "Lektor — Private AI Writing Assistant",
-  "version": "0.6.11",
-  "description": "Minimalistic, local-first Grammarly alternative for English & German powered by your own model, server, or Lektor Gateway.",
+  "default_locale": "en",
+  "name": "__MSG_extName__",
+  "version": "0.7.0",
+  "description": "__MSG_extDescription__",
   "icons": {
     "16": "icons/icon-16.png",
     "48": "icons/icon-48.png",

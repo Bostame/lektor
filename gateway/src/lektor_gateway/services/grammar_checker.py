@@ -11,7 +11,7 @@ import httpx
 from lektor_gateway.config import Settings
 from lektor_gateway.core.errors import InputTooLongError
 from lektor_gateway.domain.models import CheckRequest, CheckResponse, GrammarHint, LanguageCode
-from lektor_gateway.domain.prompts import looks_likely_german_text
+from lektor_gateway.domain.prompts import LANGUAGE_META, looks_likely_german_text
 
 logger = logging.getLogger("lektor_gateway.grammar_checker")
 
@@ -225,7 +225,7 @@ class GrammarCheckService:
         # 2. Fallback to local `harper-cli` when installed (fast offline English grammar)
         if (
             self._harper_bin
-            and req.language != LanguageCode.DE
+            and req.language in (LanguageCode.EN, LanguageCode.AUTO)
             and (req.language == LanguageCode.EN or not looks_likely_german(req.text))
         ):
             harper_hints = await self._check_harper(req.text)
@@ -257,11 +257,11 @@ class GrammarCheckService:
         language: LanguageCode,
     ) -> list[GrammarHint] | None:
         base = (self._settings.languagetool_url or "").rstrip("/")
-        lt_lang = {
-            LanguageCode.EN: "en-US",
-            LanguageCode.DE: "de-DE",
-            LanguageCode.AUTO: "auto",
-        }[language]
+        lt_lang = (
+            "auto"
+            if language == LanguageCode.AUTO
+            else LANGUAGE_META[language].lt_code
+        )
         try:
             resp = await self._client.post(
                 f"{base}/v2/check",

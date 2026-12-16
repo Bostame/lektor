@@ -91,18 +91,15 @@ private struct LektorActionButtonBody: View {
     var body: some View {
         let isPrimary = variant == .primary
         let bg: Color = {
+            if configuration.isPressed { return Color.primary.opacity(isPrimary ? 0.16 : 0.15) }
             if isPrimary {
-                if configuration.isPressed { return LektorTheme.accentPressed }
-                return hover.isHovered
-                    ? Color(red: 0.059, green: 0.624, blue: 0.576) // #0F9F93 subtle hover lift
-                    : LektorTheme.accent
+                return Color.primary.opacity(hover.isHovered ? 0.14 : 0.10)
             }
-            if configuration.isPressed { return Color.primary.opacity(0.15) }
             return Color.primary.opacity(hover.isHovered ? 0.12 : 0.08)
         }()
-        let fg: Color = isPrimary ? .white : .primary.opacity(0.92)
+        let fg: Color = isPrimary ? .primary : .primary.opacity(0.92)
         let stroke: Color = isPrimary
-            ? Color.white.opacity(hover.isHovered ? 0.22 : 0.14)
+            ? Color.primary.opacity(hover.isHovered ? 0.24 : 0.16)
             : Color.primary.opacity(hover.isHovered ? 0.18 : 0.12)
         let radius: CGFloat = compact ? 7 : 8
 

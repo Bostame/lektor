@@ -1,6 +1,6 @@
 # Lektor
 
-**A private, local-first, open-source writing assistant for macOS, Browsers, iOS / iPadOS, and AI Agents (MCP) — supporting English & German with zero telemetry and zero data retention.**
+**A private, local-first, open-source writing assistant for macOS, Browsers, iOS / iPadOS, and AI Agents (MCP) — supporting configurable language pairs (10 languages, default EN ⇄ DE) with zero telemetry and zero data retention.**
 
 Website: **https://bostame.github.io/lektor/** · Latest Release: **https://github.com/Bostame/lektor/releases/latest**
 
@@ -33,7 +33,9 @@ flowchart LR
 ### Key Capabilities
 - **0 ms Local-First + Deep Offline Grammar:** Spelling, stray indentation, trailing whitespace, punctuation spacing, repeated words, English `a`/`an` & common traps (`discuss about`, `could of`, `alot`), and German Duden spacing (`z. B.`, `d. h.`, `u. a.`) run offline in `0 ms` — seamlessly enriched by optional local **Harper** (`brew install harper`, EN) and self-hosted **LanguageTool** (`POST /v1/check`, EN + DE) in both `Lektor.app` and the Browser Extension.
 - **3-Pillar Progressive HUD (`Fix` · `Rewrite` · `Translate`):** Pick **Fix** (`⌘1`), **Rewrite** (`⌘2`: *Rephrase*, *Clarity*, *Concise*, *Formal*, *Casual*, *Academic* + 1-line **Custom Instruction** with inline `Run`), or **Translate** (`⌘3`: *EN ⇄ DE*) *before* spending any AI tokens — with live SSE streaming, red/green word diffs, optional **Why** (`Explain`) bullets, **Protected Terms Glossary**, **Per-App / Per-Site Tone Memory**, `8,000`-char guardrails, and RAM-only undo history (`← Prev`).
-- **Native English & German:** All 7 writing modes strictly preserve the input language (never translate), while explicit **Translate** mode respects German `Sie` (*Formal*) vs. `du` (*Casual*) register — framed with 1-shot anti-chat `<text>` delimiters so even local 4B–7B models never chat back.
+- **Configurable Language Pairs (10 Languages, Default `EN ⇄ DE`):** Pick any primary & secondary pair in Settings (`[ English ⌄ ] ⇄ [ German ⌄ ]` across **EN, DE, FR, ES, IT, NL, PT, PL, SV, TR**) while keeping the 1-click 3-slot HUD switcher (`[ 🌐 Auto | L1 | L2 ]`). All 7 writing modes strictly preserve the input language (never translate), while explicit **Translate** respects formal/informal register (`DE` *Sie/du*, `FR` *vous/tu*, `ES` *usted/tú*, `IT` *Lei/tu*, `NL` *u/jij*, `PL` *Pan/Pani/ty*, `TR` *siz/sen*).
+  - **Best-Practice Multilingual Setup:** Local `Qwen3-4B-Instruct` / `Qwen2.5-7B-Instruct` models handle **Fix & Rewrite** cleanly across all 10 languages at low latency (`~150 ms – 1.5 s` on GPU). For the sharpest **non-EN/DE Translation** (and formal/informal register control), pair local models for Fix/Rewrite with **DeepL API Free (`:fx` — 500k chars/month free)** via **Per-Action Routing** (`Translate → DeepL API`), or route Translate to a frontier cloud API (`Gemini`, `Claude`, `Mistral`).
+- **Multilingual UI (`Auto / English / Deutsch`) & Dynamic Discovery:** Switch the interface language natively across macOS (`Lektor.app`), the Browser Extension (with Chrome/Firefox `_locales/` store support), and Phone `/app` PWA — plus contribute new UI packs via [`locales/`](locales/README.md). Gateway exposes `GET /v1/languages`, MCP `lektor_list_languages`, and `LEKTOR_LLM_EXTRA_MODELS=auto` startup model discovery.
 - **Run Anywhere:** Completely offline (`0 ms`), directly against a **local model on your computer** ([docs/LOCAL_MODELS.md](docs/LOCAL_MODELS.md)), in a **dedicated Homelab CT over WireGuard** with fast 2-second cloud failover ([docs/HOMELAB_DEPLOYMENT.md](docs/HOMELAB_DEPLOYMENT.md)), or with your own **Gemini, OpenAI, Anthropic Claude, Mistral, or Custom OpenAI-compatible** endpoint.
 - **Zero Telemetry & Zero Data Retention:** Encrypted macOS Keychain storage, background-isolated browser auth, and strict zero-PII logs — see [PRIVACY.md](PRIVACY.md) and [SECURITY.md](SECURITY.md).
 
@@ -74,6 +76,7 @@ make setup
 | [`PRIVACY.md`](PRIVACY.md) / [`SECURITY.md`](SECURITY.md) | Zero-data-retention disclosure & vulnerability reporting policy |
 | [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md) | Dependency licenses, optional tool notices & trademark disclaimers |
 | [`docs/APP_BLUEPRINT.md`](docs/APP_BLUEPRINT.md) | UX design system, 3-pillar HUD, 8 modes, keyboard shortcuts & client parity |
+| [`docs/AUDIT_PLAYBOOK.md`](docs/AUDIT_PLAYBOOK.md) | Industry-standard 6-domain pre-release & continuous engineering audit standard |
 | [`docs/INFRASTRUCTURE_BLUEPRINT.md`](docs/INFRASTRUCTURE_BLUEPRINT.md) | Deployment topologies, fast failover, WireGuard/Docker hardening & CI/CD |
 | [`docs/LOCAL_MODELS.md`](docs/LOCAL_MODELS.md) | Step-by-step Ollama, LM Studio & llama.cpp setup + verified local benchmarks |
 | [`docs/SELF_HOSTED_DEPLOYMENT.md`](docs/SELF_HOSTED_DEPLOYMENT.md) | 3-minute automatic HTTPS deployment guide (Docker + Caddy 2 Auto-SSL) |
@@ -85,6 +88,7 @@ make setup
 | [`clients/macos/`](clients/macos) | Native Universal (`arm64` + `x86_64`) SwiftUI/AppKit macOS app (`LektorCore` + `LektorMac` + `.dmg`) |
 | [`clients/browser/`](clients/browser) | Cross-platform Manifest V3 Browser Extension (Chrome, Brave, Edge, Arc, Firefox + store kit) |
 | [`clients/ios-shortcuts/`](clients/ios-shortcuts) | 1-click zero-secret Apple-signed `Lektor.shortcut` (9 modes + preview), auditable `build_shortcut.py` & How-To guide |
+| [`locales/`](locales) | Shared UI localization catalogs (`en.json`, `de.json`) and community translation guide |
 | [`scripts/`](scripts) | Guided installer (`make setup`) + EN/DE latency benchmark suite (`make benchmark`) |
 | [`site/`](site) | Project website deployed to [bostame.github.io/lektor](https://bostame.github.io/lektor/) |
 

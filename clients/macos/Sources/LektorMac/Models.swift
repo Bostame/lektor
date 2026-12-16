@@ -254,7 +254,7 @@ enum RewriteMode: String, CaseIterable, Identifiable, Codable {
         case .professional: return "Professional"
         case .casual: return "Casual"
         case .academic: return "Academic"
-        case .translate: return "Translate (EN ⇄ DE)"
+        case .translate: return "Translate"
         }
     }
 
@@ -276,8 +276,135 @@ enum LanguageCode: String, CaseIterable, Identifiable, Codable {
     case auto = "auto"
     case en = "en"
     case de = "de"
+    case fr = "fr"
+    case es = "es"
+    case it = "it"
+    case nl = "nl"
+    case pt = "pt"
+    case pl = "pl"
+    case sv = "sv"
+    case tr = "tr"
 
     var id: String { rawValue }
+
+    static var configurableLanguages: [LanguageCode] {
+        [.en, .de, .fr, .es, .it, .nl, .pt, .pl, .sv, .tr]
+    }
+
+    var shortCode: String {
+        self == .auto ? "Auto" : rawValue.uppercased()
+    }
+
+    var displayName: String {
+        switch self {
+        case .auto: return "Auto"
+        case .en: return "English"
+        case .de: return "German"
+        case .fr: return "French"
+        case .es: return "Spanish"
+        case .it: return "Italian"
+        case .nl: return "Dutch"
+        case .pt: return "Portuguese"
+        case .pl: return "Polish"
+        case .sv: return "Swedish"
+        case .tr: return "Turkish"
+        }
+    }
+
+    var styleNote: String {
+        switch self {
+        case .auto, .en: return "natural, idiomatic English"
+        case .de: return "idiomatic standard German (Neue deutsche Rechtschreibung)"
+        case .fr: return "idiomatic standard French (accurate accents and agreement)"
+        case .es: return "idiomatic standard Spanish (accurate accents and agreement)"
+        case .it: return "idiomatic standard Italian (accurate accents and agreement)"
+        case .nl: return "idiomatic standard Dutch (accurate compounds and spelling)"
+        case .pt: return "idiomatic standard Portuguese (accurate diacritics and agreement)"
+        case .pl: return "idiomatic standard Polish (accurate diacritics and cases)"
+        case .sv: return "idiomatic standard Swedish (accurate compounds and spelling)"
+        case .tr: return "idiomatic standard Turkish (accurate diacritics and suffixes)"
+        }
+    }
+
+    var formalRegister: String {
+        switch self {
+        case .en: return "Use a polished, formal English workplace register."
+        case .de: return "Use formal register (German: Sie/Ihr)."
+        case .fr: return "Use formal register (French: vous/votre)."
+        case .es: return "Use formal register (Spanish: usted)."
+        case .it: return "Use formal register (Italian: Lei)."
+        case .nl: return "Use formal register (Dutch: u/uw)."
+        case .pt: return "Use polished formal Portuguese workplace register."
+        case .pl: return "Use formal register (Polish: Pan/Pani/Państwo)."
+        case .sv: return "Use a polished, courteous formal Swedish register."
+        case .tr: return "Use formal register (Turkish: siz/sizin)."
+        case .auto: return "Use formal register."
+        }
+    }
+
+    var informalRegister: String {
+        switch self {
+        case .en: return "Use a warm, natural, casual English register."
+        case .de: return "Use informal register (German: du/ihr)."
+        case .fr: return "Use informal register (French: tu/ton)."
+        case .es: return "Use informal register (Spanish: tú)."
+        case .it: return "Use informal register (Italian: tu)."
+        case .nl: return "Use informal register (Dutch: jij/je)."
+        case .pt: return "Use warm, natural informal Portuguese register."
+        case .pl: return "Use informal register (Polish: ty)."
+        case .sv: return "Use a warm, natural conversational Swedish register."
+        case .tr: return "Use informal register (Turkish: sen/senin)."
+        case .auto: return "Use warm, natural informal register."
+        }
+    }
+
+    var preserveRegister: String {
+        switch self {
+        case .de: return "If German, preserve existing Sie/du."
+        case .fr: return "Preserve existing vous/tu."
+        case .es: return "Preserve existing usted/tú."
+        case .it: return "Preserve existing Lei/tu."
+        case .nl: return "Preserve existing u/jij."
+        case .pl: return "Preserve existing formal vs informal Polish address."
+        case .tr: return "Preserve existing siz/sen."
+        default: return ""
+        }
+    }
+
+    var deeplTarget: String {
+        switch self {
+        case .auto, .en: return "EN-US"
+        case .de: return "DE"
+        case .fr: return "FR"
+        case .es: return "ES"
+        case .it: return "IT"
+        case .nl: return "NL"
+        case .pt: return "PT-PT"
+        case .pl: return "PL"
+        case .sv: return "SV"
+        case .tr: return "TR"
+        }
+    }
+
+    var deeplSupportsFormality: Bool {
+        switch self {
+        case .de, .fr, .it, .es, .nl, .pl, .pt: return true
+        default: return false
+        }
+    }
+
+    var registerHint: String {
+        switch self {
+        case .de: return "Sie / du"
+        case .fr: return "vous / tu"
+        case .es: return "usted / tú"
+        case .it: return "Lei / tu"
+        case .nl: return "u / jij"
+        case .pl: return "Pan/Pani / ty"
+        case .tr: return "siz / sen"
+        default: return "Formal / Casual"
+        }
+    }
 }
 
 enum FormalityLevel: String, CaseIterable, Identifiable, Codable {
@@ -290,8 +417,8 @@ enum FormalityLevel: String, CaseIterable, Identifiable, Codable {
     var label: String {
         switch self {
         case .auto: return "Auto"
-        case .formal: return "Formal (Sie)"
-        case .informal: return "Informal (du)"
+        case .formal: return "Formal"
+        case .informal: return "Casual"
         }
     }
 }
@@ -386,6 +513,7 @@ struct RewriteRequestPayload: Codable {
     let text: String
     let mode: String
     let language: String
+    let languagePair: [String]?
     let formality: String
     let provider: String?
     let preserveFormatting: Bool
@@ -395,6 +523,7 @@ struct RewriteRequestPayload: Codable {
 
     enum CodingKeys: String, CodingKey {
         case text, mode, language, formality, provider, explain, instruction
+        case languagePair = "language_pair"
         case preserveFormatting = "preserve_formatting"
         case protectedTerms = "protected_terms"
     }
