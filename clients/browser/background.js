@@ -696,6 +696,7 @@ function localRuntimeLabel(baseUrl) {
 
 function formatGatewayProviderLabel(p) {
   const key = String(p?.id || "").trim().toLowerCase();
+  if (key === "deepl") return "DeepL API";
   const isSelfHosted =
     key === "homelab" || key === "self-hosted" || key === "self_hosted" || key.startsWith("self-hosted:");
   const base = isSelfHosted ? "Self-Hosted" : (p?.label || p?.id || "Self-Hosted");
@@ -772,7 +773,10 @@ function listAvailableTabEngines(cfg) {
         [cfg.fixRoute, cfg.rewriteRoute, cfg.translateRoute].includes("gateway"))
     );
     if (hasGateway) {
-      const gwList = Array.isArray(cfg.gatewayProviders) ? cfg.gatewayProviders : [];
+      const gwList = (Array.isArray(cfg.gatewayProviders) ? cfg.gatewayProviders : []).filter((p) => {
+        const isTranslateOnly = Boolean(p?.translate_only) || String(p?.id || "").toLowerCase() === "deepl";
+        return !isTranslateOnly || tab === "translate";
+      });
       if (gwList.length > 1) {
         const activePid = String(cfg.provider || "").trim().toLowerCase() ||
           String((gwList.find((p) => p?.is_default) || gwList[0])?.id || "").trim().toLowerCase();

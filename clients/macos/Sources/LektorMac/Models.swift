@@ -345,10 +345,12 @@ struct ProviderInfo: Identifiable, Codable, Hashable {
     let label: String
     let model: String
     let isDefault: Bool
+    let translateOnly: Bool?
 
     enum CodingKeys: String, CodingKey {
         case id, label, model
         case isDefault = "is_default"
+        case translateOnly = "translate_only"
     }
 }
 

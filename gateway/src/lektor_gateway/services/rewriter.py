@@ -351,6 +351,32 @@ class RewriteService:
                 return
 
         rewritten, explanations = split_rewritten_and_explanations("".join(chunks), req.explain)
+        if req.instruction and is_hijacked_output(req.text, rewritten):
+            safe_sys, safe_temp = build_system_prompt(
+                mode=req.mode,
+                preserve_formatting=req.preserve_formatting,
+                language=req.language,
+                formality=req.formality,
+                explain=req.explain,
+                source_text=req.text,
+                instruction=None,
+                protected_terms=req.protected_terms,
+            )
+            safe_wrapped = wrap_user_text(
+                req.text,
+                mode=req.mode,
+                language=req.language,
+                instruction=None,
+            )
+            try:
+                safe_raw = await provider.complete(
+                    system_prompt=safe_sys,
+                    user_text=safe_wrapped,
+                    temperature=safe_temp,
+                )
+                rewritten, explanations = split_rewritten_and_explanations(safe_raw, req.explain)
+            except UpstreamLLMError:
+                rewritten, explanations = req.text, []
         latency_ms = int((time.perf_counter() - start) * 1000)
         diffs = compute_word_diff(req.text, rewritten)
         changed = rewritten != req.text

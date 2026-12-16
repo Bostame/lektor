@@ -9,7 +9,7 @@ MACOS_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 REPO_ROOT="$(cd "${MACOS_DIR}/../.." && pwd)"
 DIST_DIR="${REPO_ROOT}/dist"
 APP_BUNDLE="${DIST_DIR}/Lektor.app"
-APP_VERSION="${LEKTOR_VERSION:-0.6.10}"
+APP_VERSION="${LEKTOR_VERSION:-0.6.11}"
 
 echo "==> Building LektorMac Universal Binary (arm64 + x86_64, release)..."
 cd "${MACOS_DIR}"

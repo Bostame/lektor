@@ -45,6 +45,7 @@ class ProviderInfo(BaseModel):
     label: str
     model: str
     is_default: bool
+    translate_only: bool = False
 
 
 class RewriteRequest(BaseModel):

@@ -5,6 +5,18 @@ All notable changes to **Lektor** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.11] - 2026-12-16
+
+### Added
+- **Gateway `DeepL API` Discovery (`models.py`, `routes_rewrite.py`, `app.html`, `Models.swift`, `AppState.swift`, `background.js`, `popup.js`):** Exposed `DeepL API` (`translate_only: true`) in `GET /v1/providers` whenever `LEKTOR_DEEPL_API_KEY` is configured on the server so Phone `/app`, macOS HUD, and Browser HUD automatically offer `DeepL API` strictly on the **Translate** tab.
+
+### Changed
+- **Per-Action Routing Collapsed by Default (`AppState.swift`, `popup.js`):** Kept **Per-Action Routing** always collapsed when opening Settings (while preserving the teal `Custom` badge next to the chevron) for a calmer, faster Settings experience.
+
+### Security
+- **Production Schema Hardening (`main.py`):** Automatically disabled `/docs`, `/redoc`, and `/openapi.json` whenever `LEKTOR_API_KEY` is configured so self-hosted deployments never expose interactive API schemas even without a reverse-proxy blocklist.
+- **SSE Streaming Prompt-Injection Parity (`rewriter.py`):** Extended Layer-3 output drift fallback (`is_hijacked_output`) to `POST /v1/rewrite/stream` so macOS streaming shares 100% parity with JSON and plain-text endpoints.
+
 ## [0.6.10] - 2026-12-16
 
 ### Added

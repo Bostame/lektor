@@ -956,6 +956,7 @@ function loadProviders(selectedProvider = "", fromTest = false) {
         label: String(p.label || p.id),
         model: String(p.model || ""),
         is_default: Boolean(p.is_default),
+        translate_only: Boolean(p.translate_only || String(p.id).toLowerCase() === "deepl"),
       }));
     chrome.storage.local.set({ gatewayProviders: cachedProviders }, () => {
       void chrome.runtime.lastError;
@@ -1268,13 +1269,7 @@ chrome.storage.local.get(DEFAULTS, (cfg) => {
   renderSiteProfiles();
   renderProtectedTerms();
   renderPauseUI();
-  if (
-    (cfg.fixRoute && cfg.fixRoute !== "default") ||
-    (cfg.rewriteRoute && cfg.rewriteRoute !== "default") ||
-    (cfg.translateRoute && cfg.translateRoute !== "default")
-  ) {
-    if (routingDetails) routingDetails.open = true;
-  }
+  if (routingDetails) routingDetails.open = false;
   syncVisibility();
   if (cfg.connectionMode === "gateway") {
     loadProviders(cfg.provider || "");

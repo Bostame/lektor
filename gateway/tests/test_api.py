@@ -326,3 +326,36 @@ def test_extra_self_hosted_models_register_distinct_switchable_providers() -> No
     assert infos[1].model == "qwen3:4b-instruct"
     assert infos[1].is_default is False
     assert reg.get("self-hosted:qwen3-4b-instruct").model_name == "qwen3:4b-instruct"
+
+
+def test_providers_endpoint_lists_deepl_as_translate_only_when_configured() -> None:
+    from pydantic import SecretStr
+
+    from lektor_gateway.config import Settings
+    from lektor_gateway.main import create_app
+    from lektor_gateway.services.llm_client import ProviderRegistry
+    from tests.conftest import FakeLLMProvider
+
+    settings = Settings(
+        _env_file=None,
+        api_key=SecretStr("test-secret-key"),
+        deepl_api_key=SecretStr("abc-test-key:fx"),
+    )
+    registry = ProviderRegistry(
+        providers={"self-hosted": FakeLLMProvider("self-hosted", "Self-Hosted AI", "qwen2.5:7b")},
+        default_id="self-hosted",
+    )
+    app = create_app(settings=settings, registry=registry)
+    with TestClient(app) as tc:
+        resp = tc.get("/v1/providers", headers=AUTH_HEADERS)
+        assert resp.status_code == 200
+        items = resp.json()
+        deepl = next((p for p in items if p["id"] == "deepl"), None)
+        assert deepl is not None
+        assert deepl["label"] == "DeepL API"
+        assert deepl["model"] == "deepl-free"
+        assert deepl["translate_only"] is True
+        # Defense-in-depth: Swagger/OpenAPI routes stay hidden when Bearer auth is active
+        assert tc.get("/docs").status_code == 404
+        assert tc.get("/redoc").status_code == 404
+        assert tc.get("/openapi.json").status_code == 404
