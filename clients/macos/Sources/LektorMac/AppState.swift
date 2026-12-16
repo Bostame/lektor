@@ -369,7 +369,7 @@ final class AppState: ObservableObject {
         default:
             break
         }
-        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.10"
+        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.11"
         updateStatus = .checking
         Task {
             let result = await UpdateChecker.checkLatest(currentVersion: current)
@@ -389,7 +389,7 @@ final class AppState: ObservableObject {
             NSWorkspace.shared.open(release.url)
             return
         }
-        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.10"
+        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.11"
         updateStatus = .installing(version: release.version)
         Task {
             do {
@@ -547,9 +547,7 @@ final class AppState: ObservableObject {
         gatewayTestStatus = .idle
         settingsSaveFeedback = .none
         showShortcutGuide = false
-        if hasCustomActionRoutes {
-            showPerActionRouting = true
-        }
+        showPerActionRouting = false
         hydrateAllVerifiedStatuses()
         showSettings = true
     }
@@ -1477,12 +1475,16 @@ final class AppState: ObservableObject {
             || activeRoutedProviders.contains(.gateway)
         )
         if hasGateway {
-            if providers.count > 1 {
-                for p in providers {
+            let tabProviders = providers.filter { p in
+                let isTranslateOnly = (p.translateOnly ?? false) || p.id.lowercased() == "deepl"
+                return !isTranslateOnly || tab == .translate
+            }
+            if tabProviders.count > 1 {
+                for p in tabProviders {
                     let key = p.id.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
                     let isSelfHosted = key == "homelab" || key == "self-hosted" || key == "self_hosted" || key.hasPrefix("self-hosted:")
                     let name = isSelfHosted ? "Self-Hosted" : p.label
-                    let shortMod = shortModelTag(p.model)
+                    let shortMod = key == "deepl" ? "" : shortModelTag(p.model)
                     opts.append(SwitchableEngineOption(
                         id: "gateway:\(p.id)",
                         label: shortMod.isEmpty ? name : "\(name) (\(shortMod))",
@@ -1492,7 +1494,7 @@ final class AppState: ObservableObject {
                     ))
                 }
             } else {
-                let first = providers.first
+                let first = tabProviders.first ?? providers.first
                 let shortMod = shortModelTag(first?.model ?? "")
                 opts.append(SwitchableEngineOption(
                     id: "gateway",

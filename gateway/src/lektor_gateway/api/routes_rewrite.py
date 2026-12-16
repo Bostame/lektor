@@ -29,9 +29,23 @@ async def get_modes() -> list[ModeInfo]:
 @router.get("/providers", response_model=list[ProviderInfo])
 async def get_providers(
     registry: Annotated[ProviderRegistry, Depends(get_provider_registry)],
+    service: Annotated[RewriteService, Depends(get_rewrite_service)],
 ) -> list[ProviderInfo]:
-    """List configured AI providers (self-hosted, gemini, openai, claude, mistral)."""
-    return registry.list_info()
+    """List configured AI providers (self-hosted, gemini, openai, claude, mistral, deepl)."""
+    items = registry.list_info()
+    deepl_secret = service._settings.deepl_api_key
+    deepl_key = deepl_secret.get_secret_value().strip() if deepl_secret else ""
+    if deepl_key and not any(p.id == "deepl" for p in items):
+        items.append(
+            ProviderInfo(
+                id="deepl",
+                label="DeepL API",
+                model="deepl-free" if deepl_key.endswith(":fx") else "deepl-pro",
+                is_default=False,
+                translate_only=True,
+            )
+        )
+    return items
 
 
 @router.post("/rewrite", response_model=RewriteResponse)

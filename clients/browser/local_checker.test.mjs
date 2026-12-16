@@ -323,6 +323,7 @@ test("describeTabEngines and listAvailableTabEngines resolve dynamic local runti
     gatewayProviders: [
       { id: "self-hosted", label: "Self-Hosted AI", model: "qwen2.5:7b-instruct", is_default: true },
       { id: "self-hosted:qwen3-4b-instruct", label: "Self-Hosted AI", model: "qwen3:4b-instruct", is_default: false },
+      { id: "deepl", label: "DeepL API", model: "deepl-free", is_default: false, translate_only: true },
     ],
     fixRoute: "default",
     rewriteRoute: "default",
@@ -332,6 +333,9 @@ test("describeTabEngines and listAvailableTabEngines resolve dynamic local runti
   const gwOpts = listAvailableTabEngines(multiGatewayCfg).rewrite;
   assert.ok(gwOpts.some((o) => o.label === "Self-Hosted (qwen2.5:7b)" && o.model === "self-hosted" && !o.active));
   assert.ok(gwOpts.some((o) => o.label === "Self-Hosted (qwen3:4b)" && o.model === "self-hosted:qwen3-4b-instruct" && o.active));
+  assert.ok(!gwOpts.some((o) => o.model === "deepl"));
+  const gwTranslateOpts = listAvailableTabEngines(multiGatewayCfg).translate;
+  assert.ok(gwTranslateOpts.some((o) => o.label === "DeepL API" && o.model === "deepl"));
 });
 
 test("sanitizeInstruction blocks off-topic code-gen/chatbot hijacks while allowing valid editing hints", () => {

@@ -1088,6 +1088,7 @@
         connected: false,
         showSettings: false,
         hints: [],
+        providers: [],
         lastResult: null,
         checkTimer: null,
         autoTimer: null,
@@ -1202,6 +1203,7 @@
         );
         $("whyBtn").classList.toggle("active", state.explain);
         $("whyLabel").classList.toggle("hidden", !state.explain);
+        syncQuickProviderOptions();
 
         const mode = activeMode();
         const runBtn = $("runBtn");
@@ -1276,6 +1278,42 @@
         syncSettingsView();
       }
 
+      function formatGatewayOptionLabel(p) {
+        const key = String(p?.id || "").trim().toLowerCase();
+        if (key === "deepl") return "DeepL API";
+        const label =
+          key === "homelab" || key === "self-hosted" || key === "self_hosted" || key.startsWith("self-hosted:")
+            ? "Self-Hosted"
+            : (p?.label || p?.id || "Server");
+        const sm = String(p?.model || "").trim().split("/").pop().replace(/(:latest|-(instruct|chat|latest|preview|it|q[0-9][a-z0-9_]*|fp16|bf16))+$/gi, "").trim();
+        return sm ? `${label} (${sm})` : label;
+      }
+
+      function syncQuickProviderOptions() {
+        const quickSel = $("quickProviderSelect");
+        const sel = $("providerSelect");
+        if (!quickSel || !state.providers.length) return;
+        const visible = state.providers.filter((p) => {
+          const isTranslateOnly = Boolean(p?.translate_only) || String(p?.id || "").toLowerCase() === "deepl";
+          return !isTranslateOnly || state.pillar === "translate";
+        });
+        const firstDefault = visible.find((p) => p.is_default) || visible[0];
+        const autoLabel = firstDefault ? formatGatewayOptionLabel(firstDefault) : "Server";
+        const currentVal = sel ? sel.value : (localStorage.getItem(PROVIDER_STORAGE_KEY) || "");
+        quickSel.innerHTML =
+          `<option value="">${escapeHtml(visible.length > 1 ? `Auto · ${autoLabel}` : autoLabel)}</option>` +
+          (visible.length > 1
+            ? visible
+                .map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(formatGatewayOptionLabel(p))}</option>`)
+                .join("")
+            : "");
+        if ([...quickSel.options].some((o) => o.value === currentVal)) {
+          quickSel.value = currentVal;
+        } else {
+          quickSel.value = "";
+        }
+      }
+
       async function loadProviders({ openSettingsOnAuthError = true } = {}) {
         try {
           const resp = await fetch("/v1/providers", { headers: headers() });
@@ -1299,52 +1337,15 @@
             return { ok: false, status: resp.status };
           }
           const items = await resp.json();
+          state.providers = Array.isArray(items) ? items : [];
           const sel = $("providerSelect");
-          const quickSel = $("quickProviderSelect");
           const savedProv = localStorage.getItem(PROVIDER_STORAGE_KEY) || sel.value || "";
-          const shortMod = (m) =>
-            String(m || "").trim().split("/").pop().replace(/(:latest|-(instruct|chat|latest|preview|it|q[0-9][a-z0-9_]*|fp16|bf16))+$/gi, "").trim();
-          const optsHtml = `<option value="">Auto (Server Default)</option>` + items
-            .map((p) => {
-              const key = String(p.id || "").trim().toLowerCase();
-              const label =
-                key === "homelab" || key === "self-hosted" || key === "self_hosted" || key.startsWith("self-hosted:")
-                  ? "Self-Hosted"
-                  : p.label;
-              const sm = shortMod(p.model);
-              const suffix = sm ? ` (${sm})` : "";
-              return `<option value="${escapeHtml(p.id)}">${escapeHtml(label + suffix)}</option>`;
-            })
+          const optsHtml = `<option value="">Auto (Server Default)</option>` + state.providers
+            .map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(formatGatewayOptionLabel(p))}</option>`)
             .join("");
           sel.innerHTML = optsHtml;
           if ([...sel.options].some((o) => o.value === savedProv)) sel.value = savedProv;
-          if (quickSel) {
-            const firstDefault = items.find((p) => p.is_default) || items[0];
-            const defKey = String(firstDefault?.id || "").trim().toLowerCase();
-            const defName = defKey === "homelab" || defKey === "self-hosted" || defKey === "self_hosted" || defKey.startsWith("self-hosted:")
-              ? "Self-Hosted"
-              : (firstDefault?.label || "Server");
-            const defMod = shortMod(firstDefault?.model);
-            const autoLabel = defMod ? `${defName} (${defMod})` : defName;
-            quickSel.innerHTML =
-              `<option value="">${escapeHtml(items.length > 1 ? `Auto · ${autoLabel}` : autoLabel)}</option>` +
-              (items.length > 1
-                ? items
-                    .map((p) => {
-                      const key = String(p.id || "").trim().toLowerCase();
-                      const label =
-                        key === "homelab" || key === "self-hosted" || key === "self_hosted" || key.startsWith("self-hosted:")
-                          ? "Self-Hosted"
-                          : p.label;
-                      const sm = shortMod(p.model);
-                      return `<option value="${escapeHtml(p.id)}">${escapeHtml(sm ? `${label} (${sm})` : label)}</option>`;
-                    })
-                    .join("")
-                : "");
-            if ([...quickSel.options].some((o) => o.value === sel.value)) {
-              quickSel.value = sel.value;
-            }
-          }
+          syncQuickProviderOptions();
           state.connected = true;
           loadServerRouting();
           syncSettingsView();
@@ -1475,9 +1476,11 @@
         const provKey = String(res.provider || "").trim().toLowerCase();
         const sm = shortModel(res.model);
         const provLabel =
-          provKey === "self-hosted" || provKey === "self_hosted" || provKey === "homelab" || provKey.startsWith("self-hosted:")
-            ? (sm ? `Self-Hosted (${sm})` : "Self-Hosted")
-            : res.provider;
+          provKey === "deepl"
+            ? "DeepL API"
+            : provKey === "self-hosted" || provKey === "self_hosted" || provKey === "homelab" || provKey.startsWith("self-hosted:")
+              ? (sm ? `Self-Hosted (${sm})` : "Self-Hosted")
+              : res.provider;
         const latText = res.latency_ms >= 1000
           ? `${(res.latency_ms / 1000).toFixed(1)} s`
           : `${res.latency_ms} ms`;
@@ -1522,8 +1525,9 @@
             explain: state.explain,
             preserve_formatting: true,
           };
-          const prov = $("providerSelect").value;
-          if (prov) payload.provider = prov;
+          const quickSel = $("quickProviderSelect");
+          const prov = (quickSel && quickSel.value) || $("providerSelect").value;
+          if (prov && !(prov === "deepl" && state.pillar !== "translate")) payload.provider = prov;
           if (state.pillar === "rewrite") {
             const inst = $("instructionInput").value.trim();
             if (inst) payload.instruction = inst.slice(0, 240);

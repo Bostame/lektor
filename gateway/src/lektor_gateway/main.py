@@ -49,10 +49,15 @@ def create_app(
             await checker.close()
             await reg.close_all()
 
+    # Hide interactive OpenAPI/Swagger endpoints automatically whenever Bearer auth is active.
+    auth_enabled = bool(cfg.api_key and cfg.api_key.get_secret_value().strip())
     app = FastAPI(
         title="Lektor Gateway",
         version=__version__,
         description="Self-hosted enterprise AI writing gateway (EN + DE, multi-provider, MCP).",
+        docs_url=None if auth_enabled else "/docs",
+        redoc_url=None if auth_enabled else "/redoc",
+        openapi_url=None if auth_enabled else "/openapi.json",
         lifespan=lifespan,
     )
 
