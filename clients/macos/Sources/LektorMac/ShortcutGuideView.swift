@@ -12,7 +12,7 @@ struct ShortcutGuideView: View {
                 sectionKicker("GLOBAL CAPTURE")
                 shortcutRow("⌥⌘L", "Capture selected text & open Fix (press again to close)")
                 shortcutRow("⌃⌥R", "Capture & instantly Rewrite (defaults to Rephrase)")
-                shortcutRow("⌃⌥T", "Capture & instantly Translate (EN ⇄ DE)")
+                shortcutRow("⌃⌥T", "Capture & instantly Translate")
 
                 cardDivider
 

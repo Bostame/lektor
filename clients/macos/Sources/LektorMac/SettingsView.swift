@@ -23,11 +23,11 @@ struct SettingsView: View {
                 }
             } else {
                 HStack(alignment: .center, spacing: 8) {
-                    Text("Settings")
+                    Text(state.t("settings.title"))
                         .font(.system(size: 14.5, weight: .semibold))
                         .foregroundColor(.primary)
                     Spacer()
-                    Button("Cancel") {
+                    Button(state.t("btn.cancel")) {
                         state.cancelSettings()
                     }
                     .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
@@ -57,7 +57,7 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     // Header row: Kicker + Persistent Status + Test + subtle Reset icon
                     HStack(spacing: 6) {
-                        Text("DEFAULT ENGINE")
+                        Text(state.t("settings.defaultEngine"))
                             .font(.system(size: 10, weight: .semibold))
                             .tracking(0.6)
                             .foregroundColor(.secondary)
@@ -67,7 +67,7 @@ struct SettingsView: View {
                             Button {
                                 Task { await state.refreshProviders(userInitiated: true) }
                             } label: {
-                                Text(state.gatewayTestStatus == .testing ? "Testing…" : "Test")
+                                Text(state.gatewayTestStatus == .testing ? state.t("btn.testing") : state.t("btn.test"))
                             }
                             .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
                             .disabled(state.gatewayTestStatus == .testing)
@@ -77,7 +77,7 @@ struct SettingsView: View {
                             }
                         } else if state.connectionMode == .direct {
                             routeTestBadge(for: "direct")
-                            Button("Test") {
+                            Button(state.t("btn.test")) {
                                 state.testDirectProvider()
                             }
                             .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
@@ -140,7 +140,7 @@ struct SettingsView: View {
                                     Image(systemName: "magnifyingglass")
                                         .font(.system(size: 10.5, weight: .medium))
                                 }
-                                Text(state.isDetectingLocalAI ? "Scanning…" : "Detect Local")
+                                Text(state.isDetectingLocalAI ? state.t("btn.scanning") : state.t("btn.detectLocal"))
                             }
                         }
                         .buttonStyle(LektorActionButtonStyle(variant: .secondary))
@@ -233,11 +233,11 @@ struct SettingsView: View {
                                     Image(systemName: state.showPerActionRouting ? "chevron.down" : "chevron.right")
                                         .font(.system(size: 9.5, weight: .semibold))
                                         .foregroundColor(.secondary)
-                                    Text("Per-Action Routing")
+                                    Text(state.t("settings.perActionRouting"))
                                         .font(.system(size: 11.5, weight: .medium))
                                         .foregroundColor(.primary)
                                     if state.hasCustomActionRoutes {
-                                        Text("Custom")
+                                        Text(state.t("settings.custom"))
                                             .font(.system(size: 10, weight: .semibold))
                                             .foregroundColor(LektorTheme.accentInk)
                                             .padding(.horizontal, 6)
@@ -247,7 +247,7 @@ struct SettingsView: View {
                                     }
                                     Spacer()
                                     if !state.hasCustomActionRoutes {
-                                        Text("Optional")
+                                        Text(state.t("settings.optional"))
                                             .font(.system(size: 10.5))
                                             .foregroundColor(.secondary)
                                     }
@@ -277,15 +277,96 @@ struct SettingsView: View {
                 }
             }
 
-            // Card 2: Preferences & Dictionary
+            // Card 2: Language & Appearance
             settingsCard {
                 VStack(alignment: .leading, spacing: 10) {
-                    HStack(alignment: .center, spacing: 10) {
+                    Text(state.t("settings.languageAppearance"))
+                        .font(.system(size: 10, weight: .semibold))
+                        .tracking(0.6)
+                        .foregroundColor(.secondary)
+
+                    VStack(alignment: .leading, spacing: 6) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Live AI while typing")
+                            Text(state.t("settings.languagePair"))
                                 .font(.system(size: 12.5, weight: .medium))
                                 .foregroundColor(.primary)
-                            Text("Auto-run AI ~0.45s after pausing (best with free local models)")
+                            Text(
+                                state.t(
+                                    "settings.languagePairSub",
+                                    ["l1": state.primaryLanguage.shortCode, "l2": state.secondaryLanguage.shortCode]
+                                )
+                            )
+                                .font(.system(size: 11))
+                                .foregroundColor(.secondary)
+                        }
+                        HStack(spacing: 6) {
+                            languagePickerMenu(
+                                selection: $state.primaryLanguage,
+                                helpText: "Primary language"
+                            )
+
+                            Button {
+                                state.swapLanguagePair()
+                            } label: {
+                                Image(systemName: "arrow.left.arrow.right")
+                                    .font(.system(size: 10.5, weight: .semibold))
+                                    .foregroundColor(LektorTheme.accent)
+                                    .frame(width: 28, height: 28)
+                                    .background(LektorTheme.accent.opacity(0.14))
+                                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                            .stroke(LektorTheme.accent.opacity(0.32), lineWidth: 0.75)
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                            .help("Swap primary and secondary language")
+
+                            languagePickerMenu(
+                                selection: $state.secondaryLanguage,
+                                helpText: "Secondary language"
+                            )
+                        }
+                    }
+
+                    Rectangle()
+                        .fill(LektorTheme.borderSubtle)
+                        .frame(height: 0.75)
+
+                    HStack(alignment: .top, spacing: 8) {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(state.t("settings.uiLanguage"))
+                                .font(.system(size: 12.5, weight: .medium))
+                                .foregroundColor(.primary)
+                            uiLanguageMenu
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(state.t("settings.theme"))
+                                .font(.system(size: 12.5, weight: .medium))
+                                .foregroundColor(.primary)
+                            themeModeMenu
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }
+
+            // Card 3: Writing & Shortcuts
+            settingsCard {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(state.t("settings.writingShortcuts"))
+                        .font(.system(size: 10, weight: .semibold))
+                        .tracking(0.6)
+                        .foregroundColor(.secondary)
+
+                    HStack(alignment: .center, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(state.t("settings.liveAI"))
+                                .font(.system(size: 12.5, weight: .medium))
+                                .foregroundColor(.primary)
+                            Text(state.t("settings.liveAISub"))
                                 .font(.system(size: 11))
                                 .foregroundColor(.secondary)
                         }
@@ -304,13 +385,13 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 7) {
                         HStack(alignment: .center, spacing: 10) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Remember tone per app")
+                                Text(state.t("settings.rememberToneApp"))
                                     .font(.system(size: 12.5, weight: .medium))
                                     .foregroundColor(.primary)
                                 Text(
                                     state.appProfiles.isEmpty
-                                        ? "Auto-recalls Formal/Casual & language per app (stored locally)"
-                                        : "Auto-recalls Formal/Casual & language (\(state.appProfiles.count) app\(state.appProfiles.count == 1 ? "" : "s") remembered)"
+                                        ? state.t("settings.rememberToneAppSub")
+                                        : state.t("settings.rememberToneAppCount", ["count": "\(state.appProfiles.count)"])
                                 )
                                 .font(.system(size: 11))
                                 .foregroundColor(.secondary)
@@ -372,24 +453,23 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 7) {
                         HStack(alignment: .center) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Protected Terms (Glossary)")
+                                Text(state.t("settings.protectedTerms"))
                                     .font(.system(size: 12.5, weight: .medium))
                                     .foregroundColor(.primary)
-                                Text("Never flagged locally or altered/translated by AI (\(state.protectedTerms.count)/50)")
+                                Text(state.t("settings.protectedTermsSub", ["count": "\(state.protectedTerms.count)"]))
                                     .font(.system(size: 11))
                                     .foregroundColor(.secondary)
                             }
                             Spacer()
                             if !state.protectedTerms.isEmpty || !state.ignoredWords.isEmpty {
-                                Button("Clear") {
+                                resetIconButton(helpText: "Clear all protected terms") {
                                     state.clearIgnoredWords()
                                 }
-                                .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
                             }
                         }
 
                         HStack(spacing: 6) {
-                            TextField("Add brand or term (e.g. Ollama, WireGuard)…", text: $glossaryDraft.text)
+                            TextField(state.t("placeholder.glossary"), text: $glossaryDraft.text)
                                 .textFieldStyle(.plain)
                                 .font(.system(size: 12))
                                 .padding(.horizontal, 10)
@@ -405,7 +485,7 @@ struct SettingsView: View {
                                     glossaryDraft.text = ""
                                     state.addProtectedTerm(val)
                                 }
-                            Button("Add") {
+                            Button(state.t("btn.add")) {
                                 let val = glossaryDraft.text
                                 glossaryDraft.text = ""
                                 state.addProtectedTerm(val)
@@ -452,10 +532,10 @@ struct SettingsView: View {
 
                     HStack(alignment: .center, spacing: 10) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Shortcut Permission")
+                            Text(state.t("settings.shortcutPermission"))
                                 .font(.system(size: 12.5, weight: .medium))
                                 .foregroundColor(.primary)
-                            Text("Global hotkeys ⌥⌘L, ⌃⌥R, ⌃⌥T across all apps")
+                            Text(state.t("settings.shortcutPermissionSub"))
                                 .font(.system(size: 11))
                                 .foregroundColor(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -466,12 +546,12 @@ struct SettingsView: View {
                                 Image(systemName: "checkmark.shield")
                                     .font(.system(size: 10.5))
                                     .foregroundColor(LektorTheme.suggestion)
-                                Text("Active")
+                                Text(state.t("btn.active"))
                                     .font(.system(size: 11.5, weight: .medium))
                                     .foregroundColor(LektorTheme.suggestion)
                             }
                         } else {
-                            Button("Enable") {
+                            Button(state.t("btn.enable")) {
                                 _ = GlobalHotkeyManager.hasAccessibilityPermission(prompt: true)
                             }
                             .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
@@ -487,7 +567,7 @@ struct SettingsView: View {
                         Image(systemName: "lock.shield")
                             .font(.system(size: 10.5))
                             .foregroundColor(LektorTheme.suggestion)
-                        Text("Keys encrypted in macOS Keychain")
+                        Text(state.t("settings.keysEncrypted"))
                             .font(.system(size: 11))
                             .foregroundColor(.secondary)
                     }
@@ -497,10 +577,10 @@ struct SettingsView: View {
                             .foregroundColor(LektorTheme.accentInk)
                         Text(
                             state.activeDeepEngine == "LanguageTool"
-                                ? "Grammar: LektorCore + LanguageTool (EN + DE)"
+                                ? "\(state.t("settings.grammarPrefix")): LektorCore + LanguageTool"
                                 : (HarperBridge.isAvailable
-                                    ? "Grammar: LektorCore + Harper (EN)"
-                                    : "Grammar: LektorCore (optional: brew install harper)")
+                                    ? "\(state.t("settings.grammarPrefix")): LektorCore + Harper (EN)"
+                                    : "\(state.t("settings.grammarPrefix")): LektorCore (optional: brew install harper)")
                         )
                         .font(.system(size: 11))
                         .foregroundColor(.secondary)
@@ -508,17 +588,44 @@ struct SettingsView: View {
                 }
                 Spacer()
                 if state.showOnboarding {
-                    Button("Start Writing") {
+                    Button(state.t("btn.startWriting")) {
                         _ = state.commitSettings()
                         Task { await state.refreshProviders() }
                     }
                     .buttonStyle(LektorActionButtonStyle(variant: .primary))
                 } else {
                     HStack(spacing: 8) {
-                        updateCheckerControl
-                        Text("·")
-                            .font(.system(size: 11))
-                            .foregroundColor(.secondary.opacity(0.45))
+                        HStack(spacing: 0) {
+                            updateCheckerControl
+                                .padding(.horizontal, 7)
+                                .frame(height: 20)
+                            Rectangle()
+                                .fill(LektorTheme.borderSubtle)
+                                .frame(width: 0.75, height: 11)
+                            Button {
+                                state.autoCheckUpdates.toggle()
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Circle()
+                                        .fill(state.autoCheckUpdates ? LektorTheme.accent : Color.secondary.opacity(0.45))
+                                        .frame(width: 5.5, height: 5.5)
+                                    Text(state.t("btn.auto"))
+                                        .font(.system(size: 10.5, weight: .medium))
+                                        .foregroundColor(state.autoCheckUpdates ? LektorTheme.accentInk : .secondary)
+                                }
+                                .padding(.horizontal, 7)
+                                .frame(height: 20)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .help(state.t("settings.autoUpdatesSub"))
+                        }
+                        .background(LektorTheme.surfaceQuiet)
+                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .stroke(LektorTheme.borderSubtle, lineWidth: 0.75)
+                        )
                         Text("v\(appVersion)")
                             .font(.system(size: 11, weight: .medium).monospacedDigit())
                             .foregroundColor(.secondary.opacity(0.75))
@@ -533,7 +640,7 @@ struct SettingsView: View {
     private var updateCheckerControl: some View {
         switch state.updateStatus {
         case .idle:
-            Button("Check for Updates") {
+            Button(state.t("btn.checkUpdates")) {
                 state.checkForUpdates()
             }
             .buttonStyle(.plain)
@@ -545,7 +652,7 @@ struct SettingsView: View {
                 ProgressView()
                     .controlSize(.mini)
                     .scaleEffect(0.75)
-                Text("Checking…")
+                Text(state.t("btn.checking"))
                     .font(.system(size: 11))
                     .foregroundColor(.secondary)
             }
@@ -556,7 +663,7 @@ struct SettingsView: View {
                 HStack(spacing: 4) {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 10))
-                    Text("Up to date")
+                    Text(state.t("btn.upToDate"))
                         .font(.system(size: 11, weight: .medium))
                 }
                 .foregroundColor(LektorTheme.suggestion)
@@ -570,7 +677,7 @@ struct SettingsView: View {
                 HStack(spacing: 4) {
                     Image(systemName: "arrow.down.circle.fill")
                         .font(.system(size: 10, weight: .semibold))
-                    Text("Install v\(release.version)")
+                    Text(state.t("btn.installVersion", ["version": release.version]))
                         .font(.system(size: 11, weight: .semibold))
                 }
                 .foregroundColor(LektorTheme.accentInk)
@@ -607,7 +714,7 @@ struct SettingsView: View {
             .buttonStyle(.plain)
             .help("Verified Lektor.app ready to drag into Applications")
         case let .failed(reason):
-            Button("Retry update") {
+            Button(state.t("btn.retryUpdate")) {
                 state.checkForUpdates()
             }
             .buttonStyle(.plain)
@@ -617,8 +724,135 @@ struct SettingsView: View {
         }
     }
 
+    private var themeModeMenu: some View {
+        ZStack(alignment: .trailing) {
+            Menu {
+                ForEach(ThemeMode.allCases) { mode in
+                    Button {
+                        state.themeMode = mode
+                    } label: {
+                        if state.themeMode == mode {
+                            Label(mode.label(locale: state.uiLanguage), systemImage: "checkmark")
+                        } else {
+                            Text(mode.label(locale: state.uiLanguage))
+                        }
+                    }
+                }
+            } label: {
+                Text(state.themeMode.label(locale: state.uiLanguage))
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundColor(.primary)
+                    .lineLimit(1)
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading, 10)
+            .padding(.trailing, 24)
+            .frame(height: 28)
+
+            Image(systemName: "chevron.up.chevron.down")
+                .font(.system(size: 9.5, weight: .semibold))
+                .foregroundColor(.secondary)
+                .padding(.trailing, 9)
+                .allowsHitTesting(false)
+        }
+        .background(Color(nsColor: .textBackgroundColor).opacity(0.52))
+        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .stroke(LektorTheme.borderControl, lineWidth: 0.75)
+        )
+    }
+
+    private var uiLanguageMenu: some View {
+        ZStack(alignment: .trailing) {
+            Menu {
+                ForEach(UILanguage.allCases) { lang in
+                    Button {
+                        state.uiLanguage = lang
+                    } label: {
+                        if state.uiLanguage == lang {
+                            Label(lang.label, systemImage: "checkmark")
+                        } else {
+                            Text(lang.label)
+                        }
+                    }
+                }
+            } label: {
+                Text(state.uiLanguage.label)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundColor(.primary)
+                    .lineLimit(1)
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading, 10)
+            .padding(.trailing, 24)
+            .frame(height: 28)
+
+            Image(systemName: "chevron.up.chevron.down")
+                .font(.system(size: 9.5, weight: .semibold))
+                .foregroundColor(.secondary)
+                .padding(.trailing, 9)
+                .allowsHitTesting(false)
+        }
+        .background(Color(nsColor: .textBackgroundColor).opacity(0.52))
+        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .stroke(LektorTheme.borderControl, lineWidth: 0.75)
+        )
+    }
+
     private var appVersion: String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.11"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.7.0"
+    }
+
+    private func languagePickerMenu(
+        selection: Binding<LanguageCode>,
+        helpText: String
+    ) -> some View {
+        ZStack(alignment: .trailing) {
+            Menu {
+                ForEach(LanguageCode.configurableLanguages) { lang in
+                    Button {
+                        selection.wrappedValue = lang
+                    } label: {
+                        if selection.wrappedValue == lang {
+                            Label(lang.displayName, systemImage: "checkmark")
+                        } else {
+                            Text(lang.displayName)
+                        }
+                    }
+                }
+            } label: {
+                Text(selection.wrappedValue.displayName)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundColor(.primary)
+                    .lineLimit(1)
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading, 10)
+            .padding(.trailing, 24)
+            .frame(height: 28)
+
+            Image(systemName: "chevron.up.chevron.down")
+                .font(.system(size: 9.5, weight: .semibold))
+                .foregroundColor(.secondary)
+                .padding(.trailing, 9)
+                .allowsHitTesting(false)
+        }
+        .background(Color(nsColor: .textBackgroundColor).opacity(0.52))
+        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .stroke(LektorTheme.borderControl, lineWidth: 0.75)
+        )
+        .help(helpText)
     }
 
     @ViewBuilder
@@ -850,10 +1084,11 @@ struct SettingsView: View {
                         }
                         VStack(alignment: .leading, spacing: 3) {
                             fieldLabel("Model")
+                            let hasRouteKey = route == .custom || !state.apiKey(for: route).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                             modelPickerField(
-                                placeholder: route.directPreset?.defaultModel ?? "",
+                                placeholder: hasRouteKey ? (route.directPreset?.defaultModel ?? "Model ID") : "Add API key & click Test…",
                                 text: Binding(
-                                    get: { state.model(for: route) },
+                                    get: { state.displayModel(for: route) },
                                     set: { state.setModel($0, for: route) }
                                 ),
                                 models: liveModels

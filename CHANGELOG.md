@@ -5,6 +5,24 @@ All notable changes to **Lektor** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] - 2026-12-16
+
+### Added
+- **Configurable Language Pairs (10 Languages, Default `EN ⇄ DE`):** Pick any primary & secondary pair across **EN, DE, FR, ES, IT, NL, PT, PL, SV, TR** (`[ Primary ⌄ ] ⇄ [ Secondary ⌄ ]` in macOS, Browser Extension, Phone `/app` PWA, and MCP `language_pair`) driving the 1-click `[ 🌐 Auto | L1 | L2 ]` HUD pill, DeepL API v2 target/formality mapping, LanguageTool codes, and multilingual OWASP LLM01 + chat-preamble guards.
+- **Built-In UI Localization (`Auto / English / Deutsch`) & Community `locales/` Catalog:** Added native `Auto (System) / English / Deutsch` interface switching across macOS (`L10n.swift`), Browser Extension (`_locales/en` & `_locales/de` + runtime switcher), and Phone `/app` PWA, plus shared `locales/en.json`, `locales/de.json`, and `locales/README.md` contributor templates with automated CI key-parity tests.
+- **System-Aware `Auto / Dark / Light` Theme Parity:** Added explicit `Auto / Dark / Light` theme selectors across macOS (`NSApp.appearance`), Browser Extension (`Editorial Paper` Light Mode `#F4F3EF` / `#FFFFFF` across popup and Shadow DOM HUD), and Phone `/app` PWA.
+- **Dynamic Discovery (`GET /v1/languages`, MCP `lektor_list_languages`, `LEKTOR_LLM_EXTRA_MODELS=auto`):** Gateway now serves the single-source language catalog over REST & MCP and can auto-discover pulled chat models on startup from `LEKTOR_LLM_BASE_URL/models`.
+- **Daily Zero-Telemetry Update Checks & Split Update Pill:** Added throttled daily GitHub Releases update checks with header `↓ vX.Y.Z` notification pills and a unified `[Check updates | ● Auto]` footer pill across macOS and Browser Extension (zero extra permissions).
+- **11-Domain Industry-Standard Audit Playbook (`docs/AUDIT_PLAYBOOK.md`):** Formalized pre-release audit gates across Security, Theme, Design Flows, Localization, Dynamicness, Gateway Architecture, MCP Protocol, Code Garbage / Unused Code, Legal/Licensing, Functional Parity, and Release Integrity.
+
+### Changed
+- **Unified Calm Neutral Glass Action Buttons & Sleek Footer:** Unified all action buttons (`AI Fix`, `Fix`, `AI Rephrase`, `Translate`, `Apply`, `Save`, `Test`, `Add`, `Detect Local`) across macOS, Browser, and Phone `/app` onto one calm neutral glass surface (transient emerald `✓` flash strictly on Save/Test success), replaced the oversized browser Save bar with a frosted single-row footer `Save` button, moved Browser `Site & Pause` into a clean header `Pause` popover, moved `Test`/`Reset` into the `DEFAULT ENGINE` header, stopped pre-filling hardcoded cloud models before an API key is configured, and added bounded scrolling to expanded macOS Settings.
+- **Offline-Aware `Fix` Button & Dynamic Result Badges:** Offline Fix mode now displays **`✓ Fix`** (no AI sparkles) and runs local checks cleanly; result badges format provider + short model + compact latency dynamically (`Ollama (qwen2.5:7b) · 5.9 s`, `DeepL API · 864 ms`, `Offline (0 ms)`).
+
+### Fixed
+- **macOS `⌘1`–`⌘3` Tab Switching (`LektorMacApp.swift`):** Overrode `LektorFloatingPanel.performKeyEquivalent(with:)` so `⌘1–⌘3`, `⌘T`, `⌘E`, and `⌘[`/`⌘]` switch modes reliably even while the editor has focus.
+- **Browser Live Language-Pair & Active-Tab Host Sync (`content.js`, `popup.js`):** Fixed out-of-scope variable references on live language-pair updates and added `LEKTOR_PING_HOST` fallback for per-site Pause.
+
 ## [0.6.11] - 2026-12-16
 
 ### Added

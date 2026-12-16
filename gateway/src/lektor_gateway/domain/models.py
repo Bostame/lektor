@@ -19,6 +19,14 @@ class LanguageCode(StrEnum):
     AUTO = "auto"
     EN = "en"
     DE = "de"
+    FR = "fr"
+    ES = "es"
+    IT = "it"
+    NL = "nl"
+    PT = "pt"
+    PL = "pl"
+    SV = "sv"
+    TR = "tr"
 
 
 class FormalityLevel(StrEnum):
@@ -40,6 +48,12 @@ class ModeInfo(BaseModel):
     description: str
 
 
+class LanguageInfo(BaseModel):
+    code: LanguageCode
+    name: str
+    deepl_supports_formality: bool = False
+
+
 class ProviderInfo(BaseModel):
     id: str
     label: str
@@ -53,7 +67,16 @@ class RewriteRequest(BaseModel):
     mode: RewriteMode = Field(default=RewriteMode.FIX_GRAMMAR)
     language: LanguageCode = Field(
         default=LanguageCode.AUTO,
-        description="Input/output language; 'auto' detects EN/DE and never translates.",
+        description=(
+            "Input/output language; 'auto' preserves input language on edit or swaps pair on "
+            "translate."
+        ),
+    )
+    language_pair: tuple[LanguageCode, LanguageCode] | None = Field(
+        default=None,
+        description=(
+            "Optional [primary, secondary] language pair for Auto translation (default EN <-> DE)."
+        ),
     )
     formality: FormalityLevel = Field(
         default=FormalityLevel.AUTO,

@@ -7,13 +7,14 @@ from lektor_gateway.api.deps import get_provider_registry, get_rewrite_service, 
 from lektor_gateway.domain.models import (
     FormalityLevel,
     LanguageCode,
+    LanguageInfo,
     ModeInfo,
     ProviderInfo,
     RewriteMode,
     RewriteRequest,
     RewriteResponse,
 )
-from lektor_gateway.domain.prompts import list_mode_info
+from lektor_gateway.domain.prompts import LANGUAGE_META, list_mode_info
 from lektor_gateway.services.llm_client import ProviderRegistry
 from lektor_gateway.services.rewriter import RewriteService
 
@@ -24,6 +25,19 @@ router = APIRouter(prefix="/v1", tags=["rewrite"], dependencies=[Depends(verify_
 async def get_modes() -> list[ModeInfo]:
     """List supported rewrite modes for client UI menus."""
     return list_mode_info()
+
+
+@router.get("/languages", response_model=list[LanguageInfo])
+async def get_languages() -> list[LanguageInfo]:
+    """Single source of truth for supported languages across clients & Phone /app."""
+    return [
+        LanguageInfo(
+            code=meta.code,
+            name=meta.name,
+            deepl_supports_formality=meta.deepl_supports_formality,
+        )
+        for meta in LANGUAGE_META.values()
+    ]
 
 
 @router.get("/providers", response_model=list[ProviderInfo])
@@ -124,6 +138,7 @@ async def rewrite_plain(
     formality: Annotated[FormalityLevel, Query()] = FormalityLevel.AUTO,
     provider: Annotated[str | None, Query()] = None,
     instruction: Annotated[str | None, Query(max_length=240)] = None,
+    pair: Annotated[str | None, Query(max_length=16)] = None,
     preserve_formatting: Annotated[bool, Query()] = True,
 ) -> PlainTextResponse:
     """Plain-text endpoint optimized for zero-parsing Apple Shortcuts on iPhone."""
@@ -150,11 +165,20 @@ async def rewrite_plain(
             status_code=400,
             media_type="text/plain; charset=utf-8",
         )
+    parsed_pair: tuple[LanguageCode, LanguageCode] | None = None
+    if pair:
+        parts = [p.strip().lower() for p in pair.split(",") if p.strip()]
+        if len(parts) == 2:
+            try:
+                parsed_pair = (LanguageCode(parts[0]), LanguageCode(parts[1]))
+            except ValueError:
+                parsed_pair = None
     result = await service.rewrite(
         RewriteRequest(
             text=text,
             mode=mode,
             language=language,
+            language_pair=parsed_pair,
             formality=formality,
             provider=provider,
             instruction=instruction,

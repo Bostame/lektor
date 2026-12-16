@@ -25,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var workspaceObserver: NSObjectProtocol?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        state.applyThemeAppearance()
         setupEditMenu()
         setupStatusItem()
         NSApp.servicesProvider = self
@@ -61,6 +62,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         // For first-time users, show the unified floating panel immediately.
         if state.showOnboarding {
             showFloatingPanel()
+        }
+
+        // Throttled (once per 24h), zero-telemetry update check against GitHub Releases.
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
+            self?.state.checkForUpdatesIfDue()
         }
     }
 
@@ -352,6 +359,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         isDismissing = false
         let targetScreen = activeDisplayScreen()
         state.adaptLayout(for: targetScreen)
+        state.checkForUpdatesIfDue()
 
         if let existing = floatingWindow {
             existing.alphaValue = 0
@@ -413,6 +421,50 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
             panel.animator().alphaValue = 1
         }
+        panel.onCommandKey = { [weak self] event in
+            guard let self else { return false }
+            guard !self.state.showSettings && !self.state.showOnboarding && !self.state.showShortcutGuide else {
+                return false
+            }
+            let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            let ch = event.charactersIgnoringModifiers?.lowercased() ?? ""
+            if flags == .command {
+                if ch == "1" {
+                    self.state.selectPrimaryTab(.fix)
+                    return true
+                }
+                if ch == "2" {
+                    if self.state.activePrimaryTab == .rewrite {
+                        let styles = RewriteMode.rewriteStyles
+                        let cur = styles.firstIndex(of: self.state.selectedMode) ?? 0
+                        self.state.selectedMode = styles[(cur + 1) % styles.count]
+                    } else {
+                        self.state.selectPrimaryTab(.rewrite)
+                    }
+                    return true
+                }
+                if ch == "3" {
+                    self.state.selectPrimaryTab(.translate)
+                    return true
+                }
+                if ch == "t" {
+                    self.state.selectPrimaryTab(self.state.activePrimaryTab == .translate ? .fix : .translate)
+                    return true
+                }
+                if ch == "e" {
+                    self.state.explainChanges.toggle()
+                    return true
+                }
+                if ch == "[" || ch == "]" {
+                    let all = RewriteMode.allCases
+                    let cur = all.firstIndex(of: self.state.selectedMode) ?? 0
+                    let delta = ch == "[" ? -1 : 1
+                    self.state.selectedMode = all[(cur + delta + all.count) % all.count]
+                    return true
+                }
+            }
+            return false
+        }
         self.floatingWindow = panel
     }
 
@@ -451,9 +503,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
 final class LektorFloatingPanel: NSPanel {
     var onEscape: (() -> Void)?
+    var onCommandKey: ((NSEvent) -> Bool)?
 
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if let handler = onCommandKey, handler(event) {
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
+    }
 
     override func cancelOperation(_ sender: Any?) {
         onEscape?()

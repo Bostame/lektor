@@ -50,9 +50,11 @@ public enum StyleAndFormatChecker {
         hints.append(contentsOf: checkSpaceBeforePunctuation(text))
         hints.append(contentsOf: checkMissingSpaceAfterPunctuation(text))
         hints.append(contentsOf: checkSentenceCapitalization(text))
-        hints.append(contentsOf: checkGermanTypographyAndCommonErrors(text))
+        if languageCode == "de" || languageCode == "auto" {
+            hints.append(contentsOf: checkGermanTypographyAndCommonErrors(text))
+        }
 
-        if languageCode != "de" {
+        if languageCode == "en" || languageCode == "auto" {
             hints.append(contentsOf: checkEnglishArticles(text))
             hints.append(contentsOf: checkEnglishGrammarAndStyle(text))
         }

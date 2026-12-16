@@ -21,13 +21,7 @@ enum LocalChecker {
         let nsText = text as NSString
         let fullRange = NSRange(location: 0, length: nsText.length)
 
-        let langCode: String? = {
-            switch language {
-            case .en: return "en"
-            case .de: return "de"
-            case .auto: return nil
-            }
-        }()
+        let langCode: String? = language == .auto ? nil : language.rawValue
 
         let options: [NSSpellChecker.OptionKey: Any]? = langCode.map {
             let orthography = NSOrthography.defaultOrthography(forLanguage: $0)

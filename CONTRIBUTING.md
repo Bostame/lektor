@@ -12,12 +12,13 @@ To keep review quality high and avoid wasted effort:
 
 ## Core Engineering Principles
 
-Before making changes, please read [AGENTS.md](AGENTS.md), [docs/APP_BLUEPRINT.md](docs/APP_BLUEPRINT.md), and the Architecture Decision Records in [docs/adr/](docs/adr/):
+Before making changes, please read [AGENTS.md](AGENTS.md), [docs/APP_BLUEPRINT.md](docs/APP_BLUEPRINT.md), [docs/AUDIT_PLAYBOOK.md](docs/AUDIT_PLAYBOOK.md), and the Architecture Decision Records in [docs/adr/](docs/adr/):
 - **Privacy First:** Never log raw user text or LLM outputs in logs, metrics, or error payloads. Zero telemetry, zero analytics.
 - **Local-First UX:** Deterministic grammar/formatting rules belong in `LektorCore` / `local_checker.js` (`0 ms`, offline); reserve LLM calls for semantic rewrites and translation.
 - **Keep Layers Decoupled:** `lektor_gateway/domain/` and `LektorCore` must remain pure (no network or filesystem I/O). REST, MCP, SwiftUI, and Browser adapters stay thin.
 - **Browser Store Security Parity:** Never introduce `.innerHTML`, `.outerHTML`, `insertAdjacentHTML`, or `DOMParser` in `clients/browser/*.js`; keep MV3 `host_permissions` least-privilege.
 - **Cross-Surface Parity & Docs Sync:** UI tokens (`Editorial Ink & Teal`: `#0D9488` / `#2DD4BF`), icons, and features must remain consistent across `Lektor.app`, Browser Extension, `/app` PWA, MCP, and docs in the same PR.
+- **UI Localizations (`locales/`):** To contribute a new interface language pack (e.g., `fr`, `es`, `tr`), start from [`locales/en.json`](locales/en.json) and follow [`locales/README.md`](locales/README.md).
 
 ## Local Development & Required Verification Gates
 

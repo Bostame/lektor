@@ -10,12 +10,17 @@ const DEFAULTS = {
   directModel: "",
   mode: "fix_grammar",
   language: "auto",
+  primaryLanguage: "en",
+  secondaryLanguage: "de",
+  uiLanguage: "auto",
+  themeMode: "auto",
   formality: "auto",
   provider: "",
   protectedTerms: [],
   rememberPerSiteTone: true,
   inlineUnderlines: true,
   selectionQuickButton: true,
+  autoCheckUpdates: true,
   siteProfiles: {},
   pausedAll: false,
   pausedSites: [],
@@ -57,6 +62,7 @@ const fields = Object.keys(DEFAULTS).filter(
     k !== "rememberPerSiteTone" &&
     k !== "inlineUnderlines" &&
     k !== "selectionQuickButton" &&
+    k !== "autoCheckUpdates" &&
     k !== "siteProfiles" &&
     k !== "pausedAll" &&
     k !== "pausedSites" &&
@@ -68,6 +74,35 @@ const fields = Object.keys(DEFAULTS).filter(
     k !== "fetchedModelsByRoute" &&
     k !== "gatewayProviders"
 );
+
+const primaryLangSel = document.getElementById("primaryLanguage");
+const secondaryLangSel = document.getElementById("secondaryLanguage");
+const swapLangPairBtn = document.getElementById("swapLangPairBtn");
+if (primaryLangSel && secondaryLangSel) {
+  let prevPrimary = primaryLangSel.value || "en";
+  let prevSecondary = secondaryLangSel.value || "de";
+  primaryLangSel.addEventListener("change", () => {
+    if (primaryLangSel.value === secondaryLangSel.value) {
+      secondaryLangSel.value = prevPrimary !== primaryLangSel.value ? prevPrimary : (primaryLangSel.value === "de" ? "en" : "de");
+    }
+    prevPrimary = primaryLangSel.value;
+    prevSecondary = secondaryLangSel.value;
+  });
+  secondaryLangSel.addEventListener("change", () => {
+    if (secondaryLangSel.value === primaryLangSel.value) {
+      primaryLangSel.value = prevSecondary !== secondaryLangSel.value ? prevSecondary : (secondaryLangSel.value === "en" ? "de" : "en");
+    }
+    prevPrimary = primaryLangSel.value;
+    prevSecondary = secondaryLangSel.value;
+  });
+  swapLangPairBtn?.addEventListener("click", () => {
+    const tmp = primaryLangSel.value;
+    primaryLangSel.value = secondaryLangSel.value;
+    secondaryLangSel.value = tmp;
+    prevPrimary = primaryLangSel.value;
+    prevSecondary = secondaryLangSel.value;
+  });
+}
 
 const statusEl = document.getElementById("status");
 const modeSel = document.getElementById("connectionMode");
@@ -89,6 +124,10 @@ const termsChipsRow = document.getElementById("termsChipsRow");
 const rememberPerSiteTone = document.getElementById("rememberPerSiteTone");
 const inlineUnderlines = document.getElementById("inlineUnderlines");
 const selectionQuickButton = document.getElementById("selectionQuickButton");
+const autoCheckUpdatesToggle = document.getElementById("autoCheckUpdates");
+const updateHeaderPill = document.getElementById("updateHeaderPill");
+const checkUpdateBtn = document.getElementById("checkUpdateBtn");
+const extVersionLabel = document.getElementById("extVersionLabel");
 const siteProfilesSub = document.getElementById("siteProfilesSub");
 const resetSitesBtn = document.getElementById("resetSitesBtn");
 const siteChipsRow = document.getElementById("siteChipsRow");
@@ -113,6 +152,7 @@ const panelGeneral = document.getElementById("panelGeneral");
 const panelAi = document.getElementById("panelAi");
 
 const quickPauseBtn = document.getElementById("quickPauseBtn");
+const pausePopover = document.getElementById("pausePopover");
 const quickPauseIcon = document.getElementById("quickPauseIcon");
 const quickPauseLabel = document.getElementById("quickPauseLabel");
 const pauseSiteRow = document.getElementById("pauseSiteRow");
@@ -432,6 +472,7 @@ function renderRoutedCredentials() {
             } else {
               if (Array.isArray(resp.models) && resp.models.length) {
                 fetchedModelsByRoute[route] = resp.models;
+                if (!currentRouteModels[route]) currentRouteModels[route] = resp.models[0];
                 saveFetchedModelsToStorage();
               }
               if (resp.ok) {
@@ -524,8 +565,9 @@ function renderRoutedCredentials() {
       }
       const modInput = document.createElement("input");
       modInput.type = "text";
-      modInput.placeholder = meta.defaultModel || "Model ID";
-      modInput.value = currentRouteModels[route] || meta.defaultModel || "";
+      const hasKey = !meta.needsKey || route === "custom" || Boolean((currentProviderKeys[route] || "").trim());
+      modInput.placeholder = hasKey ? (meta.defaultModel || "Model ID") : "Add API key & click Test…";
+      modInput.value = currentRouteModels[route] || (hasKey && route === "ollama" ? (meta.defaultModel || "") : "");
       modInput.addEventListener("input", () => {
         currentRouteModels[route] = modInput.value.trim();
         if (route === directPresetSel?.value && directModelInput) {
@@ -703,14 +745,26 @@ function renderPauseUI() {
   const isEffectivePaused = currentPausedAll || isSitePaused;
 
   if (pauseSiteRow) {
-    pauseSiteRow.classList.toggle("hidden", !activeTabHost);
+    pauseSiteRow.classList.remove("hidden");
+    pauseSiteRow.classList.toggle("disabled", !activeTabHost);
+  }
+  const pauseSiteDivider = document.getElementById("pauseSiteDivider");
+  if (pauseSiteDivider) {
+    pauseSiteDivider.classList.remove("hidden");
   }
   if (pauseSiteTitle) {
     pauseSiteTitle.textContent = activeTabHost
-      ? `Pause on ${activeTabHost}`
-      : "Pause on this site";
+      ? popupT("settings.pauseOnSite", { host: activeTabHost })
+      : popupT("settings.pauseBrowserPage");
+  }
+  const pauseSiteSub = document.getElementById("pauseSiteSub");
+  if (pauseSiteSub) {
+    pauseSiteSub.textContent = activeTabHost
+      ? popupT("settings.pauseThisSiteSub")
+      : popupT("settings.pauseBrowserPageSub");
   }
   if (pauseSiteToggle) {
+    pauseSiteToggle.disabled = !activeTabHost;
     pauseSiteToggle.checked = isSitePaused;
   }
   if (pauseAllToggle) {
@@ -902,13 +956,14 @@ function renderSiteProfiles() {
 function flashButtonState(btnId, kind, label, fallbackLabel, ms = 1250) {
   const btn = document.getElementById(btnId);
   if (!btn) return;
+  const target = btnId === "saveBtn" ? (document.getElementById("saveBtnLabel") || btn) : btn;
   btn.classList.remove("btn-ok", "btn-err");
   btn.classList.add(kind === "ok" ? "btn-ok" : "btn-err");
-  btn.textContent = label;
+  target.textContent = label;
   clearTimeout(btn.__flashTimer);
   btn.__flashTimer = setTimeout(() => {
     btn.classList.remove("btn-ok", "btn-err");
-    btn.textContent = fallbackLabel;
+    target.textContent = btnId === "saveBtn" ? popupT("btn.save") : fallbackLabel;
   }, ms);
 }
 
@@ -1037,6 +1092,9 @@ function saveSettings(andTest = false) {
   if (selectionQuickButton) {
     payload.selectionQuickButton = Boolean(selectionQuickButton.checked);
   }
+  if (autoCheckUpdatesToggle) {
+    payload.autoCheckUpdates = autoCheckUpdatesToggle.getAttribute("aria-pressed") !== "false";
+  }
   payload.pausedAll = currentPausedAll;
   payload.pausedSites = currentPausedSites;
 
@@ -1127,9 +1185,9 @@ function saveSettings(andTest = false) {
     }
   }
   const runAfterSave = () => {
-    setStatus("Saved!");
+    setStatus("");
     if (!andTest) {
-      flashButtonState("saveBtn", "ok", "✓ Saved", "Save Settings");
+      flashButtonState("saveBtn", "ok", popupT("btn.saved"), popupT("btn.save"));
       return;
     }
     if (payload.connectionMode === "direct") {
@@ -1215,8 +1273,15 @@ if (chrome.tabs?.query) {
   chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
     if (chrome.runtime.lastError || !tabs?.[0]) return;
     activeTabId = tabs[0].id ?? null;
-    activeTabHost = safeHostFromUrl(tabs[0].url || "");
+    activeTabHost = safeHostFromUrl(tabs[0].url || tabs[0].pendingUrl || "");
     renderPauseUI();
+    if (!activeTabHost && activeTabId != null && chrome.tabs?.sendMessage) {
+      chrome.tabs.sendMessage(activeTabId, { type: "LEKTOR_PING_HOST" }, (resp) => {
+        if (chrome.runtime.lastError || !resp?.host) return;
+        activeTabHost = String(resp.host || "").toLowerCase().slice(0, 128);
+        renderPauseUI();
+      });
+    }
   });
 }
 
@@ -1240,6 +1305,9 @@ chrome.storage.local.get(DEFAULTS, (cfg) => {
   }
   if (selectionQuickButton) {
     selectionQuickButton.checked = cfg.selectionQuickButton !== false;
+  }
+  if (autoCheckUpdatesToggle) {
+    autoCheckUpdatesToggle.setAttribute("aria-pressed", cfg.autoCheckUpdates !== false ? "true" : "false");
   }
   currentSiteProfiles =
     cfg.siteProfiles && typeof cfg.siteProfiles === "object" ? { ...cfg.siteProfiles } : {};
@@ -1274,6 +1342,9 @@ chrome.storage.local.get(DEFAULTS, (cfg) => {
   if (cfg.connectionMode === "gateway") {
     loadProviders(cfg.provider || "");
   }
+  applyPopupTheme(cfg.themeMode || "auto");
+  applyPopupI18n(cfg.uiLanguage || "auto");
+  initExtensionUpdateChecker(cfg.autoCheckUpdates !== false);
 });
 
 tabGeneralBtn?.addEventListener("click", () => setActiveTab("general"));
@@ -1293,7 +1364,9 @@ defaultEngineSel?.addEventListener("change", () => {
       directBaseUrlInput.value = currentRouteBaseUrls[val] || PRESET_DEFAULTS[val]?.baseUrl || "";
     }
     if (directModelInput) {
-      directModelInput.value = currentRouteModels[val] || PRESET_DEFAULTS[val]?.model || "";
+      const hasKey = val === "ollama" || val === "custom" || Boolean((currentProviderKeys[val] || "").trim());
+      directModelInput.placeholder = hasKey ? (PRESET_DEFAULTS[val]?.model || "Model ID") : "Add API key & click Test…";
+      directModelInput.value = currentRouteModels[val] || (val === "ollama" ? (PRESET_DEFAULTS[val]?.model || "") : "");
     }
     detectedModelsWrap?.classList.add("hidden");
   }
@@ -1358,24 +1431,26 @@ fixRouteSel?.addEventListener("change", syncVisibility);
 rewriteRouteSel?.addEventListener("change", syncVisibility);
 translateRouteSel?.addEventListener("change", syncVisibility);
 
-quickPauseBtn?.addEventListener("click", () => {
-  if (currentPausedAll) {
-    currentPausedAll = false;
-    persistPauseState("Resumed on all sites");
-    return;
-  }
-  if (activeTabHost) {
-    if (currentPausedSites.includes(activeTabHost)) {
-      currentPausedSites = currentPausedSites.filter((h) => h !== activeTabHost);
-      persistPauseState(`Resumed on ${activeTabHost}`);
-    } else {
-      currentPausedSites = [...currentPausedSites, activeTabHost].slice(-100);
-      persistPauseState(`Paused on ${activeTabHost}`);
-    }
-  } else {
-    currentPausedAll = !currentPausedAll;
-    persistPauseState(currentPausedAll ? "Paused on all sites" : "Resumed");
-  }
+function setPausePopoverOpen(open) {
+  if (!pausePopover || !quickPauseBtn) return;
+  pausePopover.classList.toggle("hidden", !open);
+  quickPauseBtn.setAttribute("aria-expanded", open ? "true" : "false");
+}
+
+quickPauseBtn?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  const isOpen = pausePopover && !pausePopover.classList.contains("hidden");
+  setPausePopoverOpen(!isOpen);
+});
+
+document.addEventListener("click", (e) => {
+  if (!pausePopover || pausePopover.classList.contains("hidden")) return;
+  if (pausePopover.contains(e.target) || quickPauseBtn?.contains(e.target)) return;
+  setPausePopoverOpen(false);
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") setPausePopoverOpen(false);
 });
 
 pauseSiteToggle?.addEventListener("change", () => {
@@ -1506,3 +1581,344 @@ clearTermsBtn?.addEventListener("click", () => {
 
 document.getElementById("saveBtn")?.addEventListener("click", () => saveSettings(false));
 document.getElementById("testBtn")?.addEventListener("click", () => saveSettings(true));
+
+// ---------------------------------------------------------------------------
+// Privacy-First GitHub Releases Update Checker (zero telemetry, CORS-friendly)
+// ---------------------------------------------------------------------------
+const LEKTOR_LATEST_RELEASE_API = "https://api.github.com/repos/Bostame/lektor/releases/latest";
+const LEKTOR_TRUSTED_RELEASE_PREFIX = "https://github.com/Bostame/lektor/releases/";
+const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
+let availableReleaseInfo = null;
+let updateCheckInFlight = false;
+
+function semverParts(raw) {
+  const cleaned = String(raw || "")
+    .trim()
+    .replace(/^[vV]/, "")
+    .split(/[-+]/)[0];
+  const parts = cleaned
+    .split(".")
+    .map((p) => Number.parseInt(p, 10))
+    .filter((n) => Number.isFinite(n));
+  return parts.length ? parts : [0, 0, 0];
+}
+
+function isNewerSemver(latest, current) {
+  const a = semverParts(latest);
+  const b = semverParts(current);
+  const len = Math.max(a.length, b.length);
+  for (let i = 0; i < len; i++) {
+    const av = i < a.length ? a[i] : 0;
+    const bv = i < b.length ? b[i] : 0;
+    if (av !== bv) return av > bv;
+  }
+  return false;
+}
+
+function parseTrustedRelease(payload) {
+  if (!payload || typeof payload !== "object") return null;
+  if (payload.draft === true || payload.prerelease === true) return null;
+  const tag = String(payload.tag_name || "").trim();
+  const url = String(payload.html_url || "").trim();
+  if (!tag || !url.startsWith(LEKTOR_TRUSTED_RELEASE_PREFIX)) return null;
+  const version = tag.replace(/^[vV]/, "");
+  return { version, url };
+}
+
+function getExtensionVersion() {
+  try {
+    const v = chrome.runtime?.getManifest?.()?.version;
+    if (v) return String(v);
+  } catch {
+    // ignore
+  }
+  return "0.7.0";
+}
+
+function renderUpdateUI(state, info = null) {
+  if (extVersionLabel) {
+    extVersionLabel.textContent = `v${getExtensionVersion()}`;
+  }
+  if (!checkUpdateBtn) return;
+  checkUpdateBtn.classList.remove("has-update", "up-to-date");
+  if (state === "available" && info) {
+    availableReleaseInfo = info;
+    checkUpdateBtn.textContent = `Update v${info.version}`;
+    checkUpdateBtn.classList.add("has-update");
+    checkUpdateBtn.title = `Open Lektor v${info.version} on GitHub Releases`;
+    if (updateHeaderPill) {
+      updateHeaderPill.href = info.url;
+      updateHeaderPill.textContent = `↓ v${info.version}`;
+      updateHeaderPill.title = `Update available: Lektor v${info.version} — open GitHub Releases`;
+      updateHeaderPill.classList.remove("hidden");
+    }
+    return;
+  }
+  availableReleaseInfo = null;
+  updateHeaderPill?.classList.add("hidden");
+  if (state === "checking") {
+    checkUpdateBtn.textContent = "Checking…";
+  } else if (state === "up-to-date") {
+    checkUpdateBtn.textContent = "Up to date";
+    checkUpdateBtn.classList.add("up-to-date");
+    checkUpdateBtn.title = "You are on the latest Lektor release (click to re-check)";
+  } else if (state === "error") {
+    checkUpdateBtn.textContent = "Retry update";
+    checkUpdateBtn.title = "Could not reach GitHub Releases (click to retry)";
+  } else {
+    checkUpdateBtn.textContent = "Check updates";
+    checkUpdateBtn.title = "Check GitHub Releases for a newer Lektor version (zero telemetry)";
+  }
+}
+
+async function checkForExtensionUpdates({ silent = false } = {}) {
+  if (updateCheckInFlight) return;
+  updateCheckInFlight = true;
+  if (!silent) renderUpdateUI("checking");
+  const current = getExtensionVersion();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const resp = await fetch(LEKTOR_LATEST_RELEASE_API, {
+      method: "GET",
+      cache: "no-store",
+      credentials: "omit",
+      headers: { Accept: "application/vnd.github+json" },
+      signal: controller.signal,
+    });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const data = await resp.json();
+    const parsed = parseTrustedRelease(data);
+    if (!parsed) throw new Error("Invalid release payload");
+    const now = Date.now();
+    if (isNewerSemver(parsed.version, current)) {
+      chrome.storage?.local?.set?.({
+        lektorUpdateLastCheckAt: now,
+        lektorUpdateAvailable: parsed,
+      });
+      renderUpdateUI("available", parsed);
+    } else {
+      chrome.storage?.local?.set?.({
+        lektorUpdateLastCheckAt: now,
+        lektorUpdateAvailable: null,
+      });
+      if (!silent) renderUpdateUI("up-to-date");
+    }
+  } catch {
+    if (!silent) renderUpdateUI("error");
+  } finally {
+    clearTimeout(timer);
+    updateCheckInFlight = false;
+  }
+}
+
+function initExtensionUpdateChecker(autoCheckEnabled) {
+  if (extVersionLabel) {
+    extVersionLabel.textContent = `v${getExtensionVersion()}`;
+  }
+  chrome.storage?.local?.get?.(
+    { lektorUpdateLastCheckAt: 0, lektorUpdateAvailable: null },
+    (cache) => {
+      if (chrome.runtime?.lastError || !cache) return;
+      const current = getExtensionVersion();
+      const cached = cache.lektorUpdateAvailable;
+      if (
+        cached &&
+        typeof cached.version === "string" &&
+        typeof cached.url === "string" &&
+        cached.url.startsWith(LEKTOR_TRUSTED_RELEASE_PREFIX) &&
+        isNewerSemver(cached.version, current)
+      ) {
+        renderUpdateUI("available", cached);
+      } else if (cached) {
+        chrome.storage.local.set({ lektorUpdateAvailable: null });
+      }
+      if (!autoCheckEnabled) return;
+      const last = Number(cache.lektorUpdateLastCheckAt || 0);
+      if (!last || Date.now() - last >= UPDATE_CHECK_INTERVAL_MS) {
+        checkForExtensionUpdates({ silent: true });
+      }
+    }
+  );
+}
+
+autoCheckUpdatesToggle?.addEventListener("click", () => {
+  const next = autoCheckUpdatesToggle.getAttribute("aria-pressed") !== "true";
+  autoCheckUpdatesToggle.setAttribute("aria-pressed", next ? "true" : "false");
+  chrome.storage.local.set({ autoCheckUpdates: next }, () => {
+    if (chrome.runtime.lastError) return;
+    setStatus(next ? "Daily update check enabled" : "Automatic update check disabled");
+  });
+});
+
+checkUpdateBtn?.addEventListener("click", () => {
+  if (availableReleaseInfo && availableReleaseInfo.url.startsWith(LEKTOR_TRUSTED_RELEASE_PREFIX)) {
+    if (chrome.tabs?.create) {
+      chrome.tabs.create({ url: availableReleaseInfo.url });
+    } else {
+      window.open(availableReleaseInfo.url, "_blank", "noopener,noreferrer");
+    }
+    return;
+  }
+  checkForExtensionUpdates({ silent: false });
+});
+
+// ---------------------------------------------------------------------------
+// Popup UI Localization (Auto / English / Deutsch)
+// ---------------------------------------------------------------------------
+const POPUP_I18N = {
+  en: {
+    "settings.general": "General",
+    "settings.aiRouting": "AI & Routing",
+    "settings.sitePause": "Site & Pause",
+    "settings.pauseThisSiteSub": "Hide inline underlines & corner pill on this hostname",
+    "settings.pauseAllSites": "Pause on all sites",
+    "settings.writingGlossary": "Writing & Glossary",
+    "settings.languageAppearance": "Language & Appearance",
+    "settings.inlineUnderlines": "Inline underlines",
+    "settings.inlineUnderlinesSub": "Editorial bars & 1-click hover quick-fix inside fields",
+    "settings.selectionQuickBtn": "Selection quick button",
+    "settings.selectionQuickBtnSub": "Show a 1-click pen icon beside highlighted text",
+    "settings.rememberToneSite": "Remember tone per site",
+    "settings.rememberToneSiteSub": "Recalls Formal/Casual & language per host",
+    "settings.protectedTerms": "Protected Terms (Glossary)",
+    "settings.languagePair": "Language Pair",
+    "settings.uiLanguage": "Interface Language",
+    "settings.theme": "Theme",
+    "settings.defaultTone": "Default Tone",
+    "settings.formality": "Formality",
+    "settings.pauseOnSite": "Pause on {host}",
+    "settings.pauseBrowserPage": "This tab (browser page)",
+    "settings.pauseBrowserPageSub": "Open any website to pause per-site",
+    "footer.shortcutHint": "Alt+Shift+L or right-click",
+    "placeholder.glossary": "Add brand or term (e.g. Ollama, WireGuard)…",
+    "btn.add": "Add",
+    "btn.auto": "Auto",
+    "btn.save": "Save",
+    "btn.saved": "Saved",
+    "btn.resumeAll": "Resume All",
+    "btn.saveSettings": "Save Settings",
+    "btn.test": "Test",
+    "btn.checkUpdatesShort": "Check updates",
+    "btn.upToDate": "Up to date",
+    "btn.checking": "Checking…",
+    "btn.pause": "Pause",
+    "btn.paused": "Paused",
+    "settings.protectedTermsCount": "Never flagged locally or altered/translated by AI ({count}/50)",
+  },
+  de: {
+    "settings.general": "Allgemein",
+    "settings.aiRouting": "KI & Routing",
+    "settings.sitePause": "Website & Pause",
+    "settings.pauseThisSiteSub": "Unterstreichungen & Symbol für diesen Host ausblenden",
+    "settings.pauseAllSites": "Auf allen Websites pausieren",
+    "settings.writingGlossary": "Schreiben & Glossar",
+    "settings.languageAppearance": "Sprache & Design",
+    "settings.inlineUnderlines": "Inline-Unterstreichungen",
+    "settings.inlineUnderlinesSub": "Dezente Markierungen & 1-Klick-Korrektur im Textfeld",
+    "settings.selectionQuickBtn": "Auswahl-Schnellbutton",
+    "settings.selectionQuickBtnSub": "1-Klick-Füllfeder-Symbol neben markiertem Text anzeigen",
+    "settings.rememberToneSite": "Ton pro Website merken",
+    "settings.rememberToneSiteSub": "Merkt Formell/Locker & Sprache pro Hostname",
+    "settings.protectedTerms": "Geschützte Begriffe (Glossar)",
+    "settings.languagePair": "Sprachpaar",
+    "settings.uiLanguage": "Oberflächensprache",
+    "settings.theme": "Design",
+    "settings.defaultTone": "Standard-Ton",
+    "settings.formality": "Anrede",
+    "settings.pauseOnSite": "Auf {host} pausieren",
+    "settings.pauseBrowserPage": "Dieser Tab (Browser-Seite)",
+    "settings.pauseBrowserPageSub": "Website öffnen, um pro Seite zu pausieren",
+    "footer.shortcutHint": "Alt+Shift+L oder Rechtsklick",
+    "placeholder.glossary": "Marke oder Begriff (z. B. Ollama, WireGuard)…",
+    "btn.add": "Hinzufügen",
+    "btn.auto": "Auto",
+    "btn.save": "Speichern",
+    "btn.saved": "Gespeichert",
+    "btn.resumeAll": "Fortsetzen",
+    "btn.saveSettings": "Speichern",
+    "btn.test": "Testen",
+    "btn.checkUpdatesShort": "Updates prüfen",
+    "btn.upToDate": "Aktuell",
+    "btn.checking": "Prüft…",
+    "btn.pause": "Pause",
+    "btn.paused": "Pausiert",
+    "settings.protectedTermsCount": "Werden lokal nicht markiert und von der KI nicht verändert ({count}/50)",
+  },
+};
+
+function applyPopupTheme(mode) {
+  const normalized = mode === "dark" || mode === "light" ? mode : "auto";
+  document.documentElement.setAttribute("data-theme", normalized);
+}
+
+let activePopupLocale = "en";
+
+function popupT(key, params = null) {
+  const dict = POPUP_I18N[activePopupLocale] || POPUP_I18N.en;
+  let str = dict[key] || POPUP_I18N.en[key] || key;
+  if (params) {
+    for (const [k, v] of Object.entries(params)) {
+      str = str.replaceAll(`{${k}}`, String(v));
+    }
+  }
+  return str;
+}
+
+function resolvePopupLocale(pref) {
+  if (pref === "de" || pref === "en") return pref;
+  const nav = (navigator.language || "en").toLowerCase();
+  return nav.startsWith("de") ? "de" : "en";
+}
+
+function applyPopupI18n(pref) {
+  activePopupLocale = resolvePopupLocale(pref);
+  const dict = POPUP_I18N[activePopupLocale] || POPUP_I18N.en;
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    const key = el.getAttribute("data-i18n");
+    if (key && dict[key]) el.textContent = dict[key];
+  });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+    const key = el.getAttribute("data-i18n-placeholder");
+    if (key && dict[key]) el.setAttribute("placeholder", dict[key]);
+  });
+  if (protectedTermsSub) {
+    protectedTermsSub.textContent = popupT("settings.protectedTermsCount", {
+      count: currentProtectedTerms.length,
+    });
+  }
+  if (checkUpdateBtn && !availableReleaseInfo && !updateCheckInFlight) {
+    checkUpdateBtn.textContent = checkUpdateBtn.classList.contains("up-to-date")
+      ? popupT("btn.upToDate")
+      : popupT("btn.checkUpdatesShort");
+  }
+  if (quickPauseLabel) {
+    const paused = quickPauseBtn?.classList.contains("paused");
+    quickPauseLabel.textContent = paused ? popupT("btn.paused") : popupT("btn.pause");
+  }
+  const themeSel = document.getElementById("themeMode");
+  if (themeSel && themeSel.options.length >= 3) {
+    themeSel.options[0].textContent = activePopupLocale === "de" ? "Auto (System)" : "Auto (System)";
+    themeSel.options[1].textContent = activePopupLocale === "de" ? "Dunkel" : "Dark";
+    themeSel.options[2].textContent = activePopupLocale === "de" ? "Hell" : "Light";
+  }
+  renderPauseUI();
+}
+
+document.getElementById("uiLanguage")?.addEventListener("change", (e) => {
+  const val = e.target.value || "auto";
+  applyPopupI18n(val);
+  chrome.storage.local.set({ uiLanguage: val }, () => {
+    if (chrome.runtime.lastError) return;
+    notifyActiveTabSettings({ uiLanguage: val });
+  });
+});
+
+document.getElementById("themeMode")?.addEventListener("change", (e) => {
+  const val = e.target.value || "auto";
+  applyPopupTheme(val);
+  chrome.storage.local.set({ themeMode: val }, () => {
+    if (chrome.runtime.lastError) return;
+    notifyActiveTabSettings({ themeMode: val });
+  });
+});

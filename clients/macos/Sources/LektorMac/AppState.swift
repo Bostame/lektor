@@ -14,7 +14,8 @@ final class AppState: ObservableObject {
                 isRestoringSettings = true
                 directAPIKey = providerKeys[directPreset.rawValue] ?? ""
                 directBaseURL = routeBaseURLs[directPreset.rawValue] ?? directPreset.defaultBaseURL
-                directModel = routeModels[directPreset.rawValue] ?? directPreset.defaultModel
+                let hasKey = !directPreset.showsAPIKeyInput || directPreset == .custom || !directAPIKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                directModel = routeModels[directPreset.rawValue] ?? (hasKey && directPreset == .ollama ? directPreset.defaultModel : "")
                 isRestoringSettings = false
                 hydrateVerifiedStatus(for: "direct")
             }
@@ -296,6 +297,39 @@ final class AppState: ObservableObject {
     @Published var liveAIEnabled: Bool {
         didSet { if !isEditingSettings { UserDefaults.standard.set(liveAIEnabled, forKey: "lektor.liveAIEnabled") } }
     }
+    @Published var autoCheckUpdates: Bool {
+        didSet { if !isEditingSettings { UserDefaults.standard.set(autoCheckUpdates, forKey: "lektor.autoCheckUpdates") } }
+    }
+    @Published var uiLanguage: UILanguage {
+        didSet { if !isEditingSettings { UserDefaults.standard.set(uiLanguage.rawValue, forKey: "lektor.uiLanguage") } }
+    }
+    @Published var themeMode: ThemeMode {
+        didSet {
+            applyThemeAppearance()
+            if !isEditingSettings { UserDefaults.standard.set(themeMode.rawValue, forKey: "lektor.themeMode") }
+        }
+    }
+
+    func applyThemeAppearance() {
+        switch themeMode {
+        case .auto:
+            NSApp?.appearance = nil
+        case .dark:
+            NSApp?.appearance = NSAppearance(named: .darkAqua)
+        case .light:
+            NSApp?.appearance = NSAppearance(named: .aqua)
+        }
+    }
+
+    func t(_ key: String, _ params: [String: String] = [:]) -> String {
+        L10n.t(key, locale: uiLanguage, params)
+    }
+
+    func aiActionLabel(for mode: RewriteMode) -> String {
+        let prefix = t("btn.aiPrefix")
+        let style = L10n.styleLabel(mode, locale: uiLanguage)
+        return "\(prefix) \(style)"
+    }
     /// When false (default), clicking outside Lektor smoothly auto-hides the HUD (Spotlight/Raycast style).
     /// Click the header pin icon to keep Lektor floating on top while switching apps.
     @Published var isPinned: Bool {
@@ -361,25 +395,50 @@ final class AppState: ObservableObject {
         case failed(String)
     }
     @Published var updateStatus: UpdateUIStatus = .idle
+    private static let updateCheckIntervalSeconds: TimeInterval = 24 * 60 * 60
+    private static let lastUpdateCheckKey = "lektor.lastUpdateCheckAt"
 
-    func checkForUpdates() {
+    var availableUpdate: ReleaseInfo? {
+        if case let .available(info) = updateStatus { return info }
+        return nil
+    }
+
+    func checkForUpdatesIfDue() {
+        guard autoCheckUpdates, !showOnboarding else { return }
+        if case .idle = updateStatus {
+            let lastCheck = UserDefaults.standard.double(forKey: Self.lastUpdateCheckKey)
+            let now = Date().timeIntervalSince1970
+            guard lastCheck <= 0 || (now - lastCheck) >= Self.updateCheckIntervalSeconds else { return }
+            checkForUpdates(silent: true)
+        }
+    }
+
+    func checkForUpdates(silent: Bool = false) {
         switch updateStatus {
         case .checking, .installing:
             return
         default:
             break
         }
-        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.11"
-        updateStatus = .checking
+        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.7.0"
+        if !silent {
+            updateStatus = .checking
+        }
         Task {
             let result = await UpdateChecker.checkLatest(currentVersion: current)
             switch result {
             case .upToDate:
-                updateStatus = .upToDate
+                UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Self.lastUpdateCheckKey)
+                if !silent {
+                    updateStatus = .upToDate
+                }
             case let .updateAvailable(info):
+                UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Self.lastUpdateCheckKey)
                 updateStatus = .available(info)
             case let .failed(reason):
-                updateStatus = .failed(reason)
+                if !silent {
+                    updateStatus = .failed(reason)
+                }
             }
         }
     }
@@ -389,7 +448,7 @@ final class AppState: ObservableObject {
             NSWorkspace.shared.open(release.url)
             return
         }
-        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.11"
+        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.7.0"
         updateStatus = .installing(version: release.version)
         Task {
             do {
@@ -487,6 +546,39 @@ final class AppState: ObservableObject {
     @Published var rememberPerAppTone: Bool {
         didSet { if !isEditingSettings { UserDefaults.standard.set(rememberPerAppTone, forKey: "lektor.rememberPerAppTone") } }
     }
+    @Published var primaryLanguage: LanguageCode {
+        didSet {
+            guard primaryLanguage != oldValue else { return }
+            if primaryLanguage == .auto { primaryLanguage = .en; return }
+            if primaryLanguage == secondaryLanguage { secondaryLanguage = oldValue != .auto ? oldValue : (primaryLanguage == .de ? .en : .de) }
+            if !isEditingSettings { UserDefaults.standard.set(primaryLanguage.rawValue, forKey: "lektor.primaryLanguage") }
+            if !hudLanguageOptions.contains(selectedLanguage) { selectedLanguage = .auto }
+        }
+    }
+    @Published var secondaryLanguage: LanguageCode {
+        didSet {
+            guard secondaryLanguage != oldValue else { return }
+            if secondaryLanguage == .auto { secondaryLanguage = .de; return }
+            if secondaryLanguage == primaryLanguage { primaryLanguage = oldValue != .auto ? oldValue : (secondaryLanguage == .en ? .de : .en) }
+            if !isEditingSettings { UserDefaults.standard.set(secondaryLanguage.rawValue, forKey: "lektor.secondaryLanguage") }
+            if !hudLanguageOptions.contains(selectedLanguage) { selectedLanguage = .auto }
+        }
+    }
+
+    var hudLanguageOptions: [LanguageCode] {
+        [.auto, primaryLanguage, secondaryLanguage]
+    }
+
+    var languagePairArray: [LanguageCode] {
+        [primaryLanguage, secondaryLanguage]
+    }
+
+    func swapLanguagePair() {
+        let p = primaryLanguage
+        let s = secondaryLanguage
+        primaryLanguage = s
+        secondaryLanguage = p
+    }
     @Published var appProfiles: [String: AppProfile] {
         didSet {
             if let data = try? JSONEncoder().encode(appProfiles) {
@@ -517,7 +609,12 @@ final class AppState: ObservableObject {
         let routeBaseURLs: [String: String]
         let routeModels: [String: String]
         let liveAIEnabled: Bool
+        let autoCheckUpdates: Bool
+        let uiLanguage: UILanguage
+        let themeMode: ThemeMode
         let rememberPerAppTone: Bool
+        let primaryLanguage: LanguageCode
+        let secondaryLanguage: LanguageCode
     }
     private var settingsSnapshot: SettingsSnapshot?
 
@@ -539,7 +636,12 @@ final class AppState: ObservableObject {
                 routeBaseURLs: routeBaseURLs,
                 routeModels: routeModels,
                 liveAIEnabled: liveAIEnabled,
-                rememberPerAppTone: rememberPerAppTone
+                autoCheckUpdates: autoCheckUpdates,
+                uiLanguage: uiLanguage,
+                themeMode: themeMode,
+                rememberPerAppTone: rememberPerAppTone,
+                primaryLanguage: primaryLanguage,
+                secondaryLanguage: secondaryLanguage
             )
             isEditingSettings = true
         }
@@ -570,7 +672,12 @@ final class AppState: ObservableObject {
             routeBaseURLs = snap.routeBaseURLs
             routeModels = snap.routeModels
             liveAIEnabled = snap.liveAIEnabled
+            autoCheckUpdates = snap.autoCheckUpdates
+            uiLanguage = snap.uiLanguage
+            themeMode = snap.themeMode
             rememberPerAppTone = snap.rememberPerAppTone
+            primaryLanguage = snap.primaryLanguage
+            secondaryLanguage = snap.secondaryLanguage
             isRestoringSettings = false
         }
         settingsSnapshot = nil
@@ -622,7 +729,12 @@ final class AppState: ObservableObject {
         UserDefaults.standard.set(rewriteRoute.rawValue, forKey: "lektor.route.rewrite")
         UserDefaults.standard.set(translateRoute.rawValue, forKey: "lektor.route.translate")
         UserDefaults.standard.set(liveAIEnabled, forKey: "lektor.liveAIEnabled")
+        UserDefaults.standard.set(autoCheckUpdates, forKey: "lektor.autoCheckUpdates")
+        UserDefaults.standard.set(uiLanguage.rawValue, forKey: "lektor.uiLanguage")
+        UserDefaults.standard.set(themeMode.rawValue, forKey: "lektor.themeMode")
         UserDefaults.standard.set(rememberPerAppTone, forKey: "lektor.rememberPerAppTone")
+        UserDefaults.standard.set(primaryLanguage.rawValue, forKey: "lektor.primaryLanguage")
+        UserDefaults.standard.set(secondaryLanguage.rawValue, forKey: "lektor.secondaryLanguage")
         if let data = try? JSONEncoder().encode(routeBaseURLs) {
             UserDefaults.standard.set(data, forKey: "lektor.routeBaseURLs")
         }
@@ -737,6 +849,20 @@ final class AppState: ObservableObject {
         }
     }
 
+    /// Display value for Model input fields: never pre-fills a hardcoded cloud model before an API key is configured.
+    func displayModel(for route: ActionRoute) -> String {
+        if let custom = routeModels[route.rawValue], !custom.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return custom
+        }
+        if route.directPreset == directPreset && !directModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return directModel
+        }
+        if route == .ollama {
+            return route.directPreset?.defaultModel ?? ""
+        }
+        return ""
+    }
+
     func model(for route: ActionRoute) -> String {
         if let custom = routeModels[route.rawValue], !custom.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return custom
@@ -840,6 +966,9 @@ final class AppState: ObservableObject {
             let res = await client.testRoute(route: route, apiKey: keyVal, baseURL: urlVal)
             if !res.models.isEmpty {
                 fetchedModelsByProvider[keyId] = res.models
+                if (routeModels[keyId] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    setModel(res.models[0], for: route)
+                }
             }
             if res.ok {
                 recordVerified(for: keyId, message: res.message)
@@ -860,6 +989,9 @@ final class AppState: ObservableObject {
             let res = await client.testRoute(route: route, apiKey: keyVal, baseURL: urlVal)
             if !res.models.isEmpty {
                 fetchedModelsByProvider[pid] = res.models
+                if directModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    directModel = res.models[0]
+                }
             }
             if res.ok {
                 recordVerified(for: "direct", message: res.message)
@@ -993,9 +1125,10 @@ final class AppState: ObservableObject {
             seededMap["deepl"] = secrets.deepl.trimmingCharacters(in: .whitespacesAndNewlines)
         }
 
+        let savedDirectKey = seededMap[savedPreset.rawValue] ?? secrets.direct
         self.lastPersistedSecrets = LektorSecretBundle(
             gateway: secrets.gateway.trimmingCharacters(in: .whitespacesAndNewlines),
-            direct: secrets.direct.trimmingCharacters(in: .whitespacesAndNewlines),
+            direct: savedDirectKey.trimmingCharacters(in: .whitespacesAndNewlines),
             deepl: secrets.deepl.trimmingCharacters(in: .whitespacesAndNewlines),
             providerKeys: seededMap
         )
@@ -1011,7 +1144,6 @@ final class AppState: ObservableObject {
         }
 
         self.directPreset = savedPreset
-        let savedDirectKey = seededMap[savedPreset.rawValue] ?? secrets.direct
         self.directAPIKey = savedDirectKey
         let loadedURLs: [String: String] = {
             if let urlData = UserDefaults.standard.data(forKey: "lektor.routeBaseURLs"),
@@ -1065,11 +1197,26 @@ final class AppState: ObservableObject {
         self.protectedTerms = mergedTerms
         self.ignoredWords = Set(savedIgnored.map { $0.lowercased() }).union(mergedTerms.map { $0.lowercased() })
 
+        if UserDefaults.standard.object(forKey: "lektor.autoCheckUpdates") == nil {
+            self.autoCheckUpdates = true
+        } else {
+            self.autoCheckUpdates = UserDefaults.standard.bool(forKey: "lektor.autoCheckUpdates")
+        }
+        self.uiLanguage = UILanguage(rawValue: UserDefaults.standard.string(forKey: "lektor.uiLanguage") ?? "") ?? .auto
+        self.themeMode = ThemeMode(rawValue: UserDefaults.standard.string(forKey: "lektor.themeMode") ?? "") ?? .auto
         if UserDefaults.standard.object(forKey: "lektor.rememberPerAppTone") == nil {
             self.rememberPerAppTone = true
         } else {
             self.rememberPerAppTone = UserDefaults.standard.bool(forKey: "lektor.rememberPerAppTone")
         }
+        let savedPrimary = LanguageCode(rawValue: UserDefaults.standard.string(forKey: "lektor.primaryLanguage") ?? "") ?? .en
+        let savedSecondary = LanguageCode(rawValue: UserDefaults.standard.string(forKey: "lektor.secondaryLanguage") ?? "") ?? .de
+        let resolvedPrimary: LanguageCode = savedPrimary == .auto ? .en : savedPrimary
+        let resolvedSecondary: LanguageCode = (savedSecondary == .auto || savedSecondary == resolvedPrimary)
+            ? (resolvedPrimary == .de ? .en : .de)
+            : savedSecondary
+        self.primaryLanguage = resolvedPrimary
+        self.secondaryLanguage = resolvedSecondary
         if let data = UserDefaults.standard.data(forKey: "lektor.appProfiles"),
            let decoded = try? JSONDecoder().decode([String: AppProfile].self, from: data) {
             self.appProfiles = decoded
@@ -1673,12 +1820,38 @@ final class AppState: ObservableObject {
         }
 
         let activeRoute = routeForTab(activePrimaryTab)
-        if activeRoute == .offline {
-            if !localHints.isEmpty {
+        let effective = effectiveRoute(for: activePrimaryTab)
+        if effective == .offline && activePrimaryTab == .fix {
+            if localHints.isEmpty {
+                localHints = LocalChecker.check(
+                    text: snapshot,
+                    language: selectedLanguage,
+                    ignoredWords: ignoredWords
+                )
+            }
+            if localHints.contains(where: { $0.isAutoFixable }) {
                 fixAllLocal()
             } else {
-                errorMessage = "Fix is set to Offline Only (0 ms + Harper) in Settings → Per-Action Routing."
+                errorMessage = nil
+                lastResult = RewriteResponsePayload(
+                    requestId: UUID().uuidString,
+                    mode: RewriteMode.fixGrammar.rawValue,
+                    language: selectedLanguage.rawValue,
+                    provider: "offline",
+                    fallbackFrom: nil,
+                    model: activeDeepEngine.isEmpty ? "0 ms" : activeDeepEngine,
+                    originalText: snapshot,
+                    rewrittenText: snapshot,
+                    changed: false,
+                    diffs: [DiffOp(op: "equal", text: snapshot)],
+                    explanations: nil,
+                    latencyMs: 0
+                )
             }
+            return
+        }
+        if activeRoute == .offline {
+            errorMessage = "This action requires an AI provider. Choose an engine in Settings."
             return
         }
 
@@ -1701,6 +1874,7 @@ final class AppState: ObservableObject {
                     baseURL: baseURL(for: .deepl),
                     text: snapshot,
                     language: selectedLanguage,
+                    languagePair: languagePairArray,
                     formality: effectiveFormality,
                     protectedTerms: protectedTerms
                 )
@@ -1794,6 +1968,7 @@ final class AppState: ObservableObject {
                     text: snapshot,
                     mode: selectedMode,
                     language: selectedLanguage,
+                    languagePair: languagePairArray,
                     formality: effectiveFormality,
                     explain: explainChanges,
                     instruction: activeInstruction,
@@ -1809,6 +1984,7 @@ final class AppState: ObservableObject {
                     text: snapshot,
                     mode: selectedMode,
                     language: selectedLanguage,
+                    languagePair: languagePairArray,
                     formality: effectiveFormality,
                     provider: selectedProvider.isEmpty ? nil : selectedProvider,
                     explain: explainChanges,
