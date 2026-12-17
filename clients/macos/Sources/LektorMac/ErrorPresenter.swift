@@ -72,6 +72,12 @@ enum ErrorPresenter {
         connectionMode: ConnectionMode
     ) -> String {
         switch code {
+        case 400:
+            let clean = detail.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !clean.isEmpty && !clean.hasPrefix("{") && !clean.hasPrefix("[") && clean != "Direct AI request failed" {
+                return "\(providerName) rejected the request (HTTP 400): \(clean)"
+            }
+            return "\(providerName) rejected the request (HTTP 400). Check the selected model in Settings."
         case 401:
             return "\(providerName) rejected your API key. Check or update your key in Settings."
         case 403:
@@ -92,7 +98,7 @@ enum ErrorPresenter {
             return "\(providerName) is temporarily unavailable (HTTP \(code)). Retry in a moment or switch provider."
         default:
             let clean = detail.trimmingCharacters(in: .whitespacesAndNewlines)
-            if clean.isEmpty || clean.hasPrefix("{") {
+            if clean.isEmpty || clean.hasPrefix("{") || clean.hasPrefix("[") {
                 return "\(providerName) returned an error (HTTP \(code)). Check Settings and try again."
             }
             return clean

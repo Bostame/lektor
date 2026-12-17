@@ -472,7 +472,18 @@ function renderRoutedCredentials() {
             } else {
               if (Array.isArray(resp.models) && resp.models.length) {
                 fetchedModelsByRoute[route] = resp.models;
-                if (!currentRouteModels[route]) currentRouteModels[route] = resp.models[0];
+                const cur = String(currentRouteModels[route] || "").trim();
+                const nonChatRe = /(?:embed|bge-|minilm|rerank|whisper|(?:^|[-_])tts(?:$|[-_])|dall-e|imagen|veo|lyria|sora|moderation|audio|realtime|transcribe|text-embedding|image-generation|-image(?:-|$)|computer-use|robotics|deep-research|aqa)/i;
+                if (!cur || nonChatRe.test(cur)) {
+                  const def = String(meta.defaultModel || "").trim().toLowerCase();
+                  const exact = def ? resp.models.find((m) => m.toLowerCase() === def) : null;
+                  const stable = resp.models.filter((m) => !/preview|exp/i.test(m));
+                  const pool = stable.length ? stable : resp.models;
+                  const preferred = exact
+                    || pool.find((m) => /flash-lite|flash|gpt-4o-mini|gpt-4\.1-mini|haiku|mistral-small/i.test(m))
+                    || pool[0];
+                  currentRouteModels[route] = preferred;
+                }
                 saveFetchedModelsToStorage();
               }
               if (resp.ok) {
@@ -1632,7 +1643,7 @@ function getExtensionVersion() {
   } catch {
     // ignore
   }
-  return "0.7.0";
+  return "0.7.1";
 }
 
 function renderUpdateUI(state, info = null) {

@@ -26,6 +26,36 @@ public struct DiscoveredLocalServer: Sendable, Equatable, Identifiable {
 /// (Ollama `:11434`, LM Studio `:1234`, Apple MLX / llama.cpp `:8080`). Never scans LAN.
 public enum LocalAIDiscovery {
     private static let embeddingKeywords = ["embed", "bge-", "minilm", "rerank", "nomic-embed", "mxbai-embed"]
+    private static let nonChatModelPattern = #"(?:embed|bge-|minilm|rerank|whisper|(?:^|[-_])tts(?:$|[-_])|dall-e|imagen|veo|lyria|sora|moderation|audio|realtime|transcribe|text-embedding|image-generation|-image(?:-|$)|computer-use|robotics|deep-research|aqa)"#
+
+    /// Returns `true` for specialized non-text-chat models (TTS, image/video/audio generation,
+    /// embeddings, moderation, transcription, robotics, etc.) that cannot answer `/chat/completions`.
+    public static func isNonChatModel(_ id: String) -> Bool {
+        id.range(of: nonChatModelPattern, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
+    /// Picks the best text-chat model from a live `/models` list, preferring the provider's
+    /// configured default, then a fast stable chat model, before falling back to the first entry.
+    public static func pickPreferredChatModel(from models: [String], preferredDefault: String = "") -> String {
+        guard !models.isEmpty else { return "" }
+        let cleanDefault = preferredDefault.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !cleanDefault.isEmpty,
+           let exact = models.first(where: { $0.caseInsensitiveCompare(cleanDefault) == .orderedSame }) {
+            return exact
+        }
+        let stableModels = models.filter {
+            let lower = $0.lowercased()
+            return !lower.contains("preview") && !lower.contains("exp")
+        }
+        let pool = stableModels.isEmpty ? models : stableModels
+        let preferredHints = ["flash-lite", "flash", "gpt-4o-mini", "gpt-4.1-mini", "haiku", "mistral-small", "qwen2.5", "qwen3"]
+        for hint in preferredHints {
+            if let match = pool.first(where: { $0.lowercased().contains(hint) }) {
+                return match
+            }
+        }
+        return pool[0]
+    }
 
     /// Parses Ollama `GET /api/tags` JSON (`{"models":[{"name":"qwen2.5:7b-instruct"}]}`).
     public static func parseOllamaTagsJSON(_ data: Data) -> [String] {

@@ -240,8 +240,17 @@ test("stripChatPreamble removes assistant lead-ins without touching real user te
     stripChatPreamble("Gerne, hier ist die überarbeitete Version:\n\nHallo zusammen!"),
     "Hallo zusammen!"
   );
+  assert.equal(
+    stripChatPreamble(
+      "Sure, I can help with that. Here's a fresh, natural, and friendly rephrasing of your original text—without copying it unchanged or adding anything not in the original:\n\nCould I just give you a command?"
+    ),
+    "Could I just give you a command?"
+  );
   const genuine = "Hi Sarah, here are the tasks:\n\n- Update server";
   assert.equal(stripChatPreamble(genuine), genuine);
+  const genuineLong =
+    "Here's the agenda for tomorrow's quarterly architecture sync with the platform and security teams covering milestones, budget, and open risks:\n\n- Q2 milestones";
+  assert.equal(stripChatPreamble(genuineLong), genuineLong);
 });
 
 test("validateEndpointUrl enforces scheme, credential, and HTTPS cloud-key security rules", () => {
@@ -256,6 +265,29 @@ test("validateEndpointUrl enforces scheme, credential, and HTTPS cloud-key secur
   assert.notEqual(validateEndpointUrl("http://api.openai.com/v1", true), "");
   assert.notEqual(validateEndpointUrl("file:///etc/passwd", false), "");
   assert.notEqual(validateEndpointUrl("https://user:pass@api.openai.com/v1", true), "");
+});
+
+test("parseLiveModelIds filters out TTS, image/video, audio, and embedding models", () => {
+  const bgSrc = fs.readFileSync(path.join(__dirname, "background.js"), "utf8");
+  const block = bgSrc.match(/function parseLiveModelIds\([\s\S]*?function shortModelTag\(/);
+  assert.ok(block, "background.js must define parseLiveModelIds");
+  const src = block[0].replace(/function shortModelTag\($/, "");
+  const parseLiveModelIds = new Function(`${src}; return parseLiveModelIds;`)();
+
+  const models = parseLiveModelIds({
+    data: [
+      { id: "models/gemini-2.5-flash-preview-tts" },
+      { id: "models/gemini-2.5-flash-image" },
+      { id: "models/imagen-3.0-generate-002" },
+      { id: "models/veo-2.0-generate-001" },
+      { id: "models/text-embedding-004" },
+      { id: "tts-1-hd" },
+      { id: "models/gemini-2.5-flash" },
+      { id: "models/gemini-2.5-flash-lite" },
+      { id: "gpt-4o-mini" },
+    ],
+  });
+  assert.deepEqual(models, ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gpt-4o-mini"]);
 });
 
 test("describeTabEngines and listAvailableTabEngines resolve dynamic local runtimes and configured providers", () => {
@@ -442,4 +474,10 @@ test("shared locales/en.json and locales/de.json + browser _locales stay in pari
     assert.ok(msgs.extName?.message, `_locales/${loc}/messages.json must define extName`);
     assert.ok(msgs.extDescription?.message, `_locales/${loc}/messages.json must define extDescription`);
   }
+
+  const makefile = fs.readFileSync(path.join(rootDir, "Makefile"), "utf8");
+  const chromePkg = makefile.match(/browser-package:[\s\S]*?(?=\nbrowser-package-firefox:)/)?.[0] || "";
+  const ffPkg = makefile.match(/browser-package-firefox:[\s\S]*?(?=\nrelease-artifacts:)/)?.[0] || "";
+  assert.ok(chromePkg.includes("clients/browser/_locales"), "Makefile browser-package must bundle _locales/");
+  assert.ok(ffPkg.includes("clients/browser/_locales"), "Makefile browser-package-firefox must bundle _locales/");
 });

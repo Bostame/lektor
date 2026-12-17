@@ -420,7 +420,7 @@ final class AppState: ObservableObject {
         default:
             break
         }
-        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.7.0"
+        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.7.1"
         if !silent {
             updateStatus = .checking
         }
@@ -448,7 +448,7 @@ final class AppState: ObservableObject {
             NSWorkspace.shared.open(release.url)
             return
         }
-        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.7.0"
+        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.7.1"
         updateStatus = .installing(version: release.version)
         Task {
             do {
@@ -966,8 +966,15 @@ final class AppState: ObservableObject {
             let res = await client.testRoute(route: route, apiKey: keyVal, baseURL: urlVal)
             if !res.models.isEmpty {
                 fetchedModelsByProvider[keyId] = res.models
-                if (routeModels[keyId] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    setModel(res.models[0], for: route)
+                let curModel = (routeModels[keyId] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                if curModel.isEmpty || LocalAIDiscovery.isNonChatModel(curModel) {
+                    let preferred = LocalAIDiscovery.pickPreferredChatModel(
+                        from: res.models,
+                        preferredDefault: route.directPreset?.defaultModel ?? ""
+                    )
+                    if !preferred.isEmpty {
+                        setModel(preferred, for: route)
+                    }
                 }
             }
             if res.ok {
@@ -989,8 +996,15 @@ final class AppState: ObservableObject {
             let res = await client.testRoute(route: route, apiKey: keyVal, baseURL: urlVal)
             if !res.models.isEmpty {
                 fetchedModelsByProvider[pid] = res.models
-                if directModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    directModel = res.models[0]
+                let curDirect = directModel.trimmingCharacters(in: .whitespacesAndNewlines)
+                if curDirect.isEmpty || LocalAIDiscovery.isNonChatModel(curDirect) {
+                    let preferred = LocalAIDiscovery.pickPreferredChatModel(
+                        from: res.models,
+                        preferredDefault: directPreset.defaultModel
+                    )
+                    if !preferred.isEmpty {
+                        directModel = preferred
+                    }
                 }
             }
             if res.ok {
@@ -1809,7 +1823,7 @@ final class AppState: ObservableObject {
         }
     }
 
-    func runRewrite() async {
+    func runRewrite(forceDefaultEngine: Bool = false) async {
         let snapshot = inputText
         let trimmed = snapshot.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
@@ -1819,8 +1833,10 @@ final class AppState: ObservableObject {
             return
         }
 
-        let activeRoute = routeForTab(activePrimaryTab)
-        let effective = effectiveRoute(for: activePrimaryTab)
+        let activeRoute: ActionRoute = forceDefaultEngine ? .inherit : routeForTab(activePrimaryTab)
+        let effective: ActionRoute = forceDefaultEngine
+            ? (connectionMode == .offline ? .offline : .inherit)
+            : effectiveRoute(for: activePrimaryTab)
         if effective == .offline && activePrimaryTab == .fix {
             if localHints.isEmpty {
                 localHints = LocalChecker.check(
@@ -2038,6 +2054,14 @@ final class AppState: ObservableObject {
         }
     }
 
+    var canRetryWithDefaultEngine: Bool {
+        routeForTab(activePrimaryTab) != .inherit && connectionMode != .offline
+    }
+
+    func retryWithDefaultEngine() async {
+        await runRewrite(forceDefaultEngine: true)
+    }
+
     var alternateGatewayProvider: ProviderInfo? {
         guard connectionMode == .gateway else { return nil }
         let activeId = selectedProvider.isEmpty
@@ -2048,7 +2072,7 @@ final class AppState: ObservableObject {
 
     func retryWithProvider(_ providerId: String) async {
         selectedProvider = providerId
-        await runRewrite()
+        await runRewrite(forceDefaultEngine: true)
     }
 
     func applyPreset(_ preset: StylePreset) {
