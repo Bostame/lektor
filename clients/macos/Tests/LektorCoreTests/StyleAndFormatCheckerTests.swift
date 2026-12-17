@@ -260,6 +260,22 @@ struct LektorCoreTestsMain {
             assertEqual("testGermanWithEnglishQuoteStaysGerman", String(HarperOutputParser.looksLikelyGerman(deWithEnglishQuote)), "true")
         }
 
+        // 16. Non-chat model filtering (-tts, imagen, veo, image-generation) & preferred chat selection
+        do {
+            assertEqual("testNonChatFiltersGeminiTTS", String(LocalAIDiscovery.isNonChatModel("gemini-2.5-flash-preview-tts")), "true")
+            assertEqual("testNonChatFiltersOpenAITTS", String(LocalAIDiscovery.isNonChatModel("tts-1-hd")), "true")
+            assertEqual("testNonChatFiltersImageModel", String(LocalAIDiscovery.isNonChatModel("gemini-2.5-flash-image")), "true")
+            assertEqual("testNonChatFiltersVeo", String(LocalAIDiscovery.isNonChatModel("veo-2.0-generate-001")), "true")
+            assertEqual("testNonChatKeepsGeminiFlash", String(LocalAIDiscovery.isNonChatModel("gemini-2.5-flash")), "false")
+            assertEqual("testNonChatKeepsGeminiFlashLite", String(LocalAIDiscovery.isNonChatModel("gemini-2.5-flash-lite")), "false")
+
+            let picked = LocalAIDiscovery.pickPreferredChatModel(
+                from: ["gemini-2.5-pro-preview-06-05", "gemini-2.5-flash", "gemini-2.5-flash-lite"],
+                preferredDefault: "gemini-3.5-flash-lite"
+            )
+            assertEqual("testPreferredChatPrefersStableFlashLite", picked, "gemini-2.5-flash-lite")
+        }
+
         print("\nLektorCoreTests: \(passed) passed, \(failed) failed")
         if failed > 0 {
             exit(1)

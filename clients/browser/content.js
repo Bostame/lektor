@@ -1701,9 +1701,9 @@
         .inst-clear:hover { color: var(--lk-text); }
         .inst-clear.hidden { display: none; }
         .inst-go {
-          border: none;
-          background: rgba(13, 148, 136, 0.20);
-          color: var(--lk-accent-ink);
+          border: 1px solid var(--lk-border-control);
+          background: var(--lk-surface-elevated);
+          color: var(--lk-text);
           border-radius: 5px;
           height: 20px;
           padding: 0 8px;
@@ -1711,8 +1711,9 @@
           font-weight: 600;
           cursor: pointer;
           flex-shrink: 0;
+          transition: background 0.14s ease, border-color 0.14s ease;
         }
-        .inst-go:hover { background: rgba(13, 148, 136, 0.32); }
+        .inst-go:hover { filter: brightness(1.08); }
         .pill-group {
           display: inline-flex;
           align-items: center;

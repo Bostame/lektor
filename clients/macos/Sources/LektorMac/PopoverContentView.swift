@@ -464,12 +464,16 @@ struct PopoverContentView: View {
             } label: {
                 Text(state.t("btn.run"))
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundColor(canRun ? LektorTheme.accentInk : .secondary.opacity(0.6))
+                    .foregroundColor(canRun ? .primary : .secondary.opacity(0.6))
                     .padding(.horizontal, 8)
                     .frame(height: 20)
                     .background(
                         RoundedRectangle(cornerRadius: 5, style: .continuous)
-                            .fill(canRun ? LektorTheme.accent.opacity(0.20) : Color.primary.opacity(0.06))
+                            .fill(Color.primary.opacity(canRun ? 0.10 : 0.05))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                            .stroke(Color.primary.opacity(canRun ? 0.16 : 0.08), lineWidth: 0.75)
                     )
             }
             .buttonStyle(.plain)
@@ -1042,8 +1046,13 @@ struct PopoverContentView: View {
                         GlobalHotkeyManager.openAccessibilitySettings()
                     }
                     .buttonStyle(LektorActionButtonStyle(variant: .primary, compact: true))
+                } else if state.canRetryWithDefaultEngine {
+                    Button(state.t("btn.retryDefaultEngine")) {
+                        Task { await state.retryWithDefaultEngine() }
+                    }
+                    .buttonStyle(LektorActionButtonStyle(variant: .primary, compact: true))
                 } else if let alt = state.alternateGatewayProvider {
-                    Button("Retry with \(alt.label)") {
+                    Button(alt.isDefault ? state.t("btn.retryDefaultEngine") : "Retry with \(alt.label)") {
                         Task { await state.retryWithProvider(alt.id) }
                     }
                     .buttonStyle(LektorActionButtonStyle(variant: .primary, compact: true))

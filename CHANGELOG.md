@@ -5,6 +5,18 @@ All notable changes to **Lektor** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.1] - 2026-12-17
+
+### Fixed
+- **Browser Extension Store Packaging (`Makefile`):** Bundled `clients/browser/_locales/` into both `browser-package` (Chrome Web Store) and `browser-package-firefox` (Firefox AMO) archives so `default_locale: "en"` passes store validation with 0 errors and 0 warnings, and added an automated CI regression check in `local_checker.test.mjs`.
+- **Non-Chat Model Filtering & Auto-Healing (`LocalAIDiscovery.swift`, `GatewayClient.swift`, `AppState.swift`, `background.js`, `popup.js`):** Filtered out `-tts`, `tts-`, `imagen`, `veo`, `lyria`, `sora`, `-image`, `image-generation`, `audio`, `realtime`, `transcribe`, `embed`, `robotics`, `computer-use`, `deep-research`, and `aqa` from live `GET /models` lists so Gemini/OpenAI **Test** never auto-picks audio/TTS models (like `gemini-2.5-flash-preview-tts`), prefers stable text-chat models, and auto-heals previously saved non-chat models.
+- **Actionable HTTP 400 Error Details (`GatewayClient.swift`, `ErrorPresenter.swift`):** Extracted concise upstream JSON `error.message` details (without logging user text) when streaming Direct AI requests fail instead of showing a generic `"Direct AI request failed"`.
+- **`Retry with Default Engine` Fallback (`AppState.swift`, `PopoverContentView.swift`, `L10n.swift`, `locales/*.json`):** Renamed the fallback CTA to **`Retry with Default Engine`** (`Mit Standard-Engine wiederholen`) and fixed it to bypass a failing Per-Action Routing override for that retry.
+- **Multi-Sentence Chat-Preamble Stripping & Prompt Faithfulness (`prompts.py`, `GatewayClient.swift`, `background.js`):** Hardened `strip_chat_preamble` across Gateway, macOS, and Browser to strip multi-sentence meta-acknowledgments from small local models (e.g. `qwen3:4b`) before a blank line while preserving genuine user text untouched.
+
+### Changed
+- **Unified Calm Neutral Glass `Run` Button (`PopoverContentView.swift`, `content.js`, `app.html`):** Aligned the Rewrite custom-instruction `Run` button with Lektor's `THM-04` calm neutral glass surface across macOS, Browser Extension, and Phone `/app` PWA.
+
 ## [0.7.0] - 2026-12-16
 
 ### Added

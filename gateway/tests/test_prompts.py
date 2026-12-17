@@ -382,10 +382,27 @@ def test_strip_chat_preamble_removes_assistant_lead_ins_only() -> None:
     cleaned_de, _ = split_rewritten_and_explanations(chatty_de, explain=False)
     assert cleaned_de == "Wo gebe ich den API-Schlüssel ein und wie teste ich ihn?"
 
+    chatty_multi = (
+        "Sure, I can help with that. Here's a fresh, natural, and friendly rephrasing "
+        "of your original text—without copying it unchanged or adding anything not in "
+        "the original:\n\n"
+        "Could I just give you a command and have you handle the plan?"
+    )
+    cleaned_multi, _ = split_rewritten_and_explanations(chatty_multi, explain=False)
+    assert cleaned_multi == "Could I just give you a command and have you handle the plan?"
+
     # Genuine user lines with colons or openings must NEVER be stripped
     genuine = "Hi Sarah, here are the next steps:\n\n- Update the server\n- Run tests"
     cleaned_genuine, _ = split_rewritten_and_explanations(genuine, explain=False)
     assert cleaned_genuine == genuine
+
+    genuine_long = (
+        "Here's the agenda for tomorrow's quarterly architecture sync with the platform "
+        "and security teams covering milestones, budget, and open risks:\n\n"
+        "- Q2 milestones\n- Budget review"
+    )
+    cleaned_genuine_long, _ = split_rewritten_and_explanations(genuine_long, explain=False)
+    assert cleaned_genuine_long == genuine_long
 
     genuine_meet = "Let's meet tomorrow at 10:00.\nBest, Alex"
     cleaned_meet, _ = split_rewritten_and_explanations(genuine_meet, explain=False)

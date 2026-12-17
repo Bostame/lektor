@@ -3,7 +3,7 @@
     "locale": "en",
     "name": "English",
     "nativeName": "English",
-    "version": "0.7.0"
+    "version": "0.7.1"
   },
   "tab.fix": "Fix",
   "tab.rewrite": "Rewrite",
@@ -54,6 +54,7 @@
   "btn.installVersion": "Install v{version}",
   "btn.updateVersion": "Update v{version}",
   "btn.retryUpdate": "Retry update",
+  "btn.retryDefaultEngine": "Retry with Default Engine",
   "btn.why": "Why",
   "btn.diff": "Diff",
   "btn.clean": "Clean",
