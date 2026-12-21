@@ -137,6 +137,8 @@ All four surfaces (`Lektor.app`, Browser Extension popup + Shadow DOM HUD, Phone
 | **REL-01** | **Same-Commit Documentation Sync:** `README.md`, `AGENTS.md`, `ROADMAP.md`, `docs/APP_BLUEPRINT.md`, `docs/AUDIT_PLAYBOOK.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `THIRD_PARTY_LICENSES.md`, and `locales/README.md` reflect all shipped features accurately. | Diff audit before commit |
 | **REL-02** | **Version & Checksum Alignment:** Version strings match across `gateway/pyproject.toml`, `lektor_gateway/__init__.py`, `clients/browser/manifest.json`, `manifest.firefox.json`, `clients/macos/scripts/bundle-app.sh`, and (post-release) `Casks/lektor.rb` with exact `.dmg` SHA-256. | Release checklist + tag workflow |
 | **REL-03** | **Local-First HITL Sign-Off Gate:** All automated suites pass locally, Universal `dist/Lektor.app` is rebuilt & visually verified, unpacked `clients/browser/` is reloaded & visually verified, and the maintainer signs off before `git push`, PR squash-merge into `main`, and tagging a release. | Maintainer approval |
+| **REL-04** | **Mandatory Website Update Gate (`site/index.html`):** Before cutting any version tag, verify `site/index.html` reflects the new version, download CTA, feature highlights, and any UI/copy/screenshot changes shipped in that release. | Local browser preview + diff audit |
+| **REL-05** | **Conventional PR & Commit Title Parity:** PR titles and squash-merge commit titles on `main` must use the exact same clean Conventional Commits format (`feat(scope): ...`, `fix(scope): ...`, `docs(scope): ...`, `chore(release): vX.Y.Z — ...`) with zero mismatched or ad-hoc titles. | PR creation & merge check |
 
 ---
 

@@ -1,10 +1,10 @@
 cask "lektor" do
-  version "0.6.9"
-  sha256 "55d970e3b7bec77dafb5e3b82099ef42d1325c91181939af18a70c1c8b33c9ce"
+  version "0.7.1"
+  sha256 "d43c17fe0fc8fb988339a6bb29eb45409f23136e46252e9d624d3a4956ec1aaa"
 
   url "https://github.com/Bostame/lektor/releases/download/v#{version}/Lektor-macOS-Universal-v#{version}.dmg"
   name "Lektor"
-  desc "Private, local-first, open-source writing assistant for English & German"
+  desc "Private, local-first, open-source multilingual writing assistant"
   homepage "https://bostame.github.io/lektor/"
 
   livecheck do
