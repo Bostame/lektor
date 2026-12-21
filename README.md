@@ -2,7 +2,7 @@
 
 **A private, local-first, open-source writing assistant for macOS, Browsers, iOS / iPadOS, and AI Agents (MCP) — supporting configurable language pairs (10 languages, default EN ⇄ DE) with zero telemetry and zero data retention.**
 
-Website: **https://bostame.github.io/lektor/** · Latest Release: **https://github.com/Bostame/lektor/releases/latest**
+Website: **https://bostame.github.io/lektor/** · Latest Release: **https://github.com/Bostame/lektor/releases/latest** · Stores: [**Chrome Web Store**](https://chromewebstore.google.com/detail/lektor/kiihcfacgomnimolaofkimicpfnnodjo) · [**Firefox Add-ons**](https://addons.mozilla.org/en-US/firefox/addon/lektor/)
 
 ---
 
@@ -44,7 +44,7 @@ flowchart LR
 ## Quick Start
 
 ### Option 1 — Normal Users (Zero Terminal, macOS & Browser)
-1. Download **`Lektor-macOS-Universal-v0.7.1.dmg`** (Apple Silicon + Intel) and/or **`lektor-browser-extension-v0.7.1.zip`** (Chrome/Brave/Edge/Arc, includes offline Harper WASM) or **`lektor-browser-extension-firefox-v0.7.1.zip`** from [GitHub Releases](https://github.com/Bostame/lektor/releases/latest) — or install on macOS via Homebrew:
+1. **Browser Extension (1-Click Store Install):** Install directly from the [**Chrome Web Store**](https://chromewebstore.google.com/detail/lektor/kiihcfacgomnimolaofkimicpfnnodjo) (Chrome, Brave, Edge, Arc) or [**Firefox Add-ons**](https://addons.mozilla.org/en-US/firefox/addon/lektor/) — or download **`Lektor-macOS-Universal-v0.7.1.dmg`** (Apple Silicon + Intel) from [GitHub Releases](https://github.com/Bostame/lektor/releases/latest), or install on macOS via Homebrew:
    ```bash
    brew tap Bostame/lektor https://github.com/Bostame/lektor
    brew install --cask lektor
