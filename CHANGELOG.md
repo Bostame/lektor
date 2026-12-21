@@ -5,6 +5,19 @@ All notable changes to **Lektor** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.2] - 2026-12-22
+
+### Added
+- **OpenAI-Compatible Gateway API (`GET /v1/models`, `POST /v1/chat/completions`):** Any OpenAI-compatible client (**eM Client**, Raycast, Obsidian, IDEs) can connect directly to Lektor Gateway using `LEKTOR_API_KEY` (JSON & `stream: true` SSE, constant-time Bearer auth, zero-PII logging). Exposes all 8 virtual Lektor writing models (`lektor-fix`, `lektor-rephrase`, `lektor-clarity`, `lektor-concise`, `lektor-formal`, `lektor-casual`, `lektor-academic`, `lektor-translate`) by default, plus opt-in general chat passthrough (`LEKTOR_OPENAI_COMPAT_ENABLED=true`, `lektor-chat` + configured providers) with automatic `fallback_provider` failover.
+- **macOS 3-Step First-Launch Onboarding & Draggable HUD (`OnboardingView.swift`, `PopoverContentView.swift`, `LektorMacApp.swift`):** Centered focal-point onboarding card (at `.normal` window level so macOS permission dialogs & System Settings always appear cleanly in front) with smooth fixed-height slide/fade transitions, loopback local AI auto-detection, live Accessibility permission polling, dynamic credentials check, 1-click Chrome/Firefox store links, replayable via `? → Welcome Guide` or `--onboarding`, plus native AppKit header drag-to-move for both Onboarding and the floating HUD.
+- **Security & Regression Suite (`test_openai_compat.py`):** Added 11 security & regression tests covering `SEC-03` zero-PII logging, `SEC-04` constant-time auth & scheme checks, opt-in `403` isolation, `GW-02` `413` input caps, dynamic `RewriteMode` parity, and `SEC-06` `/app` CSP & auth-lock invariants.
+
+### Security
+- **Phone `/app` Strict Auth Lock Gate (`app.html`):** `/app` now starts with the main workspace and `✓` button hidden and stays strictly locked on the Gateway Connection screen until a valid Bearer API key passes live `200 OK` server verification (and immediately re-locks on Disconnect or `401`).
+
+### Changed
+- **macOS `.dmg` Volume Icon (`package-dmg.sh`):** Bundled `AppIcon.icns` as `.VolumeIcon.icns` for a polished Finder volume icon with zero external dependencies.
+
 ## [0.7.1] - 2026-12-17
 
 ### Fixed

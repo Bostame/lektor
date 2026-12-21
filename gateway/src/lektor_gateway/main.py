@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from lektor_gateway import __version__
 from lektor_gateway.api.routes_check import router as check_router
 from lektor_gateway.api.routes_health import router as health_router
+from lektor_gateway.api.routes_openai import router as openai_router
 from lektor_gateway.api.routes_rewrite import router as rewrite_router
 from lektor_gateway.api.routes_web import router as web_router
 from lektor_gateway.config import Settings, get_settings
@@ -82,6 +83,7 @@ def create_app(
     app.include_router(health_router)
     app.include_router(web_router)
     app.include_router(rewrite_router)
+    app.include_router(openai_router)
     app.include_router(check_router)
     app.include_router(mcp_router)
     return app

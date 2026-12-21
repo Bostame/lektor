@@ -3,7 +3,7 @@
     "locale": "en",
     "name": "English",
     "nativeName": "English",
-    "version": "0.7.1"
+    "version": "0.7.2"
   },
   "tab.fix": "Fix",
   "tab.rewrite": "Rewrite",
@@ -119,6 +119,12 @@
   "tooltip.shortcuts": "Keyboard Shortcuts",
   "tooltip.quit": "Quit Lektor",
   "tooltip.savedStyles": "Saved Styles",
+  "onboarding.skip": "Skip",
+  "onboarding.back": "Back",
+  "onboarding.continue": "Continue",
+  "onboarding.welcomeTitle": "Welcome to Lektor",
+  "onboarding.permTitle": "Global Shortcuts",
+  "onboarding.readyTitle": "You're ready to write",
   "tooltip.explain": "Explain why Lektor made each change (⌘E)",
   "tooltip.swapPair": "Swap primary and secondary language",
   "tooltip.pin": "Auto-hides when clicking away — click to pin window on top",

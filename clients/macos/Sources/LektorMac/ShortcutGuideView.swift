@@ -1,11 +1,23 @@
 import SwiftUI
 
 struct ShortcutGuideView: View {
+    var onOpenWelcomeGuide: (() -> Void)? = nil
+    var welcomeGuideLabel: String = "Welcome Guide"
+
     var body: some View {
         VStack(alignment: .leading, spacing: 11) {
-            Text("Keyboard Shortcuts")
-                .font(.system(size: 14.5, weight: .semibold))
-                .foregroundColor(.primary)
+            HStack(alignment: .center, spacing: 8) {
+                Text("Keyboard Shortcuts")
+                    .font(.system(size: 14.5, weight: .semibold))
+                    .foregroundColor(.primary)
+                Spacer()
+                if let onOpenWelcomeGuide {
+                    Button(welcomeGuideLabel) {
+                        onOpenWelcomeGuide()
+                    }
+                    .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
+                }
+            }
 
             // Grouped Shortcuts Card (matches Settings card craft)
             VStack(alignment: .leading, spacing: 7) {

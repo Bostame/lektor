@@ -8,7 +8,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
 DIST_DIR="${REPO_ROOT}/dist"
 APP_BUNDLE="${DIST_DIR}/Lektor.app"
-VERSION="${1:-0.7.1}"
+VERSION="${1:-0.7.2}"
 ARCH_LABEL="arm64"
 if [[ -f "${APP_BUNDLE}/Contents/MacOS/LektorMac" ]] && lipo -archs "${APP_BUNDLE}/Contents/MacOS/LektorMac" 2>/dev/null | grep -q "x86_64" && lipo -archs "${APP_BUNDLE}/Contents/MacOS/LektorMac" 2>/dev/null | grep -q "arm64"; then
   ARCH_LABEL="Universal"
@@ -26,6 +26,12 @@ fi
 echo "==> Staging drag-to-Applications DMG..."
 cp -R "${APP_BUNDLE}" "${STAGE_DIR}/Lektor.app"
 ln -s /Applications "${STAGE_DIR}/Applications"
+if [[ -f "${APP_BUNDLE}/Contents/Resources/AppIcon.icns" ]]; then
+  cp "${APP_BUNDLE}/Contents/Resources/AppIcon.icns" "${STAGE_DIR}/.VolumeIcon.icns"
+  if command -v SetFile >/dev/null 2>&1; then
+    SetFile -a C "${STAGE_DIR}" 2>/dev/null || true
+  fi
+fi
 
 rm -f "${DMG_PATH}"
 hdiutil create \

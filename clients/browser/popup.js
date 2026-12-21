@@ -1643,7 +1643,7 @@ function getExtensionVersion() {
   } catch {
     // ignore
   }
-  return "0.7.1";
+  return "0.7.2";
 }
 
 function renderUpdateUI(state, info = null) {
