@@ -271,6 +271,60 @@ final class AppState: ObservableObject {
     @Published var showOnboarding: Bool {
         didSet { UserDefaults.standard.set(!showOnboarding, forKey: "lektor.onboarded") }
     }
+    @Published var onboardingStep: Int = 0
+    @Published var onboardingDirectionForward: Bool = true
+    @Published var onboardingAccessibilityGranted: Bool = false
+
+    var isRunningFromDiskImage: Bool {
+        Bundle.main.bundlePath.hasPrefix("/Volumes/")
+    }
+
+    func goToOnboardingStep(_ next: Int) {
+        let clamped = max(0, min(2, next))
+        guard clamped != onboardingStep else { return }
+        onboardingDirectionForward = clamped > onboardingStep
+        if clamped == 1 {
+            refreshAccessibilityStatus()
+        }
+        onboardingStep = clamped
+    }
+
+    func hasConfiguredCredentials(for choice: DefaultEngineChoice) -> Bool {
+        switch choice {
+        case .offline, .ollama:
+            return true
+        case .gateway:
+            return !gatewayURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                && !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        case .gemini, .claude, .openai, .mistral, .custom:
+            let route = ActionRoute(rawValue: choice.rawValue) ?? .custom
+            let routeKey = apiKey(for: route).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !routeKey.isEmpty { return true }
+            if directPreset.rawValue == choice.rawValue {
+                return !directAPIKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            }
+            return false
+        }
+    }
+
+    func refreshAccessibilityStatus() {
+        onboardingAccessibilityGranted = GlobalHotkeyManager.hasAccessibilityPermission(prompt: false)
+    }
+
+    func completeOnboarding(openSettings: Bool = false, loadSample: Bool = false) {
+        showOnboarding = false
+        onboardingStep = 0
+        if openSettings {
+            beginEditingSettings()
+            return
+        }
+        if loadSample {
+            selectedMode = .fixGrammar
+            inputText = "We should discuss about  the the release plan today."
+            handleInputChanged()
+        }
+        Task { await refreshProviders() }
+    }
     @Published var gatewayURL: String {
         didSet {
             if !isRestoringSettings && gatewayURL != oldValue { clearVerified(for: "gateway") }
@@ -420,7 +474,7 @@ final class AppState: ObservableObject {
         default:
             break
         }
-        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.7.1"
+        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.7.2"
         if !silent {
             updateStatus = .checking
         }
@@ -448,7 +502,7 @@ final class AppState: ObservableObject {
             NSWorkspace.shared.open(release.url)
             return
         }
-        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.7.1"
+        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.7.2"
         updateStatus = .installing(version: release.version)
         Task {
             do {
@@ -1197,7 +1251,9 @@ final class AppState: ObservableObject {
         }
 
         let alreadyOnboarded = UserDefaults.standard.bool(forKey: "lektor.onboarded")
-        self.showOnboarding = !alreadyOnboarded && savedAPIKey.isEmpty && savedDirectKey.isEmpty
+        let forceOnboarding = ProcessInfo.processInfo.arguments.contains("--onboarding")
+        self.showOnboarding = forceOnboarding || (!alreadyOnboarded && savedAPIKey.isEmpty && savedDirectKey.isEmpty)
+        self.onboardingAccessibilityGranted = GlobalHotkeyManager.hasAccessibilityPermission(prompt: false)
 
         if UserDefaults.standard.object(forKey: "lektor.liveAIEnabled") == nil {
             self.liveAIEnabled = false

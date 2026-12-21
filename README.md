@@ -37,14 +37,15 @@ flowchart LR
   - **Best-Practice Multilingual Setup:** Local `Qwen3-4B-Instruct` / `Qwen2.5-7B-Instruct` models handle **Fix & Rewrite** cleanly across all 10 languages at low latency (`~150 ms – 1.5 s` on GPU). For the sharpest **non-EN/DE Translation** (and formal/informal register control), pair local models for Fix/Rewrite with **DeepL API Free (`:fx` — 500k chars/month free)** via **Per-Action Routing** (`Translate → DeepL API`), or route Translate to a frontier cloud API (`Gemini`, `Claude`, `Mistral`).
 - **Multilingual UI (`Auto / English / Deutsch`) & Dynamic Discovery:** Switch the interface language natively across macOS (`Lektor.app`), the Browser Extension (with Chrome/Firefox `_locales/` store support), and Phone `/app` PWA — plus contribute new UI packs via [`locales/`](locales/README.md). Gateway exposes `GET /v1/languages`, MCP `lektor_list_languages`, and `LEKTOR_LLM_EXTRA_MODELS=auto` startup model discovery.
 - **Run Anywhere:** Completely offline (`0 ms`), directly against a **local model on your computer** ([docs/LOCAL_MODELS.md](docs/LOCAL_MODELS.md)), in a **dedicated Homelab CT over WireGuard** with fast 2-second cloud failover ([docs/HOMELAB_DEPLOYMENT.md](docs/HOMELAB_DEPLOYMENT.md)), or with your own **Gemini, OpenAI, Anthropic Claude, Mistral, or Custom OpenAI-compatible** endpoint.
-- **Zero Telemetry & Zero Data Retention:** Encrypted macOS Keychain storage, background-isolated browser auth, and strict zero-PII logs — see [PRIVACY.md](PRIVACY.md) and [SECURITY.md](SECURITY.md).
+- **OpenAI-Compatible Gateway API & MCP:** Plug third-party tools (**eM Client**, Raycast, Obsidian, IDEs) directly into your Lektor Gateway via `GET /v1/models` and `POST /v1/chat/completions` (JSON + SSE) using virtual Lektor writing models (`lektor-fix`, `lektor-formal`, `lektor-translate`, …) or opt-in `LEKTOR_OPENAI_COMPAT_ENABLED=true` chat passthrough (`lektor-chat` with automatic failover), alongside self-contained MCP (`/mcp` & `stdio`).
+- **Zero Telemetry & Zero Data Retention:** Encrypted macOS Keychain storage, background-isolated browser auth, auth-locked `/app` PWA, and strict zero-PII logs — see [PRIVACY.md](PRIVACY.md) and [SECURITY.md](SECURITY.md).
 
 ---
 
 ## Quick Start
 
 ### Option 1 — Normal Users (Zero Terminal, macOS & Browser)
-1. **Browser Extension (1-Click Store Install):** Install directly from the [**Chrome Web Store**](https://chromewebstore.google.com/detail/lektor/kiihcfacgomnimolaofkimicpfnnodjo) (Chrome, Brave, Edge, Arc) or [**Firefox Add-ons**](https://addons.mozilla.org/en-US/firefox/addon/lektor/) — or download **`Lektor-macOS-Universal-v0.7.1.dmg`** (Apple Silicon + Intel) from [GitHub Releases](https://github.com/Bostame/lektor/releases/latest), or install on macOS via Homebrew:
+1. **Browser Extension (1-Click Store Install):** Install directly from the [**Chrome Web Store**](https://chromewebstore.google.com/detail/lektor/kiihcfacgomnimolaofkimicpfnnodjo) (Chrome, Brave, Edge, Arc) or [**Firefox Add-ons**](https://addons.mozilla.org/en-US/firefox/addon/lektor/) — or download **`Lektor-macOS-Universal-v0.7.2.dmg`** (Apple Silicon + Intel) from [GitHub Releases](https://github.com/Bostame/lektor/releases/latest), or install on macOS via Homebrew:
    ```bash
    brew tap Bostame/lektor https://github.com/Bostame/lektor
    brew install --cask lektor

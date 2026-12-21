@@ -79,6 +79,12 @@ class Settings(BaseSettings):
     max_input_chars: int = Field(default=8000, ge=100, le=50000)
     rate_limit_rpm: int = Field(default=60, ge=1, le=10000)
 
+    # Optional OpenAI-compatible general chat passthrough on POST /v1/chat/completions
+    # (for third-party apps like eM Client, Raycast, or Obsidian that send their own prompts).
+    # Virtual Lektor writing models (lektor-fix, lektor-formal, lektor-translate, ...) are always
+    # available under Bearer auth; enable this flag to also allow general chat passthrough.
+    openai_compat_enabled: bool = False
+
     # Optional Tier-2 offline grammar engines (/v1/check — zero cloud calls, zero PII logs)
     languagetool_url: str | None = None
     languagetool_timeout_seconds: float = Field(default=3.0, gt=0.2, le=15.0)

@@ -5,13 +5,17 @@ import SwiftUI
 struct PopoverContentView: View {
     @ObservedObject var state: AppState
     var onDismissPanel: (() -> Void)? = nil
+    var onRepositionPanel: (() -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             headerBar
 
             Group {
-                if state.showSettings || state.showOnboarding {
+                if state.showOnboarding {
+                    OnboardingView(state: state)
+                        .transition(.opacity)
+                } else if state.showSettings {
                     let maxSettingsHeight = max(480, (NSScreen.main?.visibleFrame.height ?? 820) - 110)
                     if state.showPerActionRouting {
                         ScrollView(.vertical, showsIndicators: false) {
@@ -24,8 +28,17 @@ struct PopoverContentView: View {
                             .transition(.opacity)
                     }
                 } else if state.showShortcutGuide {
-                    ShortcutGuideView()
-                        .transition(.opacity)
+                    ShortcutGuideView(
+                        onOpenWelcomeGuide: {
+                            state.showShortcutGuide = false
+                            state.onboardingStep = 0
+                            state.refreshAccessibilityStatus()
+                            state.showOnboarding = true
+                            onRepositionPanel?()
+                        },
+                        welcomeGuideLabel: state.t("onboarding.replayButton")
+                    )
+                    .transition(.opacity)
                 } else {
                     VStack(alignment: .leading, spacing: 11) {
                         primaryTabBar
@@ -98,6 +111,9 @@ struct PopoverContentView: View {
             guard !state.isApplyingHotkeyCapture else { return }
             state.handleControlChanged()
         }
+        .onChange(of: state.showOnboarding) { _ in
+            onRepositionPanel?()
+        }
     }
 
     private var headerBar: some View {
@@ -147,6 +163,7 @@ struct PopoverContentView: View {
             }
 
             HStack(spacing: 2) {
+                if !state.showOnboarding {
                 LektorToolbarIconButton(
                     systemName: state.isPinned ? "pin.fill" : "pin",
                     isActive: state.isPinned,
@@ -237,6 +254,7 @@ struct PopoverContentView: View {
                             .allowsHitTesting(false)
                     }
                 }
+                }
 
                 LektorToolbarIconButton(
                     systemName: "power",
@@ -247,6 +265,7 @@ struct PopoverContentView: View {
                 }
             }
         }
+        .background(WindowDragHandle())
     }
 
     @ViewBuilder
@@ -1487,4 +1506,18 @@ private struct PillChipSurface: ViewModifier {
             }
         }
     }
+}
+
+/// Native AppKit drag handle placed behind the panel header so users can smoothly
+/// drag both the Onboarding card and the floating HUD anywhere on screen.
+private struct WindowDragHandle: NSViewRepresentable {
+    final class DragView: NSView {
+        override var mouseDownCanMoveWindow: Bool { true }
+        override func mouseDown(with event: NSEvent) {
+            window?.performDrag(with: event)
+        }
+    }
+
+    func makeNSView(context: Context) -> NSView { DragView() }
+    func updateNSView(_ nsView: NSView, context: Context) {}
 }

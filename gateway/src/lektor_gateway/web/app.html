@@ -879,13 +879,13 @@
             </select>
             <svg class="topbar-provider-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg>
           </div>
-          <button id="settingsBtn" class="icon-btn" type="button" title="Gateway Settings">
+          <button id="settingsBtn" class="icon-btn hidden" type="button" title="Gateway Settings">
             <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="2.3"/><path d="M13.2 8a5.2 5.2 0 0 0-.08-.9l1.38-1.08-1.3-2.25-1.66.66a5.1 5.1 0 0 0-1.56-.9L9.72 1.8h-2.6l-.26 1.73a5.1 5.1 0 0 0-1.56.9l-1.66-.66-1.3 2.25L3.72 7.1a5.2 5.2 0 0 0 0 1.8L2.34 9.98l1.3 2.25 1.66-.66c.47.38 1 .68 1.56.9l.26 1.73h2.6l.26-1.73c.56-.22 1.09-.52 1.56-.9l1.66.66 1.3-2.25-1.38-1.08c.05-.3.08-.6.08-.9z"/></svg>
           </button>
         </div>
       </div>
 
-      <div id="settingsPanel" class="settings-panel hidden">
+      <div id="settingsPanel" class="settings-panel">
         <div class="settings-head">
           <span class="settings-title" data-i18n="settings.title">Settings</span>
           <span id="connStatusPill" class="status-pill"><span class="status-dot"></span><span id="connStatusText">Not connected</span></span>
@@ -1008,7 +1008,7 @@
         </div>
       </div>
 
-      <div id="mainView" class="view-stack">
+      <div id="mainView" class="view-stack hidden">
       <div class="pillars" role="tablist">
         <button class="pillar active" data-pillar="fix" type="button">
           <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.2"/><path d="M5.4 8.2l1.8 1.8 3.5-3.8"/></svg>
@@ -1196,7 +1196,8 @@
         viewMode: "diff",
         apiKey: localStorage.getItem(STORAGE_KEY) || "",
         connected: false,
-        showSettings: false,
+        showSettings: true,
+        userOpenedSettings: false,
         hints: [],
         providers: [],
         lastResult: null,
@@ -1365,13 +1366,16 @@
       }
 
       function syncSettingsView() {
-        $("settingsPanel").classList.toggle("hidden", !state.showSettings);
-        $("mainView").classList.toggle("hidden", state.showSettings);
-        $("resultCard").classList.toggle("hidden", state.showSettings || !state.lastResult);
+        const locked = !state.connected;
+        const showingSettings = locked || state.showSettings;
+        $("settingsPanel").classList.toggle("hidden", !showingSettings);
+        $("mainView").classList.toggle("hidden", showingSettings);
+        $("resultCard").classList.toggle("hidden", showingSettings || !state.lastResult);
 
         const btn = $("settingsBtn");
-        btn.innerHTML = state.showSettings ? ICON_DONE : ICON_GEAR;
-        btn.title = state.showSettings ? "Done" : "Settings";
+        btn.classList.toggle("hidden", locked);
+        btn.innerHTML = showingSettings ? ICON_DONE : ICON_GEAR;
+        btn.title = showingSettings ? "Done" : "Settings";
 
         const pill = $("connStatusPill");
         pill.classList.toggle("connected", state.connected);
@@ -1380,7 +1384,7 @@
         $("providerSection").classList.toggle("hidden", !state.connected);
         const topWrap = $("topbarProviderWrap");
         if (topWrap) {
-          topWrap.classList.toggle("hidden", state.showSettings || !state.connected || !$("quickProviderSelect")?.options?.length);
+          topWrap.classList.toggle("hidden", showingSettings || !state.connected || !$("quickProviderSelect")?.options?.length);
         }
         syncSaveKeyButton();
       }
@@ -1392,8 +1396,14 @@
         $("saveKeyBtn").textContent = state.connected && keyDirty ? "Update & Connect" : "Save & Connect";
       }
 
-      function setSettingsOpen(open, errorMsg = "") {
+      function setSettingsOpen(open, errorMsg = "", userInitiated = false) {
+        if (!open && !state.connected) {
+          state.showSettings = true;
+          syncSettingsView();
+          return;
+        }
         state.showSettings = open;
+        state.userOpenedSettings = Boolean(open && userInitiated);
         if (open) {
           $("apiKeyInput").value = state.apiKey;
           showSettingsError(errorMsg);
@@ -1472,6 +1482,9 @@
           if ([...sel.options].some((o) => o.value === savedProv)) sel.value = savedProv;
           syncQuickProviderOptions();
           state.connected = true;
+          if (state.showSettings && !state.userOpenedSettings) {
+            state.showSettings = false;
+          }
           loadLanguages();
           loadServerRouting();
           syncSettingsView();
@@ -1750,8 +1763,12 @@
       }
 
       $("settingsBtn").addEventListener("click", async () => {
+        if (!state.connected) {
+          setSettingsOpen(true, "Enter your Gateway Bearer API key to connect.");
+          return;
+        }
         if (!state.showSettings) {
-          setSettingsOpen(true);
+          setSettingsOpen(true, "", true);
           return;
         }
         persistGlossaryInput();

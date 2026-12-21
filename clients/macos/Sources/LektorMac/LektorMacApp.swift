@@ -363,7 +363,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         if let existing = floatingWindow {
             existing.alphaValue = 0
-            positionBelowStatusItem(existing, preferredScreen: targetScreen)
+            positionPanelForCurrentMode(existing, preferredScreen: targetScreen)
             existing.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
             installOutsideClickMonitor()
@@ -396,10 +396,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let immediateDismissAction: () -> Void = { [weak self] in
             self?.dismissFloatingPanel(immediate: true)
         }
+        let repositionAction: () -> Void = { [weak self] in
+            guard let self, let panel = self.floatingWindow else { return }
+            self.positionPanelForCurrentMode(panel, preferredScreen: self.activeDisplayScreen())
+        }
         panel.onEscape = dismissAction
 
         let hostingView = NSHostingView(
-            rootView: PopoverContentView(state: state, onDismissPanel: immediateDismissAction)
+            rootView: PopoverContentView(
+                state: state,
+                onDismissPanel: immediateDismissAction,
+                onRepositionPanel: repositionAction
+            )
                 .frame(maxHeight: .infinity, alignment: .top)
                 .background(LektorWindowSurface())
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -411,7 +419,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         panel.contentView = hostingView
         let initialSize = hostingView.fittingSize
         panel.setContentSize(NSSize(width: state.panelWidth, height: max(initialSize.height, 320)))
-        positionBelowStatusItem(panel, preferredScreen: targetScreen)
+        positionPanelForCurrentMode(panel, preferredScreen: targetScreen)
         panel.alphaValue = 0
         panel.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -466,6 +474,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             return false
         }
         self.floatingWindow = panel
+    }
+
+    /// Centers the panel cleanly on the active display during First-Launch Onboarding
+    /// (at `.normal` window level so macOS permission dialogs & System Settings always
+    /// appear cleanly in front of Lektor), and anchors underneath the menu-bar icon at
+    /// `.floating` level for everyday HUD usage.
+    private func positionPanelForCurrentMode(_ panel: NSPanel, preferredScreen: NSScreen? = nil) {
+        if state.showOnboarding {
+            panel.level = .normal
+            let screen = preferredScreen ?? NSScreen.main ?? statusItem?.button?.window?.screen
+            let visible = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 800)
+            let panelWidth = state.panelWidth
+            let panelHeight = max(panel.frame.size.height, 410)
+            let x = visible.midX - (panelWidth / 2)
+            let y = visible.minY + (visible.height - panelHeight) * 0.56
+            let clampedX = min(max(x, visible.minX + 16), visible.maxX - panelWidth - 16)
+            let clampedY = min(max(y, visible.minY + 16), visible.maxY - panelHeight - 16)
+            panel.setFrameOrigin(NSPoint(x: round(clampedX), y: round(clampedY)))
+            return
+        }
+        panel.level = .floating
+        positionBelowStatusItem(panel, preferredScreen: preferredScreen)
     }
 
     /// Anchors the unified HUD cleanly underneath the menu-bar icon (matching macOS popover ergonomics)

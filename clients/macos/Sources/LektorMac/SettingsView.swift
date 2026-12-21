@@ -10,29 +10,17 @@ struct SettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 11) {
-            // Clean Settings / First-Run Welcome Header
-            if state.showOnboarding {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Welcome to Lektor")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundColor(.primary)
-                    Text("Local checks run 100% offline (0 ms). Choose your AI engine below or start offline anytime.")
-                        .font(.system(size: 11.5))
-                        .foregroundColor(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+            // Clean Settings Header
+            HStack(alignment: .center, spacing: 8) {
+                Text(state.t("settings.title"))
+                    .font(.system(size: 14.5, weight: .semibold))
+                    .foregroundColor(.primary)
+                Spacer()
+                Button(state.t("btn.cancel")) {
+                    state.cancelSettings()
                 }
-            } else {
-                HStack(alignment: .center, spacing: 8) {
-                    Text(state.t("settings.title"))
-                        .font(.system(size: 14.5, weight: .semibold))
-                        .foregroundColor(.primary)
-                    Spacer()
-                    Button(state.t("btn.cancel")) {
-                        state.cancelSettings()
-                    }
-                    .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
-                    .help("Discard unsaved changes and return")
-                }
+                .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
+                .help("Discard unsaved changes and return")
             }
 
             if let err = state.errorMessage, !err.isEmpty {
@@ -587,49 +575,41 @@ struct SettingsView: View {
                     }
                 }
                 Spacer()
-                if state.showOnboarding {
-                    Button(state.t("btn.startWriting")) {
-                        _ = state.commitSettings()
-                        Task { await state.refreshProviders() }
-                    }
-                    .buttonStyle(LektorActionButtonStyle(variant: .primary))
-                } else {
-                    HStack(spacing: 8) {
-                        HStack(spacing: 0) {
-                            updateCheckerControl
-                                .padding(.horizontal, 7)
-                                .frame(height: 20)
-                            Rectangle()
-                                .fill(LektorTheme.borderSubtle)
-                                .frame(width: 0.75, height: 11)
-                            Button {
-                                state.autoCheckUpdates.toggle()
-                            } label: {
-                                HStack(spacing: 4) {
-                                    Circle()
-                                        .fill(state.autoCheckUpdates ? LektorTheme.accent : Color.secondary.opacity(0.45))
-                                        .frame(width: 5.5, height: 5.5)
-                                    Text(state.t("btn.auto"))
-                                        .font(.system(size: 10.5, weight: .medium))
-                                        .foregroundColor(state.autoCheckUpdates ? LektorTheme.accentInk : .secondary)
-                                }
-                                .padding(.horizontal, 7)
-                                .frame(height: 20)
-                                .contentShape(Rectangle())
+                HStack(spacing: 8) {
+                    HStack(spacing: 0) {
+                        updateCheckerControl
+                            .padding(.horizontal, 7)
+                            .frame(height: 20)
+                        Rectangle()
+                            .fill(LektorTheme.borderSubtle)
+                            .frame(width: 0.75, height: 11)
+                        Button {
+                            state.autoCheckUpdates.toggle()
+                        } label: {
+                            HStack(spacing: 4) {
+                                Circle()
+                                    .fill(state.autoCheckUpdates ? LektorTheme.accent : Color.secondary.opacity(0.45))
+                                    .frame(width: 5.5, height: 5.5)
+                                Text(state.t("btn.auto"))
+                                    .font(.system(size: 10.5, weight: .medium))
+                                    .foregroundColor(state.autoCheckUpdates ? LektorTheme.accentInk : .secondary)
                             }
-                            .buttonStyle(.plain)
-                            .help(state.t("settings.autoUpdatesSub"))
+                            .padding(.horizontal, 7)
+                            .frame(height: 20)
+                            .contentShape(Rectangle())
                         }
-                        .background(LektorTheme.surfaceQuiet)
-                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .stroke(LektorTheme.borderSubtle, lineWidth: 0.75)
-                        )
-                        Text("v\(appVersion)")
-                            .font(.system(size: 11, weight: .medium).monospacedDigit())
-                            .foregroundColor(.secondary.opacity(0.75))
+                        .buttonStyle(.plain)
+                        .help(state.t("settings.autoUpdatesSub"))
                     }
+                    .background(LektorTheme.surfaceQuiet)
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .stroke(LektorTheme.borderSubtle, lineWidth: 0.75)
+                    )
+                    Text("v\(appVersion)")
+                        .font(.system(size: 11, weight: .medium).monospacedDigit())
+                        .foregroundColor(.secondary.opacity(0.75))
                 }
             }
             .padding(.top, 2)
@@ -807,7 +787,7 @@ struct SettingsView: View {
     }
 
     private var appVersion: String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.7.1"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.7.2"
     }
 
     private func languagePickerMenu(
