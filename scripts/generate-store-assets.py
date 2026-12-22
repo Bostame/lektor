@@ -408,7 +408,7 @@ def shot_04(icon: str) -> str:
         <h1>Your AI, your glossary, your rules.</h1>
         <p class="lead">Connect local Ollama, LM Studio, Claude, Gemini, OpenAI, Mistral, or your own Gateway. Protect brand terms and auto-recall tone per site (hostname only).</p>
         <div class="badges">
-          <span class="badge teal">MIT Open Source</span>
+          <span class="badge teal">Apache-2.0 Open Source</span>
           <span class="badge">Hostname-Only Memory</span>
           <span class="badge">No Cloud Account</span>
         </div>
@@ -1056,7 +1056,7 @@ def hero_ecosystem(icon: str) -> str:
 
       <div class="bottom-strip">
         <span><b>Chrome &amp; Firefox</b> Offline Harper WASM &amp; Selection Button &nbsp;·&nbsp; <b>macOS Native HUD</b> ⌥⌘L Anywhere &nbsp;·&nbsp; <b>iPhone</b> 1-Click Shortcut &amp; /app PWA</span>
-        <span>Zero Telemetry · MIT Open Source</span>
+        <span>Zero Telemetry · Apache-2.0 Open Source</span>
       </div>
     </div>
     </body></html>"""
@@ -1091,7 +1091,7 @@ def promo_small(icon: str) -> str:
       <div class="bot">
         <span class="tag">Offline Harper WASM</span>
         <span class="tag m">Zero Telemetry</span>
-        <span class="tag m">MIT</span>
+        <span class="tag m">Apache-2.0</span>
       </div>
     </div></body></html>"""
 
@@ -1111,7 +1111,7 @@ def promo_marquee(icon: str) -> str:
     </style></head><body>
     <div class="mwrap">
       <div class="left">
-        <div class="brand-chip"><img src="{icon}"><span>Lektor · Open Source (MIT)</span></div>
+        <div class="brand-chip"><img src="{icon}"><span>Lektor · Open Source (Apache 2.0)</span></div>
         <h1 style="font-size:48px;">Private writing clarity — offline first.</h1>
         <p class="lead" style="max-width:520px;">Instant ~4 ms offline Harper WASM grammar, Grammarly-style inline underlines, and on-demand AI Rewrite &amp; EN ⇄ DE Translate with your own model or API key.</p>
         <div class="badges">

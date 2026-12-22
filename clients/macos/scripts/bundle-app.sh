@@ -64,7 +64,7 @@ cat > "${APP_BUNDLE}/Contents/Info.plist" << EOF
     <key>CFBundleShortVersionString</key>
     <string>${APP_VERSION}</string>
     <key>NSHumanReadableCopyright</key>
-    <string>Copyright © 2026 Md Bayazid Bostame and Lektor Contributors. MIT License.</string>
+    <string>Copyright © 2026 Md Bayazid Bostame and Lektor Contributors. Apache-2.0 License.</string>
     <key>CFBundleExecutable</key>
     <string>LektorMac</string>
     <key>CFBundleIconFile</key>

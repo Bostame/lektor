@@ -99,4 +99,4 @@ make setup
 
 - **Creator & Maintainer:** **Md Bayazid Bostame** · **Coding Partner:** Antigravity
 - **Support:** Lektor is free and open-source forever — if it saves you time, you can [Sponsor on GitHub](https://github.com/sponsors/Bostame).
-- **License:** MIT — see [LICENSE](LICENSE) and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for third-party dependency licenses and trademark notices.
+- **License:** Apache 2.0 — see [LICENSE](LICENSE), [NOTICE](NOTICE), and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for attribution, third-party dependency licenses, and trademark notices.

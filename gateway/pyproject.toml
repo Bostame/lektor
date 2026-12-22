@@ -7,7 +7,7 @@ name = "lektor-gateway"
 version = "0.7.5"
 description = "Enterprise-grade self-hosted AI writing & grammar gateway"
 requires-python = ">=3.11"
-license = { text = "MIT" }
+license = { text = "Apache-2.0" }
 authors = [
     { name = "Md Bayazid Bostame" },
 ]

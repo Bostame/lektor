@@ -1,7 +1,7 @@
 # Licenses, Third-Party Notices & Legal Disclaimers
 
 ## 1. Project License
-**Lektor** is original open-source software licensed under the **MIT License** (see [`LICENSE`](LICENSE)).
+**Lektor** is original open-source software licensed under the **Apache License, Version 2.0** (see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE)).
 
 - **Copyright Holder:** Md Bayazid Bostame and Lektor Contributors
 - **Creator & Maintainer:** Md Bayazid Bostame
@@ -9,7 +9,7 @@
 
 ---
 
-## 2. Direct Runtime Dependencies (100% MIT-Compatible)
+## 2. Direct Runtime Dependencies (100% Apache-2.0 Compatible)
 
 ### macOS Client (`clients/macos/`)
 - **Zero third-party packages.** Built exclusively against Apple macOS system frameworks (`Foundation`, `AppKit`, `SwiftUI`, `Carbon`, `Security`, `CryptoKit`).
@@ -47,4 +47,4 @@ Lektor can optionally communicate with the following independent tools if you ch
 Lektor is an independent open-source project and is **not affiliated with, endorsed by, or sponsored by** Apple, Google, Anthropic, OpenAI, Mistral AI, DeepL, Grammarly, Ollama, LM Studio, Harper, LanguageTool, Mozilla, Microsoft, Proxmox, WireGuard, Homebrew, GitHub, or any other third-party company or service mentioned in documentation. All product names, logos, and trademarks are the property of their respective owners and are used strictly for descriptive compatibility and interoperability reference.
 
 ## 5. Warranty, AI Output & User Responsibility
-As stated in the MIT License, Lektor is provided **"AS IS"**, without warranty of any kind. AI-generated rewrites, grammar edits, and translations may occasionally contain inaccuracies; users are solely responsible for reviewing output before sending or publishing it and for complying with the terms of service, privacy policies, and applicable laws (including GDPR) for any third-party AI API or self-hosted model they choose to connect.
+As stated in the Apache License 2.0, Lektor is provided **"AS IS"**, without warranty of any kind. AI-generated rewrites, grammar edits, and translations may occasionally contain inaccuracies; users are solely responsible for reviewing output before sending or publishing it and for complying with the terms of service, privacy policies, and applicable laws (including GDPR) for any third-party AI API or self-hosted model they choose to connect.
