@@ -45,7 +45,7 @@ def test_mcp_initialize_and_list_tools(client: TestClient) -> None:
     )
     assert langs_res.status_code == 200
     langs = langs_res.json()["result"]["structuredContent"]["items"]
-    assert len(langs) == 10
+    assert len(langs) == 11
     assert any(item["code"] == "fr" and item["deepl_supports_formality"] is True for item in langs)
 
 

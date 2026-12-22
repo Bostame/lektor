@@ -315,6 +315,18 @@ struct SettingsView: View {
                                 helpText: "Secondary language"
                             )
                         }
+                        if state.translateRoute == .deepl,
+                           let unsupported = [state.primaryLanguage, state.secondaryLanguage].first(where: { !$0.supportsDeepL }) {
+                            HStack(spacing: 5) {
+                                Image(systemName: "info.circle")
+                                    .font(.system(size: 10.5))
+                                Text("DeepL API doesn't support \(unsupported.displayName) yet — switch Translate to an AI engine.")
+                                    .font(.system(size: 10.5))
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .foregroundColor(LektorTheme.grammar)
+                            .padding(.top, 2)
+                        }
                     }
 
                     Rectangle()
@@ -787,7 +799,7 @@ struct SettingsView: View {
     }
 
     private var appVersion: String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.7.2"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.7.3"
     }
 
     private func languagePickerMenu(

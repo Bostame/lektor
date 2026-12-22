@@ -39,7 +39,8 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                     "enum": [lang.value for lang in LanguageCode],
                     "default": LanguageCode.AUTO.value,
                     "description": (
-                        "Target/editing language (auto, en, de, fr, es, it, nl, pt, pl, sv, tr)."
+                        "Target/editing language "
+                        "(auto, en, de, fr, es, it, nl, pt, pl, sv, tr, bn)."
                     ),
                 },
                 "language_pair": {
@@ -172,7 +173,11 @@ class LektorMCPServer:
                 LanguageInfo(
                     code=meta.code,
                     name=meta.name,
+                    native_name=meta.native_name or meta.name,
+                    supports_deepl=bool(meta.deepl_target),
                     deepl_supports_formality=meta.deepl_supports_formality,
+                    supports_languagetool=bool(meta.lt_code),
+                    supports_harper=meta.supports_harper,
                 ).model_dump(mode="json")
                 for meta in LANGUAGE_META.values()
             ]

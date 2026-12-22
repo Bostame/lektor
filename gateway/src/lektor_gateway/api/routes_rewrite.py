@@ -29,12 +29,16 @@ async def get_modes() -> list[ModeInfo]:
 
 @router.get("/languages", response_model=list[LanguageInfo])
 async def get_languages() -> list[LanguageInfo]:
-    """Single source of truth for supported languages across clients & Phone /app."""
+    """Single source of truth for supported languages & engine capabilities across clients."""
     return [
         LanguageInfo(
             code=meta.code,
             name=meta.name,
+            native_name=meta.native_name or meta.name,
+            supports_deepl=bool(meta.deepl_target),
             deepl_supports_formality=meta.deepl_supports_formality,
+            supports_languagetool=bool(meta.lt_code),
+            supports_harper=meta.supports_harper,
         )
         for meta in LANGUAGE_META.values()
     ]

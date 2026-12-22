@@ -27,8 +27,10 @@ jobs:
           .venv/bin/ruff check src tests
           .venv/bin/pytest -v
 
-      - name: Run Browser Extension unit tests
-        run: node --test clients/browser/local_checker.test.mjs
+      - name: Run Browser Extension unit tests & locale parity
+        run: |
+          node --test clients/browser/local_checker.test.mjs
+          python3 scripts/check-locales.py
 
       - name: Run LektorCore unit tests
         working-directory: clients/macos
@@ -50,6 +52,7 @@ jobs:
           make browser-package-firefox
           mv dist/lektor-browser-extension-firefox.zip "dist/lektor-browser-extension-firefox-v${{ steps.meta.outputs.version }}.zip"
           cp clients/ios-shortcuts/Lektor.shortcut "dist/Lektor-iOS-Shortcut-v${{ steps.meta.outputs.version }}.shortcut"
+          cp clients/ios-shortcuts/Lektor-Quick-Fix.shortcut "dist/Lektor-Quick-Fix-iOS-Shortcut-v${{ steps.meta.outputs.version }}.shortcut"
 
       - name: Generate SHA-256 checksums
         working-directory: dist
@@ -59,7 +62,8 @@ jobs:
             "Lektor-macOS-Universal-v${{ steps.meta.outputs.version }}.zip" \
             "lektor-browser-extension-v${{ steps.meta.outputs.version }}.zip" \
             "lektor-browser-extension-firefox-v${{ steps.meta.outputs.version }}.zip" \
-            "Lektor-iOS-Shortcut-v${{ steps.meta.outputs.version }}.shortcut" > SHA256SUMS.txt
+            "Lektor-iOS-Shortcut-v${{ steps.meta.outputs.version }}.shortcut" \
+            "Lektor-Quick-Fix-iOS-Shortcut-v${{ steps.meta.outputs.version }}.shortcut" > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Create or update GitHub Release
@@ -74,6 +78,7 @@ jobs:
             "dist/lektor-browser-extension-v${VER}.zip"
             "dist/lektor-browser-extension-firefox-v${VER}.zip"
             "dist/Lektor-iOS-Shortcut-v${VER}.shortcut"
+            "dist/Lektor-Quick-Fix-iOS-Shortcut-v${VER}.shortcut"
             "dist/SHA256SUMS.txt"
           )
           if gh release view "${TAG}" >/dev/null 2>&1; then

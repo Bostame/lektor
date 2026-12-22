@@ -284,11 +284,12 @@ enum LanguageCode: String, CaseIterable, Identifiable, Codable {
     case pl = "pl"
     case sv = "sv"
     case tr = "tr"
+    case bn = "bn"
 
     var id: String { rawValue }
 
     static var configurableLanguages: [LanguageCode] {
-        [.en, .de, .fr, .es, .it, .nl, .pt, .pl, .sv, .tr]
+        [.en, .de, .fr, .es, .it, .nl, .pt, .pl, .sv, .tr, .bn]
     }
 
     var shortCode: String {
@@ -308,6 +309,7 @@ enum LanguageCode: String, CaseIterable, Identifiable, Codable {
         case .pl: return "Polish"
         case .sv: return "Swedish"
         case .tr: return "Turkish"
+        case .bn: return "Bengali (বাংলা)"
         }
     }
 
@@ -323,6 +325,7 @@ enum LanguageCode: String, CaseIterable, Identifiable, Codable {
         case .pl: return "idiomatic standard Polish (accurate diacritics and cases)"
         case .sv: return "idiomatic standard Swedish (accurate compounds and spelling)"
         case .tr: return "idiomatic standard Turkish (accurate diacritics and suffixes)"
+        case .bn: return "natural, idiomatic standard Bengali (বাংলা) using accurate Bengali script and spelling"
         }
     }
 
@@ -338,6 +341,7 @@ enum LanguageCode: String, CaseIterable, Identifiable, Codable {
         case .pl: return "Use formal register (Polish: Pan/Pani/Państwo)."
         case .sv: return "Use a polished, courteous formal Swedish register."
         case .tr: return "Use formal register (Turkish: siz/sizin)."
+        case .bn: return "Use formal Bengali register (আপনি / আপনার)."
         case .auto: return "Use formal register."
         }
     }
@@ -354,6 +358,7 @@ enum LanguageCode: String, CaseIterable, Identifiable, Codable {
         case .pl: return "Use informal register (Polish: ty)."
         case .sv: return "Use a warm, natural conversational Swedish register."
         case .tr: return "Use informal register (Turkish: sen/senin)."
+        case .bn: return "Use friendly informal Bengali register (তুমি / তোমার)."
         case .auto: return "Use warm, natural informal register."
         }
     }
@@ -367,11 +372,12 @@ enum LanguageCode: String, CaseIterable, Identifiable, Codable {
         case .nl: return "Preserve existing u/jij."
         case .pl: return "Preserve existing formal vs informal Polish address."
         case .tr: return "Preserve existing siz/sen."
+        case .bn: return "Preserve existing Bengali আপনি/তুমি register."
         default: return ""
         }
     }
 
-    var deeplTarget: String {
+    var deeplTarget: String? {
         switch self {
         case .auto, .en: return "EN-US"
         case .de: return "DE"
@@ -383,7 +389,12 @@ enum LanguageCode: String, CaseIterable, Identifiable, Codable {
         case .pl: return "PL"
         case .sv: return "SV"
         case .tr: return "TR"
+        case .bn: return nil
         }
+    }
+
+    var supportsDeepL: Bool {
+        deeplTarget != nil
     }
 
     var deeplSupportsFormality: Bool {
@@ -402,6 +413,7 @@ enum LanguageCode: String, CaseIterable, Identifiable, Codable {
         case .nl: return "u / jij"
         case .pl: return "Pan/Pani / ty"
         case .tr: return "siz / sen"
+        case .bn: return "আপনি / তুমি"
         default: return "Formal / Casual"
         }
     }

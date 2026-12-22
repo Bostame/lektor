@@ -281,10 +281,126 @@ def test_openai_zero_pii_logging(caplog: pytest.LogCaptureFixture) -> None:
 
 
 def test_pwa_app_security_headers_and_lock_guard(client: TestClient) -> None:
-    """SEC-06: /app enforces CSP, framing headers, and blocks closing settings while locked."""
+    """SEC-06: /app enforces strict script-src 'self' CSP and blocks closing while locked."""
     r = client.get("/app")
     assert r.status_code == 200
     assert r.headers.get("x-frame-options") == "DENY"
-    assert "default-src 'self'" in (r.headers.get("content-security-policy") or "")
-    assert "if (!open && !state.connected)" in r.text
+    csp = r.headers.get("content-security-policy") or ""
+    assert "default-src 'self'" in csp
+    assert "script-src 'self';" in csp
+    r_js = client.get("/app/app.js")
+    assert r_js.status_code == 200
+    assert "if (!open && !state.connected)" in r_js.text
+
+
+def test_languages_capabilities_and_deepl_bengali_fallback() -> None:
+    primary = FakeLLMProvider(
+        provider_id="self-hosted",
+        label="Self-Hosted AI",
+        model="qwen2.5:7b-instruct",
+        reply="আমি আজকে মিটিংয়ে যাচ্ছি।",
+    )
+    registry = ProviderRegistry(providers={"self-hosted": primary}, default_id="self-hosted")
+    settings = Settings(
+        api_key=SecretStr("test-secret-key"),
+        default_provider="self-hosted",
+        translate_provider="deepl",
+        deepl_api_key=SecretStr("fake-key:fx"),
+        enable_harper=False,
+        languagetool_url=None,
+    )
+    app = create_app(settings=settings, registry=registry)
+    with TestClient(app) as c:
+        langs = {item["code"]: item for item in c.get("/v1/languages", headers=AUTH_HEADERS).json()}
+        assert langs["en"]["supports_deepl"] is True
+        assert langs["en"]["supports_harper"] is True
+        assert langs["bn"]["supports_deepl"] is False
+        assert langs["bn"]["supports_languagetool"] is False
+        assert langs["bn"]["supports_harper"] is False
+
+        # Server-routed DeepL gracefully falls back to default LLM for Bengali
+        r_fb = c.post(
+            "/v1/rewrite",
+            headers=AUTH_HEADERS,
+            json={
+                "text": "I am going to the meeting today.",
+                "mode": "translate",
+                "language": "bn",
+                "language_pair": ["en", "bn"],
+            },
+        )
+        assert r_fb.status_code == 200
+        data = r_fb.json()
+        assert data["provider"] == "self-hosted"
+        assert data["fallback_from"] == "deepl"
+
+        # Explicitly pinning provider="deepl" returns a clear unsupported-language message
+        r_pin = c.post(
+            "/v1/rewrite",
+            headers=AUTH_HEADERS,
+            json={
+                "text": "I am going to the meeting today.",
+                "mode": "translate",
+                "language": "bn",
+                "provider": "deepl",
+            },
+        )
+        assert r_pin.status_code == 502
+        assert "Bengali" in r_pin.json()["detail"]
+
+
+def test_security_pre_parse_body_cap_and_proxy_rate_limiting() -> None:
+    """S1 & S2: Enforce pre-parse Content-Length 413 cap and safe X-Forwarded-For handling."""
+    primary = FakeLLMProvider(provider_id="self-hosted", label="Self-Hosted", model="q", reply="ok")
+    registry = ProviderRegistry(providers={"self-hosted": primary}, default_id="self-hosted")
+    settings = Settings(
+        api_key=SecretStr("test-secret-key"),
+        default_provider="self-hosted",
+        max_request_body_bytes=4096,
+        rate_limit_rpm=2,
+        trust_proxy=False,
+        enable_harper=False,
+        languagetool_url=None,
+    )
+    app = create_app(settings=settings, registry=registry)
+    with TestClient(app) as c:
+        # S2: Oversized body rejected with 413 before JSON parsing
+        r_413 = c.post(
+            "/v1/rewrite",
+            headers=AUTH_HEADERS,
+            content=b"{" + b"a" * 5000 + b"}",
+        )
+        assert r_413.status_code == 413
+
+        # S1 (trust_proxy=False): Spoofing X-Forwarded-For MUST NOT bypass rate limit
+        h1 = {**AUTH_HEADERS, "X-Forwarded-For": "1.1.1.1"}
+        h2 = {**AUTH_HEADERS, "X-Forwarded-For": "2.2.2.2"}
+        h3 = {**AUTH_HEADERS, "X-Forwarded-For": "3.3.3.3"}
+        assert c.get("/v1/modes", headers=h1).status_code == 200
+        assert c.get("/v1/modes", headers=h2).status_code == 200
+        assert c.get("/v1/modes", headers=h3).status_code == 429
+
+    # S1 (trust_proxy=True): Distinct X-Forwarded-For IPs get independent buckets
+    settings_proxy = Settings(
+        api_key=SecretStr("test-secret-key"),
+        default_provider="self-hosted",
+        rate_limit_rpm=1,
+        trust_proxy=True,
+        enable_harper=False,
+        languagetool_url=None,
+    )
+    app_proxy = create_app(settings=settings_proxy, registry=registry)
+    with TestClient(app_proxy) as c_p:
+        ip_a = {**AUTH_HEADERS, "X-Forwarded-For": "10.0.0.1"}
+        ip_b = {**AUTH_HEADERS, "X-Forwarded-For": "10.0.0.2"}
+        assert c_p.get("/v1/modes", headers=ip_a).status_code == 200
+        assert c_p.get("/v1/modes", headers=ip_a).status_code == 429
+        assert c_p.get("/v1/modes", headers=ip_b).status_code == 200
+
+
+def test_pwa_apple_touch_icon_png(client: TestClient) -> None:
+    r = client.get("/app/apple-touch-icon.png")
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "image/png"
+    assert r.content.startswith(b"\x89PNG\r\n\x1a\n")
 

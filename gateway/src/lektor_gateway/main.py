@@ -77,7 +77,12 @@ def create_app(
         allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
     )
-    app.add_middleware(RequestContextMiddleware, rate_limit_rpm=cfg.rate_limit_rpm)
+    app.add_middleware(
+        RequestContextMiddleware,
+        rate_limit_rpm=cfg.rate_limit_rpm,
+        trust_proxy=cfg.trust_proxy,
+        max_request_body_bytes=cfg.max_request_body_bytes,
+    )
     app.add_exception_handler(LektorError, lektor_error_handler)  # type: ignore[arg-type]
 
     app.include_router(health_router)

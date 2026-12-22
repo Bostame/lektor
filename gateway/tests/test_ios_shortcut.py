@@ -18,11 +18,17 @@ def test_ios_shortcut_builder_has_all_modes_preview_and_zero_secrets() -> None:
     mod = _load_builder()
     data = mod.build_shortcut_dict()
 
-    # Native Import Questions for Gateway URL & API Key (zero secrets hardcoded)
+    # Native Import Questions for Gateway URL, API Key & Language Pair (zero secrets hardcoded)
     questions = data["WFWorkflowImportQuestions"]
-    assert len(questions) == 2
+    assert len(questions) == 3
     assert questions[0]["ActionIndex"] == 0
     assert questions[1]["ActionIndex"] == 1
+    assert questions[2]["ActionIndex"] == 2
+
+    # Zero-menu 1-tap Quick Fix shortcut also builds cleanly with zero secrets
+    qf = mod.build_quick_fix_dict()
+    assert len(qf["WFWorkflowImportQuestions"]) == 2
+    assert qf["WFWorkflowNoInputBehavior"]["Name"] == "WFWorkflowNoInputBehaviorGetClipboard"
 
     # Dual trigger (Share Sheet + Clipboard fallback)
     assert data["WFWorkflowNoInputBehavior"]["Name"] == "WFWorkflowNoInputBehaviorGetClipboard"

@@ -414,5 +414,5 @@ def test_mcp_and_rest_support_configurable_language_pairs(
     r_langs = client.get("/v1/languages", headers=AUTH_HEADERS)
     assert r_langs.status_code == 200
     codes = [item["code"] for item in r_langs.json()]
-    assert "en" in codes and "de" in codes and "fr" in codes and "tr" in codes
-    assert len(codes) == 10
+    assert "en" in codes and "de" in codes and "fr" in codes and "tr" in codes and "bn" in codes
+    assert len(codes) == 11

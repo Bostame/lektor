@@ -82,6 +82,11 @@ class RewriteService:
         if target == LanguageCode.AUTO:
             _, target = normalize_language_pair(req.language_pair)
         meta = LANGUAGE_META[target]
+        if not meta.deepl_target:
+            raise UpstreamLLMError(
+                f"DeepL API does not support {meta.name} ({meta.code.value}) yet. "
+                "Use an AI engine for this language."
+            )
         target_lang = meta.deepl_target
 
         clean_terms = sanitize_protected_terms(req.protected_terms)
@@ -183,8 +188,18 @@ class RewriteService:
             raise InputTooLongError(self._settings.max_input_chars)
 
         resolved_id = self._resolve_provider_id(req)
+        fallback_from: str | None = None
         if resolved_id == "deepl":
-            return await self._translate_deepl(req)
+            target = resolve_translation_target(req.text, req.language, req.language_pair)
+            if target == LanguageCode.AUTO:
+                _, target = normalize_language_pair(req.language_pair)
+            if not LANGUAGE_META[target].deepl_target and not req.provider:
+                # Server-routed DeepL doesn't support this language (e.g. Bengali) ->
+                # gracefully fall back to the default AI engine with a clear badge.
+                fallback_from = "deepl"
+                resolved_id = None
+            else:
+                return await self._translate_deepl(req)
 
         provider = self._registry.get(resolved_id)
         system_prompt, temperature = build_system_prompt(
@@ -206,7 +221,6 @@ class RewriteService:
             language_pair=req.language_pair,
         )
         start = time.perf_counter()
-        fallback_from: str | None = None
         try:
             raw_output = await provider.complete(
                 system_prompt=system_prompt,

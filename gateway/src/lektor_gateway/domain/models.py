@@ -27,6 +27,7 @@ class LanguageCode(StrEnum):
     PL = "pl"
     SV = "sv"
     TR = "tr"
+    BN = "bn"
 
 
 class FormalityLevel(StrEnum):
@@ -51,7 +52,11 @@ class ModeInfo(BaseModel):
 class LanguageInfo(BaseModel):
     code: LanguageCode
     name: str
+    native_name: str = ""
+    supports_deepl: bool = True
     deepl_supports_formality: bool = False
+    supports_languagetool: bool = True
+    supports_harper: bool = False
 
 
 class ProviderInfo(BaseModel):

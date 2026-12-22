@@ -646,6 +646,11 @@ final class GatewayClient {
         let p = normalizedPair(pair)
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
+        if p.contains(.bn) {
+            let hasBengali = trimmed.unicodeScalars.contains { (0x0980...0x09FF).contains($0.value) }
+            if hasBengali { return .bn }
+            return p[0] == .bn ? p[1] : p[0]
+        }
         if Set(p) == Set([.en, .de]) {
             return HarperOutputParser.looksLikelyGerman(trimmed) ? .de : .en
         }
@@ -1111,7 +1116,12 @@ final class GatewayClient {
         }
 
         let resolvedTarget = Self.resolveTranslationTarget(text: text, language: language, pair: languagePair)
-        let targetLang = resolvedTarget.deeplTarget
+        guard let targetLang = resolvedTarget.deeplTarget else {
+            throw GatewayError.httpError(
+                400,
+                "DeepL API does not support \(resolvedTarget.displayName) yet. Switch Translate to an AI engine in Settings."
+            )
+        }
 
         let cleanTerms = Self.sanitizeProtectedTerms(protectedTerms)
         var payloadText = text

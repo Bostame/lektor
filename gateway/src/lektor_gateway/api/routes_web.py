@@ -7,7 +7,9 @@ router = APIRouter(tags=["web"])
 
 _WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 _APP_HTML = (_WEB_DIR / "app.html").read_text(encoding="utf-8")
+_APP_JS = (_WEB_DIR / "app.js").read_text(encoding="utf-8")
 _ICON_SVG = (_WEB_DIR / "icon.svg").read_text(encoding="utf-8")
+_APPLE_ICON_PNG = (_WEB_DIR / "apple-touch-icon.png").read_bytes()
 
 
 _APP_SECURITY_HEADERS = {
@@ -17,7 +19,7 @@ _APP_SECURITY_HEADERS = {
     "Referrer-Policy": "no-referrer",
     "Content-Security-Policy": (
         "default-src 'self'; "
-        "script-src 'self' 'unsafe-inline'; "
+        "script-src 'self'; "
         "style-src 'self' 'unsafe-inline'; "
         "img-src 'self' data:; "
         "connect-src 'self'; "
@@ -60,6 +62,27 @@ async def pwa_manifest() -> JSONResponse:
     )
 
 
+@router.get("/app/app.js")
+async def pwa_script() -> Response:
+    return Response(
+        content=_APP_JS,
+        media_type="application/javascript; charset=utf-8",
+        headers={
+            "Cache-Control": "no-cache, must-revalidate",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
 @router.get("/app/icon.svg")
 async def pwa_icon() -> Response:
     return Response(content=_ICON_SVG, media_type="image/svg+xml")
+
+
+@router.get("/app/apple-touch-icon.png")
+async def pwa_apple_touch_icon() -> Response:
+    return Response(
+        content=_APPLE_ICON_PNG,
+        media_type="image/png",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )

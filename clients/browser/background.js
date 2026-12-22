@@ -157,6 +157,7 @@ const LANG_META = {
   pl: { name: "Polish", style: "idiomatic standard Polish (accurate diacritics and cases)", formal: "Use formal register (Polish: Pan/Pani/Państwo).", informal: "Use informal register (Polish: ty).", preserve: "Preserve existing formal vs informal Polish address.", deepl: "PL", deeplFormality: true, words: new Set(["i", "w", "na", "z", "do", "nie", "to", "jest", "się", "że", "ale", "dla", "proszę", "dziękuję", "dzień", "bardzo", "nasz"]), chars: /[ąćęłńóśźż]/ },
   sv: { name: "Swedish", style: "idiomatic standard Swedish (accurate compounds and spelling)", formal: "Use a polished, courteous formal Swedish register.", informal: "Use a warm, natural conversational Swedish register.", preserve: "", deepl: "SV", deeplFormality: false, words: new Set(["och", "att", "det", "som", "en", "ett", "jag", "vi", "du", "inte", "för", "med", "på", "är", "har", "kan", "tack", "hej"]), chars: /[åäö]/ },
   tr: { name: "Turkish", style: "idiomatic standard Turkish (accurate diacritics and suffixes)", formal: "Use formal register (Turkish: siz/sizin).", informal: "Use informal register (Turkish: sen/senin).", preserve: "Preserve existing siz/sen.", deepl: "TR", deeplFormality: false, words: new Set(["ve", "bir", "bu", "için", "ile", "de", "da", "ben", "biz", "siz", "ama", "çok", "teşekkürler", "merhaba", "lütfen", "olarak"]), chars: /[çğıöşü]/ },
+  bn: { name: "Bengali (বাংলা)", style: "natural, idiomatic standard Bengali (বাংলা) using accurate Bengali script and spelling", formal: "Use formal Bengali register (আপনি / আপনার).", informal: "Use friendly informal Bengali register (তুমি / তোমার).", preserve: "Preserve existing Bengali আপনি/তুমি register.", deepl: null, deeplFormality: false, words: new Set([]), chars: /[\u0980-\u09FF]/ },
 };
 
 function normalizeLanguagePair(cfg) {
@@ -170,6 +171,10 @@ function normalizeLanguagePair(cfg) {
 function detectLanguageFromPair(text, pair = ["en", "de"]) {
   const [p1, p2] = pair;
   if (!text || !text.trim()) return null;
+  if (p1 === "bn" || p2 === "bn") {
+    if (/[\u0980-\u09FF]/.test(text)) return "bn";
+    return p1 === "bn" ? p2 : p1;
+  }
   if ((p1 === "en" && p2 === "de") || (p1 === "de" && p2 === "en")) {
     return looksLikelyGerman(text) ? "de" : "en";
   }
@@ -960,6 +965,9 @@ async function translateDeepL(apiKey, text, language = "auto", formality = "auto
   const resolvedCode = resolveTranslationTarget(text, language, pair);
   const langMeta = LANG_META[resolvedCode] || LANG_META.de;
   const targetLang = langMeta.deepl;
+  if (!targetLang) {
+    throw new Error(`DeepL API does not support ${langMeta.name} yet. Switch Translate to an AI engine in Settings.`);
+  }
 
   const cleanTerms = sanitizeProtectedTerms(protectedTerms);
   let payloadText = text;

@@ -257,10 +257,12 @@ class GrammarCheckService:
         language: LanguageCode,
     ) -> list[GrammarHint] | None:
         base = (self._settings.languagetool_url or "").rstrip("/")
+        if language != LanguageCode.AUTO and not LANGUAGE_META[language].lt_code:
+            return None
         lt_lang = (
             "auto"
             if language == LanguageCode.AUTO
-            else LANGUAGE_META[language].lt_code
+            else (LANGUAGE_META[language].lt_code or "auto")
         )
         try:
             resp = await self._client.post(
