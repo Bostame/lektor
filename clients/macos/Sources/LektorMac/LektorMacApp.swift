@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let state = AppState()
     private var statusItem: NSStatusItem?
     private var hotkeyManager: GlobalHotkeyManager?
+    private var selectionQuickButton: SelectionQuickButtonController?
     private var floatingWindow: LektorFloatingPanel?
     private var outsideClickMonitor: Any?
     private var isDismissing: Bool = false
@@ -58,6 +59,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         manager.register()
         self.hotkeyManager = manager
+
+        let quickBtn = SelectionQuickButtonController(
+            isEnabled: { [weak self] in self?.state.selectionQuickButtonEnabled ?? false },
+            isMainHUDVisible: { [weak self] in self?.floatingWindow?.isVisible ?? false },
+            uiLanguage: { [weak self] in self?.state.uiLanguage ?? .auto },
+            onActivate: { [weak self] action, preCapturedText, sourceApp in
+                Task { @MainActor in
+                    await self?.handleSelectionQuickButtonActivate(
+                        action: action,
+                        preCapturedText: preCapturedText,
+                        sourceApp: sourceApp
+                    )
+                }
+            }
+        )
+        quickBtn.start()
+        self.selectionQuickButton = quickBtn
 
         // For first-time users, show the unified floating panel immediately.
         if state.showOnboarding {
@@ -261,6 +279,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
+    private func handleSelectionQuickButtonActivate(
+        action: HotkeyAction,
+        preCapturedText: String?,
+        sourceApp: NSRunningApplication?
+    ) async {
+        let captured: String?
+        let resolvedApp: NSRunningApplication?
+        if let preCapturedText, !preCapturedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            captured = preCapturedText
+            resolvedApp = sourceApp ?? lastExternalApp
+        } else {
+            let (fallbackText, frontApp) = await GlobalHotkeyManager.captureSelectionFromFrontmostApp()
+            captured = fallbackText
+            resolvedApp = sourceApp ?? frontApp ?? lastExternalApp
+        }
+        if let resolvedApp, resolvedApp.bundleIdentifier != Bundle.main.bundleIdentifier {
+            state.sourceApp = resolvedApp
+            state.applyAppProfileIfAvailable(for: resolvedApp)
+        }
+        applyCapturedAction(action, text: captured)
+    }
+
     private func handleGlobalHotkey(_ action: HotkeyAction) async {
         // Pressing ⌥⌘L while Lektor is already the active front window dismisses it cleanly (Spotlight style)
         if action == .openOrFix,
@@ -356,6 +396,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func showFloatingPanel() {
+        selectionQuickButton?.hide()
         isDismissing = false
         let targetScreen = activeDisplayScreen()
         state.adaptLayout(for: targetScreen)
@@ -520,13 +561,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
-    private static func loadMenuBarIcon() -> NSImage? {
+    private static var cachedMenuBarIcon: NSImage?
+
+    static func loadMenuBarIcon() -> NSImage? {
+        if let cached = cachedMenuBarIcon {
+            return cached
+        }
         guard let url = Bundle.main.url(forResource: "MenuBarIcon", withExtension: "png"),
               let img = NSImage(contentsOf: url) else {
             return nil
         }
         img.size = NSSize(width: 18, height: 18)
         img.isTemplate = true
+        cachedMenuBarIcon = img
         return img
     }
 }

@@ -5,6 +5,15 @@ All notable changes to **Lektor** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.5] - 2026-12-22
+
+### Added
+- **macOS Floating Selection Quick Button with Hover-Expand 3-Pillar Pill (`SelectionQuickButtonPolicy.swift`, `SelectionQuickButtonController.swift`, `GlobalHotkeyManager.swift`, `SettingsView.swift`, `L10n.swift`):** Highlighting, double-clicking, or triple-clicking text in any macOS app (Apple Mail, eM Client, Notes, Slack, Word, Pages) summons a quiet `28 × 28 pt` non-activating Lektor nib button beside your selection (zero keylogging, zero focus theft). Hovering expands it into `[ Fix · Rewrite · Translate ]` (localized for EN/DE and clamped inside screen edges), with an automatic ignore list for browsers (avoiding duplicate extension buttons), terminals, password managers, `AXSecureTextField` password inputs, and empty lines — toggleable via **Settings → Selection quick button**.
+- **Website Overhaul & 3 New Showcase Visuals (`site/index.html`, `site/assets/08–10*.png`):** Added 3 dark Editorial Ink & Teal showcase visuals (macOS Selection Quick Button & Onboarding, eM Client / OpenAI API & MCP, and 11-Language Dropdown + Dark iPhone `/app` & Quick-Fix Shortcut), upgraded the Visual Showcase Gallery to a symmetrical 3×3 desktop grid, updated copy to global 11-language framing, and added an **`eM Client / OpenAI API`** setup tab.
+
+### Changed
+- **Menu Bar Icon RAM Caching & `⌘`-Click Guard (`LektorMacApp.swift`, `SelectionQuickButtonController.swift`):** Cached `MenuBarIcon` in memory to eliminate disk reads on hover redraws and ignored `⌘`-modified clicks so command-clicking links never triggers the quick button.
+
 ## [0.7.4] - 2026-12-22
 
 ### Fixed

@@ -382,6 +382,27 @@ struct SettingsView: View {
                         .fill(LektorTheme.borderSubtle)
                         .frame(height: 0.75)
 
+                    HStack(alignment: .center, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(state.t("settings.selectionQuickBtn"))
+                                .font(.system(size: 12.5, weight: .medium))
+                                .foregroundColor(.primary)
+                            Text(state.t("settings.selectionQuickBtnSub"))
+                                .font(.system(size: 11))
+                                .foregroundColor(.secondary)
+                        }
+                        Spacer()
+                        Toggle("", isOn: $state.selectionQuickButtonEnabled)
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                            .tint(LektorTheme.accent)
+                    }
+
+                    Rectangle()
+                        .fill(LektorTheme.borderSubtle)
+                        .frame(height: 0.75)
+
                     VStack(alignment: .leading, spacing: 7) {
                         HStack(alignment: .center, spacing: 10) {
                             VStack(alignment: .leading, spacing: 2) {
@@ -799,7 +820,7 @@ struct SettingsView: View {
     }
 
     private var appVersion: String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.7.4"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.7.5"
     }
 
     private func languagePickerMenu(

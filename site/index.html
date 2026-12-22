@@ -333,8 +333,8 @@
     /* Visual Gallery */
     .gallery-grid {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 20px;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
     }
     .shot-card {
       margin: 0;
@@ -754,7 +754,7 @@
 
     @media (max-width: 920px) {
       .hero-pillars, .bench-grid { grid-template-columns: 1fr; }
-      .platform-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .gallery-grid, .platform-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 680px) {
       .nav-links a.hide-sm { display: none; }
@@ -799,7 +799,7 @@
     <!-- SECTION 1: FLAGSHIP HERO + INTERACTIVE PLAYGROUND -->
     <section class="hero">
       <div class="hero-head">
-        <p class="eyebrow"><span class="eyebrow-dot"></span> Local-First · 11 Languages (EN ⇄ DE &amp; বাংলা)</p>
+        <p class="eyebrow"><span class="eyebrow-dot"></span> Local-First · 11 Languages</p>
         <h1>A quiet writing studio that belongs to you.</h1>
         <p class="lede">
           Offline grammar and inline underlines in <strong>0–4 ms</strong>. When you want to
@@ -808,7 +808,7 @@
         </p>
 
         <div class="actions">
-          <a class="btn btn-primary" href="https://github.com/Bostame/lektor/releases/latest">Download v0.7.4</a>
+          <a class="btn btn-primary" href="https://github.com/Bostame/lektor/releases/latest">Download v0.7.5</a>
           <a class="btn btn-ghost" href="#setup">2-Minute Setup</a>
         </div>
         <p class="install-note">
@@ -827,14 +827,14 @@
           <p>Offline grammar and Duden rules in 0–4 ms, plus 6 Rewrite styles and a 1-line custom instruction bar with word-level Diff / Clean.</p>
         </div>
         <div class="hero-pillar">
-          <p class="hero-pillar-kicker">02 · Translate (EN ⇄ DE)</p>
-          <h3>Explicit German Sie / du control.</h3>
-          <p>Route Fix, Rewrite, and Translate to different engines — pair local Ollama with DeepL API (:fx or Pro) and a 50-term Protected Glossary.</p>
+          <p class="hero-pillar-kicker">02 · Translate (11 Languages)</p>
+          <h3>Explicit formal &amp; casual register.</h3>
+          <p>Configure any primary &amp; secondary pair across 11 languages with explicit formal/casual register control, DeepL routing, and a 50-term Glossary.</p>
         </div>
         <div class="hero-pillar">
-          <p class="hero-pillar-kicker">03 · Opt-in Why &amp; Privacy</p>
-          <h3>Keys stay strictly on your device.</h3>
-          <p>Toggle the lightbulb for 1–3 brief change notes. Secrets live in macOS Keychain or isolated MV3 background workers with zero telemetry.</p>
+          <p class="hero-pillar-kicker">03 · Zero-Lock-In Privacy</p>
+          <h3>Native macOS, Browsers, iPhone &amp; eM Client.</h3>
+          <p>Highlight text in any macOS app to hover-pick Fix, Rewrite, or Translate, connect eM Client via <code>/v1</code>, or stay offline with Keychain-encrypted keys.</p>
         </div>
       </div>
     </section>
@@ -882,11 +882,32 @@
             <p>Universal SwiftUI frosted HUD across Mail, Slack, and IDEs with opt-in Why bullets, Keychain storage, and SHA-256 self-updates.</p>
           </figcaption>
         </figure>
-        <figure class="shot-card" data-lightbox="./assets/07-mobile-ios-shortcut.png" data-caption="Zero-secret 1-click Apple Shortcut (9 modes + scrollable preview before copying) alongside the installable /app mobile PWA.">
+        <figure class="shot-card" data-lightbox="./assets/07-mobile-ios-shortcut.png" data-caption="Zero-secret 1-click Apple Shortcuts (9-mode Lektor.shortcut + 1-tap Back Tap Lektor-Quick-Fix.shortcut) alongside the strict-CSP /app mobile PWA.">
           <img src="./assets/07-mobile-ios-shortcut.png" alt="iPhone running Lektor 9-mode Apple Shortcut with Preview Before Copy and installable /app PWA" loading="lazy" />
           <figcaption class="shot-meta">
-            <h3>iPhone 1-click Shortcut &amp; /app PWA</h3>
-            <p>All 9 desktop modes including Ask Lektor on iPhone via Share Sheet or Back Tap with scrollable preview — plus an installable mobile PWA.</p>
+            <h3>iPhone 1-click Shortcuts &amp; /app PWA</h3>
+            <p>All 9 modes in <code>Lektor.shortcut</code> plus zero-menu 1-tap <code>Lektor-Quick-Fix.shortcut</code> for Back Tap — alongside an auth-locked PWA with iOS Share.</p>
+          </figcaption>
+        </figure>
+        <figure class="shot-card" data-lightbox="./assets/08-macos-selection-onboarding.png" data-caption="macOS floating Selection Quick Button (hover to expand Fix · Rewrite · Translate) beside highlighted text in Mail, eM Client & Notes alongside centered 3-step Welcome Onboarding.">
+          <img src="./assets/08-macos-selection-onboarding.png" alt="macOS floating Lektor Selection Quick Button beside highlighted text and centered 3-step Welcome Onboarding card" loading="lazy" />
+          <figcaption class="shot-meta">
+            <h3>macOS Selection Quick Button &amp; Onboarding</h3>
+            <p>Double-click or highlight text in Mail, eM Client, or Notes — hover the pen icon to pick <strong>Fix</strong>, <strong>Rewrite</strong>, or <strong>Translate</strong> in 1 click (zero keylogging).</p>
+          </figcaption>
+        </figure>
+        <figure class="shot-card" data-lightbox="./assets/09-openai-emclient-mcp.png" data-caption="OpenAI-compatible Gateway API (/v1/models & /v1/chat/completions) and MCP server powering eM Client, Raycast, Obsidian & AI agents with auto failover.">
+          <img src="./assets/09-openai-emclient-mcp.png" alt="eM Client connected to Lektor Gateway OpenAI-compatible /v1 API alongside MCP status badges" loading="lazy" />
+          <figcaption class="shot-meta">
+            <h3>eM Client, OpenAI API &amp; MCP</h3>
+            <p>Drop your Gateway <code>/v1</code> URL into eM Client, Raycast, or IDEs using virtual <code>lektor-*</code> models or opt-in <code>lektor-chat</code> with automatic failover.</p>
+          </figcaption>
+        </figure>
+        <figure class="shot-card" data-lightbox="./assets/10-multilingual-phone-light.png" data-caption="11 configurable writing languages (EN, DE, FR, ES, IT, NL, PT, PL, SV, TR, BN), Auto / Dark / Light themes, and thumb-centered iPhone /app PWA with native Share.">
+          <img src="./assets/10-multilingual-phone-light.png" alt="Lektor Language and Appearance dropdown showing all 11 configurable languages alongside the dark-mode iPhone /app PWA with Share and Quick-Fix Shortcut" loading="lazy" />
+          <figcaption class="shot-meta">
+            <h3>11 languages, themes &amp; thumb-zone /app</h3>
+            <p>Pick any pair across 11 writing languages with dynamic engine hints, Auto / Dark / Light themes, and a thumb-centered mobile PWA with iOS Share.</p>
           </figcaption>
         </figure>
       </div>
@@ -926,9 +947,14 @@
               <td class="compare-muted">Locked to one vendor model</td>
             </tr>
             <tr>
-              <td>German Sie / du</td>
-              <td class="compare-good">Explicit Formal / Casual register + Neue Rechtschreibung</td>
+              <td>Languages &amp; Register</td>
+              <td class="compare-good">11 configurable languages (EN, DE, FR, ES, IT, NL, PT, PL, SV, TR, BN) + explicit Formal / Casual register</td>
               <td class="compare-muted">English-first; register drift</td>
+            </tr>
+            <tr>
+              <td>OpenAI API &amp; MCP</td>
+              <td class="compare-good">Native <code>/v1/chat/completions</code> (eM Client, Raycast) + self-contained MCP</td>
+              <td class="compare-muted">Closed proprietary web apps</td>
             </tr>
             <tr>
               <td>Glossary &amp; Memory</td>
@@ -1053,7 +1079,7 @@
         <div class="plat">
           <span class="plat-status">Ready · Universal</span>
           <h3>macOS HUD App</h3>
-          <p>Native draggable SwiftUI/AppKit HUD with guided 3-step onboarding, Keychain encryption, and 1-click SHA-256 updates.</p>
+          <p>Native draggable HUD with 1-click Selection Quick Button, 3-step onboarding, Keychain encryption, and SHA-256 updates.</p>
         </div>
         <div class="plat">
           <span class="plat-status">Live · Chrome &amp; Firefox Stores</span>
@@ -1086,9 +1112,9 @@
         </thead>
         <tbody>
           <tr>
-            <td><kbd>⌥⌘L</kbd></td>
+            <td><kbd>⌥⌘L</kbd> or Pen Button</td>
             <td>Any macOS app</td>
-            <td>Capture highlighted text &amp; open <strong>Fix</strong> (press again to close; preserves clipboard)</td>
+            <td>Highlight text &amp; hover the pen button to pick <strong>Fix · Rewrite · Translate</strong>, or press <kbd>⌥⌘L</kbd></td>
           </tr>
           <tr>
             <td><kbd>⌃⌥R</kbd> / <kbd>⌃⌥T</kbd></td>
@@ -1126,7 +1152,8 @@
         <button class="deploy-tab active" data-deploy="laptop">Laptop Local AI</button>
         <button class="deploy-tab" data-deploy="server">Self-Hosted HTTPS</button>
         <button class="deploy-tab" data-deploy="direct">Cloud Key / Offline</button>
-        <button class="deploy-tab" data-deploy="iphone">iPhone 1-Click Shortcut</button>
+        <button class="deploy-tab" data-deploy="emclient">eM Client / OpenAI API</button>
+        <button class="deploy-tab" data-deploy="iphone">iPhone 1-Click Shortcuts</button>
       </div>
 
       <div class="deploy-panel active" id="deploy-laptop">
@@ -1172,20 +1199,37 @@ brew install harper</code></pre>
         </div>
       </div>
 
-      <div class="deploy-panel" id="deploy-iphone">
+      <div class="deploy-panel" id="deploy-emclient">
         <p style="color:var(--ink-secondary);margin:0;">
-          Zero secrets baked in. Download the Apple-signed <code>Lektor.shortcut</code> from Releases, enter your HTTPS Gateway URL &amp; Bearer key once, and trigger from any app via Share Sheet or Back Tap.
+          Plug <strong>eM Client</strong>, Raycast, Obsidian, or any OpenAI-compatible tool into your Lektor Gateway with zero third-party cloud lock-in and automatic failover.
         </p>
         <div class="code-wrap">
           <button class="copy-btn" data-copy>Copy</button>
-          <pre><code># 1. Open Releases on iPhone Safari and tap "Lektor.shortcut"
+          <pre><code># 1. Optional: enable general chat passthrough (Summarize / Reply with AI in eM Client)
+LEKTOR_OPENAI_COMPAT_ENABLED=true
+
+# 2. In eM Client → Settings → Artificial Intelligence → Custom AI Provider:
+#    URL:           https://lektor.yourdomain.com/v1
+#    API Key:       your LEKTOR_API_KEY
+#    Primary model: lektor-chat   (or lektor-formal / lektor-fix for rewrite-only)</code></pre>
+        </div>
+      </div>
+
+      <div class="deploy-panel" id="deploy-iphone">
+        <p style="color:var(--ink-secondary);margin:0;">
+          Zero secrets baked in. Download Apple-signed <code>Lektor.shortcut</code> (all 9 modes + Language Pair) or <code>Lektor-Quick-Fix.shortcut</code> (zero-menu 1-tap Back Tap fix) from Releases.
+        </p>
+        <div class="code-wrap">
+          <button class="copy-btn" data-copy>Copy</button>
+          <pre><code># 1. Open Releases on iPhone Safari and tap either shortcut:
 https://github.com/Bostame/lektor/releases/latest
 
 # 2. When Shortcuts asks during import:
-#    Gateway URL: https://lektor.yourdomain.com
-#    API Key:     your LEKTOR_API_KEY
+#    Gateway URL:   https://lektor.yourdomain.com
+#    API Key:       your LEKTOR_API_KEY
+#    Language Pair: en,de  (optional, e.g. en,bn)
 
-# Optional: bind Settings → Accessibility → Touch → Back Tap → Double Tap → Lektor</code></pre>
+# Tip: Settings → Accessibility → Touch → Back Tap → Double Tap → Lektor Quick Fix</code></pre>
         </div>
       </div>
 

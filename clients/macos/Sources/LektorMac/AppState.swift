@@ -474,7 +474,7 @@ final class AppState: ObservableObject {
         default:
             break
         }
-        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.7.4"
+        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.7.5"
         if !silent {
             updateStatus = .checking
         }
@@ -502,7 +502,7 @@ final class AppState: ObservableObject {
             NSWorkspace.shared.open(release.url)
             return
         }
-        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.7.4"
+        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.7.5"
         updateStatus = .installing(version: release.version)
         Task {
             do {
@@ -600,6 +600,10 @@ final class AppState: ObservableObject {
     @Published var rememberPerAppTone: Bool {
         didSet { if !isEditingSettings { UserDefaults.standard.set(rememberPerAppTone, forKey: "lektor.rememberPerAppTone") } }
     }
+    /// Show a non-activating 1-click Lektor pen button beside highlighted text in other apps.
+    @Published var selectionQuickButtonEnabled: Bool {
+        didSet { if !isEditingSettings { UserDefaults.standard.set(selectionQuickButtonEnabled, forKey: "lektor.selectionQuickButtonEnabled") } }
+    }
     @Published var primaryLanguage: LanguageCode {
         didSet {
             guard primaryLanguage != oldValue else { return }
@@ -667,6 +671,7 @@ final class AppState: ObservableObject {
         let uiLanguage: UILanguage
         let themeMode: ThemeMode
         let rememberPerAppTone: Bool
+        let selectionQuickButtonEnabled: Bool
         let primaryLanguage: LanguageCode
         let secondaryLanguage: LanguageCode
     }
@@ -694,6 +699,7 @@ final class AppState: ObservableObject {
                 uiLanguage: uiLanguage,
                 themeMode: themeMode,
                 rememberPerAppTone: rememberPerAppTone,
+                selectionQuickButtonEnabled: selectionQuickButtonEnabled,
                 primaryLanguage: primaryLanguage,
                 secondaryLanguage: secondaryLanguage
             )
@@ -730,6 +736,7 @@ final class AppState: ObservableObject {
             uiLanguage = snap.uiLanguage
             themeMode = snap.themeMode
             rememberPerAppTone = snap.rememberPerAppTone
+            selectionQuickButtonEnabled = snap.selectionQuickButtonEnabled
             primaryLanguage = snap.primaryLanguage
             secondaryLanguage = snap.secondaryLanguage
             isRestoringSettings = false
@@ -787,6 +794,7 @@ final class AppState: ObservableObject {
         UserDefaults.standard.set(uiLanguage.rawValue, forKey: "lektor.uiLanguage")
         UserDefaults.standard.set(themeMode.rawValue, forKey: "lektor.themeMode")
         UserDefaults.standard.set(rememberPerAppTone, forKey: "lektor.rememberPerAppTone")
+        UserDefaults.standard.set(selectionQuickButtonEnabled, forKey: "lektor.selectionQuickButtonEnabled")
         UserDefaults.standard.set(primaryLanguage.rawValue, forKey: "lektor.primaryLanguage")
         UserDefaults.standard.set(secondaryLanguage.rawValue, forKey: "lektor.secondaryLanguage")
         if let data = try? JSONEncoder().encode(routeBaseURLs) {
@@ -1278,6 +1286,11 @@ final class AppState: ObservableObject {
             self.rememberPerAppTone = true
         } else {
             self.rememberPerAppTone = UserDefaults.standard.bool(forKey: "lektor.rememberPerAppTone")
+        }
+        if UserDefaults.standard.object(forKey: "lektor.selectionQuickButtonEnabled") == nil {
+            self.selectionQuickButtonEnabled = true
+        } else {
+            self.selectionQuickButtonEnabled = UserDefaults.standard.bool(forKey: "lektor.selectionQuickButtonEnabled")
         }
         let savedPrimary = LanguageCode(rawValue: UserDefaults.standard.string(forKey: "lektor.primaryLanguage") ?? "") ?? .en
         let savedSecondary = LanguageCode(rawValue: UserDefaults.standard.string(forKey: "lektor.secondaryLanguage") ?? "") ?? .de
