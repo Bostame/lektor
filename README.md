@@ -45,7 +45,7 @@ flowchart LR
 ## Quick Start
 
 ### Option 1 — Normal Users (Zero Terminal, macOS & Browser)
-1. **Browser Extension (1-Click Store Install):** Install directly from the [**Chrome Web Store**](https://chromewebstore.google.com/detail/lektor/kiihcfacgomnimolaofkimicpfnnodjo) (Chrome, Brave, Edge, Arc) or [**Firefox Add-ons**](https://addons.mozilla.org/en-US/firefox/addon/lektor/) — or download **`Lektor-macOS-Universal-v0.7.4.dmg`** (Apple Silicon + Intel) from [GitHub Releases](https://github.com/Bostame/lektor/releases/latest), or install on macOS via Homebrew:
+1. **Browser Extension (1-Click Store Install):** Install directly from the [**Chrome Web Store**](https://chromewebstore.google.com/detail/lektor/kiihcfacgomnimolaofkimicpfnnodjo) (Chrome, Brave, Edge, Arc) or [**Firefox Add-ons**](https://addons.mozilla.org/en-US/firefox/addon/lektor/) — or download **`Lektor-macOS-Universal-v0.7.5.dmg`** (Apple Silicon + Intel) from [GitHub Releases](https://github.com/Bostame/lektor/releases/latest), or install on macOS via Homebrew:
    ```bash
    brew tap Bostame/lektor https://github.com/Bostame/lektor
    brew install --cask lektor

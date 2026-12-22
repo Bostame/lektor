@@ -126,27 +126,163 @@ final class GlobalHotkeyManager {
         up.post(tap: .cghidEventTap)
     }
 
-    /// Layer 1 (0-2 ms): Reads highlighted text directly from the focused UI element via macOS Accessibility.
-    /// Zero modifier conflict and zero clipboard mutation when the target app supports AXSelectedText.
-    private static func readAXSelectedText() -> String? {
+    struct AXSelectionSnapshot {
+        let text: String?
+        let rangeLength: Int
+        let didExposeSelection: Bool
+        let role: String?
+        let isSecureField: Bool
+    }
+
+    private static func readAXSnapshot(from axEl: AXUIElement) -> AXSelectionSnapshot {
+        var roleRef: CFTypeRef?
+        let role: String? = (AXUIElementCopyAttributeValue(axEl, kAXRoleAttribute as CFString, &roleRef) == .success)
+            ? (roleRef as? String)
+            : nil
+
+        var subroleRef: CFTypeRef?
+        let subrole: String? = (AXUIElementCopyAttributeValue(axEl, kAXSubroleAttribute as CFString, &subroleRef) == .success)
+            ? (subroleRef as? String)
+            : nil
+
+        let isSecure = (subrole == (kAXSecureTextFieldSubrole as String)) || (role == "AXSecureTextField")
+        if isSecure {
+            return AXSelectionSnapshot(text: nil, rangeLength: 0, didExposeSelection: true, role: role, isSecureField: true)
+        }
+
+        var selectedRef: CFTypeRef?
+        let textStatus = AXUIElementCopyAttributeValue(axEl, kAXSelectedTextAttribute as CFString, &selectedRef)
+        let rawText: String? = (textStatus == .success) ? (selectedRef as? String) : nil
+
+        var rangeLength = 0
+        var rangeRef: CFTypeRef?
+        let rangeStatus = AXUIElementCopyAttributeValue(axEl, kAXSelectedTextRangeAttribute as CFString, &rangeRef)
+        let didExposeRange: Bool
+        if rangeStatus == .success,
+           let axVal = rangeRef,
+           CFGetTypeID(axVal) == AXValueGetTypeID() {
+            var cfRange = CFRange(location: 0, length: 0)
+            if AXValueGetValue(axVal as! AXValue, .cfRange, &cfRange) {
+                rangeLength = max(0, cfRange.length)
+                didExposeRange = true
+            } else {
+                didExposeRange = false
+            }
+        } else {
+            didExposeRange = false
+        }
+
+        let didExpose = (textStatus == .success) || didExposeRange
+        let cleanText = rawText?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == true ? nil : rawText
+        // If rawText was explicitly returned as whitespace/newline (e.g. double-clicking an empty line),
+        // zero out rangeLength so newline-only selections don't pass `rangeLength >= 2`.
+        let effectiveRangeLength = (textStatus == .success && cleanText == nil) ? 0 : rangeLength
+        return AXSelectionSnapshot(
+            text: cleanText,
+            rangeLength: effectiveRangeLength,
+            didExposeSelection: didExpose,
+            role: role,
+            isSecureField: false
+        )
+    }
+
+    private static func probeAXChain(startingAt element: AXUIElement, maxDepth: Int = 6) -> AXSelectionSnapshot {
+        var current: AXUIElement? = element
+        var bestRole: String? = nil
+        var anyExposedSelection = false
+
+        for _ in 0..<maxDepth {
+            guard let el = current else { break }
+            let snap = readAXSnapshot(from: el)
+            if snap.isSecureField {
+                return snap
+            }
+            if snap.text != nil || snap.rangeLength >= 2 {
+                return snap
+            }
+            if snap.didExposeSelection {
+                anyExposedSelection = true
+            }
+            if let role = snap.role {
+                if role == "AXTextArea" || role == "AXTextField" || role == "AXWebArea" || role == "AXStaticText" {
+                    bestRole = role
+                } else if bestRole == nil {
+                    bestRole = role
+                }
+            }
+            var parentRef: CFTypeRef?
+            if AXUIElementCopyAttributeValue(el, kAXParentAttribute as CFString, &parentRef) == .success,
+               let parent = parentRef {
+                current = (parent as! AXUIElement)
+            } else {
+                break
+            }
+        }
+        return AXSelectionSnapshot(
+            text: nil,
+            rangeLength: 0,
+            didExposeSelection: anyExposedSelection,
+            role: bestRole,
+            isSecureField: false
+        )
+    }
+
+    private static func hitTestAX(at appKitPoint: CGPoint, systemWide: AXUIElement) -> AXSelectionSnapshot? {
+        guard let primaryHeight = NSScreen.screens.first?.frame.height else { return nil }
+        let quartzX = Float(appKitPoint.x)
+        let quartzY = Float(primaryHeight - appKitPoint.y)
+        var hitEl: AXUIElement?
+        guard AXUIElementCopyElementAtPosition(systemWide, quartzX, quartzY, &hitEl) == .success,
+              let el = hitEl else {
+            return nil
+        }
+        return probeAXChain(startingAt: el, maxDepth: 6)
+    }
+
+    /// Non-invasive Accessibility snapshot of the focused element plus cursor hit-test
+    /// fallback (checking both mouse-up and drag-start points, walking up to 6 ancestors
+    /// for nested HTML/Electron mail viewers like eM Client). Zero clipboard mutation, zero keystrokes.
+    static func inspectAXSelection(at endPoint: CGPoint? = nil, dragStart: CGPoint? = nil) -> AXSelectionSnapshot {
         let systemWide = AXUIElementCreateSystemWide()
+        var bestSnap = AXSelectionSnapshot(text: nil, rangeLength: 0, didExposeSelection: false, role: nil, isSecureField: false)
+
         var focusedRef: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(
+        if AXUIElementCopyAttributeValue(
             systemWide,
             kAXFocusedUIElementAttribute as CFString,
             &focusedRef
-        ) == .success, let focusedElement = focusedRef else {
-            return nil
+        ) == .success, let focusedElement = focusedRef {
+            let focusedSnap = probeAXChain(startingAt: focusedElement as! AXUIElement, maxDepth: 4)
+            if focusedSnap.isSecureField || focusedSnap.text != nil || focusedSnap.rangeLength >= 2 {
+                return focusedSnap
+            }
+            bestSnap = focusedSnap
         }
-        var selectedRef: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(
-            focusedElement as! AXUIElement,
-            kAXSelectedTextAttribute as CFString,
-            &selectedRef
-        ) == .success, let text = selectedRef as? String else {
-            return nil
+
+        // Hit-test under mouse-up cursor first, then drag-start point (handles drags ending in empty margin).
+        let points = [endPoint, dragStart].compactMap { $0 }
+        for pt in points {
+            if let hitSnap = hitTestAX(at: pt, systemWide: systemWide) {
+                if hitSnap.isSecureField || hitSnap.text != nil || hitSnap.rangeLength >= 2 {
+                    return hitSnap
+                }
+                if let r = hitSnap.role,
+                   (r == "AXTextArea" || r == "AXTextField" || r == "AXWebArea" || r == "AXStaticText") {
+                    bestSnap = hitSnap
+                } else if bestSnap.role == nil, hitSnap.role != nil {
+                    bestSnap = hitSnap
+                }
+            }
         }
-        return text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : text
+
+        return bestSnap
+    }
+
+    /// Layer 1 (0-2 ms): Reads highlighted text directly from the focused UI element via macOS Accessibility.
+    /// Zero modifier conflict and zero clipboard mutation when the target app supports AXSelectedText.
+    private static func readAXSelectedText() -> String? {
+        let snap = inspectAXSelection()
+        return snap.isSecureField ? nil : snap.text
     }
 
     /// Captures the currently selected text in the frontmost app while preserving clipboard.

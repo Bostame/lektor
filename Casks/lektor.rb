@@ -1,6 +1,6 @@
 cask "lektor" do
-  version "0.7.3"
-  sha256 "29e3b75f9350c09ca73b4d2d7ab4acfdf58a72733dffc7f5054d43b55ac1849f"
+  version "0.7.4"
+  sha256 "036ba45868772cbdde11e7801944c92c1aefba1a6cb87a6421438ffad95d5d92"
 
   url "https://github.com/Bostame/lektor/releases/download/v#{version}/Lektor-macOS-Universal-v#{version}.dmg"
   name "Lektor"

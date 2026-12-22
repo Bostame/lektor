@@ -276,6 +276,112 @@ struct LektorCoreTestsMain {
             assertEqual("testPreferredChatPrefersStableFlashLite", picked, "gemini-2.5-flash-lite")
         }
 
+        // 17. SelectionQuickButtonPolicy (ignored apps, secure fields, Electron fallback, screen clamping)
+        do {
+            assertEqual(
+                "testSelectionButtonIgnoresChrome",
+                String(SelectionQuickButtonPolicy.isIgnoredApp(bundleID: "com.google.Chrome", ownBundleID: "de.bostame.lektor")),
+                "true"
+            )
+            assertEqual(
+                "testSelectionButtonIgnoresOwnApp",
+                String(SelectionQuickButtonPolicy.isIgnoredApp(bundleID: "de.bostame.lektor", ownBundleID: "de.bostame.lektor")),
+                "true"
+            )
+            assertEqual(
+                "testSelectionButtonAllowsMailAndEMClient",
+                String(
+                    !SelectionQuickButtonPolicy.isIgnoredApp(bundleID: "com.apple.mail", ownBundleID: "de.bostame.lektor")
+                        && !SelectionQuickButtonPolicy.isIgnoredApp(bundleID: "com.emclient.mail.client", ownBundleID: "de.bostame.lektor")
+                ),
+                "true"
+            )
+            assertEqual(
+                "testSelectionButtonBlocksSecureFields",
+                String(
+                    SelectionQuickButtonPolicy.shouldShow(
+                        bundleID: "com.apple.mail",
+                        ownBundleID: "de.bostame.lektor",
+                        selectedText: "my-secret",
+                        selectedRangeLength: 9,
+                        didExposeAXSelection: true,
+                        axRole: "AXTextField",
+                        isSecureField: true,
+                        isGestureSelection: true
+                    )
+                ),
+                "false"
+            )
+            assertEqual(
+                "testSelectionButtonBlocksEmptyLineDoubleClick",
+                String(
+                    SelectionQuickButtonPolicy.shouldShow(
+                        bundleID: "com.apple.Notes",
+                        ownBundleID: "de.bostame.lektor",
+                        selectedText: nil,
+                        selectedRangeLength: 0,
+                        didExposeAXSelection: true,
+                        axRole: "AXTextArea",
+                        isSecureField: false,
+                        isGestureSelection: true
+                    )
+                ),
+                "false"
+            )
+            assertEqual(
+                "testSelectionButtonAllowsElectronGestureFallback",
+                String(
+                    SelectionQuickButtonPolicy.shouldShow(
+                        bundleID: "com.emclient.mail.client",
+                        ownBundleID: "de.bostame.lektor",
+                        selectedText: nil,
+                        selectedRangeLength: 0,
+                        didExposeAXSelection: false,
+                        axRole: "AXWebArea",
+                        isSecureField: false,
+                        isGestureSelection: true
+                    )
+                ),
+                "true"
+            )
+            assertEqual(
+                "testSelectionButtonAllowsStaticTextMultiLineFallback",
+                String(
+                    SelectionQuickButtonPolicy.shouldShow(
+                        bundleID: "com.emclient.mail.client",
+                        ownBundleID: "de.bostame.lektor",
+                        selectedText: nil,
+                        selectedRangeLength: 0,
+                        didExposeAXSelection: false,
+                        axRole: "AXStaticText",
+                        isSecureField: false,
+                        isGestureSelection: true
+                    )
+                ),
+                "true"
+            )
+            let clamped = SelectionQuickButtonPolicy.computeButtonOrigin(
+                cursor: CGPoint(x: 1435, y: 895),
+                buttonSize: CGSize(width: 28, height: 28),
+                visibleFrame: CGRect(x: 0, y: 0, width: 1440, height: 900)
+            )
+            assertEqual(
+                "testSelectionButtonClampsInsideScreen",
+                String(clamped.x >= 8 && clamped.x <= 1404 && clamped.y >= 8 && clamped.y <= 864),
+                "true"
+            )
+            let expanded = SelectionQuickButtonPolicy.computeExpandedFrame(
+                collapsedOrigin: CGPoint(x: 1390, y: 500),
+                expandedSize: CGSize(width: 226, height: 28),
+                visibleFrame: CGRect(x: 0, y: 0, width: 1440, height: 900)
+            )
+            assertEqual(
+                "testSelectionButtonExpandedFrameClampsRightEdge",
+                String(expanded.maxX <= 1432 && expanded.minX >= 8 && expanded.width == 226),
+                "true"
+            )
+        }
+
         print("\nLektorCoreTests: \(passed) passed, \(failed) failed")
         if failed > 0 {
             exit(1)

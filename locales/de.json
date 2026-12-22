@@ -3,7 +3,7 @@
     "locale": "de",
     "name": "German",
     "nativeName": "Deutsch",
-    "version": "0.7.4"
+    "version": "0.7.5"
   },
   "tab.fix": "Prüfen",
   "tab.rewrite": "Umformulieren",
