@@ -402,14 +402,16 @@ test("resolveTranslationTarget handles configurable EN <-> FR and EN <-> ES pair
   assert.equal(resolveTranslationTarget("Bonjour, merci beaucoup pour votre message.", "auto", ["en", "fr"]), "en");
   assert.equal(resolveTranslationTarget("Thank you for your quick reply.", "auto", ["en", "fr"]), "fr");
   assert.equal(resolveTranslationTarget("Hola, gracias por tu ayuda.", "auto", ["en", "es"]), "en");
+  assert.deepEqual(normalizeLanguagePair({ primaryLanguage: "en", secondaryLanguage: "bn" }), ["en", "bn"]);
+  assert.equal(resolveTranslationTarget("আমি আজকে অফিসে যাচ্ছি।", "auto", ["en", "bn"]), "en");
+  assert.equal(resolveTranslationTarget("Let's review the release notes.", "auto", ["en", "bn"]), "bn");
 });
 
-test("phone PWA app.html inline script parses cleanly", () => {
-  const appHtmlPath = path.join(__dirname, "..", "..", "gateway", "src", "lektor_gateway", "web", "app.html");
-  const html = fs.readFileSync(appHtmlPath, "utf8");
-  const match = html.match(/<script>([\s\S]*?)<\/script>/);
-  assert.ok(match, "app.html must contain inline script");
-  assert.doesNotThrow(() => new Function(match[1]));
+test("phone PWA app.js script parses cleanly", () => {
+  const appJsPath = path.join(__dirname, "..", "..", "gateway", "src", "lektor_gateway", "web", "app.js");
+  const js = fs.readFileSync(appJsPath, "utf8");
+  assert.ok(js.length > 500, "app.js must contain the PWA script");
+  assert.doesNotThrow(() => new Function(js));
 });
 
 test("popup.js update checker compares semver and rejects untrusted release URLs", () => {

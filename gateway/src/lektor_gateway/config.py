@@ -77,7 +77,12 @@ class Settings(BaseSettings):
 
     # Guardrails
     max_input_chars: int = Field(default=8000, ge=100, le=50000)
+    max_request_body_bytes: int = Field(default=131_072, ge=4096, le=2_097_152)
     rate_limit_rpm: int = Field(default=60, ge=1, le=10000)
+    trust_proxy: bool = Field(
+        default=False,
+        description="Trust leftmost X-Forwarded-For IP for rate limiting behind Caddy/Nginx.",
+    )
 
     # Optional OpenAI-compatible general chat passthrough on POST /v1/chat/completions
     # (for third-party apps like eM Client, Raycast, or Obsidian that send their own prompts).

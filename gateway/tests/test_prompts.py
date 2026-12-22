@@ -407,3 +407,32 @@ def test_strip_chat_preamble_removes_assistant_lead_ins_only() -> None:
     genuine_meet = "Let's meet tomorrow at 10:00.\nBest, Alex"
     cleaned_meet, _ = split_rewritten_and_explanations(genuine_meet, explain=False)
     assert cleaned_meet == genuine_meet
+
+
+def test_bengali_script_detection_and_capabilities() -> None:
+    from lektor_gateway.domain.prompts import LANGUAGE_META, resolve_translation_target
+
+    bn_meta = LANGUAGE_META[LanguageCode.BN]
+    assert bn_meta.name == "Bengali"
+    assert bn_meta.native_name == "বাংলা"
+    assert bn_meta.deepl_target is None
+    assert bn_meta.lt_code is None
+    assert bn_meta.supports_harper is False
+
+    # Bengali script auto-detects -> translates to English; English -> translates to Bengali
+    assert (
+        resolve_translation_target(
+            "আমি আজকে মিটিংয়ে যাচ্ছি।",
+            LanguageCode.AUTO,
+            (LanguageCode.EN, LanguageCode.BN),
+        )
+        == LanguageCode.EN
+    )
+    assert (
+        resolve_translation_target(
+            "Please send me the updated document today.",
+            LanguageCode.AUTO,
+            (LanguageCode.EN, LanguageCode.BN),
+        )
+        == LanguageCode.BN
+    )

@@ -5,6 +5,24 @@ All notable changes to **Lektor** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.3] - 2026-12-22
+
+### Added
+- **Bengali (`bn` — বাংলা) Writing & Translation Support (11th Language):** Added `bn` across Gateway (`models.py`, `prompts.py`, `rewriter.py`), MCP (`lektor_list_languages`), macOS (`Lektor.app`), Browser Extension, and Phone `/app` PWA with automatic Bengali Unicode script detection (`U+0980–U+09FF`) and formal/informal register guidance (`আপনি / তুমি`). Built-in UI remains `Auto / English / Deutsch`.
+- **Dynamic Language Capability Hints (`GET /v1/languages`, MCP `lektor_list_languages`, macOS, Browser, `/app`):** Exposed per-language capability flags (`native_name`, `supports_deepl`, `deepl_supports_formality`, `supports_languagetool`, `supports_harper`) dynamically from Gateway; clients now display a calm inline amber notice whenever a selected language (e.g. Bengali) is unsupported by DeepL API, while server-routed DeepL gracefully falls back to the default LLM with clear `fallback_from` metadata.
+- **iPhone / iPad Quick-Fix Shortcut & Language Pair Import (`clients/ios-shortcuts/`):** Added zero-menu 1-tap Apple-signed **`Lektor-Quick-Fix.shortcut`** (ideal for iPhone Back Tap / Action Button — fixes grammar immediately with Preview Before Copy) and added an optional **`Language Pair`** Import Question (default `en,de`) to **`Lektor.shortcut`**.
+- **Phone `/app` PWA iOS Share & Home-Screen Icon (`app.html`, `app.js`, `routes_web.py`):** Added a 1-tap native iOS **Share** button (`navigator.share`, auto-hidden on desktop) next to `Copy Result` and a crisp `180×180` PNG `apple-touch-icon.png` for iOS Home Screen installs.
+- **Community Locale Parity Validator (`scripts/check-locales.py`):** Added a zero-dependency CI validator verifying 1:1 key and `{placeholder}` parity across all community `locales/*.json` packs.
+
+### Security
+- **Strict `script-src 'self'` CSP on Phone `/app` PWA (`routes_web.py`, `app.html`, `app.js`):** Extracted all inline JavaScript from `app.html` into external `/app/app.js` and removed `'unsafe-inline'` from `script-src`.
+- **Gateway Proxy-Trust & Pre-Parse Body Size Cap (`middleware.py`, `config.py`, `main.py`, `.env.example`):** Added opt-in `LEKTOR_TRUST_PROXY` (default `false` so spoofed `X-Forwarded-For` headers cannot bypass rate limiting) and a pre-parse `LEKTOR_MAX_REQUEST_BODY_BYTES` cap (default 128 KB → HTTP `413`).
+- **Docker Container Healthcheck (`gateway/Dockerfile`):** Added a stdlib Python `HEALTHCHECK` against `http://127.0.0.1:8090/healthz`.
+
+### Fixed
+- **Rate Limiter Monotonic Clock Edge Case (`middleware.py`):** Clamped token-bucket refill elapsed time with `max(0.0, ...)` so newly created buckets never return a spurious `429` under `rate_limit_rpm=1`.
+- **Browser Popup General Tab Spacing (`popup.html`):** Tightened vertical padding inside the General tab so the entire view fits cleanly without scrolling for standard language pairs.
+
 ## [0.7.2] - 2026-12-22
 
 ### Added

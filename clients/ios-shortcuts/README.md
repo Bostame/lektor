@@ -10,18 +10,23 @@ Because Lektor exposes a dedicated **`POST /v1/rewrite/plain`** endpoint (suppor
 
 Download the pre-built, **zero-secret, Apple-signed** shortcut directly on your iPhone/iPad:
 
-- **[Download `Lektor.shortcut`](https://github.com/Bostame/lektor/raw/main/clients/ios-shortcuts/Lektor.shortcut)** *(also attached with SHA-256 checksum on every [GitHub Release](https://github.com/Bostame/lektor/releases/latest))*
+- **[Download `Lektor.shortcut`](https://github.com/Bostame/lektor/raw/main/clients/ios-shortcuts/Lektor.shortcut)** *(All 9 modes + Language Pair + Preview Before Copy)*
+- **[Download `Lektor-Quick-Fix.shortcut`](https://github.com/Bostame/lektor/raw/main/clients/ios-shortcuts/Lektor-Quick-Fix.shortcut)** *(Zero-menu 1-tap grammar fix — ideal for iPhone Back Tap or Action Button)*
+
+*(Both shortcuts are also attached with SHA-256 checksums on every [GitHub Release](https://github.com/Bostame/lektor/releases/latest).)*
 
 ### What Happens During Import
-1. Open the downloaded **`Lektor.shortcut`** on your iPhone/iPad → tap **Set Up Shortcut**.
-2. iOS automatically prompts you for two values (**zero secrets are stored in the template file**):
+1. Open the downloaded **`Lektor.shortcut`** (or **`Lektor-Quick-Fix.shortcut`**) on your iPhone/iPad → tap **Set Up Shortcut**.
+2. iOS automatically prompts you for your settings (**zero secrets are stored in the template file**):
    - **Gateway URL:** e.g. `https://lektor.example.com` *(trailing `/` is stripped automatically)*
    - **Bearer API Key:** your `LEKTOR_API_KEY` *(accidental `Bearer ` prefix is stripped automatically)*
+   - **Language Pair** *(`Lektor.shortcut` only, optional):* default `en,de` *(supports any pair from `en,de,fr,es,it,nl,pt,pl,sv,tr,bn`)*
 3. Tap **Add Shortcut**. On the very first run, tap **Always Allow** when iOS asks permission to connect to your gateway.
 
-> **Auditable & Reproducible:** Every action inside `Lektor.shortcut` is generated from the plain-text Python script [`build_shortcut.py`](build_shortcut.py). You can read every line or rebuild & re-sign it yourself on macOS:
+> **Auditable & Reproducible:** Every action inside both shortcuts is generated from the plain-text Python script [`build_shortcut.py`](build_shortcut.py). You can read every line or rebuild & re-sign them yourself on macOS:
 > ```bash
 > python3 clients/ios-shortcuts/build_shortcut.py --sign --output clients/ios-shortcuts/Lektor.shortcut
+> python3 clients/ios-shortcuts/build_shortcut.py --quick-fix --sign --output clients/ios-shortcuts/Lektor-Quick-Fix.shortcut
 > ```
 
 ---

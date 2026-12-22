@@ -37,7 +37,7 @@ class TokenBucketRateLimiter:
             for k in stale_keys:
                 del self._buckets[k]
         bucket = self._buckets[client_key]
-        elapsed = now - bucket.last_refill
+        elapsed = max(0.0, now - bucket.last_refill)
         bucket.tokens = min(self.capacity, bucket.tokens + elapsed * self.refill_per_sec)
         bucket.last_refill = now
         if bucket.tokens >= 1.0:
@@ -47,11 +47,28 @@ class TokenBucketRateLimiter:
 
 
 class RequestContextMiddleware(BaseHTTPMiddleware):
-    """Attaches X-Request-ID, X-Process-Time-Ms, structured access logs, and rate limiting."""
+    """Attaches X-Request-ID, X-Process-Time-Ms, structured access logs, body cap & rate limit."""
 
-    def __init__(self, app, rate_limit_rpm: int) -> None:  # type: ignore[no-untyped-def]
+    def __init__(
+        self,
+        app,  # type: ignore[no-untyped-def]
+        rate_limit_rpm: int,
+        trust_proxy: bool = False,
+        max_request_body_bytes: int = 131_072,
+    ) -> None:
         super().__init__(app)
         self.limiter = TokenBucketRateLimiter(rate_limit_rpm)
+        self.trust_proxy = trust_proxy
+        self.max_request_body_bytes = max_request_body_bytes
+
+    def _client_key(self, request: Request) -> str:
+        if self.trust_proxy:
+            xff = request.headers.get("x-forwarded-for", "").strip()
+            if xff:
+                first_hop = xff.split(",")[0].strip()
+                if first_hop:
+                    return first_hop
+        return request.client.host if request.client else "unknown"
 
     async def dispatch(
         self,
@@ -63,9 +80,28 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         start = time.perf_counter()
 
         try:
+            # Pre-parse Content-Length cap to prevent oversized JSON body memory allocation.
+            raw_len = request.headers.get("content-length")
+            if raw_len and raw_len.isdigit() and int(raw_len) > self.max_request_body_bytes:
+                return JSONResponse(
+                    status_code=413,
+                    media_type="application/problem+json",
+                    headers={"X-Request-ID": req_id},
+                    content={
+                        "type": "urn:lektor:error:payload-too-large",
+                        "title": "Payload Too Large",
+                        "status": 413,
+                        "detail": (
+                            f"Request body exceeds maximum allowed size of "
+                            f"{self.max_request_body_bytes} bytes."
+                        ),
+                        "request_id": req_id,
+                    },
+                )
+
             # Rate-limit all authenticated AI & MCP endpoints (skip health probes & static /app)
             if request.url.path.startswith("/v1/") or request.url.path == "/mcp":
-                client_ip = request.client.host if request.client else "unknown"
+                client_ip = self._client_key(request)
                 if not self.limiter.allow(client_ip):
                     return JSONResponse(
                         status_code=429,

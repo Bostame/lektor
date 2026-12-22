@@ -87,6 +87,7 @@ if (primaryLangSel && secondaryLangSel) {
     }
     prevPrimary = primaryLangSel.value;
     prevSecondary = secondaryLangSel.value;
+    syncVisibility();
   });
   secondaryLangSel.addEventListener("change", () => {
     if (secondaryLangSel.value === primaryLangSel.value) {
@@ -94,6 +95,7 @@ if (primaryLangSel && secondaryLangSel) {
     }
     prevPrimary = primaryLangSel.value;
     prevSecondary = secondaryLangSel.value;
+    syncVisibility();
   });
   swapLangPairBtn?.addEventListener("click", () => {
     const tmp = primaryLangSel.value;
@@ -101,6 +103,7 @@ if (primaryLangSel && secondaryLangSel) {
     secondaryLangSel.value = tmp;
     prevPrimary = primaryLangSel.value;
     prevSecondary = secondaryLangSel.value;
+    syncVisibility();
   });
 }
 
@@ -706,6 +709,19 @@ function syncVisibility() {
   routingCustomBadge?.classList.toggle("hidden", !hasCustomRoute);
   resetRoutesBtn?.classList.toggle("hidden", !hasCustomRoute);
   routingOptionalHint?.classList.toggle("hidden", hasCustomRoute);
+  const capHint = document.getElementById("langCapabilityHint");
+  if (capHint) {
+    const pOpt = primaryLangSel?.selectedOptions?.[0];
+    const sOpt = secondaryLangSel?.selectedOptions?.[0];
+    const unsupportedOpt = [pOpt, sOpt].find((o) => o?.dataset?.noDeepl === "1");
+    if (translateRouteSel?.value === "deepl" && unsupportedOpt) {
+      capHint.textContent = `DeepL API doesn't support ${unsupportedOpt.textContent} yet — switch Translate to an AI engine.`;
+      capHint.classList.remove("hidden");
+    } else {
+      capHint.classList.add("hidden");
+      capHint.textContent = "";
+    }
+  }
   renderRoutedCredentials();
   renderDefaultConnBadge();
 
@@ -1643,7 +1659,7 @@ function getExtensionVersion() {
   } catch {
     // ignore
   }
-  return "0.7.2";
+  return "0.7.3";
 }
 
 function renderUpdateUI(state, info = null) {
