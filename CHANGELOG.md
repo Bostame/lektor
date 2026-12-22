@@ -5,6 +5,12 @@ All notable changes to **Lektor** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.4] - 2026-12-22
+
+### Fixed
+- **Browser HUD Dark-Mode Engine Dropdown (`content.js`):** Replaced undefined `var(--lk-bg)` on `.engine-menu` with a solid frosted dark surface (`#1b1f27` + `backdrop-filter: blur(18px)`) so underlying HUD buttons never bleed through the engine picker in Dark Mode.
+- **Phone `/app` PWA Thumb-Reachable Centering (`app.html`):** Added `min-height: 100dvh` on `.shell` and `margin: auto 0` on `.card` so compact views (idle workspace and Auth Lock) sit comfortably centered in the thumb zone on tall phones, adapt dynamically when the iOS keyboard opens, and expand smoothly downward with zero top clipping when results or Settings grow tall.
+
 ## [0.7.3] - 2026-12-22
 
 ### Added

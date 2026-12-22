@@ -1488,11 +1488,13 @@
           right: 0;
           min-width: 195px;
           max-width: 250px;
-          background: var(--lk-bg);
+          background: #1b1f27;
+          backdrop-filter: blur(18px);
+          -webkit-backdrop-filter: blur(18px);
           border: 1px solid var(--lk-border-control);
           border-radius: 9px;
           padding: 4px;
-          box-shadow: 0 12px 28px rgba(0, 0, 0, 0.48);
+          box-shadow: 0 12px 28px rgba(0, 0, 0, 0.56);
           z-index: 30;
           display: flex;
           flex-direction: column;
