@@ -93,7 +93,7 @@ All four surfaces (`Lektor.app`, Browser Extension popup + Shadow DOM HUD, Phone
 | :--- | :--- | :--- |
 | **MCP-01** | **JSON-RPC 2.0 & Dual-Transport Parity:** Both HTTP (`POST /mcp`) and `stdio` (`lektor_gateway/mcp/stdio.py`) share the exact same `LektorMCPServer` dispatcher (`initialize`, `ping`, `tools/list`, `tools/call`), returning `None` for notifications without `id` and standard JSON-RPC error codes (`-32601`, `-32602`, `-32000`). | `pytest gateway/tests/test_mcp.py` |
 | **MCP-02** | **Auth & Zero-PII Error Isolation:** HTTP `POST /mcp` enforces constant-time Bearer auth (`401` when missing/invalid); unexpected server errors return generic `"Internal server error"` with zero user text, stack traces, or API keys leaked. | `test_mcp.py` (`test_mcp_requires_auth`) |
-| **MCP-03** | **Schema Completeness & Dynamic Discovery:** `tools/list` exposes all 4 tools (`lektor_rewrite`, `lektor_list_modes`, `lektor_list_providers`, `lektor_list_languages`); `lektor_rewrite` schema stays in sync with `RewriteMode`, `LanguageCode` (10 languages + `auto`), `language_pair`, `formality`, `explain`, `instruction`, and `protected_terms`; `lektor_list_languages` reads directly from `LANGUAGE_META`. | `test_mcp.py` |
+| **MCP-03** | **Schema Completeness & Dynamic Discovery:** `tools/list` exposes all 4 tools (`lektor_rewrite`, `lektor_list_modes`, `lektor_list_providers`, `lektor_list_languages`); `lektor_rewrite` schema stays in sync with `RewriteMode`, `LanguageCode` (11 languages + `auto`), `language_pair`, `formality`, `explain`, `instruction`, and `protected_terms`; `lektor_list_languages` reads directly from `LANGUAGE_META` (incl. capability flags). | `test_mcp.py` |
 | **MCP-04** | **Prompt-Injection Safety & Repo Decoupling:** Every `lektor_rewrite` MCP call flows through the full 3-layer OWASP LLM01 guard (`RewriteService`); Lektor's MCP server remains 100% self-contained with zero coupling to external/personal MCP codebases. | Code audit + `test_mcp.py` |
 
 ---
@@ -124,7 +124,7 @@ All four surfaces (`Lektor.app`, Browser Extension popup + Shadow DOM HUD, Phone
 
 | ID | Standard & Audit Rule | Verification |
 | :--- | :--- | :--- |
-| **FUNC-01** | **All Writing Modes & Shortcuts:** `Fix`, `Rewrite` (6 distinct tones + Ask Lektor instruction), `Translate` (10 languages + Formal/Casual), Protected Terms, Per-App/Site memory, global hotkeys (`⌥⌘L`, `⌃⌥R`, `⌃⌥T`, `Alt+Shift+L`), and panel shortcuts (`⌘1–⌘3`, `⌘T`, `⌘E`, `⇧⌘↩`, `Esc`) work end-to-end. | Automated suites + live HITL |
+| **FUNC-01** | **All Writing Modes & Shortcuts:** `Fix`, `Rewrite` (6 distinct tones + Ask Lektor instruction), `Translate` (11 languages + Formal/Casual), Protected Terms, Per-App/Site memory, macOS hover-expand Selection Quick Button, global hotkeys (`⌥⌘L`, `⌃⌥R`, `⌃⌥T`, `Alt+Shift+L`), and panel shortcuts (`⌘1–⌘3`, `⌘T`, `⌘E`, `⇧⌘↩`, `Esc`) work end-to-end. | Automated suites + live HITL |
 | **FUNC-02** | **MCP Contract Integrity:** `POST /mcp` & `stdio` expose `lektor_rewrite` (incl. `language_pair`, `explain`, `instruction`, `protected_terms`), `lektor_list_modes`, `lektor_list_providers`, and `lektor_list_languages` under constant-time Bearer auth. | `pytest gateway/tests/test_mcp.py` |
 | **FUNC-03** | **Offline Resilience:** Disconnecting network / Gateway preserves `0 ms` local grammar + Harper (`Lektor.app` & Browser WASM) cleanly without crashes or broken controls. | Offline local HITL |
 

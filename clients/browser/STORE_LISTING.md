@@ -18,7 +18,7 @@ Complete, review-ready metadata, permission justifications, privacy declarations
 
 ### Detailed Description (Paste into CWS / AMO / Edge)
 
-> **Lektor** is a minimalistic, open-source (MIT), zero-telemetry alternative to bloated cloud grammar checkers — built for people who write in **English and German** and want complete privacy.
+> **Lektor** is a minimalistic, open-source (Apache 2.0), zero-telemetry alternative to bloated cloud grammar checkers — built for people who write across **11 languages** and want complete privacy.
 >
 > **Instant Offline Grammar & Inline Underlines (~4 ms, Zero Server Required)**
 > - Embedded offline **Harper WebAssembly** engine + deterministic EN/DE rules catch spelling, grammar, subject-verb agreement, English `a`/`an`, repeated words, punctuation spacing, and German Duden spacing (`z. B.`, `d. h.`, `u. a.`) right inside your browser with **zero network calls** and **zero AI tokens**.
@@ -43,7 +43,7 @@ Complete, review-ready metadata, permission justifications, privacy declarations
 > **Privacy & Security Guarantee**
 > - Zero telemetry, zero analytics, zero ads, zero data retention.
 > - Least-privilege permissions: all authenticated AI calls run inside the isolated Manifest V3 background worker so web pages never see your API key.
-> - 100% open source (MIT): https://github.com/Bostame/lektor
+> - 100% open source (Apache 2.0): https://github.com/Bostame/lektor
 
 ---
 
