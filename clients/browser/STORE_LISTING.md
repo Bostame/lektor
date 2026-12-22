@@ -103,12 +103,14 @@ Generated with exact opaque 24-bit PNG dimensions required by Chrome Web Store, 
 | File | Dimensions | Purpose |
 | --- | --- | --- |
 | `clients/browser/icons/icon-128.png` | `128 × 128` | Store icon (CWS, AMO, Edge) |
-| `clients/browser/store-assets/01-inline-underlines.png` | `1280 × 800` | Screenshot 1 — Offline Harper WASM inline underlines + hover quick-fix card |
-| `clients/browser/store-assets/02-rewrite-hud.png` | `1280 × 800` | Screenshot 2 — 3-pillar Shadow DOM HUD (Rewrite + Custom Instruction + word diff) |
-| `clients/browser/store-assets/03-bilingual-translate.png` | `1280 × 800` | Screenshot 3 — Bilingual EN ⇄ DE Translate with Formal (`Sie`) / Casual (`du`) |
-| `clients/browser/store-assets/04-privacy-settings.png` | `1280 × 800` | Screenshot 4 — Settings popup (Bring Your Own Model / Glossary / Tone Memory) |
-| `clients/browser/store-assets/promo-small-440x280.png` | `440 × 280` | Small Promo Tile (Chrome Web Store / Edge) |
-| `clients/browser/store-assets/promo-marquee-1400x560.png` | `1400 × 560` | Marquee Promo Tile (Chrome Web Store featuring) |
+| `clients/browser/store-assets/screenshots/01-inline-underlines.png` | `1280 × 800` | Screenshot 1 — Offline Harper WASM inline underlines + hover quick-fix card |
+| `clients/browser/store-assets/screenshots/02-rewrite-hud.png` | `1280 × 800` | Screenshot 2 — 3-pillar Shadow DOM HUD (Rewrite + Custom Instruction + word diff) |
+| `clients/browser/store-assets/screenshots/03-11-languages-mobile.png` | `1280 × 800` | Screenshot 3 — 11 configurable languages dropdown + iPhone `/app` & Quick-Fix Shortcut |
+| `clients/browser/store-assets/screenshots/04-local-detect-deepl.png` | `1280 × 800` | Screenshot 4 — 1-click Local AI Auto-Detect + Per-Action Routing (Ollama + DeepL) |
+| `clients/browser/store-assets/screenshots/05-openai-emclient-mcp.png` | `1280 × 800` | Screenshot 5 — eM Client / OpenAI-compatible `/v1` API & MCP Gateway |
+| `clients/browser/store-assets/screenshots/06-macos-selection-onboarding.png` | `1280 × 800` | Screenshot 6 *(Firefox & Edge)* — macOS Selection Quick Button & 3-Step Onboarding |
+| `clients/browser/store-assets/promos/promo-small-440x280.png` | `440 × 280` | Small Promo Tile (Chrome Web Store & Edge — Apache 2.0, 11 languages) |
+| `clients/browser/store-assets/promos/promo-marquee-1400x560.png` | `1400 × 560` | Marquee Promo Tile (Chrome Web Store & Edge — Apache 2.0, 11 languages) |
 
 ---
 

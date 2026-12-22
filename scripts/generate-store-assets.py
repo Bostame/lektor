@@ -1087,7 +1087,7 @@ def promo_small(icon: str) -> str:
     </style></head><body>
     <div class="pwrap">
       <div class="top"><img src="{icon}"><div class="title">Lektor</div></div>
-      <div class="mid">Private, local-first grammar &amp; AI writing assistant for <b>English &amp; German</b>.</div>
+      <div class="mid">Private, local-first grammar &amp; AI writing assistant across <b>11 languages</b>.</div>
       <div class="bot">
         <span class="tag">Offline Harper WASM</span>
         <span class="tag m">Zero Telemetry</span>
@@ -1113,7 +1113,7 @@ def promo_marquee(icon: str) -> str:
       <div class="left">
         <div class="brand-chip"><img src="{icon}"><span>Lektor · Open Source (Apache 2.0)</span></div>
         <h1 style="font-size:48px;">Private writing clarity — offline first.</h1>
-        <p class="lead" style="max-width:520px;">Instant ~4 ms offline Harper WASM grammar, Grammarly-style inline underlines, and on-demand AI Rewrite &amp; EN ⇄ DE Translate with your own model or API key.</p>
+        <p class="lead" style="max-width:520px;">Instant ~4 ms offline Harper WASM grammar, clean inline underlines, and on-demand AI Rewrite &amp; 11-language Translate with your own model or API key.</p>
         <div class="badges">
           <span class="badge teal">Offline Harper WASM</span>
           <span class="badge">Ollama · Claude · Gemini</span>
