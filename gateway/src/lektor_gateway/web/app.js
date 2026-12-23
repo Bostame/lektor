@@ -1031,27 +1031,47 @@
         const normalized = mode === "dark" || mode === "light" ? mode : "auto";
         document.documentElement.setAttribute("data-theme", normalized);
       }
-      const savedTheme = localStorage.getItem(THEME_STORAGE_KEY) || "auto";
-      if ($("themeModeSelect")) {
-        $("themeModeSelect").value = savedTheme;
-        $("themeModeSelect").addEventListener("change", (e) => {
-          const next = e.target.value || "auto";
-          localStorage.setItem(THEME_STORAGE_KEY, next);
-          applyPwaTheme(next);
+      function syncPwaPrefSegs(langVal, themeVal) {
+        const resolved = langVal === "de" ? "de" : (langVal === "en" ? "en" : ((navigator.language || "en").toLowerCase().startsWith("de") ? "de" : "en"));
+        document.querySelectorAll("#uiLangSeg button").forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.val === langVal);
+        });
+        document.querySelectorAll("#themeModeSeg button").forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.val === themeVal);
+          if (btn.dataset.val === "auto") btn.textContent = "Auto";
+          if (btn.dataset.val === "dark") btn.textContent = resolved === "de" ? "Dunkel" : "Dark";
+          if (btn.dataset.val === "light") btn.textContent = resolved === "de" ? "Hell" : "Light";
         });
       }
+
+      const savedTheme = localStorage.getItem(THEME_STORAGE_KEY) || "auto";
+      if ($("themeModeSelect")) $("themeModeSelect").value = savedTheme;
       applyPwaTheme(savedTheme);
 
       const savedUiLang = localStorage.getItem(UI_LANG_KEY) || "auto";
-      if ($("uiLangSelect")) {
-        $("uiLangSelect").value = savedUiLang;
-        $("uiLangSelect").addEventListener("change", (e) => {
-          const next = e.target.value || "auto";
-          localStorage.setItem(UI_LANG_KEY, next);
-          applyPwaI18n(next);
-        });
-      }
+      if ($("uiLangSelect")) $("uiLangSelect").value = savedUiLang;
       applyPwaI18n(savedUiLang);
+      syncPwaPrefSegs(savedUiLang, savedTheme);
+
+      document.querySelectorAll("#themeModeSeg button").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const next = btn.dataset.val || "auto";
+          localStorage.setItem(THEME_STORAGE_KEY, next);
+          if ($("themeModeSelect")) $("themeModeSelect").value = next;
+          applyPwaTheme(next);
+          syncPwaPrefSegs($("uiLangSelect")?.value || "auto", next);
+        });
+      });
+
+      document.querySelectorAll("#uiLangSeg button").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const next = btn.dataset.val || "auto";
+          localStorage.setItem(UI_LANG_KEY, next);
+          if ($("uiLangSelect")) $("uiLangSelect").value = next;
+          applyPwaI18n(next);
+          syncPwaPrefSegs(next, $("themeModeSelect")?.value || "auto");
+        });
+      });
 
       loadRememberedPrefs();
       $("apiKeyInput").value = state.apiKey;

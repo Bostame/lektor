@@ -113,8 +113,12 @@
       flex-direction: column;
       gap: 12px;
     }
+    .shell::before,
+    .shell::after {
+      content: "";
+      flex: 1 0 0;
+    }
     .card {
-      margin: auto 0;
       background: var(--surface);
       backdrop-filter: blur(22px);
       -webkit-backdrop-filter: blur(22px);
@@ -283,12 +287,11 @@
     }
     .subpill:hover { color: var(--text); }
     .subpill.active {
-      background: rgba(255, 255, 255, 0.13);
-      border-color: var(--border);
+      background: var(--surface-elevated);
+      border-color: var(--border-strong);
       color: var(--text);
-    }
-    @media (prefers-color-scheme: light) {
-      .subpill.active { background: #ffffff; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
     }
     .rewrite-group {
       display: flex;
@@ -381,10 +384,9 @@
     .mini-pill:hover { color: var(--text); }
     .mini-pill.active {
       color: var(--text);
-      background: rgba(255, 255, 255, 0.16);
-    }
-    @media (prefers-color-scheme: light) {
-      .mini-pill.active { background: #ffffff; box-shadow: 0 1px 3px rgba(0,0,0,0.10); }
+      background: var(--surface-elevated);
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
     }
     .why-chip {
       display: inline-flex;
@@ -522,7 +524,18 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
+    }
+    .result-head strong {
+      flex-shrink: 0;
+      font-size: 14px;
+    }
+    .result-head-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-left: auto;
+      min-width: 0;
     }
     .meta-pill {
       font-size: 11px;
@@ -531,6 +544,9 @@
       border-radius: 6px;
       background: var(--surface-soft);
       color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
     .meta-pill.fallback { background: var(--amber-bg); color: var(--amber); }
     .seg {
@@ -557,6 +573,47 @@
       transition: background 0.14s ease, color 0.14s ease;
     }
     .seg button.active { background: var(--surface-elevated); color: var(--text); font-weight: 620; }
+    .pref-seg-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    @media (max-width: 460px) {
+      .pref-seg-row { grid-template-columns: 1fr; }
+    }
+    .pref-seg {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 2px;
+      padding: 2px;
+      height: 32px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      align-items: center;
+    }
+    .pref-seg button {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      border-radius: 6px;
+      height: 26px;
+      padding: 0 6px;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 560;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+    .pref-seg button:hover { color: var(--text); }
+    .pref-seg button.active {
+      background: var(--surface-elevated);
+      border-color: var(--border-strong);
+      color: var(--text);
+      font-weight: 620;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+    }
     .output {
       background: var(--surface-solid);
       border: 1px solid var(--border);
@@ -964,27 +1021,23 @@
             </div>
             <span id="langCapabilityHint" class="toggle-sub hidden" style="color:var(--grammar);margin-top:2px;"></span>
           </div>
-          <div class="pair-row" style="gap:8px;align-items:flex-end;">
-            <div class="settings-field" style="flex:1;">
-              <label class="settings-label" for="uiLangSelect" data-i18n="settings.uiLanguage">Interface Language</label>
-              <div class="select-wrap">
-                <select id="uiLangSelect" aria-label="Interface language">
-                  <option value="auto">Auto (System)</option>
-                  <option value="en">English</option>
-                  <option value="de">Deutsch</option>
-                </select>
-                <svg class="select-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
+          <div class="pref-seg-row">
+            <div class="settings-field">
+              <label class="settings-label" data-i18n="settings.uiLanguage">Interface Language</label>
+              <input id="uiLangSelect" type="hidden" value="auto" />
+              <div id="uiLangSeg" class="pref-seg" role="group" aria-label="Interface language">
+                <button class="active" type="button" data-val="auto">Auto</button>
+                <button type="button" data-val="en">English</button>
+                <button type="button" data-val="de">Deutsch</button>
               </div>
             </div>
-            <div class="settings-field" style="flex:1;">
-              <label class="settings-label" for="themeModeSelect" data-i18n="settings.theme">Theme</label>
-              <div class="select-wrap">
-                <select id="themeModeSelect" aria-label="Theme">
-                  <option value="auto">Auto (System)</option>
-                  <option value="dark">Dark</option>
-                  <option value="light">Light</option>
-                </select>
-                <svg class="select-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
+            <div class="settings-field">
+              <label class="settings-label" data-i18n="settings.theme">Theme</label>
+              <input id="themeModeSelect" type="hidden" value="auto" />
+              <div id="themeModeSeg" class="pref-seg" role="group" aria-label="Theme">
+                <button class="active" type="button" data-val="auto">Auto</button>
+                <button type="button" data-val="dark">Dark</button>
+                <button type="button" data-val="light">Light</button>
               </div>
             </div>
           </div>

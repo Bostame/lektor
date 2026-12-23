@@ -767,9 +767,9 @@
       .wf-dot.fm { background: #38bdf8; }
       .wf-btn {
         width: 100%;
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        background: #0d9488;
-        color: #ffffff;
+        border: 1px solid rgba(45, 212, 191, 0.34);
+        background: rgba(255, 255, 255, 0.085);
+        color: #34d399;
         border-radius: 7px;
         min-height: 28px;
         padding: 4px 10px;
@@ -782,10 +782,10 @@
         justify-content: space-between;
         gap: 8px;
         text-align: left;
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
-        transition: background 0.12s ease;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        transition: background 0.12s ease, border-color 0.12s ease;
       }
-      .wf-btn:hover { background: #0f9f93; }
+      .wf-btn:hover { background: rgba(255, 255, 255, 0.14); border-color: rgba(45, 212, 191, 0.55); }
       .wf-orig {
         font-size: 11px;
         font-weight: 500;

@@ -281,16 +281,24 @@ def test_openai_zero_pii_logging(caplog: pytest.LogCaptureFixture) -> None:
 
 
 def test_pwa_app_security_headers_and_lock_guard(client: TestClient) -> None:
-    """SEC-06: /app enforces strict script-src 'self' CSP and blocks closing while locked."""
+    """SEC-06 & perf: /app enforces CSP, ETag 304 caching, lock guard, and dark-safe pills."""
     r = client.get("/app")
     assert r.status_code == 200
     assert r.headers.get("x-frame-options") == "DENY"
     csp = r.headers.get("content-security-policy") or ""
     assert "default-src 'self'" in csp
     assert "script-src 'self';" in csp
+    assert "@media (prefers-color-scheme: light)" not in r.text
+    etag = r.headers.get("etag")
+    assert etag
+    assert client.get("/app", headers={"If-None-Match": etag}).status_code == 304
+
     r_js = client.get("/app/app.js")
     assert r_js.status_code == 200
     assert "if (!open && !state.connected)" in r_js.text
+    js_etag = r_js.headers.get("etag")
+    assert js_etag
+    assert client.get("/app/app.js", headers={"If-None-Match": js_etag}).status_code == 304
 
 
 def test_languages_capabilities_and_deepl_bengali_fallback() -> None:
