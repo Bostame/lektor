@@ -4,8 +4,262 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Lektor</title>
+    <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <div id="app"></div>
+    <div id="shell" class="shell">
+      <header class="topbar" data-tauri-drag-region>
+        <div class="brand" data-tauri-drag-region>
+          <img class="brand-icon" src="icon.png" alt="" width="18" height="18" />
+          <span class="brand-title">Lektor</span>
+          <span id="engineBadge" class="meta-pill">Offline (0 ms)</span>
+        </div>
+        <div class="top-actions">
+          <button id="settingsBtn" class="icon-btn" type="button" title="Settings" aria-label="Settings">⚙</button>
+          <button id="hideBtn" class="icon-btn icon-btn-close" type="button" title="Hide to tray" aria-label="Hide to tray">✕</button>
+        </div>
+      </header>
+
+      <main id="hudView" class="panel">
+        <div class="pillars" role="tablist" aria-label="Writing mode">
+          <button class="pillar active" data-pillar="fix" type="button" role="tab" aria-selected="true">Fix</button>
+          <button class="pillar" data-pillar="rewrite" type="button" role="tab" aria-selected="false">Rewrite</button>
+          <button class="pillar" data-pillar="translate" type="button" role="tab" aria-selected="false">Translate</button>
+        </div>
+
+        <div id="rewriteTones" class="substrip hidden" role="group" aria-label="Rewrite styles">
+          <button class="subpill active" data-tone="rephrase" type="button">Rephrase</button>
+          <button class="subpill" data-tone="clarity" type="button">Clarity</button>
+          <button class="subpill" data-tone="concise" type="button">Concise</button>
+          <button class="subpill" data-tone="professional" type="button">Formal</button>
+          <button class="subpill" data-tone="casual" type="button">Casual</button>
+          <button class="subpill" data-tone="academic" type="button">Academic</button>
+        </div>
+
+        <div id="instructionRow" class="instruction-row hidden">
+          <input id="instructionInput" class="text-input" type="text" maxlength="240" placeholder="Optional instruction (e.g. turn into 3 bullets)..." />
+          <button id="runInstructionBtn" class="glass-btn" type="button">Run</button>
+        </div>
+
+        <div class="controls-row">
+          <div id="langSeg" class="seg-group" role="group" aria-label="Language">
+            <button class="seg active" data-lang="auto" type="button">Auto</button>
+            <button id="langPrimaryBtn" class="seg" data-lang="en" type="button">EN</button>
+            <button id="langSecondaryBtn" class="seg" data-lang="de" type="button">DE</button>
+          </div>
+          <div id="formalitySeg" class="seg-group" role="group" aria-label="Register">
+            <button class="seg active" data-formality="auto" type="button">Auto</button>
+            <button class="seg" data-formality="formal" type="button">Formal</button>
+            <button class="seg" data-formality="informal" type="button">Casual</button>
+          </div>
+          <button id="explainBtn" class="glass-btn mini-btn" type="button" aria-pressed="false" title="Explain changes">Why</button>
+        </div>
+
+        <div id="capabilityNotice" class="notice hidden" role="status"></div>
+
+        <textarea id="draftInput" class="draft-area" rows="5" placeholder="Paste or type text here (Ctrl+Alt+L to summon Lektor)..."></textarea>
+
+        <div class="action-bar">
+          <div class="left-meta">
+            <button id="pasteBtn" class="quiet-link" type="button">Paste</button>
+            <button id="clearBtn" class="quiet-link" type="button">Clear</button>
+            <span id="counterLabel" class="muted">0w · 0c</span>
+          </div>
+          <div class="right-actions">
+            <button id="localFixBtn" class="glass-btn hidden" type="button">Fix All (0)</button>
+            <button id="primaryActionBtn" class="glass-btn primary-cta" type="button">Fix</button>
+          </div>
+        </div>
+
+        <div id="localHintsBox" class="hints-box hidden"></div>
+
+        <section id="resultSection" class="result-card hidden" aria-live="polite">
+          <div class="result-header">
+            <span id="resultTitle" class="result-title">Suggested Changes</span>
+            <div class="result-header-right">
+              <div class="seg-group seg-compact">
+                <button id="diffViewBtn" class="seg active" type="button">Diff</button>
+                <button id="cleanViewBtn" class="seg" type="button">Clean</button>
+              </div>
+              <span id="resultMeta" class="meta-pill"></span>
+              <button id="dismissResultBtn" class="icon-btn icon-btn-sm" type="button" aria-label="Dismiss result">✕</button>
+            </div>
+          </div>
+          <div id="resultBody" class="result-body"></div>
+          <ul id="explainList" class="explain-list hidden"></ul>
+          <div class="result-footer">
+            <button id="copyResultBtn" class="glass-btn" type="button">Copy Result</button>
+            <button id="useAsInputBtn" class="glass-btn" type="button">Use as Input</button>
+            <button id="undoBtn" class="quiet-link hidden" type="button">← Prev</button>
+            <span id="waylandHint" class="muted hidden">Wayland: copy &amp; paste into target app</span>
+          </div>
+        </section>
+
+        <div id="errorBanner" class="error-banner hidden" role="alert"></div>
+      </main>
+
+      <section id="settingsView" class="panel hidden" aria-label="Settings">
+        <div class="settings-header">
+          <h2 class="settings-title">Settings</h2>
+          <div class="settings-header-actions">
+            <button id="cancelSettingsBtn" class="glass-btn" type="button">Cancel</button>
+            <button id="saveSettingsBtn" class="glass-btn" type="button">Save</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span class="kicker">DEFAULT ENGINE</span>
+            <button id="detectLocalBtn" class="glass-btn mini-btn" type="button">Detect Local</button>
+          </div>
+          <div class="field-row">
+            <label class="field-label" for="engineSelect">Engine</label>
+            <select id="engineSelect" class="select-input">
+              <option value="offline">Offline Only (0 ms)</option>
+              <option value="local">Local AI (Ollama / LM Studio)</option>
+              <option value="gateway">Self-Hosted Gateway</option>
+              <option value="openai">OpenAI API</option>
+              <option value="mistral">Mistral API</option>
+              <option value="custom">Custom OpenAI-Compatible</option>
+            </select>
+          </div>
+          <div id="localFields" class="stack hidden">
+            <div class="field-grid">
+              <input id="localBaseUrl" class="text-input" type="url" placeholder="http://127.0.0.1:11434/v1" />
+              <input id="localModel" class="text-input" type="text" placeholder="qwen2.5:7b-instruct" />
+            </div>
+            <div id="localDetectStatus" class="muted"></div>
+          </div>
+          <div id="gatewayFields" class="stack hidden">
+            <div class="field-grid">
+              <input id="gatewayUrl" class="text-input" type="url" placeholder="https://your-gateway.example.com" />
+              <input id="gatewayKey" class="text-input" type="password" autocomplete="off" placeholder="Bearer API Key (stored in OS vault)" />
+            </div>
+            <div id="gatewayKeyStatus" class="muted"></div>
+          </div>
+          <div id="cloudFields" class="stack hidden">
+            <div class="field-grid">
+              <input id="cloudModel" class="text-input" type="text" placeholder="Model ID" />
+              <input id="cloudKey" class="text-input" type="password" autocomplete="off" placeholder="API Key (stored in OS vault)" />
+            </div>
+            <div id="cloudKeyStatus" class="muted"></div>
+          </div>
+          <details class="routing-details">
+            <summary class="routing-summary">Per-Action Routing (incl. DeepL API)</summary>
+            <div class="routing-grid">
+              <label class="small-field">
+                <span>Fix</span>
+                <select id="routeFix" class="select-input">
+                  <option value="default">Default</option>
+                  <option value="offline">Offline Only</option>
+                  <option value="local">Local AI</option>
+                  <option value="gateway">Gateway</option>
+                </select>
+              </label>
+              <label class="small-field">
+                <span>Rewrite</span>
+                <select id="routeRewrite" class="select-input">
+                  <option value="default">Default</option>
+                  <option value="local">Local AI</option>
+                  <option value="gateway">Gateway</option>
+                </select>
+              </label>
+              <label class="small-field">
+                <span>Translate</span>
+                <select id="routeTranslate" class="select-input">
+                  <option value="default">Default</option>
+                  <option value="deepl">DeepL API</option>
+                  <option value="local">Local AI</option>
+                  <option value="gateway">Gateway</option>
+                </select>
+              </label>
+            </div>
+            <div class="field-grid">
+              <input id="deeplBaseUrl" class="text-input" type="url" placeholder="DeepL endpoint (optional, auto :fx / Pro)" />
+              <input id="deeplKey" class="text-input" type="password" autocomplete="off" placeholder="DeepL API Key (:fx or Pro)" />
+            </div>
+            <div id="deeplKeyStatus" class="muted"></div>
+          </details>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span class="kicker">LANGUAGE &amp; APPEARANCE</span>
+          </div>
+          <div class="field-grid">
+            <select id="primaryLangSelect" class="select-input" aria-label="Primary language"></select>
+            <select id="secondaryLangSelect" class="select-input" aria-label="Secondary language"></select>
+          </div>
+          <div class="seg-settings-grid">
+            <div class="small-field">
+              <span>Interface Language</span>
+              <div id="uiLangSeg" class="seg-group" role="group">
+                <button class="seg active" data-uilang="auto" type="button">Auto</button>
+                <button class="seg" data-uilang="en" type="button">English</button>
+                <button class="seg" data-uilang="de" type="button">Deutsch</button>
+              </div>
+            </div>
+            <div class="small-field">
+              <span>Theme</span>
+              <div id="themeSeg" class="seg-group" role="group">
+                <button class="seg active" data-theme-choice="auto" type="button">Auto</button>
+                <button class="seg" data-theme-choice="dark" type="button">Dark</button>
+                <button class="seg" data-theme-choice="light" type="button">Light</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span class="kicker">PROTECTED TERMS (GLOSSARY)</span>
+          </div>
+          <div class="instruction-row">
+            <input id="termInput" class="text-input" type="text" maxlength="64" placeholder="Add brand or term (e.g. Ollama, WireGuard)..." />
+            <button id="addTermBtn" class="glass-btn" type="button">Add</button>
+          </div>
+          <div id="termsChips" class="chips-wrap"></div>
+        </div>
+
+        <footer class="settings-footer">
+          <span class="muted">Keys encrypted in OS Credential Vault</span>
+          <div class="footer-right">
+            <button id="checkUpdatesBtn" class="quiet-link" type="button">Check updates</button>
+            <span class="muted">·</span>
+            <span id="versionLabel" class="muted">v0.7.6</span>
+          </div>
+        </footer>
+      </section>
+
+      <section id="onboardingView" class="panel hidden" aria-label="Welcome to Lektor">
+        <div class="onboarding-card">
+          <div class="onboarding-head">
+            <img src="icon.png" alt="" width="36" height="36" />
+            <h2>Welcome to Lektor</h2>
+            <p class="muted">Private, local-first writing studio. Choose how you want to start:</p>
+          </div>
+          <div class="onboarding-options">
+            <button class="onboard-opt" data-onboard="offline" type="button">
+              <strong>Offline Only (0 ms)</strong>
+              <span class="muted">Instant local grammar &amp; formatting — zero network calls</span>
+            </button>
+            <button class="onboard-opt" data-onboard="local" type="button">
+              <strong>Local AI (Ollama / LM Studio)</strong>
+              <span class="muted">Auto-detect models running on 127.0.0.1</span>
+            </button>
+            <button class="onboard-opt" data-onboard="gateway" type="button">
+              <strong>Self-Hosted Lektor Gateway</strong>
+              <span class="muted">Connect your own Gateway API &amp; Bearer key</span>
+            </button>
+          </div>
+          <div class="onboarding-footer">
+            <span id="onboardPlatformNote" class="muted"></span>
+            <button id="finishOnboardBtn" class="glass-btn" type="button">Continue</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <script type="module" src="app.js"></script>
   </body>
 </html>
