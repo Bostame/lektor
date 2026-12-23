@@ -57,7 +57,7 @@ jobs:
 
   macos:
     name: macOS Client (Swift Core Tests + Universal Build)
-    runs-on: macos-15
+    runs-on: macos-latest
     defaults:
       run:
         working-directory: clients/macos
