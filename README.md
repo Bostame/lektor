@@ -61,7 +61,7 @@ Or download **`Lektor-macOS-Universal-v0.7.6.dmg`** directly from [GitHub Releas
 | **Chrome, Brave, Edge, Arc** | Install from the [**Chrome Web Store**](https://chromewebstore.google.com/detail/lektor/kiihcfacgomnimolaofkimicpfnnodjo) (offline Harper WASM bundled) |
 | **Firefox** | Install from [**Firefox Add-ons (AMO)**](https://addons.mozilla.org/en-US/firefox/addon/lektor/) |
 | **iPhone & iPad** | Open `https://<your-gateway>/app` → **Add to Home Screen**, or install the 1-click Apple-signed [`Lektor.shortcut`](clients/ios-shortcuts/Lektor.shortcut) & [`Lektor-Quick-Fix.shortcut`](clients/ios-shortcuts/Lektor-Quick-Fix.shortcut) |
-| **Self-Hosted Gateway** | Run `make setup`, deploy with [Docker + Caddy Auto-SSL](docs/SELF_HOSTED_DEPLOYMENT.md), or follow the [Homelab + WireGuard Guide](docs/HOMELAB_DEPLOYMENT.md) |
+| **Self-Hosted Gateway** | Run `make setup`, deploy with [Docker + HTTPS / Reverse Proxy](docs/SELF_HOSTED_DEPLOYMENT.md), or follow the [Private Network / VPN Guide](docs/HOMELAB_DEPLOYMENT.md) |
 
 ---
 
@@ -110,7 +110,7 @@ Or download **`Lektor-macOS-Universal-v0.7.6.dmg`** directly from [GitHub Releas
 | **Local AI (Ollama / LM Studio / MLX)** | 100% on-device | Free | Fast local Fix & Rewrite (`Qwen3-4B` / `Qwen2.5-7B`) — [Guide](docs/LOCAL_MODELS.md) |
 | **Local AI + DeepL (`Per-Action Routing`)** | Hybrid | Free tier (`:fx`) | Sharpest European translation + formal/informal control |
 | **Bring Your Own Cloud Key** | Direct to provider | Pay-per-token | Gemini, Claude, OpenAI, Mistral (also supports Bengali `bn`) |
-| **Self-Hosted Gateway (Docker / Homelab)** | Your own server | Self-hosted | Shared across Mac, Browser, iPhone `/app`, eM Client & MCP |
+| **Self-Hosted Gateway (Docker)** | Your own server | Self-hosted | Shared across Mac, Browser, iPhone `/app`, eM Client & MCP |
 
 ---
 
@@ -130,7 +130,7 @@ flowchart LR
 
     subgraph Runtime["Flexible Backends"]
         Direct["Zero-Terminal Direct Mode\n(Local Ollama / LM Studio / MLX / DeepL / Cloud Key)"]
-        GW["Lektor Gateway (FastAPI + Docker)\nAuto-HTTPS Caddy or WireGuard Homelab + 2s Failover"]
+        GW["Lektor Gateway (FastAPI + Docker)\nHTTPS Reverse Proxy or Private VPN + 2s Failover"]
     end
 
     Mac --> Direct
@@ -157,10 +157,10 @@ flowchart LR
 | [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md) | Dependency licenses, optional tool notices & trademark disclaimers |
 | [`docs/APP_BLUEPRINT.md`](docs/APP_BLUEPRINT.md) | UX design system, 3-pillar HUD, 8 modes, keyboard shortcuts & client parity |
 | [`docs/AUDIT_PLAYBOOK.md`](docs/AUDIT_PLAYBOOK.md) | Industry-standard pre-release & continuous engineering audit playbook |
-| [`docs/INFRASTRUCTURE_BLUEPRINT.md`](docs/INFRASTRUCTURE_BLUEPRINT.md) | Deployment topologies, fast failover, WireGuard/Docker hardening & CI/CD |
+| [`docs/INFRASTRUCTURE_BLUEPRINT.md`](docs/INFRASTRUCTURE_BLUEPRINT.md) | Deployment topologies, fast failover, reverse-proxy/VPN & Docker hardening, CI/CD |
 | [`docs/LOCAL_MODELS.md`](docs/LOCAL_MODELS.md) | Step-by-step Ollama, LM Studio & llama.cpp setup + verified local benchmarks |
-| [`docs/SELF_HOSTED_DEPLOYMENT.md`](docs/SELF_HOSTED_DEPLOYMENT.md) | 3-minute automatic HTTPS deployment guide (Docker + Caddy 2 Auto-SSL) |
-| [`docs/HOMELAB_DEPLOYMENT.md`](docs/HOMELAB_DEPLOYMENT.md) | Proxmox CT / Docker + WireGuard + 2s cloud failover homelab guide |
+| [`docs/SELF_HOSTED_DEPLOYMENT.md`](docs/SELF_HOSTED_DEPLOYMENT.md) | Docker + Caddy Auto-SSL, Nginx/Traefik, or Cloudflare Tunnel deployment guide |
+| [`docs/HOMELAB_DEPLOYMENT.md`](docs/HOMELAB_DEPLOYMENT.md) | Private-network, LAN & homelab guide (Tailscale / WireGuard / LAN + 2s failover) |
 | [`deploy/caddy/`](deploy/caddy) | Hardened Caddy 2 reverse-proxy `Caddyfile` + Docker Compose HTTPS overlay |
 | [`docs/adr/`](docs/adr) | Architecture Decision Records (`ADR-001` .. `ADR-006`) |
 | [`Casks/lektor.rb`](Casks/lektor.rb) | Homebrew Cask formula for macOS (`brew install --cask lektor`) |
