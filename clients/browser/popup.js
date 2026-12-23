@@ -1048,8 +1048,7 @@ function loadProviders(selectedProvider = "", fromTest = false) {
       recordVerified("gateway", `Connected · ${count} ${count === 1 ? "provider" : "providers"}`);
     }
     if (fromTest) {
-      const count = Array.isArray(resp.data) ? resp.data.length : 0;
-      setStatus(`Connected · ${count} ${count === 1 ? "provider" : "providers"}`);
+      setStatus("");
       flashButtonState("testBtn", "ok", "✓ OK", "Test");
     }
   });
@@ -1923,29 +1922,45 @@ function applyPopupI18n(pref) {
     const paused = quickPauseBtn?.classList.contains("paused");
     quickPauseLabel.textContent = paused ? popupT("btn.paused") : popupT("btn.pause");
   }
-  const themeSel = document.getElementById("themeMode");
-  if (themeSel && themeSel.options.length >= 3) {
-    themeSel.options[0].textContent = activePopupLocale === "de" ? "Auto (System)" : "Auto (System)";
-    themeSel.options[1].textContent = activePopupLocale === "de" ? "Dunkel" : "Dark";
-    themeSel.options[2].textContent = activePopupLocale === "de" ? "Hell" : "Light";
-  }
+  const uiLangVal = document.getElementById("uiLanguage")?.value || pref || "auto";
+  document.querySelectorAll("#uiLanguageSeg .seg-opt").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.val === uiLangVal);
+  });
+  const themeVal = document.getElementById("themeMode")?.value || "auto";
+  document.querySelectorAll("#themeModeSeg .seg-opt").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.val === themeVal);
+    if (btn.dataset.val === "auto") btn.textContent = "Auto";
+    if (btn.dataset.val === "dark") btn.textContent = activePopupLocale === "de" ? "Dunkel" : "Dark";
+    if (btn.dataset.val === "light") btn.textContent = activePopupLocale === "de" ? "Hell" : "Light";
+  });
   renderPauseUI();
 }
 
-document.getElementById("uiLanguage")?.addEventListener("change", (e) => {
-  const val = e.target.value || "auto";
-  applyPopupI18n(val);
-  chrome.storage.local.set({ uiLanguage: val }, () => {
-    if (chrome.runtime.lastError) return;
-    notifyActiveTabSettings({ uiLanguage: val });
+document.querySelectorAll("#uiLanguageSeg .seg-opt").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const val = btn.dataset.val || "auto";
+    const hidden = document.getElementById("uiLanguage");
+    if (hidden) hidden.value = val;
+    applyPopupI18n(val);
+    chrome.storage.local.set({ uiLanguage: val }, () => {
+      if (chrome.runtime.lastError) return;
+      notifyActiveTabSettings({ uiLanguage: val });
+    });
   });
 });
 
-document.getElementById("themeMode")?.addEventListener("change", (e) => {
-  const val = e.target.value || "auto";
-  applyPopupTheme(val);
-  chrome.storage.local.set({ themeMode: val }, () => {
-    if (chrome.runtime.lastError) return;
-    notifyActiveTabSettings({ themeMode: val });
+document.querySelectorAll("#themeModeSeg .seg-opt").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const val = btn.dataset.val || "auto";
+    const hidden = document.getElementById("themeMode");
+    if (hidden) hidden.value = val;
+    document.querySelectorAll("#themeModeSeg .seg-opt").forEach((b) => {
+      b.classList.toggle("active", b.dataset.val === val);
+    });
+    applyPopupTheme(val);
+    chrome.storage.local.set({ themeMode: val }, () => {
+      if (chrome.runtime.lastError) return;
+      notifyActiveTabSettings({ themeMode: val });
+    });
   });
 });

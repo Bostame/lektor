@@ -738,84 +738,90 @@ struct SettingsView: View {
     }
 
     private var themeModeMenu: some View {
-        ZStack(alignment: .trailing) {
-            Menu {
-                ForEach(ThemeMode.allCases) { mode in
-                    Button {
-                        state.themeMode = mode
-                    } label: {
-                        if state.themeMode == mode {
-                            Label(mode.label(locale: state.uiLanguage), systemImage: "checkmark")
-                        } else {
-                            Text(mode.label(locale: state.uiLanguage))
-                        }
+        HStack(spacing: 2) {
+            ForEach(ThemeMode.allCases) { mode in
+                let isSelected = state.themeMode == mode
+                let shortTitle: String = {
+                    switch mode {
+                    case .auto: return state.t("btn.auto")
+                    case .dark: return state.t("theme.dark")
+                    case .light: return state.t("theme.light")
                     }
+                }()
+                Button {
+                    state.themeMode = mode
+                } label: {
+                    Text(shortTitle)
+                        .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
+                        .foregroundColor(isSelected ? .primary : .secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 22)
+                        .background(
+                            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                .fill(isSelected ? LektorTheme.surfaceElevated : Color.clear)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                .stroke(isSelected ? LektorTheme.borderControl : Color.clear, lineWidth: 0.75)
+                        )
+                        .contentShape(Rectangle())
                 }
-            } label: {
-                Text(state.themeMode.label(locale: state.uiLanguage))
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundColor(.primary)
-                    .lineLimit(1)
+                .buttonStyle(.plain)
             }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.leading, 10)
-            .padding(.trailing, 24)
-            .frame(height: 28)
-
-            Image(systemName: "chevron.up.chevron.down")
-                .font(.system(size: 9.5, weight: .semibold))
-                .foregroundColor(.secondary)
-                .padding(.trailing, 9)
-                .allowsHitTesting(false)
         }
-        .background(Color(nsColor: .textBackgroundColor).opacity(0.52))
+        .padding(3)
+        .frame(height: 28)
+        .background(LektorTheme.surfaceQuiet)
         .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .stroke(LektorTheme.borderControl, lineWidth: 0.75)
+                .stroke(LektorTheme.borderSubtle, lineWidth: 0.75)
         )
     }
 
     private var uiLanguageMenu: some View {
-        ZStack(alignment: .trailing) {
-            Menu {
-                ForEach(UILanguage.allCases) { lang in
-                    Button {
-                        state.uiLanguage = lang
-                    } label: {
-                        if state.uiLanguage == lang {
-                            Label(lang.label, systemImage: "checkmark")
-                        } else {
-                            Text(lang.label)
-                        }
+        HStack(spacing: 2) {
+            ForEach(UILanguage.allCases) { lang in
+                let isSelected = state.uiLanguage == lang
+                let shortTitle: String = {
+                    switch lang {
+                    case .auto: return state.t("btn.auto")
+                    case .en: return "English"
+                    case .de: return "Deutsch"
                     }
+                }()
+                Button {
+                    state.uiLanguage = lang
+                } label: {
+                    Text(shortTitle)
+                        .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
+                        .foregroundColor(isSelected ? .primary : .secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 22)
+                        .background(
+                            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                .fill(isSelected ? LektorTheme.surfaceElevated : Color.clear)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                .stroke(isSelected ? LektorTheme.borderControl : Color.clear, lineWidth: 0.75)
+                        )
+                        .contentShape(Rectangle())
                 }
-            } label: {
-                Text(state.uiLanguage.label)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundColor(.primary)
-                    .lineLimit(1)
+                .buttonStyle(.plain)
             }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.leading, 10)
-            .padding(.trailing, 24)
-            .frame(height: 28)
-
-            Image(systemName: "chevron.up.chevron.down")
-                .font(.system(size: 9.5, weight: .semibold))
-                .foregroundColor(.secondary)
-                .padding(.trailing, 9)
-                .allowsHitTesting(false)
         }
-        .background(Color(nsColor: .textBackgroundColor).opacity(0.52))
+        .padding(3)
+        .frame(height: 28)
+        .background(LektorTheme.surfaceQuiet)
         .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .stroke(LektorTheme.borderControl, lineWidth: 0.75)
+                .stroke(LektorTheme.borderSubtle, lineWidth: 0.75)
         )
     }
 

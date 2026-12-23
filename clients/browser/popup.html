@@ -314,6 +314,41 @@
       color: var(--lk-muted);
       pointer-events: none;
     }
+    .seg-bar {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 2px;
+      padding: 2px;
+      height: 29px;
+      background: var(--lk-surface-quiet);
+      border: 1px solid var(--lk-border-subtle);
+      border-radius: 7px;
+      align-items: center;
+    }
+    .seg-opt {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--lk-muted);
+      border-radius: 5px;
+      height: 23px;
+      padding: 0 4px;
+      font: inherit;
+      font-size: 11px;
+      font-weight: 550;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+    .seg-opt:hover { color: var(--lk-text); }
+    .seg-opt.active {
+      background: var(--lk-surface-elevated);
+      border-color: var(--lk-border-control);
+      color: var(--lk-text);
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.10);
+    }
     input[type="text"], input[type="url"], input[type="password"], select {
       width: 100%;
       height: 28px;
@@ -1020,25 +1055,21 @@
         <input id="language" type="hidden" value="auto" />
         <div class="row">
           <div class="field">
-            <label for="uiLanguage" data-i18n="settings.uiLanguage">Interface Language</label>
-            <div class="select-wrap">
-              <select id="uiLanguage" aria-label="Interface language">
-                <option value="auto">Auto (System)</option>
-                <option value="en">English</option>
-                <option value="de">Deutsch</option>
-              </select>
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
+            <label data-i18n="settings.uiLanguage">Interface Language</label>
+            <input id="uiLanguage" type="hidden" value="auto" />
+            <div id="uiLanguageSeg" class="seg-bar" role="group" aria-label="Interface language">
+              <button class="seg-opt active" type="button" data-val="auto">Auto</button>
+              <button class="seg-opt" type="button" data-val="en">English</button>
+              <button class="seg-opt" type="button" data-val="de">Deutsch</button>
             </div>
           </div>
           <div class="field">
-            <label for="themeMode" data-i18n="settings.theme">Theme</label>
-            <div class="select-wrap">
-              <select id="themeMode" aria-label="Theme">
-                <option value="auto">Auto (System)</option>
-                <option value="dark">Dark</option>
-                <option value="light">Light</option>
-              </select>
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
+            <label data-i18n="settings.theme">Theme</label>
+            <input id="themeMode" type="hidden" value="auto" />
+            <div id="themeModeSeg" class="seg-bar" role="group" aria-label="Theme">
+              <button class="seg-opt active" type="button" data-val="auto">Auto</button>
+              <button class="seg-opt" type="button" data-val="dark">Dark</button>
+              <button class="seg-opt" type="button" data-val="light">Light</button>
             </div>
           </div>
         </div>
