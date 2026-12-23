@@ -168,6 +168,13 @@ test("looksLikelyGerman keeps English prose with quoted German titles as English
 
   const shortGerman = "Viele Grüße!";
   assert.equal(looksLikelyGerman(shortGerman), true);
+
+  const casualUmlautFreeGerman =
+    "Hi! Sorry ich liege seit gestern leider komplett flach. Hat mich gut erwischt.";
+  assert.equal(looksLikelyGerman(casualUmlautFreeGerman), true);
+
+  const englishWithFalseFriends = "The hat was worn in the war and will stay here.";
+  assert.equal(looksLikelyGerman(englishWithFalseFriends), false);
 });
 
 test("site/index.html inline script parses with zero JS syntax errors", () => {
