@@ -24,32 +24,32 @@ flowchart LR
 - Managed via `make gateway-service-install` / `make gateway-service-uninstall` (`~/Library/LaunchAgents/dev.lektor.gateway.plist`).
 - Runs inside an isolated Python `.venv` (`gateway/.venv`) so dependencies never collide with other projects.
 
-### Topology C — Enterprise Homelab Production (Multi-Device Over WireGuard)
+### Topology C — Self-Hosted Production (HTTPS Reverse Proxy or Private VPN Mesh)
 ```mermaid
 flowchart LR
     subgraph Clients["Remote & Local Devices"]
         Mac["macOS (Lektor.app + Browser)"]
-        iOS["iOS / iPadOS (Shortcuts)"]
-        IDE["AI Agents (MCP)"]
+        iOS["iOS / iPadOS (/app PWA + Shortcuts)"]
+        Tools["eM Client / IDEs (/v1) & AI Agents (MCP)"]
     end
 
-    subgraph VPN["WireGuard Private Mesh"]
-        WG["WireGuard Tunnel\n(On-Demand on iOS)"]
+    subgraph Transport["Encrypted Transport (Choose Any)"]
+        Net["HTTPS Reverse Proxy (Caddy / Nginx / Traefik)\nor Private VPN (Tailscale / WireGuard / Cloudflare Tunnel)"]
     end
 
-    subgraph Homelab["Homelab Docker Host (Non-Root)"]
+    subgraph Host["Self-Hosted Docker Host (Non-Root)"]
         GW["lektor-gateway Container\n(read_only • cap_drop ALL • uid 10001)"]
         LLM["Ollama / vLLM / llama.cpp"]
         LT["LanguageTool (Optional --profile languagetool)"]
     end
 
-    Mac --> WG
-    iOS --> WG
-    IDE --> WG
-    WG --> GW
+    Mac --> Net
+    iOS --> Net
+    Tools --> Net
+    Net --> GW
     GW --> LLM
-    GW -.->|Optional cloud fallback| Cloud["Gemini / Mistral / Claude / OpenAI"]
-    Mac -.->|Optional DE inline rules| LT
+    GW -.->|Optional 2s cloud failover| Cloud["Gemini / Mistral / Claude / OpenAI / DeepL"]
+    GW -.->|Optional EN+DE rules| LT
 ```
 
 ---
@@ -58,7 +58,7 @@ flowchart LR
 
 | Layer | Control | Implementation |
 | --- | --- | --- |
-| **Network** | Private-by-default binding | Gateway defaults to `127.0.0.1`; bind Docker port to WireGuard interface IP (`10.x.x.x:8090:8090`). Never expose unauthenticated to public internet. |
+| **Network** | Private-by-default binding | Gateway defaults to `127.0.0.1:8090`; expose only via a TLS reverse proxy (Caddy/Nginx/Traefik with `LEKTOR_TRUST_PROXY=true`) or a private VPN interface (Tailscale/WireGuard). Never expose unauthenticated. |
 | **Authentication** | Constant-time Bearer token | `hmac.compare_digest` on all `/v1/*` and `/mcp` routes (`LEKTOR_API_KEY`). |
 | **Secrets** | Strict file hygiene | `.env` is `.gitignore`d and `chmod 600`; zero secrets in logs or images. |
 | **Container** | Least privilege | Multi-stage `python:3.12-slim`, non-root user (`uid 10001`), `read_only: true`, `tmpfs: [/tmp]`, `cap_drop: [ALL]`, `no-new-privileges:true`. |
@@ -81,10 +81,10 @@ flowchart LR
 - **Concurrency:** `ci-${{ github.ref }}` with `cancel-in-progress: true` prevents runner queue congestion.
 - **Runtime:** Native Node 24 actions (`actions/checkout@v7`, `actions/setup-python@v7`).
 - **Automated Gates on Every Push & PR:**
-  1. **Gateway:** `ruff check src tests` + `pytest -v` (39+ tests, including `/v1/check`, `/v1/routing`, `/v1/rewrite/stream`, `/v1/rewrite/plain`, `/app` PWA CSP & manifest, `Lektor.shortcut` builder, and MCP)
+  1. **Gateway:** `ruff check src tests` + `pytest -v` (60 tests, including `/v1/chat/completions`, `/v1/languages`, `/v1/check`, `/v1/routing`, `/v1/rewrite/stream`, `/v1/rewrite/plain`, `/app` PWA CSP & ETag, `Lektor.shortcut` builder, and MCP)
   2. **Docker:** `docker build ./gateway` verification
-  3. **Browser Extension:** `node --test clients/browser/local_checker.test.mjs` (16+ tests, including least-privilege MV3 manifests, zero unsafe DOM HTML sinks, side-by-side HUD geometry, unified defaults, and `site/index.html` JS syntax) + Chrome & Firefox MV3 manifest validation
-  4. **macOS:** `swift run LektorCoreTests` (28+ unit tests, including CryptoKit SHA-256 verified `UpdateChecker` & `LocalAIDiscovery`) + Universal `swift build -c release --arch arm64 --arch x86_64`
+  3. **Browser Extension:** `node --test clients/browser/local_checker.test.mjs` (25 tests, including least-privilege MV3 manifests, zero unsafe DOM HTML sinks, side-by-side HUD geometry, unified defaults, locale parity, and `site/index.html` JS syntax) + Chrome & Firefox MV3 manifest validation
+  4. **macOS:** `swift run LektorCoreTests` (46 unit tests, including CryptoKit SHA-256 verified `UpdateChecker`, `LocalAIDiscovery`, and `SelectionQuickButtonPolicy`) + Universal `swift build -c release --arch arm64 --arch x86_64` (path-filtered to run when `clients/macos/**` changes)
 - **Repository Governance & Anti-Spam Protections:** `.github/CODEOWNERS` (`* @Bostame`), GitHub `Protect main` branch ruleset, structured YAML `.github/ISSUE_TEMPLATE/` forms (`blank_issues_enabled: false`), human-review `.github/pull_request_template.md`, `CODE_OF_CONDUCT.md`, and `CONTRIBUTING.md` ("Issue First, PR Second").
 - **Release Artifacts (`make release-artifacts` + `make macos-dmg`):**
   - `Lektor-macOS-Universal-vX.Y.Z.dmg` (drag-to-Applications Universal installer — Apple Silicon + Intel)
