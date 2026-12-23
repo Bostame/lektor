@@ -5,6 +5,18 @@ All notable changes to **Lektor** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.6] - 2026-12-23
+
+### Changed
+- **License Migrated to Apache License 2.0 (`LICENSE`, `NOTICE`, `README.md`, `site/index.html`):** Adopted Apache License 2.0 with explicit patent grant and `NOTICE` attribution across all packages, manifests, store listings, and documentation.
+- **Unified 1-Click 3-Segment Controls (`SettingsView.swift`, `popup.html`, `popup.js`, `app.html`, `app.js`):** Upgraded **Interface Language** (`Auto | English | Deutsch`) and **Theme** (`Auto | Dark | Light`) to crisp 3-segment pills across macOS, Browser Extension, and Phone `/app` PWA; aligned Browser `.wf-btn` to neutral glass (`THM-04`) and removed the duplicate footer provider count in `popup.js`.
+- **Phone `/app` PWA `ETag` Caching (`routes_web.py`):** Added strong `ETag` + `If-None-Match` (`304 Not Modified`) caching on `/app` and `/app/app.js` for faster repeat mobile loads.
+- **Universal 3-Store Visual Kit (`clients/browser/store-assets/`):** Organized reusable `1280 × 800` screenshots and refreshed `440 × 280` / `1400 × 560` promo tiles for Chrome Web Store, Firefox AMO, and Microsoft Edge Add-ons.
+
+### Fixed
+- **Phone `/app` Dark Mode Active Pill Legibility (`app.html`):** Scoped light-mode elevated surface overrides so active rewrite sub-pills and language pills stay high-contrast in Dark Mode, and tightened `Suggested Changes` header spacing on narrow phones.
+- **Auto-Translation Umlaut-Free German Detection & DeepL Self-Correction (`HarperOutputParser.swift`, `GatewayClient.swift`, `background.js`, `prompts.py`, `rewriter.py`):** Expanded unambiguous umlaut-free German markers (excluding English false friends) and added 1-shot DeepL `detected_source_language` target-flip retry when `language=auto`, preventing unchanged echoes on casual mixed-language drafts.
+
 ## [0.7.5] - 2026-12-22
 
 ### Added
