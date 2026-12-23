@@ -365,13 +365,17 @@ _QUOTED_SPAN_RE = re.compile(r'["“„«][^"”«»\n]{2,160}["”»]')
 _UMLAUT_CHARS = frozenset("ßäöüÄÖÜ")
 _GERMAN_MARKERS = frozenset(
     {
-        "ich", "und", "nicht", "bitte", "danke", "wir", "sie", "haben", "kann",
-        "können", "werden", "würde", "sehr", "auch", "noch", "schon", "oder",
-        "aber", "mit", "auf", "aus", "bei", "nach", "von", "zum", "zur", "ist",
-        "sind", "der", "die", "das", "dass", "den", "dem", "des", "ein", "eine",
-        "einen", "einem", "einer", "es", "hier", "im", "am", "zu", "für", "über",
-        "diese", "dieser", "dieses", "mein", "meine", "unser", "unsere",
-        "brauchen", "wieder", "zwischen", "sowie",
+        "ich", "mich", "mir", "dich", "dir", "du", "ihr", "ihm", "ihn", "uns", "euch",
+        "und", "nicht", "bitte", "danke", "wir", "sie", "haben", "habe", "hast", "bin",
+        "bist", "waren", "kann", "können", "werden", "würde", "muss", "soll", "sehr",
+        "auch", "noch", "schon", "oder", "aber", "weil", "wenn", "mit", "auf", "aus",
+        "bei", "nach", "von", "zum", "zur", "seit", "ist", "sind", "der", "die", "das",
+        "dass", "den", "dem", "des", "ein", "eine", "einen", "einem", "einer", "es",
+        "hier", "im", "am", "zu", "für", "über", "diese", "dieser", "dieses", "mein",
+        "meine", "unser", "unsere", "gestern", "heute", "morgen", "leider", "gut",
+        "gerne", "gern", "jetzt", "immer", "etwas", "nichts", "alles", "viel", "viele",
+        "komplett", "geht", "komme", "kommt", "machen", "macht", "gemacht", "brauchen",
+        "wieder", "zwischen", "sowie",
     }
 )
 _ENGLISH_MARKERS = frozenset(

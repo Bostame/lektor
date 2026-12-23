@@ -153,6 +153,27 @@ def test_translate_auto_resolves_mixed_german_to_english() -> None:
     )
     assert "into natural English" in wrapped
 
+    casual_umlaut_free_de = (
+        "Hi! Sorry ich liege seit gestern leider komplett flach. Hat mich gut erwischt."
+    )
+    casual_prompt, _ = build_system_prompt(
+        mode=RewriteMode.TRANSLATE,
+        preserve_formatting=True,
+        language=LanguageCode.AUTO,
+        source_text=casual_umlaut_free_de,
+    )
+    assert "natural, idiomatic English" in casual_prompt
+    assert "Example DE->EN" in casual_prompt
+
+    en_false_friends = "The hat was worn in the war and will stay here."
+    en_prompt, _ = build_system_prompt(
+        mode=RewriteMode.TRANSLATE,
+        preserve_formatting=True,
+        language=LanguageCode.AUTO,
+        source_text=en_false_friends,
+    )
+    assert "Neue deutsche Rechtschreibung" in en_prompt
+
 
 def test_english_prose_with_quoted_german_title_stays_english() -> None:
     en_with_de_title = (

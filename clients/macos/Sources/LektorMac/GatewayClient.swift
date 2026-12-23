@@ -1116,7 +1116,7 @@ final class GatewayClient {
         }
 
         let resolvedTarget = Self.resolveTranslationTarget(text: text, language: language, pair: languagePair)
-        guard let targetLang = resolvedTarget.deeplTarget else {
+        guard resolvedTarget.deeplTarget != nil else {
             throw GatewayError.httpError(
                 400,
                 "DeepL API does not support \(resolvedTarget.displayName) yet. Switch Translate to an AI engine in Settings."
@@ -1145,38 +1145,73 @@ final class GatewayClient {
             }
         }
 
-        var bodyObj: [String: Any] = [
-            "text": [payloadText],
-            "target_lang": targetLang,
-            "preserve_formatting": true,
-        ]
-        if resolvedTarget.deeplSupportsFormality {
-            if formality == .formal {
-                bodyObj["formality"] = "prefer_more"
-            } else if formality == .informal {
-                bodyObj["formality"] = "prefer_less"
+        let started = Date()
+
+        struct DeepLItem: Decodable {
+            let text: String
+            let detectedSourceLanguage: String?
+            enum CodingKeys: String, CodingKey {
+                case text
+                case detectedSourceLanguage = "detected_source_language"
             }
         }
-        if useXML {
-            bodyObj["tag_handling"] = "xml"
-            bodyObj["ignore_tags"] = ["keep"]
+        struct DeepLResp: Decodable { let translations: [DeepLItem] }
+
+        func performDeepLCall(for targetCode: LanguageCode) async throws -> (text: String, detected: String?) {
+            guard let tLang = targetCode.deeplTarget else {
+                throw GatewayError.httpError(
+                    400,
+                    "DeepL API does not support \(targetCode.displayName) yet. Switch Translate to an AI engine in Settings."
+                )
+            }
+            var bodyObj: [String: Any] = [
+                "text": [payloadText],
+                "target_lang": tLang,
+                "preserve_formatting": true,
+            ]
+            if targetCode.deeplSupportsFormality {
+                if formality == .formal {
+                    bodyObj["formality"] = "prefer_more"
+                } else if formality == .informal {
+                    bodyObj["formality"] = "prefer_less"
+                }
+            }
+            if useXML {
+                bodyObj["tag_handling"] = "xml"
+                bodyObj["ignore_tags"] = ["keep"]
+            }
+
+            var req = URLRequest(url: url)
+            req.httpMethod = "POST"
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            req.setValue("DeepL-Auth-Key \(trimmedKey)", forHTTPHeaderField: "Authorization")
+            req.httpBody = try JSONSerialization.data(withJSONObject: bodyObj)
+
+            let (data, resp) = try await session.data(for: req)
+            try validate(resp: resp, data: data)
+            let decoded = try JSONDecoder().decode(DeepLResp.self, from: data)
+            let item = decoded.translations.first
+            return (
+                (item?.text ?? text).trimmingCharacters(in: .whitespacesAndNewlines),
+                item?.detectedSourceLanguage?.lowercased()
+            )
         }
 
-        var req = URLRequest(url: url)
-        req.httpMethod = "POST"
-        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.setValue("DeepL-Auth-Key \(trimmedKey)", forHTTPHeaderField: "Authorization")
-        req.httpBody = try JSONSerialization.data(withJSONObject: bodyObj)
+        var finalTarget = resolvedTarget
+        var callRes = try await performDeepLCall(for: finalTarget)
 
-        let started = Date()
-        let (data, resp) = try await session.data(for: req)
-        try validate(resp: resp, data: data)
+        // Self-correction: if Auto guessed the same language DeepL actually detected, flip to the other language in the pair once.
+        if language == .auto,
+           let detected = callRes.detected,
+           detected.hasPrefix(finalTarget.rawValue.lowercased()) {
+            let normalizedPair = languagePair.filter { $0 != .auto }
+            if let alt = normalizedPair.first(where: { $0 != finalTarget && $0.deeplTarget != nil }) {
+                finalTarget = alt
+                callRes = try await performDeepLCall(for: alt)
+            }
+        }
 
-        struct DeepLItem: Decodable { let text: String }
-        struct DeepLResp: Decodable { let translations: [DeepLItem] }
-        let decoded = try JSONDecoder().decode(DeepLResp.self, from: data)
-        var translated = (decoded.translations.first?.text ?? text)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+        var translated = callRes.text
         if useXML {
             translated = translated
                 .replacingOccurrences(of: "<keep>", with: "")
@@ -1192,7 +1227,7 @@ final class GatewayClient {
         return RewriteResponsePayload(
             requestId: UUID().uuidString,
             mode: RewriteMode.translate.rawValue,
-            language: resolvedTarget.rawValue,
+            language: finalTarget.rawValue,
             provider: "deepl",
             fallbackFrom: nil,
             model: trimmedKey.hasSuffix(":fx") ? "deepl-free" : "deepl-pro",

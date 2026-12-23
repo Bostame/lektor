@@ -107,12 +107,16 @@ async function getConfig() {
 }
 
 const GERMAN_MARKERS = new Set([
-  "ich", "und", "nicht", "bitte", "danke", "wir", "sie", "haben", "kann", "können",
-  "werden", "würde", "sehr", "auch", "noch", "schon", "oder", "aber", "mit", "auf",
-  "aus", "bei", "nach", "von", "zum", "zur", "ist", "sind", "der", "die", "das",
-  "dass", "den", "dem", "des", "ein", "eine", "einen", "einem", "einer", "es",
-  "hier", "im", "am", "zu", "für", "über", "diese", "dieser", "dieses",
-  "mein", "meine", "unser", "unsere", "brauchen", "wieder", "zwischen", "sowie",
+  "ich", "mich", "mir", "dich", "dir", "du", "ihr", "ihm", "ihn", "uns", "euch",
+  "und", "nicht", "bitte", "danke", "wir", "sie", "haben", "habe", "hast", "bin", "bist", "waren",
+  "kann", "können", "werden", "würde", "muss", "soll", "sehr", "auch", "noch", "schon",
+  "oder", "aber", "weil", "wenn", "mit", "auf", "aus", "bei", "nach", "von", "zum", "zur", "seit",
+  "ist", "sind", "der", "die", "das", "dass", "den", "dem", "des",
+  "ein", "eine", "einen", "einem", "einer", "es", "hier", "im", "am", "zu",
+  "für", "über", "diese", "dieser", "dieses", "mein", "meine", "unser", "unsere",
+  "gestern", "heute", "morgen", "leider", "gut", "gerne", "gern", "jetzt", "immer",
+  "etwas", "nichts", "alles", "viel", "viele", "komplett", "geht", "komme", "kommt",
+  "machen", "macht", "gemacht", "brauchen", "wieder", "zwischen", "sowie",
 ]);
 const ENGLISH_MARKERS = new Set([
   "the", "and", "is", "are", "was", "were", "have", "has", "had", "we", "you",
@@ -963,10 +967,9 @@ async function translateDeepL(apiKey, text, language = "auto", formality = "auto
     throw new Error(`DeepL endpoint rejected: ${urlErr}`);
   }
   const resolvedCode = resolveTranslationTarget(text, language, pair);
-  const langMeta = LANG_META[resolvedCode] || LANG_META.de;
-  const targetLang = langMeta.deepl;
-  if (!targetLang) {
-    throw new Error(`DeepL API does not support ${langMeta.name} yet. Switch Translate to an AI engine in Settings.`);
+  const initialMeta = LANG_META[resolvedCode] || LANG_META.de;
+  if (!initialMeta.deepl) {
+    throw new Error(`DeepL API does not support ${initialMeta.name} yet. Switch Translate to an AI engine in Settings.`);
   }
 
   const cleanTerms = sanitizeProtectedTerms(protectedTerms);
@@ -982,40 +985,65 @@ async function translateDeepL(apiKey, text, language = "auto", formality = "auto
     useXml = true;
   }
 
-  const reqBody = {
-    text: [payloadText],
-    target_lang: targetLang,
-    preserve_formatting: true,
-  };
-  if (langMeta.deeplFormality) {
-    if (formality === "formal") reqBody.formality = "prefer_more";
-    else if (formality === "informal") reqBody.formality = "prefer_less";
-  }
-  if (useXml) {
-    reqBody.tag_handling = "xml";
-    reqBody.ignore_tags = ["keep"];
+  const start = Date.now();
+
+  async function callDeepLTarget(code) {
+    const meta = LANG_META[code] || LANG_META.de;
+    if (!meta.deepl) {
+      throw new Error(`DeepL API does not support ${meta.name} yet. Switch Translate to an AI engine in Settings.`);
+    }
+    const reqBody = {
+      text: [payloadText],
+      target_lang: meta.deepl,
+      preserve_formatting: true,
+    };
+    if (meta.deeplFormality) {
+      if (formality === "formal") reqBody.formality = "prefer_more";
+      else if (formality === "informal") reqBody.formality = "prefer_less";
+    }
+    if (useXml) {
+      reqBody.tag_handling = "xml";
+      reqBody.ignore_tags = ["keep"];
+    }
+    let resp;
+    try {
+      resp = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `DeepL-Auth-Key ${trimmedKey}`,
+        },
+        body: JSON.stringify(reqBody),
+      });
+    } catch (err) {
+      throw new Error(formatNetworkError(err, "DeepL API"));
+    }
+    if (!resp.ok) {
+      const errText = await resp.text();
+      throw new Error(formatApiError(resp.status, errText, false, "DeepL API"));
+    }
+    const data = await resp.json();
+    const first = data?.translations?.[0] || {};
+    return {
+      text: String(first.text || text).trim(),
+      detected: String(first.detected_source_language || "").toLowerCase(),
+    };
   }
 
-  const start = Date.now();
-  let resp;
-  try {
-    resp = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `DeepL-Auth-Key ${trimmedKey}`,
-      },
-      body: JSON.stringify(reqBody),
-    });
-  } catch (err) {
-    throw new Error(formatNetworkError(err, "DeepL API"));
+  let finalCode = resolvedCode;
+  let result = await callDeepLTarget(finalCode);
+
+  // Self-correction: if Auto guessed the same language DeepL detected, flip to the other language in the pair once.
+  if (language === "auto" && result.detected && result.detected.startsWith(finalCode.toLowerCase())) {
+    const cleanPair = Array.isArray(pair) ? pair.filter((c) => c && c !== "auto") : ["en", "de"];
+    const altCode = cleanPair.find((c) => c !== finalCode && LANG_META[c]?.deepl);
+    if (altCode) {
+      finalCode = altCode;
+      result = await callDeepLTarget(altCode);
+    }
   }
-  if (!resp.ok) {
-    const errText = await resp.text();
-    throw new Error(formatApiError(resp.status, errText, false, "DeepL API"));
-  }
-  const data = await resp.json();
-  let translated = String(data?.translations?.[0]?.text || text).trim();
+
+  let translated = result.text;
   if (useXml) {
     translated = translated
       .replace(/<\/?keep>/g, "")

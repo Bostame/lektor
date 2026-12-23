@@ -87,7 +87,6 @@ class RewriteService:
                 f"DeepL API does not support {meta.name} ({meta.code.value}) yet. "
                 "Use an AI engine for this language."
             )
-        target_lang = meta.deepl_target
 
         clean_terms = sanitize_protected_terms(req.protected_terms)
         payload_text = req.text
@@ -105,40 +104,63 @@ class RewriteService:
             payload_text = pattern.sub(lambda m: f"<keep>{m.group(0)}</keep>", payload_text)
             use_xml = True
 
-        body: dict[str, object] = {
-            "text": [payload_text],
-            "target_lang": target_lang,
-            "preserve_formatting": True,
-        }
-        if meta.deepl_supports_formality:
-            if req.formality == FormalityLevel.FORMAL:
-                body["formality"] = "prefer_more"
-            elif req.formality == FormalityLevel.INFORMAL:
-                body["formality"] = "prefer_less"
-        if use_xml:
-            body["tag_handling"] = "xml"
-            body["ignore_tags"] = ["keep"]
-
         start = time.perf_counter()
-        try:
-            hc = self._get_deepl_client()
-            resp = await hc.post(
-                endpoint,
-                headers={
-                    "Authorization": f"DeepL-Auth-Key {key}",
-                    "Content-Type": "application/json",
-                },
-                json=body,
+
+        async def _call_deepl(target_code: LanguageCode) -> tuple[str, str]:
+            t_meta = LANGUAGE_META[target_code]
+            if not t_meta.deepl_target:
+                raise UpstreamLLMError(
+                    f"DeepL API does not support {t_meta.name} ({t_meta.code.value}) yet. "
+                    "Use an AI engine for this language."
+                )
+            body: dict[str, object] = {
+                "text": [payload_text],
+                "target_lang": t_meta.deepl_target,
+                "preserve_formatting": True,
+            }
+            if t_meta.deepl_supports_formality:
+                if req.formality == FormalityLevel.FORMAL:
+                    body["formality"] = "prefer_more"
+                elif req.formality == FormalityLevel.INFORMAL:
+                    body["formality"] = "prefer_less"
+            if use_xml:
+                body["tag_handling"] = "xml"
+                body["ignore_tags"] = ["keep"]
+            try:
+                hc = self._get_deepl_client()
+                resp = await hc.post(
+                    endpoint,
+                    headers={
+                        "Authorization": f"DeepL-Auth-Key {key}",
+                        "Content-Type": "application/json",
+                    },
+                    json=body,
+                )
+            except httpx.HTTPError as exc:
+                raise UpstreamLLMError(f"DeepL request failed: {exc}") from exc
+            if resp.status_code >= 400:
+                raise UpstreamLLMError(f"DeepL returned HTTP {resp.status_code}")
+            try:
+                data = resp.json()
+            except ValueError as exc:
+                raise UpstreamLLMError("Malformed JSON response from DeepL.") from exc
+            first = (data.get("translations") or [{}])[0]
+            return (
+                str(first.get("text") or req.text).strip(),
+                str(first.get("detected_source_language") or "").lower(),
             )
-        except httpx.HTTPError as exc:
-            raise UpstreamLLMError(f"DeepL request failed: {exc}") from exc
-        if resp.status_code >= 400:
-            raise UpstreamLLMError(f"DeepL returned HTTP {resp.status_code}")
-        try:
-            data = resp.json()
-        except ValueError as exc:
-            raise UpstreamLLMError("Malformed JSON response from DeepL.") from exc
-        translated = str((data.get("translations") or [{}])[0].get("text") or req.text).strip()
+
+        final_target = target
+        translated, detected = await _call_deepl(final_target)
+
+        # Self-correction: if Auto guessed the same language DeepL detected, flip once.
+        if req.language == LanguageCode.AUTO and detected.startswith(final_target.value.lower()):
+            p1, p2 = normalize_language_pair(req.language_pair)
+            alt = p2 if final_target == p1 else p1
+            if alt != final_target and LANGUAGE_META[alt].deepl_target:
+                final_target = alt
+                translated, _ = await _call_deepl(alt)
+
         if use_xml:
             translated = (
                 translated.replace("<keep>", "")
@@ -152,7 +174,7 @@ class RewriteService:
         return RewriteResponse(
             request_id=request_id_ctx.get(),
             mode=req.mode,
-            language=target,
+            language=final_target,
             provider="deepl",
             fallback_from=None,
             model="deepl-free" if is_free else "deepl-pro",

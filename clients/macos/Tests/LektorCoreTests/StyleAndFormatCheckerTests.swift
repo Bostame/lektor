@@ -258,6 +258,12 @@ struct LektorCoreTestsMain {
 
             let deWithEnglishQuote = #"Wir haben ein neues Ticket für "Stripe Connection Timeout" und brauchen bitte eine Rückmeldung."#
             assertEqual("testGermanWithEnglishQuoteStaysGerman", String(HarperOutputParser.looksLikelyGerman(deWithEnglishQuote)), "true")
+
+            let casualUmlautFreeGerman = "Hi! Sorry ich liege seit gestern leider komplett flach. Hat mich gut erwischt."
+            assertEqual("testCasualUmlautFreeGermanWithEnglishLoanwords", String(HarperOutputParser.looksLikelyGerman(casualUmlautFreeGerman)), "true")
+
+            let englishWithGermanFalseFriends = "The hat was worn in the war and will stay here."
+            assertEqual("testEnglishWithFalseFriendsStaysEnglish", String(HarperOutputParser.looksLikelyGerman(englishWithGermanFalseFriends)), "false")
         }
 
         // 16. Non-chat model filtering (-tts, imagen, veo, image-generation) & preferred chat selection
