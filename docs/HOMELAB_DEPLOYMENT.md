@@ -1,85 +1,82 @@
-# Connecting Your Own Server or Homelab (100% Optional)
+# Private Network, LAN & Homelab Deployment Guide (Optional)
 
-**Lektor never forces a specific server architecture.** Use whichever setup matches your own infrastructure:
+**Lektor never requires a specific VPN or homelab stack.** If you prefer keeping your AI server strictly on a private network (zero public ports open), use whichever private transport you already run: **Tailscale**, **WireGuard**, **ZeroTier**, **Cloudflare Tunnel**, or **Local LAN**.
 
----
-
-## Option A — Connect Directly to Your Existing Server (Simplest, No Lektor Gateway Required)
-
-Already running **Ollama**, **vLLM**, **LiteLLM**, **Open WebUI**, **LocalAI**, **llama.cpp**, or your own reverse-proxied OpenAI-compatible server over Tailscale, WireGuard, Cloudflare Tunnel, or HTTPS?
-
-You do **not** need to deploy Lektor's Docker gateway at all:
-1. Open **`Lektor.app`** (or the **Browser Extension**) → **Settings**.
-2. Set **Connection Mode** to **`Direct AI Key (No Terminal)`**.
-3. Pick **`Custom Server / API`** (or `Local Ollama`).
-4. Enter your server's **Base URL** (e.g., `https://llm.yourdomain.com/v1` or `http://10.8.0.1:11434/v1`), **Model name**, and optional **API Key**.
-
-That's it — Lektor speaks standard OpenAI `/v1/chat/completions` directly to your server.
+> Prefer automatic public HTTPS with zero VPN client on your phone? Follow [SELF_HOSTED_DEPLOYMENT.md](SELF_HOSTED_DEPLOYMENT.md) instead.
 
 ---
 
-## Option B — Optional Self-Hosted Lektor Gateway (Docker)
+## Option A — Connect Directly to Your Existing AI Server (Zero Lektor Gateway)
 
-Deploy the optional **Lektor Gateway** (`docker-compose.yml`) only if you want:
-- **Multi-provider routing** (switch live between your GPU server, Gemini, Mistral, Claude, and OpenAI from one place)
-- **Zero-parsing iOS / iPadOS Shortcuts** (`POST /v1/rewrite/plain`)
-- **Decoupled MCP Server** (`POST /mcp`) for AI agents & IDEs
-- **Optional LanguageTool** (`--profile languagetool`) for heavy offline German + English rule sets
+Already running **Ollama**, **vLLM**, **LM Studio**, **LiteLLM**, **Open WebUI**, or **llama.cpp** on your LAN, Tailscale tailnet, or WireGuard network?
 
-### Reference Topology (Energy-Conscious Homelab Example)
-This is one example pattern — adapt freely to Kubernetes, Nomad, systemd, Podman, or any Docker host:
+You do **not** need to deploy Lektor Gateway at all:
+1. Open **`Lektor.app`** (macOS) or the **Browser Extension** → **Settings**.
+2. Set **Default Engine** to **`Local AI`** or **`Custom OpenAI-Compatible`**.
+3. Enter your server's **Base URL** (e.g., `http://100.x.y.z:11434/v1` over Tailscale, `http://10.8.0.1:11434/v1` over WireGuard, or `https://llm.yourdomain.com/v1`), **Model**, and optional **API Key**.
+
+---
+
+## Option B — Self-Hosted Lektor Gateway on a Private Network (Docker)
+
+Deploy the lightweight (~40 MB RAM) **Lektor Gateway** on an always-on host (mini-PC, Raspberry Pi, NAS, Proxmox CT/VM, or Docker host) if you want:
+- **Multi-provider routing & 2-second cloud failover** (use your local GPU when awake; fall back automatically to a cloud API when your GPU machine is asleep)
+- **Phone `/app` PWA & 1-click iOS Shortcuts** (`POST /v1/rewrite/plain`)
+- **OpenAI-compatible `/v1` endpoint** (for eM Client, Raycast, IDEs) and **MCP (`/mcp`)**
+- **Optional offline LanguageTool** (`--profile languagetool`) for deep `EN + DE` grammar
+
+### Reference Energy-Conscious Topology
 
 ```mermaid
 flowchart LR
-    Devices["macOS · Browser · iOS · MCP"] -->|Your VPN / HTTPS| GW["Optional Lektor Gateway (~40 MB RAM)\nNon-root Docker • read_only • cap_drop ALL"]
+    Devices["macOS · Browser · iOS · eM Client · MCP"] -->|Tailscale / WireGuard / LAN / Reverse Proxy| GW["Lektor Gateway (~40 MB RAM)\nNon-root Docker • read_only • cap_drop ALL"]
     GW -->|When GPU host is ON| Local["Your AI Server (Ollama / vLLM / llama.cpp)"]
-    GW -.->|Optional fallback| Cloud["Any Cloud API (Gemini / Mistral / Claude / OpenAI)"]
+    GW -.->|Optional 2s failover| Cloud["Cloud API (Gemini / Claude / OpenAI / Mistral / DeepL)"]
 ```
 
-### Quick Docker Deployment (Always-On Lightweight CT / VM / Raspberry Pi)
-Run the ~40 MB Lektor Gateway on an always-on low-power CT (e.g., 1 vCPU, 512 MB RAM) so your laptop, phone, browser, and MCP agents work 24/7 — even when your laptop or GPU machine is powered off:
+### Step-by-Step Setup
 
-1. On any Docker host (Proxmox CT/VM, Raspberry Pi, VPS, or NAS) using a non-root user:
+1. Clone and create `.env` on your Docker host:
    ```bash
    git clone https://github.com/Bostame/lektor.git
    cd lektor
    cp .env.example .env && chmod 600 .env
    ```
-2. Edit `.env` to configure your providers (you can enable **both** your local AI server and a Cloud API in the same container):
+2. Edit `.env` with your chosen providers:
    ```env
    LEKTOR_API_KEY=<output of: openssl rand -hex 32>
 
-   # Option 1: Try your Homelab GPU first, auto-fallback to Gemini when GPU is asleep:
-   LEKTOR_DEFAULT_PROVIDER=homelab
+   # Try your private GPU server first, auto-fallback to a cloud API in <= 2s if GPU is asleep:
+   LEKTOR_DEFAULT_PROVIDER=self-hosted
    LEKTOR_FALLBACK_PROVIDER=gemini
 
-   # Option 2: Default to Gemini (always fast), switch to Homelab AI manually when GPU is ON:
-   # LEKTOR_DEFAULT_PROVIDER=gemini
-
-   # Your local AI server (Ollama / vLLM / llama.cpp on your GPU host)
+   # Your private Ollama / vLLM / llama.cpp endpoint
    LEKTOR_LLM_BASE_URL=http://<YOUR_GPU_HOST_IP>:11434/v1
    LEKTOR_LLM_MODEL=qwen2.5:7b-instruct
+   LEKTOR_LLM_EXTRA_MODELS=auto
 
-   # Optional Cloud API (also powers /v1/providers switching & fallback)
+   # Optional Cloud API (for failover or live model switching)
    LEKTOR_GEMINI_API_KEY=<your-gemini-key>
-   LEKTOR_GEMINI_MODEL=gemini-3.5-flash-lite
+   LEKTOR_GEMINI_MODEL=gemini-2.5-flash-lite
    ```
-   *(Privacy safeguard: `LEKTOR_FALLBACK_PROVIDER` only runs when no specific provider is pinned on the request. If a client explicitly selects `homelab`, Lektor will never silently send that text to a cloud provider.)*
-3. Bind `ports:` in `docker-compose.yml` to your private VPN/LAN interface (e.g., `"10.8.0.1:8090:8090"`) or place it behind your own TLS reverse proxy (Caddy, Traefik, Nginx).
-4. Start it:
+   *(Privacy safeguard: `LEKTOR_FALLBACK_PROVIDER` only triggers on auto-routed requests. If a client explicitly pins `self-hosted`, Lektor never silently routes that text to a cloud provider.)*
+3. Restrict exposure to your private interface:
+   - **Tailscale / WireGuard / LAN:** Bind `ports:` in `docker-compose.yml` to your private interface IP (e.g., `"100.x.y.z:8090:8090"` or `"10.x.y.z:8090:8090"`) instead of `0.0.0.0`.
+   - **Behind a local reverse proxy (Nginx / Traefik / Caddy):** Keep `127.0.0.1:8090:8090` and set `LEKTOR_TRUST_PROXY=true` in `.env`.
+4. Start the container:
    ```bash
    docker compose up -d --build
-   # Optional: include LanguageTool for deep DE + EN rules
+   # Optional: add offline LanguageTool (EN + DE)
    docker compose --profile languagetool up -d --build
    ```
-5. Verify:
+5. Verify health:
    ```bash
-   curl http://<your-gateway-host>:8090/healthz
-   curl http://<your-gateway-host>:8090/readyz
+   curl -sS http://<your-private-host>:8090/healthz
+   curl -sS http://<your-private-host>:8090/readyz
    ```
-6. Point all your clients at `http://<your-ct-ip-or-wg-ip>:8090` with `LEKTOR_API_KEY`:
-   - **`Lektor.app` (macOS):** Settings → `Lektor Gateway (Homelab)` → URL + Key → **Test & Refresh Providers**
-   - **Browser Extension:** Popup → `Lektor Gateway` → URL + Key → **Save & Test**
-   - **iOS / iPadOS Shortcuts:** Run `./clients/ios-shortcuts/print-setup.sh <your-ct-wg-ip>` for copy-paste URLs
+6. Connect your clients:
+   - **`Lektor.app` (macOS):** Settings → **Default Engine** → **Self-Hosted Gateway** → URL + Bearer Key → **Test**
+   - **Browser Extension:** Popup → **AI & Routing** → **Self-Hosted Gateway** → URL + Bearer Key → **Test**
+   - **iPhone / iPad:** Open `http(s)://<your-private-host>:8090/app` → **Add to Home Screen**, or install [`Lektor.shortcut`](../clients/ios-shortcuts/Lektor.shortcut) & [`Lektor-Quick-Fix.shortcut`](../clients/ios-shortcuts/Lektor-Quick-Fix.shortcut)
 
-Zero state is persisted inside the container — upgrades are simply `git pull && docker compose up -d --build`.
+Upgrades are stateless: `git pull && docker compose up -d --build`.
