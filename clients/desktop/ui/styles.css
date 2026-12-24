@@ -167,6 +167,24 @@ body {
   display: flex;
   flex-direction: column;
   gap: 9px;
+  animation: lkFadeIn 140ms ease-out;
+}
+
+@keyframes lkFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.result-card,
+.hints-box,
+.popover-menu {
+  animation: lkFadeIn 130ms ease-out;
 }
 
 .pillars {
@@ -284,6 +302,14 @@ body {
 .select-input:focus,
 .draft-area:focus {
   border-color: var(--lk-accent);
+  box-shadow: 0 0 0 2px rgba(13, 148, 136, 0.2);
+}
+
+.glass-btn:active,
+.icon-btn:active,
+.pillar:active,
+.onboard-opt:active {
+  transform: scale(0.985);
 }
 
 .select-input option {

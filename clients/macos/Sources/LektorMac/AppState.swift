@@ -758,7 +758,7 @@ final class AppState: ObservableObject {
         showOnboarding = false
     }
 
-    func commitSettings() -> String? {
+    func commitSettings(closeAfter: Bool = true) -> String? {
         if connectionMode == .gateway {
             if let err = GatewayClient.validateEndpointURL(gatewayURL, requireHTTPSForPublicHost: false) {
                 return "Gateway URL: \(err)"
@@ -813,11 +813,40 @@ final class AppState: ObservableObject {
             UserDefaults.standard.set(data, forKey: "lektor.routeModels")
         }
 
-        settingsSnapshot = nil
-        isEditingSettings = false
         flushSecretsNow()
-        showSettings = false
-        showOnboarding = false
+        if closeAfter {
+            settingsSnapshot = nil
+            isEditingSettings = false
+            showSettings = false
+            showOnboarding = false
+        } else {
+            // Refresh draft snapshot so subsequent Cancel reverts only edits after this Save
+            settingsSnapshot = SettingsSnapshot(
+                connectionMode: connectionMode,
+                gatewayURL: gatewayURL,
+                apiKey: apiKey,
+                selectedProvider: selectedProvider,
+                directPreset: directPreset,
+                directAPIKey: directAPIKey,
+                directBaseURL: directBaseURL,
+                directModel: directModel,
+                fixRoute: fixRoute,
+                rewriteRoute: rewriteRoute,
+                translateRoute: translateRoute,
+                deeplAPIKey: deeplAPIKey,
+                providerKeys: providerKeys,
+                routeBaseURLs: routeBaseURLs,
+                routeModels: routeModels,
+                liveAIEnabled: liveAIEnabled,
+                autoCheckUpdates: autoCheckUpdates,
+                uiLanguage: uiLanguage,
+                themeMode: themeMode,
+                rememberPerAppTone: rememberPerAppTone,
+                selectionQuickButtonEnabled: selectionQuickButtonEnabled,
+                primaryLanguage: primaryLanguage,
+                secondaryLanguage: secondaryLanguage
+            )
+        }
         return nil
     }
 

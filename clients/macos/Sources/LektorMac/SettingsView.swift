@@ -2,6 +2,7 @@ import SwiftUI
 
 private final class GlossaryDraftBox: ObservableObject {
     @Published var text = ""
+    @Published var inlineSaveFlash = false
 }
 
 struct SettingsView: View {
@@ -21,6 +22,33 @@ struct SettingsView: View {
                 }
                 .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
                 .help("Discard unsaved changes and return")
+
+                Button {
+                    if let err = state.commitSettings(closeAfter: false) {
+                        state.errorMessage = err
+                    } else {
+                        state.errorMessage = nil
+                        glossaryDraft.inlineSaveFlash = true
+                        Task { await state.refreshProviders() }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
+                            glossaryDraft.inlineSaveFlash = false
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        if glossaryDraft.inlineSaveFlash {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundColor(LektorTheme.suggestion)
+                            Text(state.t("btn.saved"))
+                                .foregroundColor(LektorTheme.suggestion)
+                        } else {
+                            Text(state.t("btn.save"))
+                        }
+                    }
+                }
+                .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
+                .help("Save changes and stay in Settings")
             }
 
             if let err = state.errorMessage, !err.isEmpty {

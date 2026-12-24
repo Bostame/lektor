@@ -330,6 +330,16 @@ fn lektor_apply_result(app: AppHandle, text: &str) -> Result<(), String> {
     if let Some(win) = app.get_webview_window("main") {
         let _ = win.hide();
     }
+    // On Windows and Linux X11, paste directly back into the previously focused app.
+    // On Wayland, compositors block synthetic input so users paste with Ctrl+V.
+    let is_wayland =
+        std::env::var("XDG_SESSION_TYPE").is_ok_and(|v| v.eq_ignore_ascii_case("wayland"));
+    if !is_wayland {
+        std::thread::spawn(|| {
+            std::thread::sleep(std::time::Duration::from_millis(90));
+            send_shortcut_combo('v');
+        });
+    }
     Ok(())
 }
 
@@ -405,6 +415,19 @@ async fn lektor_check_updates() -> Result<UpdateCheckOutput, String> {
     })
 }
 
+fn send_shortcut_combo(ch: char) {
+    use enigo::{Direction, Enigo, Key, Keyboard as _, Settings};
+    let Ok(mut enigo) = Enigo::new(&Settings::default()) else {
+        return;
+    };
+    // Ensure Alt from Ctrl+Alt+L/R/T is released before issuing Ctrl+C / Ctrl+V
+    let _ = enigo.key(Key::Alt, Direction::Release);
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    let _ = enigo.key(Key::Control, Direction::Press);
+    let _ = enigo.key(Key::Unicode(ch), Direction::Click);
+    let _ = enigo.key(Key::Control, Direction::Release);
+}
+
 fn read_clipboard_snapshot(app: &AppHandle) -> Option<String> {
     use tauri_plugin_clipboard_manager::ClipboardExt as _;
     app.clipboard()
@@ -414,18 +437,47 @@ fn read_clipboard_snapshot(app: &AppHandle) -> Option<String> {
         .filter(|s| !s.is_empty() && s.chars().count() <= lektor_core::MAX_AI_INPUT_CHARS)
 }
 
-fn summon_main_window(app: &AppHandle, pillar: Option<&'static str>, auto_run: bool) {
+fn summon_main_window(
+    app: &AppHandle,
+    pillar: Option<&'static str>,
+    auto_run: bool,
+    capture_selection: bool,
+) {
+    let Some(win) = app.get_webview_window("main") else {
+        return;
+    };
+    let state = app.state::<AppState>();
+    let visible = win.is_visible().unwrap_or(false);
+    let focused = win.is_focused().unwrap_or(false);
+    let modal_open = state.is_modal_open.load(Ordering::Relaxed);
+    // Main summon (`Ctrl+Alt+L`) toggles closed only when already on HUD, visible & focused.
+    // If Help/Settings is open, keep visible and switch straight back to HUD.
+    if pillar.is_none() && visible && focused && !modal_open {
+        let _ = win.hide();
+        return;
+    }
+
+    let is_wayland =
+        std::env::var("XDG_SESSION_TYPE").is_ok_and(|v| v.eq_ignore_ascii_case("wayland"));
+    let should_capture = capture_selection && !focused && !is_wayland;
+
+    if should_capture {
+        let app_clone = app.clone();
+        std::thread::spawn(move || {
+            // Brief pause lets user's Ctrl+Alt+L/R/T keystroke settle before synthetic Ctrl+C
+            std::thread::sleep(std::time::Duration::from_millis(45));
+            send_shortcut_combo('c');
+            std::thread::sleep(std::time::Duration::from_millis(95));
+            present_and_emit_summon(&app_clone, pillar, auto_run);
+        });
+    } else {
+        present_and_emit_summon(app, pillar, auto_run);
+    }
+}
+
+fn present_and_emit_summon(app: &AppHandle, pillar: Option<&'static str>, auto_run: bool) {
     if let Some(win) = app.get_webview_window("main") {
         let state = app.state::<AppState>();
-        let visible = win.is_visible().unwrap_or(false);
-        let focused = win.is_focused().unwrap_or(false);
-        let modal_open = state.is_modal_open.load(Ordering::Relaxed);
-        // Main summon (`Ctrl+Alt+L`) toggles closed only when already on HUD, visible & focused.
-        // If Help/Settings is open, keep visible and switch straight back to HUD.
-        if pillar.is_none() && visible && focused && !modal_open {
-            let _ = win.hide();
-            return;
-        }
         state
             .last_summon_ms
             .store(now_epoch_ms(), Ordering::Relaxed);
@@ -461,11 +513,11 @@ fn setup_tray_and_shortcuts(app: &tauri::App) -> Result<(), tauri::Error> {
                     ..
                 } = event
                 {
-                    summon_main_window(tray.app_handle(), None, false);
+                    summon_main_window(tray.app_handle(), None, false, false);
                 }
             })
             .on_menu_event(|app_handle, event| match event.id.as_ref() {
-                "open" => summon_main_window(app_handle, None, false),
+                "open" => summon_main_window(app_handle, None, false, false),
                 "quit" => app_handle.exit(0),
                 _ => {}
             })
@@ -485,7 +537,7 @@ fn setup_tray_and_shortcuts(app: &tauri::App) -> Result<(), tauri::Error> {
                 .global_shortcut()
                 .on_shortcut(shortcut, move |_, _, ev| {
                     if ev.state == ShortcutState::Pressed {
-                        summon_main_window(&handle, pillar, auto_run);
+                        summon_main_window(&handle, pillar, auto_run, true);
                     }
                 });
         }

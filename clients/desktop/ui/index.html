@@ -146,18 +146,20 @@
         <div class="settings-header">
           <h2 class="settings-title" data-i18n="tooltip.shortcuts">Keyboard Shortcuts</h2>
           <div class="settings-header-actions">
-            <button id="replayOnboardingBtn" class="glass-btn" type="button">Welcome Guide</button>
+            <button id="replayOnboardingBtn" class="glass-btn" data-i18n="btn.welcomeGuide" type="button">Welcome Guide</button>
             <button id="closeShortcutsBtn" class="glass-btn" data-i18n="btn.done" type="button">Done</button>
           </div>
         </div>
         <div class="card">
-          <div class="shortcut-row"><span>Summon / Hide Lektor (Fix)</span><kbd>Ctrl+Alt+L</kbd></div>
-          <div class="shortcut-row"><span>Rewrite Mode</span><kbd>Ctrl+Alt+R</kbd></div>
-          <div class="shortcut-row"><span>Translate Mode</span><kbd>Ctrl+Alt+T</kbd></div>
-          <div class="shortcut-row"><span>Switch Pillars (Fix · Rewrite · Translate)</span><kbd>Ctrl+1 / 2 / 3</kbd></div>
-          <div class="shortcut-row"><span>Run AI Rewrite / Translate</span><kbd>Ctrl+Enter</kbd></div>
-          <div class="shortcut-row"><span>Copy &amp; Hide (Apply)</span><kbd>Ctrl+Shift+Enter</kbd></div>
-          <div class="shortcut-row"><span>Hide to System Tray</span><kbd>Esc</kbd></div>
+          <div class="shortcut-row"><span data-i18n="shortcut.summonFix">Fix / Toggle Lektor</span><kbd>Ctrl+Alt+L</kbd></div>
+          <div class="shortcut-row"><span data-i18n="shortcut.rewrite">Rewrite (6 styles + Ask Lektor)</span><kbd>Ctrl+Alt+R</kbd></div>
+          <div class="shortcut-row"><span data-i18n="shortcut.translate">Translate (11 languages)</span><kbd>Ctrl+Alt+T</kbd></div>
+          <div class="shortcut-row"><span data-i18n="shortcut.switchPillars">Switch Fix · Rewrite · Translate</span><kbd>Ctrl+1 / 2 / 3</kbd></div>
+          <div class="shortcut-row"><span data-i18n="shortcut.runAi">Run AI Rewrite / Translate</span><kbd>Ctrl+Enter</kbd></div>
+          <div class="shortcut-row"><span data-i18n="shortcut.applyResult">Apply to app (Copy &amp; Paste)</span><kbd>Ctrl+Shift+Enter</kbd></div>
+          <div class="shortcut-row"><span data-i18n="shortcut.toggleWhy">Toggle Why explanations</span><kbd>Ctrl+E</kbd></div>
+          <div class="shortcut-row"><span data-i18n="shortcut.openSettings">Open Settings</span><kbd>Ctrl+,</kbd></div>
+          <div class="shortcut-row"><span data-i18n="shortcut.hideTray">Hide to System Tray</span><kbd>Esc</kbd></div>
         </div>
       </section>
 
@@ -166,6 +168,7 @@
           <h2 class="settings-title" data-i18n="settings.title">Settings</h2>
           <div class="settings-header-actions">
             <button id="cancelSettingsBtn" class="glass-btn" data-i18n="btn.cancel" type="button">Cancel</button>
+            <button id="saveSettingsBtn" class="glass-btn" data-i18n="btn.save" type="button">Save</button>
           </div>
         </div>
 
@@ -205,7 +208,7 @@
               </label>
             </div>
             <label id="localModelsRow" class="small-field hidden">
-              <span>Detected Local Models</span>
+              <span data-i18n="settings.detectedModels">Detected Local Models</span>
               <select id="localModelSelect" class="select-input"></select>
             </label>
           </div>
@@ -221,14 +224,14 @@
               </label>
             </div>
             <label id="gatewayProviderRow" class="small-field hidden">
-              <span>Gateway Provider / Model</span>
+              <span data-i18n="settings.gatewayModel">Gateway Provider / Model</span>
               <select id="gatewayProviderSelect" class="select-input">
                 <option value="">Auto (Server Default)</option>
               </select>
             </label>
             <div class="key-status-row">
               <span id="gatewayKeyStatus" class="muted"></span>
-              <button id="clearGatewayKeyBtn" class="quiet-link hidden" type="button">Clear key</button>
+              <button id="clearGatewayKeyBtn" class="quiet-link hidden" data-i18n="btn.clearKey" type="button">Clear key</button>
             </div>
           </div>
           <div id="cloudFields" class="stack hidden">
@@ -244,7 +247,7 @@
             </div>
             <div class="key-status-row">
               <span id="cloudKeyStatus" class="muted"></span>
-              <button id="clearCloudKeyBtn" class="quiet-link hidden" type="button">Clear key</button>
+              <button id="clearCloudKeyBtn" class="quiet-link hidden" data-i18n="btn.clearKey" type="button">Clear key</button>
             </div>
           </div>
           <details id="routingDetails" class="routing-details">
@@ -317,7 +320,7 @@
               </div>
               <div class="key-status-row">
                 <span id="deeplKeyStatus" class="muted"></span>
-                <button id="clearDeeplKeyBtn" class="quiet-link hidden" type="button">Clear key</button>
+                <button id="clearDeeplKeyBtn" class="quiet-link hidden" data-i18n="btn.clearKey" type="button">Clear key</button>
               </div>
             </div>
           </details>
@@ -386,8 +389,8 @@
 
         <footer class="settings-footer">
           <div class="stack footer-meta">
-            <span class="muted">Keys encrypted in OS Credential Vault</span>
-            <span class="muted">Grammar: LektorCore + Harper (EN)</span>
+            <span class="muted" data-i18n="settings.vaultFooter">Encrypted in OS Credential Vault</span>
+            <span class="muted" data-i18n="settings.grammarFooter">Offline: LektorCore + Harper (EN)</span>
           </div>
           <div class="footer-right">
             <div class="update-pill-group">
@@ -417,20 +420,20 @@
             <div class="onboarding-head">
               <img src="icon.png" alt="" width="38" height="38" />
               <h2 data-i18n="onboarding.welcomeTitle">Welcome to Lektor</h2>
-              <p class="muted">Private, local-first writing studio. Choose your starting engine:</p>
+              <p class="muted" data-i18n="onboarding.welcomeSub">Private, local-first writing studio. Pick your starting engine:</p>
             </div>
             <div class="onboarding-options">
               <button class="onboard-opt selected" data-onboard="offline" type="button">
-                <strong>Offline Only (0 ms + Harper EN)</strong>
-                <span class="muted">Instant local grammar &amp; formatting — zero network calls</span>
+                <strong data-i18n="onboarding.optOfflineTitle">Offline Only (0 ms + Harper)</strong>
+                <span class="muted" data-i18n="onboarding.optOfflineSub">Instant local grammar &amp; formatting — zero network calls</span>
               </button>
               <button class="onboard-opt" data-onboard="local" type="button">
-                <div class="opt-row"><strong>Local AI (Ollama / LM Studio)</strong><span id="onboardLocalPill" class="meta-pill hidden"></span></div>
-                <span class="muted">Private models running on 127.0.0.1</span>
+                <div class="opt-row"><strong data-i18n="onboarding.optLocalTitle">Local AI (Ollama / LM Studio)</strong><span id="onboardLocalPill" class="meta-pill hidden"></span></div>
+                <span class="muted" data-i18n="onboarding.optLocalSub">Private models running on 127.0.0.1</span>
               </button>
               <button class="onboard-opt" data-onboard="gateway" type="button">
-                <strong>Self-Hosted Lektor Gateway</strong>
-                <span class="muted">Connect your own Gateway API &amp; Bearer key</span>
+                <strong data-i18n="onboarding.optGatewayTitle">Self-Hosted Lektor Gateway</strong>
+                <span class="muted" data-i18n="onboarding.optGatewaySub">Connect your own Gateway URL &amp; Bearer key</span>
               </button>
             </div>
           </div>
@@ -438,12 +441,12 @@
           <div id="onboardStep1" class="onboard-stage hidden">
             <div class="onboarding-head">
               <h2 data-i18n="onboarding.permTitle">Global Shortcuts</h2>
-              <p class="muted">Summon Lektor from any app with 3 clean shortcuts:</p>
+              <p class="muted" data-i18n="onboarding.permSub">Highlight text in any app and summon Lektor instantly:</p>
             </div>
             <div class="card">
-              <div class="shortcut-row"><span>Fix / Toggle Lektor</span><kbd>Ctrl+Alt+L</kbd></div>
-              <div class="shortcut-row"><span>Rewrite (6 tones + Ask Lektor)</span><kbd>Ctrl+Alt+R</kbd></div>
-              <div class="shortcut-row"><span>Translate (11 languages)</span><kbd>Ctrl+Alt+T</kbd></div>
+              <div class="shortcut-row"><span data-i18n="shortcut.summonFix">Fix / Toggle Lektor</span><kbd>Ctrl+Alt+L</kbd></div>
+              <div class="shortcut-row"><span data-i18n="shortcut.rewrite">Rewrite (6 styles + Ask Lektor)</span><kbd>Ctrl+Alt+R</kbd></div>
+              <div class="shortcut-row"><span data-i18n="shortcut.translate">Translate (11 languages)</span><kbd>Ctrl+Alt+T</kbd></div>
             </div>
             <p id="onboardPlatformNote" class="muted"></p>
           </div>
@@ -451,12 +454,12 @@
           <div id="onboardStep2" class="onboard-stage hidden">
             <div class="onboarding-head">
               <h2 data-i18n="onboarding.readyTitle">You're ready to write</h2>
-              <p class="muted">Zero telemetry, zero data retention, keys encrypted in your OS Credential Vault.</p>
+              <p class="muted" data-i18n="onboarding.readySub">Zero telemetry. Keys stay encrypted in your OS Credential Vault.</p>
             </div>
             <div class="card">
-              <div class="shortcut-row"><span>Run AI Rewrite / Translate</span><kbd>Ctrl+Enter</kbd></div>
-              <div class="shortcut-row"><span>Copy &amp; Hide (Apply)</span><kbd>Ctrl+Shift+Enter</kbd></div>
-              <div class="shortcut-row"><span>Browser inline underlines</span><span class="muted">Chrome Web Store · Firefox Add-ons</span></div>
+              <div class="shortcut-row"><span data-i18n="shortcut.runAi">Run AI Rewrite / Translate</span><kbd>Ctrl+Enter</kbd></div>
+              <div class="shortcut-row"><span data-i18n="shortcut.applyResult">Apply to app (Copy &amp; Paste)</span><kbd>Ctrl+Shift+Enter</kbd></div>
+              <div class="shortcut-row"><span data-i18n="onboarding.browserUnderlines">Browser inline underlines</span><span class="muted">Chrome Web Store · Firefox Add-ons</span></div>
             </div>
           </div>
 

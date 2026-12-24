@@ -691,14 +691,14 @@ function openSettings() {
   const hasGw = Boolean(state.hasKeys.gateway);
   setText(
     "gatewayKeyStatus",
-    hasGw ? "● Key stored in OS Credential Vault" : "No key saved yet"
+    hasGw ? t("settings.keyStored", "● Encrypted in Credential Vault") : t("settings.noKeySaved", "No key saved")
   );
   toggleHidden("clearGatewayKeyBtn", !hasGw);
 
   const hasDl = Boolean(state.hasKeys.deepl);
   setText(
     "deeplKeyStatus",
-    hasDl ? "● DeepL key stored in OS Credential Vault" : "No DeepL key saved"
+    hasDl ? t("settings.keyStored", "● Encrypted in Credential Vault") : t("settings.noKeySaved", "No key saved")
   );
   toggleHidden("clearDeeplKeyBtn", !hasDl);
 
@@ -716,9 +716,9 @@ function openSettings() {
   showView("settingsView");
 }
 
-async function saveSettingsForm() {
+async function saveSettingsForm({ closeAfter = true } = {}) {
   showError("");
-  setText("testStatusLabel", "");
+  setStatus("testStatusLabel", "");
   try {
     const s = state.draftSettings;
     s.default_engine = $("engineSelect").value;
@@ -741,6 +741,7 @@ async function saveSettingsForm() {
         slot: "gateway",
         value: gwKey,
       });
+      $("gatewayKey").value = "";
     }
     const deeplKey = $("deeplKey").value.trim();
     if (deeplKey) {
@@ -748,6 +749,7 @@ async function saveSettingsForm() {
         slot: "deepl",
         value: deeplKey,
       });
+      $("deeplKey").value = "";
     }
     const cloudModel = $("cloudModel").value.trim();
     if (cloudModel) {
@@ -763,9 +765,11 @@ async function saveSettingsForm() {
         slot: s.default_engine,
         value: cloudKey,
       });
+      $("cloudKey").value = "";
     }
 
     state.settings = await invoke("lektor_save_settings", { nextSettings: s });
+    state.draftSettings = structuredClone(state.settings);
     if (state.settings.gateway_url) {
       try {
         state.gatewayProviders = await invoke("lektor_fetch_gateway_providers", {
@@ -784,8 +788,35 @@ async function saveSettingsForm() {
     await loadAndApplyLocale(state.settings.ui_language);
     updateLanguagePairButtons();
     updatePillarUI();
-    showView("hudView");
-    showSaveFeedback(true);
+    if (closeAfter) {
+      showView("hudView");
+      showSaveFeedback(true);
+    } else {
+      populateGatewayProviderSelect(state.draftSettings.gateway_provider);
+      setText(
+        "gatewayKeyStatus",
+        state.hasKeys.gateway
+          ? t("settings.keyStored", "● Encrypted in Credential Vault")
+          : t("settings.noKeySaved", "No key saved")
+      );
+      toggleHidden("clearGatewayKeyBtn", !state.hasKeys.gateway);
+      setText(
+        "deeplKeyStatus",
+        state.hasKeys.deepl
+          ? t("settings.keyStored", "● Encrypted in Credential Vault")
+          : t("settings.noKeySaved", "No key saved")
+      );
+      toggleHidden("clearDeeplKeyBtn", !state.hasKeys.deepl);
+      const saveBtn = $("saveSettingsBtn");
+      if (saveBtn) {
+        saveBtn.textContent = `✓ ${t("btn.saved", "Saved")}`;
+        saveBtn.classList.add("flash-ok");
+        setTimeout(() => {
+          saveBtn.textContent = t("btn.save", "Save");
+          saveBtn.classList.remove("flash-ok");
+        }, 1400);
+      }
+    }
   } catch (err) {
     setStatus("testStatusLabel", String(err), "err");
   }
@@ -1069,11 +1100,12 @@ function wireEvents() {
 
   $("settingsBtn").addEventListener("click", () => {
     if (state.activeView === "settingsView") {
-      saveSettingsForm();
+      saveSettingsForm({ closeAfter: true });
     } else {
       openSettings();
     }
   });
+  $("saveSettingsBtn").addEventListener("click", () => saveSettingsForm({ closeAfter: false }));
   $("cancelSettingsBtn").addEventListener("click", () => {
     applyTheme(state.settings.theme);
     showView("hudView");
@@ -1203,7 +1235,7 @@ function wireEvents() {
       if (!found.length) {
         setStatus(
           "testStatusLabel",
-          "No Ollama / LM Studio / MLX found on 127.0.0.1.",
+          t("settings.noLocalServer", "No local server found on 127.0.0.1"),
           "err"
         );
         return;
@@ -1342,16 +1374,15 @@ async function bootstrap() {
     state.availableEngines = (await invoke("lektor_list_available_engines")) || engines || [];
 
     setText("versionLabel", `v${platform.version}`);
-    setText(
-      "onboardPlatformNote",
-      platform.is_wayland
-        ? "Wayland detected: Copy Result workflow active"
-        : "Global shortcuts: Ctrl+Alt+L / R / T"
-    );
-
     populateLanguageSelects();
     applyTheme(state.settings.theme);
     await loadAndApplyLocale(state.settings.ui_language);
+    setText(
+      "onboardPlatformNote",
+      platform.is_wayland
+        ? t("onboarding.waylandNote", "Wayland active: copy text first, then summon Lektor")
+        : t("onboarding.shortcutsReady", "Select text in any app and press Ctrl+Alt+L / R / T")
+    );
     updateLanguagePairButtons();
     updatePillarUI();
 
@@ -1413,12 +1444,15 @@ async function bootstrap() {
 }
 
 let resizeTimer = null;
+let lastWindowHeight = 0;
 function scheduleWindowResize() {
   if (resizeTimer) clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => {
     const shell = $("shell");
     if (!shell) return;
     const desired = Math.ceil(shell.scrollHeight) + 6;
+    if (Math.abs(desired - lastWindowHeight) <= 2) return;
+    lastWindowHeight = desired;
     invoke("lektor_resize_window", { height: desired }).catch(() => {});
   }, 40);
 }
