@@ -7,8 +7,9 @@ pub mod secrets;
 pub mod settings;
 
 use client::{
-    check_latest_release, detect_local_ai, run_rewrite_streaming, test_provider_connection,
-    DiscoveredLocalRuntime, RewriteInput, RewriteOutput,
+    check_latest_release, detect_local_ai, fetch_gateway_providers, run_rewrite_streaming,
+    test_provider_connection, DiscoveredLocalRuntime, GatewayProviderInfo, RewriteInput,
+    RewriteOutput,
 };
 use lektor_core::{
     apply_all_auto_fixes, check_local, is_newer_version, supported_languages, LanguageCode,
@@ -30,6 +31,7 @@ const LOCALE_DE_JSON: &str = include_str!("../../../../locales/de.json");
 
 struct AppState {
     settings: Mutex<DesktopSettings>,
+    gateway_providers: Mutex<Vec<GatewayProviderInfo>>,
     config_path: PathBuf,
     is_pinned: AtomicBool,
 }
@@ -139,18 +141,44 @@ fn lektor_save_secret(slot: &str, value: &str) -> Result<bool, String> {
 
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)]
+async fn lektor_fetch_gateway_providers(
+    state: State<'_, AppState>,
+    draft_url: Option<String>,
+    draft_key: Option<String>,
+) -> Result<Vec<GatewayProviderInfo>, String> {
+    let snapshot = state
+        .settings
+        .lock()
+        .map_err(|_| "Settings lock poisoned.".to_owned())?
+        .clone();
+    let list =
+        fetch_gateway_providers(&snapshot, draft_url.as_deref(), draft_key.as_deref()).await?;
+    if let Ok(mut guard) = state.gateway_providers.lock() {
+        guard.clone_from(&list);
+    }
+    Ok(list)
+}
+
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
 fn lektor_list_available_engines(state: State<'_, AppState>) -> Result<Vec<EngineOption>, String> {
     let s = state
         .settings
         .lock()
         .map_err(|_| "Settings lock poisoned.".to_owned())?
         .clone();
+    let gw_providers = state
+        .gateway_providers
+        .lock()
+        .map_err(|_| "Gateway providers lock poisoned.".to_owned())?
+        .clone();
+
     let mut list = vec![EngineOption {
         id: "offline".to_owned(),
         label: "Offline Only (0 ms)".to_owned(),
         translate_only: false,
     }];
-    if !s.local_base_url.trim().is_empty() {
+    if !s.local_base_url.trim().is_empty() && !s.local_model.trim().is_empty() {
         list.push(EngineOption {
             id: "local".to_owned(),
             label: format!("Local ({})", s.local_model.trim()),
@@ -158,11 +186,30 @@ fn lektor_list_available_engines(state: State<'_, AppState>) -> Result<Vec<Engin
         });
     }
     if !s.gateway_url.trim().is_empty() {
-        list.push(EngineOption {
-            id: "gateway".to_owned(),
-            label: "Self-Hosted Gateway".to_owned(),
-            translate_only: false,
-        });
+        if gw_providers.is_empty() {
+            list.push(EngineOption {
+                id: "gateway".to_owned(),
+                label: "Self-Hosted Gateway".to_owned(),
+                translate_only: false,
+            });
+        } else {
+            for p in gw_providers {
+                let display = if p.label.trim().is_empty() {
+                    if p.model.trim().is_empty() {
+                        p.id.clone()
+                    } else {
+                        format!("{} ({})", p.id, p.model.trim())
+                    }
+                } else {
+                    p.label.clone()
+                };
+                list.push(EngineOption {
+                    id: format!("gateway:{}", p.id),
+                    label: display,
+                    translate_only: p.translate_only,
+                });
+            }
+        }
     }
     if has_secret(SecretSlot::Gemini) {
         list.push(EngineOption {
@@ -339,6 +386,7 @@ pub fn run() -> Result<(), tauri::Error> {
 
             app.manage(AppState {
                 settings: Mutex::new(loaded),
+                gateway_providers: Mutex::new(Vec::new()),
                 config_path,
                 is_pinned: AtomicBool::new(true),
             });
@@ -401,6 +449,7 @@ pub fn run() -> Result<(), tauri::Error> {
         .invoke_handler(tauri::generate_handler![
             lektor_platform_info,
             lektor_list_languages,
+            lektor_fetch_gateway_providers,
             lektor_list_available_engines,
             lektor_get_locale,
             lektor_check_local,

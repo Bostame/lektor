@@ -39,6 +39,19 @@ pub struct RewriteOutput {
     pub latency_ms: u64,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GatewayProviderInfo {
+    pub id: String,
+    #[serde(default)]
+    pub label: String,
+    #[serde(default)]
+    pub model: String,
+    #[serde(default)]
+    pub is_default: bool,
+    #[serde(default)]
+    pub translate_only: bool,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct DiscoveredLocalRuntime {
     pub name: String,
@@ -295,12 +308,32 @@ pub async fn run_rewrite(
     let pair = normalize_language_pair((settings.primary_language, settings.secondary_language));
     let terms = sanitize_protected_terms(&settings.protected_terms);
 
+    if let Some(gw_prov) = engine.strip_prefix("gateway:") {
+        return call_gateway(
+            settings,
+            input,
+            &clean_instruction,
+            pair,
+            &terms,
+            Some(gw_prov),
+        )
+        .await;
+    }
+
     match engine.as_str() {
         "offline" => Err(
             "Offline Only mode is active. Switch to Local AI, DeepL, or Gateway for AI actions."
                 .to_owned(),
         ),
-        "gateway" => call_gateway(settings, input, &clean_instruction, pair, &terms).await,
+        "gateway" => {
+            let preferred = settings.gateway_provider.trim();
+            let prov_opt = if preferred.is_empty() {
+                None
+            } else {
+                Some(preferred)
+            };
+            call_gateway(settings, input, &clean_instruction, pair, &terms, prov_opt).await
+        }
         "deepl" if input.mode == RewriteMode::Translate => {
             call_deepl(settings, input, pair, &terms).await
         }
@@ -676,6 +709,8 @@ struct GwResp {
     explanations: Vec<String>,
     #[serde(default)]
     provider: String,
+    #[serde(default)]
+    model: String,
 }
 
 #[derive(Deserialize)]
@@ -711,6 +746,7 @@ async fn call_gateway(
     instruction: &str,
     pair: (LanguageCode, LanguageCode),
     terms: &[String],
+    provider_id: Option<&str>,
 ) -> Result<RewriteOutput, String> {
     let base = settings.gateway_url.trim().trim_end_matches('/');
     let endpoint = format!("{base}/v1/rewrite");
@@ -719,7 +755,7 @@ async fn call_gateway(
 
     let client = build_http_client(45)?;
     let started = Instant::now();
-    let payload = serde_json::json!({
+    let mut payload = serde_json::json!({
         "text": input.text,
         "mode": input.mode,
         "language": input.language,
@@ -729,6 +765,11 @@ async fn call_gateway(
         "instruction": instruction,
         "protected_terms": terms,
     });
+    if let Some(prov) = provider_id {
+        if !prov.is_empty() {
+            payload["provider"] = serde_json::json!(prov);
+        }
+    }
 
     let mut req = client.post(&endpoint).json(&payload);
     if let Some(key) = has_key {
@@ -738,7 +779,7 @@ async fn call_gateway(
     let resp = req
         .send()
         .await
-        .map_err(|_| "Could not reach Lektor Gateway. Check Gateway URL and network.".to_owned())?;
+        .map_err(|e| describe_net_error("Lektor Gateway", &e))?;
     let status = resp.status();
     if !status.is_success() {
         return Err(format!("Lektor Gateway returned HTTP {}.", status.as_u16()));
@@ -755,17 +796,75 @@ async fn call_gateway(
         cleaned
     };
 
+    let display_label = format_gateway_result_label(&data.provider, &data.model);
+
     Ok(RewriteOutput {
         diff: compute_word_diff(&input.text, &final_text),
         rewritten_text: final_text,
         explanations: data.explanations,
-        provider_label: if data.provider.is_empty() {
-            "Self-Hosted Gateway".to_owned()
-        } else {
-            data.provider
-        },
+        provider_label: display_label,
         latency_ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
     })
+}
+
+fn format_gateway_result_label(provider: &str, model: &str) -> String {
+    let base = match provider.trim().to_ascii_lowercase().as_str() {
+        "self-hosted" | "homelab" | "" => "Self-Hosted",
+        "deepl" => return "DeepL API".to_owned(),
+        "gemini" => "Gemini",
+        "claude" => "Claude",
+        "openai" => "OpenAI",
+        "mistral" => "Mistral",
+        other => {
+            if model.trim().is_empty() {
+                return other.to_owned();
+            }
+            return format!("{other} ({})", model.trim());
+        }
+    };
+    let clean_model = model.trim();
+    if clean_model.is_empty() {
+        base.to_owned()
+    } else {
+        format!("{base} ({clean_model})")
+    }
+}
+
+/// Fetches live configured providers & models from `GET <gateway>/v1/providers`.
+pub async fn fetch_gateway_providers(
+    settings: &DesktopSettings,
+    draft_url: Option<&str>,
+    draft_key: Option<&str>,
+) -> Result<Vec<GatewayProviderInfo>, String> {
+    let base = draft_url
+        .map(str::trim)
+        .filter(|u| !u.is_empty())
+        .unwrap_or(settings.gateway_url.trim())
+        .trim_end_matches('/');
+    if base.is_empty() {
+        return Ok(Vec::new());
+    }
+    let endpoint = format!("{base}/v1/providers");
+    let stored = read_secret(SecretSlot::Gateway)?;
+    let clean_draft_key = draft_key.map(str::trim).filter(|k| !k.is_empty());
+    let effective_key = clean_draft_key.or(stored.as_deref().map(String::as_str));
+    validate_endpoint_url(&endpoint, effective_key.is_some())?;
+
+    let client = build_http_client(10)?;
+    let mut req = client.get(&endpoint);
+    if let Some(key) = effective_key {
+        req = req.header("Authorization", format!("Bearer {key}"));
+    }
+    let resp = req
+        .send()
+        .await
+        .map_err(|e| describe_net_error("Lektor Gateway", &e))?;
+    if !resp.status().is_success() {
+        return Err(format!("Gateway returned HTTP {}.", resp.status().as_u16()));
+    }
+    resp.json::<Vec<GatewayProviderInfo>>()
+        .await
+        .map_err(|_| "Malformed provider list from Lektor Gateway.".to_owned())
 }
 
 async fn call_deepl(

@@ -30,7 +30,8 @@
             <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M6.4 6.3a1.7 1.7 0 0 1 3.2.7c0 1.1-1.6 1.3-1.6 2.3M8 11.7h.01" stroke-linecap="round"/></svg>
           </button>
           <button id="settingsBtn" class="icon-btn" type="button" title="Settings">
-            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+            <svg id="settingsGearIcon" class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+            <svg id="settingsCheckIcon" class="ico hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>
           </button>
           <button id="quitBtn" class="icon-btn icon-btn-close" type="button" title="Quit Lektor">
             <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 2.2v5.3M5 3.8a5 5 0 1 0 6 0" stroke-linecap="round"/></svg>
@@ -97,7 +98,7 @@
 
         <div id="capabilityNotice" class="notice hidden" role="status"></div>
 
-        <textarea id="draftInput" class="draft-area" rows="5" placeholder="Type, paste, or select text to fix, rewrite, or translate…"></textarea>
+        <textarea id="draftInput" class="draft-area" rows="5" spellcheck="false" placeholder="Type, paste, or select text to fix, rewrite, or translate…"></textarea>
 
         <div class="action-bar">
           <div class="left-meta">
@@ -144,7 +145,10 @@
       <section id="shortcutsView" class="panel hidden" aria-label="Keyboard Shortcuts">
         <div class="settings-header">
           <h2 class="settings-title" data-i18n="tooltip.shortcuts">Keyboard Shortcuts</h2>
-          <button id="closeShortcutsBtn" class="glass-btn" data-i18n="btn.done" type="button">Done</button>
+          <div class="settings-header-actions">
+            <button id="replayOnboardingBtn" class="glass-btn" type="button">Welcome Guide</button>
+            <button id="closeShortcutsBtn" class="glass-btn" data-i18n="btn.done" type="button">Done</button>
+          </div>
         </div>
         <div class="card">
           <div class="shortcut-row"><span>Summon / Hide Lektor (Fix)</span><kbd>Ctrl+Alt+L</kbd></div>
@@ -199,6 +203,12 @@
             <div class="field-grid">
               <input id="gatewayUrl" class="text-input" type="url" placeholder="https://your-gateway.example.com" />
               <input id="gatewayKey" class="text-input" type="password" autocomplete="off" placeholder="Bearer API Key (stored in OS vault)" />
+            </div>
+            <div id="gatewayProviderRow" class="field-row hidden">
+              <label class="field-label" for="gatewayProviderSelect">Model</label>
+              <select id="gatewayProviderSelect" class="select-input">
+                <option value="">Auto (Server Default)</option>
+              </select>
             </div>
             <div id="gatewayKeyStatus" class="muted"></div>
           </div>
@@ -298,28 +308,68 @@
 
       <section id="onboardingView" class="panel hidden" aria-label="Welcome to Lektor">
         <div class="onboarding-card">
-          <div class="onboarding-head">
-            <img src="icon.png" alt="" width="36" height="36" />
-            <h2 data-i18n="onboarding.welcomeTitle">Welcome to Lektor</h2>
-            <p class="muted">Private, local-first writing studio. Choose how you want to start:</p>
+          <div class="onboard-top">
+            <div class="step-dots" aria-hidden="true">
+              <span class="step-dot active" data-step-dot="0"></span>
+              <span class="step-dot" data-step-dot="1"></span>
+              <span class="step-dot" data-step-dot="2"></span>
+            </div>
+            <span id="onboardStepLabel" class="muted">1 / 3</span>
+            <div class="controls-spacer"></div>
+            <button id="skipOnboardBtn" class="quiet-link" data-i18n="onboarding.skip" type="button">Skip</button>
           </div>
-          <div class="onboarding-options">
-            <button class="onboard-opt selected" data-onboard="offline" type="button">
-              <strong>Offline Only (0 ms + Harper EN)</strong>
-              <span class="muted">Instant local grammar &amp; formatting — zero network calls</span>
-            </button>
-            <button class="onboard-opt" data-onboard="local" type="button">
-              <strong>Local AI (Ollama / LM Studio)</strong>
-              <span class="muted">Auto-detect models running on 127.0.0.1</span>
-            </button>
-            <button class="onboard-opt" data-onboard="gateway" type="button">
-              <strong>Self-Hosted Lektor Gateway</strong>
-              <span class="muted">Connect your own Gateway API &amp; Bearer key</span>
-            </button>
+
+          <div id="onboardStep0" class="onboard-stage">
+            <div class="onboarding-head">
+              <img src="icon.png" alt="" width="38" height="38" />
+              <h2 data-i18n="onboarding.welcomeTitle">Welcome to Lektor</h2>
+              <p class="muted">Private, local-first writing studio. Choose your starting engine:</p>
+            </div>
+            <div class="onboarding-options">
+              <button class="onboard-opt selected" data-onboard="offline" type="button">
+                <strong>Offline Only (0 ms + Harper EN)</strong>
+                <span class="muted">Instant local grammar &amp; formatting — zero network calls</span>
+              </button>
+              <button class="onboard-opt" data-onboard="local" type="button">
+                <div class="opt-row"><strong>Local AI (Ollama / LM Studio)</strong><span id="onboardLocalPill" class="meta-pill hidden"></span></div>
+                <span class="muted">Private models running on 127.0.0.1</span>
+              </button>
+              <button class="onboard-opt" data-onboard="gateway" type="button">
+                <strong>Self-Hosted Lektor Gateway</strong>
+                <span class="muted">Connect your own Gateway API &amp; Bearer key</span>
+              </button>
+            </div>
           </div>
+
+          <div id="onboardStep1" class="onboard-stage hidden">
+            <div class="onboarding-head">
+              <h2 data-i18n="onboarding.permTitle">Global Shortcuts</h2>
+              <p class="muted">Summon Lektor from any app with 3 clean shortcuts:</p>
+            </div>
+            <div class="card">
+              <div class="shortcut-row"><span>Fix / Toggle Lektor</span><kbd>Ctrl+Alt+L</kbd></div>
+              <div class="shortcut-row"><span>Rewrite (6 tones + Ask Lektor)</span><kbd>Ctrl+Alt+R</kbd></div>
+              <div class="shortcut-row"><span>Translate (11 languages)</span><kbd>Ctrl+Alt+T</kbd></div>
+            </div>
+            <p id="onboardPlatformNote" class="muted"></p>
+          </div>
+
+          <div id="onboardStep2" class="onboard-stage hidden">
+            <div class="onboarding-head">
+              <h2 data-i18n="onboarding.readyTitle">You're ready to write</h2>
+              <p class="muted">Zero telemetry, zero data retention, keys encrypted in your OS Credential Vault.</p>
+            </div>
+            <div class="card">
+              <div class="shortcut-row"><span>Run AI Rewrite / Translate</span><kbd>Ctrl+Enter</kbd></div>
+              <div class="shortcut-row"><span>Copy &amp; Hide (Apply)</span><kbd>Ctrl+Shift+Enter</kbd></div>
+              <div class="shortcut-row"><span>Browser inline underlines</span><span class="muted">Chrome Web Store · Firefox Add-ons</span></div>
+            </div>
+          </div>
+
           <div class="onboarding-footer">
-            <span id="onboardPlatformNote" class="muted"></span>
-            <button id="finishOnboardBtn" class="glass-btn" data-i18n="onboarding.continue" type="button">Continue</button>
+            <button id="backOnboardBtn" class="glass-btn hidden" data-i18n="onboarding.back" type="button">Back</button>
+            <div class="controls-spacer"></div>
+            <button id="nextOnboardBtn" class="glass-btn" data-i18n="onboarding.continue" type="button">Continue</button>
           </div>
         </div>
       </section>

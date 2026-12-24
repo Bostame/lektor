@@ -27,6 +27,7 @@ const state = {
   hasKeys: {},
   languages: [],
   availableEngines: [],
+  gatewayProviders: [],
   engineOverride: { fix: null, rewrite: null, translate: null },
   platform: { os: "linux", is_wayland: false, version: "0.7.6" },
   lastResult: null,
@@ -35,6 +36,8 @@ const state = {
   undoStack: [],
   draftSettings: null,
   onboardChoice: "offline",
+  onboardStep: 0,
+  activeView: "hudView",
   locale: {},
 };
 
@@ -81,8 +84,16 @@ function effectiveEngineId() {
   const ov = state.engineOverride[state.pillar];
   if (ov) return ov;
   const routed = state.settings?.routing?.[state.pillar];
-  if (routed && routed !== "default") return routed;
-  return state.settings?.default_engine || "offline";
+  const base = routed && routed !== "default" ? routed : state.settings?.default_engine || "offline";
+  if (base === "gateway" && state.gatewayProviders.length > 0) {
+    const chosen = state.settings?.gateway_provider?.trim();
+    if (chosen && state.gatewayProviders.some((p) => p.id === chosen)) {
+      return `gateway:${chosen}`;
+    }
+    const def = state.gatewayProviders.find((p) => p.is_default) || state.gatewayProviders[0];
+    if (def) return `gateway:${def.id}`;
+  }
+  return base;
 }
 
 function updateCounter() {
@@ -455,10 +466,72 @@ function renderProtectedTerms(terms) {
   });
 }
 
+function populateGatewayProviderSelect(selectedId) {
+  const row = $("gatewayProviderRow");
+  const sel = $("gatewayProviderSelect");
+  sel.replaceChildren();
+  const autoOpt = document.createElement("option");
+  autoOpt.value = "";
+  autoOpt.textContent = "Auto (Server Default)";
+  sel.appendChild(autoOpt);
+
+  if (!state.gatewayProviders.length) {
+    row.classList.add("hidden");
+    return;
+  }
+  state.gatewayProviders.forEach((p) => {
+    const opt = document.createElement("option");
+    opt.value = p.id;
+    opt.textContent = p.label || (p.model ? `${p.id} (${p.model})` : p.id);
+    sel.appendChild(opt);
+  });
+  sel.value = selectedId || "";
+  row.classList.remove("hidden");
+}
+
 function showView(viewId) {
+  state.activeView = viewId;
   ["hudView", "settingsView", "shortcutsView", "onboardingView"].forEach((id) => {
     toggleHidden(id, id !== viewId);
   });
+  const inSettings = viewId === "settingsView";
+  toggleHidden("settingsGearIcon", inSettings);
+  toggleHidden("settingsCheckIcon", !inSettings);
+  $("settingsBtn").title = inSettings
+    ? t("tooltip.saveDone", "Save & Done")
+    : t("tooltip.settings", "Settings");
+}
+
+function openOnboarding() {
+  state.onboardStep = 0;
+  renderOnboardingStep();
+  showView("onboardingView");
+  invoke("lektor_detect_local_ai")
+    .then((found) => {
+      const pill = $("onboardLocalPill");
+      if (Array.isArray(found) && found.length > 0) {
+        pill.textContent = `${found[0].name} detected`;
+        pill.classList.remove("hidden");
+      } else {
+        pill.classList.add("hidden");
+      }
+    })
+    .catch(() => {});
+}
+
+function renderOnboardingStep() {
+  const step = state.onboardStep;
+  setText("onboardStepLabel", `${step + 1} / 3`);
+  [0, 1, 2].forEach((idx) => {
+    toggleHidden(`onboardStep${idx}`, idx !== step);
+  });
+  document.querySelectorAll("[data-step-dot]").forEach((dot) => {
+    dot.classList.toggle("active", Number(dot.dataset.stepDot) === step);
+  });
+  toggleHidden("backOnboardBtn", step === 0);
+  toggleHidden("skipOnboardBtn", step === 2);
+  $("nextOnboardBtn").textContent =
+    step === 2 ? t("btn.startWriting", "Start Writing") : t("onboarding.continue", "Continue");
 }
 
 function openSettings() {
@@ -476,6 +549,7 @@ function openSettings() {
   $("routeTranslate").value = state.draftSettings.routing.translate;
   $("primaryLangSelect").value = state.draftSettings.primary_language;
   $("secondaryLangSelect").value = state.draftSettings.secondary_language;
+  populateGatewayProviderSelect(state.draftSettings.gateway_provider);
 
   setText(
     "gatewayKeyStatus",
@@ -507,6 +581,7 @@ async function saveSettingsForm() {
     s.local_base_url = $("localBaseUrl").value.trim();
     s.local_model = $("localModel").value.trim();
     s.gateway_url = $("gatewayUrl").value.trim();
+    s.gateway_provider = $("gatewayProviderSelect").value;
     s.deepl_base_url = $("deeplBaseUrl").value.trim();
     s.routing.fix = $("routeFix").value;
     s.routing.rewrite = $("routeRewrite").value;
@@ -545,6 +620,18 @@ async function saveSettingsForm() {
     }
 
     state.settings = await invoke("lektor_save_settings", { nextSettings: s });
+    if (state.settings.gateway_url) {
+      try {
+        state.gatewayProviders = await invoke("lektor_fetch_gateway_providers", {
+          draftUrl: null,
+          draftKey: null,
+        });
+      } catch {
+        state.gatewayProviders = [];
+      }
+    } else {
+      state.gatewayProviders = [];
+    }
     state.availableEngines = await invoke("lektor_list_available_engines");
     state.engineOverride = { fix: null, rewrite: null, translate: null };
     applyTheme(state.settings.theme);
@@ -553,11 +640,14 @@ async function saveSettingsForm() {
     updatePillarUI();
 
     const btn = $("saveSettingsBtn");
+    const topBtn = $("settingsBtn");
     btn.textContent = "✓ Saved";
     btn.classList.add("flash-ok");
+    topBtn.classList.add("flash-ok");
     setTimeout(() => {
       btn.textContent = t("btn.save", "Save");
       btn.classList.remove("flash-ok");
+      topBtn.classList.remove("flash-ok");
       showView("hudView");
     }, 900);
   } catch (err) {
@@ -654,6 +744,7 @@ function wireEvents() {
 
   $("shortcutsBtn").addEventListener("click", () => showView("shortcutsView"));
   $("closeShortcutsBtn").addEventListener("click", () => showView("hudView"));
+  $("replayOnboardingBtn").addEventListener("click", openOnboarding);
   $("quitBtn").addEventListener("click", () => invoke("lektor_quit"));
 
   document.querySelectorAll(".pillar").forEach((btn) => {
@@ -783,7 +874,13 @@ function wireEvents() {
     }
   });
 
-  $("settingsBtn").addEventListener("click", openSettings);
+  $("settingsBtn").addEventListener("click", () => {
+    if (state.activeView === "settingsView") {
+      saveSettingsForm();
+    } else {
+      openSettings();
+    }
+  });
   $("cancelSettingsBtn").addEventListener("click", () => {
     applyTheme(state.settings.theme);
     showView("hudView");
@@ -808,7 +905,24 @@ function wireEvents() {
     setText("testStatusLabel", t("btn.testing", "Testing…"));
     try {
       const msg = await invoke("lektor_test_provider", { engine, draftUrl, draftKey });
-      setText("testStatusLabel", `✓ ${msg}`);
+      if (engine === "gateway") {
+        try {
+          state.gatewayProviders = await invoke("lektor_fetch_gateway_providers", {
+            draftUrl,
+            draftKey,
+          });
+          populateGatewayProviderSelect($("gatewayProviderSelect").value);
+          state.availableEngines = await invoke("lektor_list_available_engines");
+          setText(
+            "testStatusLabel",
+            `✓ Connected · ${state.gatewayProviders.length} provider${state.gatewayProviders.length === 1 ? "" : "s"}`
+          );
+        } catch {
+          setText("testStatusLabel", `✓ ${msg}`);
+        }
+      } else {
+        setText("testStatusLabel", `✓ ${msg}`);
+      }
       btn.classList.add("flash-ok");
       setTimeout(() => btn.classList.remove("flash-ok"), 1400);
     } catch (err) {
@@ -880,14 +994,34 @@ function wireEvents() {
     });
   });
 
-  $("finishOnboardBtn").addEventListener("click", async () => {
+  async function completeOnboarding(openConfigAfter) {
     const next = structuredClone(state.settings);
     next.default_engine = state.onboardChoice;
     next.onboarding_completed = true;
     state.settings = await invoke("lektor_save_settings", { nextSettings: next });
     state.availableEngines = await invoke("lektor_list_available_engines");
     updatePillarUI();
-    showView("hudView");
+    if (openConfigAfter) {
+      openSettings();
+    } else {
+      showView("hudView");
+    }
+  }
+
+  $("skipOnboardBtn").addEventListener("click", () => completeOnboarding(false));
+  $("backOnboardBtn").addEventListener("click", () => {
+    if (state.onboardStep > 0) {
+      state.onboardStep -= 1;
+      renderOnboardingStep();
+    }
+  });
+  $("nextOnboardBtn").addEventListener("click", () => {
+    if (state.onboardStep < 2) {
+      state.onboardStep += 1;
+      renderOnboardingStep();
+    } else {
+      completeOnboarding(state.onboardChoice === "gateway");
+    }
   });
 }
 
@@ -904,7 +1038,18 @@ async function bootstrap() {
     state.languages = languages;
     state.settings = snap.settings;
     state.hasKeys = snap.has_keys || {};
-    state.availableEngines = engines || [];
+
+    if (state.settings.gateway_url) {
+      try {
+        state.gatewayProviders = await invoke("lektor_fetch_gateway_providers", {
+          draftUrl: null,
+          draftKey: null,
+        });
+      } catch {
+        state.gatewayProviders = [];
+      }
+    }
+    state.availableEngines = (await invoke("lektor_list_available_engines")) || engines || [];
 
     setText("versionLabel", `v${platform.version}`);
     setText(
@@ -940,7 +1085,7 @@ async function bootstrap() {
     }
 
     if (!state.settings.onboarding_completed) {
-      showView("onboardingView");
+      openOnboarding();
     }
   } catch (err) {
     showError(err);

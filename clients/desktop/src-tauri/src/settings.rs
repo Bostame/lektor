@@ -31,6 +31,7 @@ impl Default for RoutingConfig {
 pub struct DesktopSettings {
     pub default_engine: String,
     pub gateway_url: String,
+    pub gateway_provider: String,
     pub local_base_url: String,
     pub local_model: String,
     pub openai_base_url: String,
@@ -56,6 +57,7 @@ impl Default for DesktopSettings {
         Self {
             default_engine: "offline".to_owned(),
             gateway_url: String::new(),
+            gateway_provider: String::new(),
             local_base_url: String::new(),
             local_model: String::new(),
             openai_base_url: "https://api.openai.com/v1".to_owned(),
@@ -91,6 +93,18 @@ impl DesktopSettings {
         }
         if !matches!(self.ui_language.as_str(), "auto" | "en" | "de") {
             "auto".clone_into(&mut self.ui_language);
+        }
+        // Scrub legacy pre-populated local Ollama defaults when Local AI is not actively used
+        let uses_local = self.default_engine == "local"
+            || self.routing.fix == "local"
+            || self.routing.rewrite == "local"
+            || self.routing.translate == "local";
+        if !uses_local
+            && self.local_base_url.trim() == "http://127.0.0.1:11434/v1"
+            && self.local_model.trim() == "qwen2.5:7b-instruct"
+        {
+            self.local_base_url.clear();
+            self.local_model.clear();
         }
         self
     }
@@ -157,5 +171,18 @@ mod tests {
         assert_eq!(clean.theme, "auto");
         assert_eq!(clean.ui_language, "auto");
         assert_eq!(clean.protected_terms, vec!["Lektor".to_owned()]);
+    }
+
+    #[test]
+    fn legacy_unconfigured_local_qwen_default_is_scrubbed() {
+        let legacy = DesktopSettings {
+            default_engine: "gateway".to_owned(),
+            local_base_url: "http://127.0.0.1:11434/v1".to_owned(),
+            local_model: "qwen2.5:7b-instruct".to_owned(),
+            ..DesktopSettings::default()
+        };
+        let clean = legacy.sanitized();
+        assert_eq!(clean.local_base_url, "");
+        assert_eq!(clean.local_model, "");
     }
 }

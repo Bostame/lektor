@@ -729,3 +729,47 @@ kbd {
   border: 1px solid var(--lk-border-strong);
   color: var(--lk-text);
 }
+
+.icon-btn.flash-ok {
+  border-color: var(--lk-ok);
+  color: var(--lk-ok);
+}
+
+.onboard-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.step-dots {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.step-dot {
+  width: 6px;
+  height: 5px;
+  border-radius: 99px;
+  background: var(--lk-border-strong);
+  transition: width 180ms ease-out, background 180ms ease-out;
+}
+
+.step-dot.active {
+  width: 20px;
+  background: var(--lk-accent);
+}
+
+.onboard-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 230px;
+}
+
+.opt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
