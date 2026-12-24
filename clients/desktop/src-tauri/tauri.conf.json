@@ -13,14 +13,14 @@
         "label": "main",
         "title": "Lektor",
         "width": 588,
-        "height": 540,
+        "height": 420,
         "minWidth": 520,
-        "minHeight": 420,
+        "minHeight": 340,
         "resizable": true,
         "decorations": false,
         "transparent": false,
         "alwaysOnTop": true,
-        "visible": false,
+        "visible": true,
         "center": true
       }
     ],

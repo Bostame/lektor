@@ -1,7 +1,9 @@
 /* Editorial Ink & Teal Design Tokens (THM-01 .. THM-04 parity across Dark & Light) */
 :root,
 html[data-theme="dark"] {
+  color-scheme: dark;
   --lk-bg: #14161a;
+  --lk-menu-bg: #1b1f27;
   --lk-card: rgba(255, 255, 255, 0.045);
   --lk-elevated: rgba(255, 255, 255, 0.09);
   --lk-input: rgba(255, 255, 255, 0.05);
@@ -20,7 +22,9 @@ html[data-theme="dark"] {
 }
 
 html[data-theme="light"] {
+  color-scheme: light;
   --lk-bg: #f4f3ef;
+  --lk-menu-bg: #ffffff;
   --lk-card: rgba(15, 23, 42, 0.036);
   --lk-elevated: #ffffff;
   --lk-input: #ffffff;
@@ -40,7 +44,9 @@ html[data-theme="light"] {
 
 @media (prefers-color-scheme: light) {
   html[data-theme="auto"] {
+    color-scheme: light;
     --lk-bg: #f4f3ef;
+    --lk-menu-bg: #ffffff;
     --lk-card: rgba(15, 23, 42, 0.036);
     --lk-elevated: #ffffff;
     --lk-input: #ffffff;
@@ -273,6 +279,29 @@ body {
 .select-input:focus,
 .draft-area:focus {
   border-color: var(--lk-accent);
+}
+
+.select-input option {
+  background-color: var(--lk-menu-bg);
+  color: var(--lk-text);
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--lk-border-strong);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--lk-muted);
 }
 
 .draft-area {

@@ -788,10 +788,20 @@ function wireEvents() {
   $("testEngineBtn").addEventListener("click", async () => {
     const btn = $("testEngineBtn");
     const engine = $("engineSelect").value;
+    let draftUrl = null;
+    let draftKey = null;
+    if (engine === "gateway") {
+      draftUrl = $("gatewayUrl").value.trim() || null;
+      draftKey = $("gatewayKey").value.trim() || null;
+    } else if (engine === "local") {
+      draftUrl = $("localBaseUrl").value.trim() || null;
+    } else if (["gemini", "claude", "openai", "mistral", "custom"].includes(engine)) {
+      draftKey = $("cloudKey").value.trim() || null;
+    }
     btn.disabled = true;
     setText("testStatusLabel", t("btn.testing", "Testing…"));
     try {
-      const msg = await invoke("lektor_test_provider", { engine });
+      const msg = await invoke("lektor_test_provider", { engine, draftUrl, draftKey });
       setText("testStatusLabel", `✓ ${msg}`);
       btn.classList.add("flash-ok");
       setTimeout(() => btn.classList.remove("flash-ok"), 1400);

@@ -55,9 +55,9 @@ impl Default for DesktopSettings {
     fn default() -> Self {
         Self {
             default_engine: "offline".to_owned(),
-            gateway_url: "http://127.0.0.1:8090".to_owned(),
-            local_base_url: "http://127.0.0.1:11434/v1".to_owned(),
-            local_model: "qwen2.5:7b-instruct".to_owned(),
+            gateway_url: String::new(),
+            local_base_url: String::new(),
+            local_model: String::new(),
             openai_base_url: "https://api.openai.com/v1".to_owned(),
             openai_model: "gpt-4o-mini".to_owned(),
             gemini_model: "gemini-2.5-flash-lite".to_owned(),

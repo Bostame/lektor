@@ -478,41 +478,58 @@ async fn call_claude(
 }
 
 /// Zero-token connectivity & credential test for Settings `Test` button.
+/// Accepts optional unsaved `draft_url` and `draft_key` so users can test before clicking Save.
 pub async fn test_provider_connection(
     settings: &DesktopSettings,
     engine: &str,
+    draft_url: Option<&str>,
+    draft_key: Option<&str>,
 ) -> Result<String, String> {
     let client = build_http_client(10)?;
+    let clean_key = draft_key.map(str::trim).filter(|k| !k.is_empty());
+    let clean_url = draft_url.map(str::trim).filter(|u| !u.is_empty());
     match engine {
         "offline" => Ok("Offline (0 ms + Harper EN) ready".to_owned()),
-        "gateway" => test_gateway(&client, settings).await,
-        "deepl" => test_deepl(&client).await,
+        "gateway" => test_gateway(&client, settings, clean_url, clean_key).await,
+        "deepl" => test_deepl(&client, clean_key).await,
         "gemini" => {
             test_header_probe(
                 &client,
                 SecretSlot::Gemini,
+                clean_key,
                 "https://generativelanguage.googleapis.com/v1beta/models",
                 "x-goog-api-key",
                 "Gemini API",
             )
             .await
         }
-        "claude" => test_claude(&client).await,
+        "claude" => test_claude(&client, clean_key).await,
         "local" | "openai" | "mistral" | "custom" => {
-            test_openai_compat(&client, settings, engine).await
+            test_openai_compat(&client, settings, engine, clean_url, clean_key).await
         }
         _ => Err(format!("Unsupported engine '{engine}'.")),
     }
 }
 
-async fn test_gateway(client: &Client, settings: &DesktopSettings) -> Result<String, String> {
-    let base = settings.gateway_url.trim().trim_end_matches('/');
+async fn test_gateway(
+    client: &Client,
+    settings: &DesktopSettings,
+    draft_url: Option<&str>,
+    draft_key: Option<&str>,
+) -> Result<String, String> {
+    let base = draft_url
+        .unwrap_or(settings.gateway_url.trim())
+        .trim_end_matches('/');
+    if base.is_empty() {
+        return Err("Enter your Gateway URL first.".to_owned());
+    }
     let endpoint = format!("{base}/v1/providers");
-    let secret = read_secret(SecretSlot::Gateway)?;
-    validate_endpoint_url(&endpoint, secret.is_some())?;
+    let stored = read_secret(SecretSlot::Gateway)?;
+    let effective_key = draft_key.or(stored.as_deref().map(String::as_str));
+    validate_endpoint_url(&endpoint, effective_key.is_some())?;
     let mut req = client.get(&endpoint);
-    if let Some(key) = secret {
-        req = req.header("Authorization", format!("Bearer {}", key.as_str()));
+    if let Some(key) = effective_key {
+        req = req.header("Authorization", format!("Bearer {key}"));
     }
     let resp = req
         .send()
@@ -524,9 +541,11 @@ async fn test_gateway(client: &Client, settings: &DesktopSettings) -> Result<Str
     Ok("Connected to Lektor Gateway".to_owned())
 }
 
-async fn test_deepl(client: &Client) -> Result<String, String> {
-    let key =
-        read_secret(SecretSlot::DeepL)?.ok_or_else(|| "Save a DeepL API key first.".to_owned())?;
+async fn test_deepl(client: &Client, draft_key: Option<&str>) -> Result<String, String> {
+    let stored = read_secret(SecretSlot::DeepL)?;
+    let key = draft_key
+        .or(stored.as_deref().map(String::as_str))
+        .ok_or_else(|| "Enter or save a DeepL API key first.".to_owned())?;
     let endpoint = if key.ends_with(":fx") {
         "https://api-free.deepl.com/v2/usage"
     } else {
@@ -534,7 +553,7 @@ async fn test_deepl(client: &Client) -> Result<String, String> {
     };
     let resp = client
         .get(endpoint)
-        .header("Authorization", format!("DeepL-Auth-Key {}", key.as_str()))
+        .header("Authorization", format!("DeepL-Auth-Key {key}"))
         .send()
         .await
         .map_err(|_| "Could not reach DeepL API.".to_owned())?;
@@ -554,14 +573,18 @@ async fn test_deepl(client: &Client) -> Result<String, String> {
 async fn test_header_probe(
     client: &Client,
     slot: SecretSlot,
+    draft_key: Option<&str>,
     endpoint: &str,
     header_name: &str,
     label: &str,
 ) -> Result<String, String> {
-    let key = read_secret(slot)?.ok_or_else(|| format!("Save a {label} key first."))?;
+    let stored = read_secret(slot)?;
+    let key = draft_key
+        .or(stored.as_deref().map(String::as_str))
+        .ok_or_else(|| format!("Enter or save a {label} key first."))?;
     let resp = client
         .get(endpoint)
-        .header(header_name, key.as_str())
+        .header(header_name, key)
         .send()
         .await
         .map_err(|_| format!("Could not reach {label}."))?;
@@ -571,12 +594,14 @@ async fn test_header_probe(
     Ok(format!("Connected to {label}"))
 }
 
-async fn test_claude(client: &Client) -> Result<String, String> {
-    let key = read_secret(SecretSlot::Claude)?
-        .ok_or_else(|| "Save an Anthropic API key first.".to_owned())?;
+async fn test_claude(client: &Client, draft_key: Option<&str>) -> Result<String, String> {
+    let stored = read_secret(SecretSlot::Claude)?;
+    let key = draft_key
+        .or(stored.as_deref().map(String::as_str))
+        .ok_or_else(|| "Enter or save an Anthropic API key first.".to_owned())?;
     let resp = client
         .get("https://api.anthropic.com/v1/models")
-        .header("x-api-key", key.as_str())
+        .header("x-api-key", key)
         .header("anthropic-version", "2023-06-01")
         .send()
         .await
@@ -594,22 +619,29 @@ async fn test_openai_compat(
     client: &Client,
     settings: &DesktopSettings,
     engine: &str,
+    draft_url: Option<&str>,
+    draft_key: Option<&str>,
 ) -> Result<String, String> {
-    let (base, slot) = match engine {
+    let (default_base, slot) = match engine {
         "local" => (settings.local_base_url.trim(), None),
         "openai" => (settings.openai_base_url.trim(), Some(SecretSlot::OpenAI)),
         "mistral" => ("https://api.mistral.ai/v1", Some(SecretSlot::Mistral)),
         _ => (settings.custom_base_url.trim(), Some(SecretSlot::Custom)),
     };
-    let endpoint = format!("{}/models", base.trim_end_matches('/'));
-    let secret = match slot {
+    let base = draft_url.unwrap_or(default_base).trim_end_matches('/');
+    if base.is_empty() {
+        return Err(format!("Enter your {engine} endpoint URL first."));
+    }
+    let endpoint = format!("{base}/models");
+    let stored = match slot {
         Some(s) => read_secret(s)?,
         None => None,
     };
-    validate_endpoint_url(&endpoint, secret.is_some())?;
+    let effective_key = draft_key.or(stored.as_deref().map(String::as_str));
+    validate_endpoint_url(&endpoint, effective_key.is_some())?;
     let mut req = client.get(&endpoint);
-    if let Some(key) = secret {
-        req = req.header("Authorization", format!("Bearer {}", key.as_str()));
+    if let Some(key) = effective_key {
+        req = req.header("Authorization", format!("Bearer {key}"));
     }
     let resp = req
         .send()

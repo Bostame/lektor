@@ -279,13 +279,21 @@ fn lektor_get_locale(code: &str) -> Result<serde_json::Value, String> {
 async fn lektor_test_provider(
     state: State<'_, AppState>,
     engine: String,
+    draft_url: Option<String>,
+    draft_key: Option<String>,
 ) -> Result<String, String> {
     let snapshot = state
         .settings
         .lock()
         .map_err(|_| "Settings lock poisoned.".to_owned())?
         .clone();
-    test_provider_connection(&snapshot, &engine).await
+    test_provider_connection(
+        &snapshot,
+        &engine,
+        draft_url.as_deref(),
+        draft_key.as_deref(),
+    )
+    .await
 }
 
 #[tauri::command]
@@ -367,6 +375,12 @@ pub fn run() -> Result<(), tauri::Error> {
                         summon_main_window(&handle, pillar);
                     });
                 }
+            }
+
+            // Show main window immediately on launch (opens centered Onboarding on first run)
+            if let Some(win) = app.get_webview_window("main") {
+                let _ = win.show();
+                let _ = win.set_focus();
             }
 
             Ok(())
