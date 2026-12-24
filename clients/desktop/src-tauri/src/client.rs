@@ -107,11 +107,337 @@ pub async fn run_rewrite(
         "deepl" if input.mode == RewriteMode::Translate => {
             call_deepl(settings, input, pair, &terms).await
         }
+        "gemini" => call_gemini(settings, input, &clean_instruction, pair, &terms).await,
+        "claude" => call_claude(settings, input, &clean_instruction, pair, &terms).await,
         "local" | "openai" | "mistral" | "custom" => {
             call_openai_compat(&engine, settings, input, &clean_instruction, pair, &terms).await
         }
         _ => Err(format!("Unsupported engine '{engine}'.")),
     }
+}
+
+#[derive(Deserialize)]
+struct GeminiPart {
+    text: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct GeminiContent {
+    parts: Option<Vec<GeminiPart>>,
+}
+
+#[derive(Deserialize)]
+struct GeminiCandidate {
+    content: Option<GeminiContent>,
+}
+
+#[derive(Deserialize)]
+struct GeminiResp {
+    candidates: Option<Vec<GeminiCandidate>>,
+}
+
+#[derive(Deserialize)]
+struct ClaudeBlock {
+    text: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct ClaudeResp {
+    content: Option<Vec<ClaudeBlock>>,
+}
+
+async fn call_gemini(
+    settings: &DesktopSettings,
+    input: &RewriteInput,
+    instruction: &str,
+    pair: (LanguageCode, LanguageCode),
+    terms: &[String],
+) -> Result<RewriteOutput, String> {
+    let key = read_secret(SecretSlot::Gemini)?
+        .ok_or_else(|| "Add your Gemini API key in Settings.".to_owned())?;
+    let model = settings.gemini_model.trim();
+    let endpoint =
+        format!("https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent");
+    validate_endpoint_url(&endpoint, true)?;
+
+    let system_prompt =
+        build_direct_system_prompt(input.mode, input.language, pair, input.formality, terms);
+    let user_prompt = if instruction.is_empty() {
+        format!("<text>\n{}\n</text>", input.text)
+    } else {
+        format!(
+            "<style_hint>{instruction}</style_hint>\n<text>\n{}\n</text>",
+            input.text
+        )
+    };
+
+    let client = build_http_client(45)?;
+    let started = Instant::now();
+    let body = serde_json::json!({
+        "system_instruction": {"parts": [{"text": system_prompt}]},
+        "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
+        "generationConfig": {
+            "temperature": if input.mode == RewriteMode::FixGrammar { 0.1 } else { 0.25 }
+        }
+    });
+
+    let resp = client
+        .post(&endpoint)
+        .header("x-goog-api-key", key.as_str())
+        .json(&body)
+        .send()
+        .await
+        .map_err(|_| "Could not reach Gemini API.".to_owned())?;
+    let status = resp.status();
+    if !status.is_success() {
+        return Err(format!("Gemini API returned HTTP {}.", status.as_u16()));
+    }
+
+    let parsed: GeminiResp = resp
+        .json()
+        .await
+        .map_err(|_| "Malformed response from Gemini API.".to_owned())?;
+    let raw = parsed
+        .candidates
+        .and_then(|c| c.into_iter().next())
+        .and_then(|c| c.content)
+        .and_then(|c| c.parts)
+        .and_then(|p| p.into_iter().next())
+        .and_then(|p| p.text)
+        .unwrap_or_default();
+    let cleaned = strip_chat_preamble(&raw);
+    let final_text = if is_hijacked_output(&input.text, &cleaned) {
+        input.text.clone()
+    } else {
+        cleaned
+    };
+
+    Ok(RewriteOutput {
+        diff: compute_word_diff(&input.text, &final_text),
+        rewritten_text: final_text,
+        explanations: Vec::new(),
+        provider_label: format!("Gemini ({model})"),
+        latency_ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+    })
+}
+
+async fn call_claude(
+    settings: &DesktopSettings,
+    input: &RewriteInput,
+    instruction: &str,
+    pair: (LanguageCode, LanguageCode),
+    terms: &[String],
+) -> Result<RewriteOutput, String> {
+    let key = read_secret(SecretSlot::Claude)?
+        .ok_or_else(|| "Add your Anthropic Claude API key in Settings.".to_owned())?;
+    let model = settings.claude_model.trim();
+    let endpoint = "https://api.anthropic.com/v1/messages";
+    validate_endpoint_url(endpoint, true)?;
+
+    let system_prompt =
+        build_direct_system_prompt(input.mode, input.language, pair, input.formality, terms);
+    let user_prompt = if instruction.is_empty() {
+        format!("<text>\n{}\n</text>", input.text)
+    } else {
+        format!(
+            "<style_hint>{instruction}</style_hint>\n<text>\n{}\n</text>",
+            input.text
+        )
+    };
+
+    let client = build_http_client(45)?;
+    let started = Instant::now();
+    let body = serde_json::json!({
+        "model": model,
+        "max_tokens": 2048,
+        "temperature": if input.mode == RewriteMode::FixGrammar { 0.1 } else { 0.25 },
+        "system": system_prompt,
+        "messages": [{"role": "user", "content": user_prompt}]
+    });
+
+    let resp = client
+        .post(endpoint)
+        .header("x-api-key", key.as_str())
+        .header("anthropic-version", "2023-06-01")
+        .json(&body)
+        .send()
+        .await
+        .map_err(|_| "Could not reach Anthropic Claude API.".to_owned())?;
+    let status = resp.status();
+    if !status.is_success() {
+        return Err(format!("Anthropic API returned HTTP {}.", status.as_u16()));
+    }
+
+    let parsed: ClaudeResp = resp
+        .json()
+        .await
+        .map_err(|_| "Malformed response from Anthropic API.".to_owned())?;
+    let raw = parsed
+        .content
+        .and_then(|c| c.into_iter().next())
+        .and_then(|b| b.text)
+        .unwrap_or_default();
+    let cleaned = strip_chat_preamble(&raw);
+    let final_text = if is_hijacked_output(&input.text, &cleaned) {
+        input.text.clone()
+    } else {
+        cleaned
+    };
+
+    Ok(RewriteOutput {
+        diff: compute_word_diff(&input.text, &final_text),
+        rewritten_text: final_text,
+        explanations: Vec::new(),
+        provider_label: format!("Claude ({model})"),
+        latency_ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+    })
+}
+
+/// Zero-token connectivity & credential test for Settings `Test` button.
+pub async fn test_provider_connection(
+    settings: &DesktopSettings,
+    engine: &str,
+) -> Result<String, String> {
+    let client = build_http_client(10)?;
+    match engine {
+        "offline" => Ok("Offline (0 ms + Harper EN) ready".to_owned()),
+        "gateway" => test_gateway(&client, settings).await,
+        "deepl" => test_deepl(&client).await,
+        "gemini" => {
+            test_header_probe(
+                &client,
+                SecretSlot::Gemini,
+                "https://generativelanguage.googleapis.com/v1beta/models",
+                "x-goog-api-key",
+                "Gemini API",
+            )
+            .await
+        }
+        "claude" => test_claude(&client).await,
+        "local" | "openai" | "mistral" | "custom" => {
+            test_openai_compat(&client, settings, engine).await
+        }
+        _ => Err(format!("Unsupported engine '{engine}'.")),
+    }
+}
+
+async fn test_gateway(client: &Client, settings: &DesktopSettings) -> Result<String, String> {
+    let base = settings.gateway_url.trim().trim_end_matches('/');
+    let endpoint = format!("{base}/v1/providers");
+    let secret = read_secret(SecretSlot::Gateway)?;
+    validate_endpoint_url(&endpoint, secret.is_some())?;
+    let mut req = client.get(&endpoint);
+    if let Some(key) = secret {
+        req = req.header("Authorization", format!("Bearer {}", key.as_str()));
+    }
+    let resp = req
+        .send()
+        .await
+        .map_err(|_| "Could not reach Lektor Gateway.".to_owned())?;
+    if !resp.status().is_success() {
+        return Err(format!("Gateway returned HTTP {}.", resp.status().as_u16()));
+    }
+    Ok("Connected to Lektor Gateway".to_owned())
+}
+
+async fn test_deepl(client: &Client) -> Result<String, String> {
+    let key =
+        read_secret(SecretSlot::DeepL)?.ok_or_else(|| "Save a DeepL API key first.".to_owned())?;
+    let endpoint = if key.ends_with(":fx") {
+        "https://api-free.deepl.com/v2/usage"
+    } else {
+        "https://api.deepl.com/v2/usage"
+    };
+    let resp = client
+        .get(endpoint)
+        .header("Authorization", format!("DeepL-Auth-Key {}", key.as_str()))
+        .send()
+        .await
+        .map_err(|_| "Could not reach DeepL API.".to_owned())?;
+    if !resp.status().is_success() {
+        return Err(format!(
+            "DeepL API returned HTTP {}.",
+            resp.status().as_u16()
+        ));
+    }
+    Ok(if key.ends_with(":fx") {
+        "Connected (DeepL Free)".to_owned()
+    } else {
+        "Connected (DeepL Pro)".to_owned()
+    })
+}
+
+async fn test_header_probe(
+    client: &Client,
+    slot: SecretSlot,
+    endpoint: &str,
+    header_name: &str,
+    label: &str,
+) -> Result<String, String> {
+    let key = read_secret(slot)?.ok_or_else(|| format!("Save a {label} key first."))?;
+    let resp = client
+        .get(endpoint)
+        .header(header_name, key.as_str())
+        .send()
+        .await
+        .map_err(|_| format!("Could not reach {label}."))?;
+    if !resp.status().is_success() {
+        return Err(format!("{label} returned HTTP {}.", resp.status().as_u16()));
+    }
+    Ok(format!("Connected to {label}"))
+}
+
+async fn test_claude(client: &Client) -> Result<String, String> {
+    let key = read_secret(SecretSlot::Claude)?
+        .ok_or_else(|| "Save an Anthropic API key first.".to_owned())?;
+    let resp = client
+        .get("https://api.anthropic.com/v1/models")
+        .header("x-api-key", key.as_str())
+        .header("anthropic-version", "2023-06-01")
+        .send()
+        .await
+        .map_err(|_| "Could not reach Anthropic API.".to_owned())?;
+    if !resp.status().is_success() {
+        return Err(format!(
+            "Anthropic API returned HTTP {}.",
+            resp.status().as_u16()
+        ));
+    }
+    Ok("Connected to Claude API".to_owned())
+}
+
+async fn test_openai_compat(
+    client: &Client,
+    settings: &DesktopSettings,
+    engine: &str,
+) -> Result<String, String> {
+    let (base, slot) = match engine {
+        "local" => (settings.local_base_url.trim(), None),
+        "openai" => (settings.openai_base_url.trim(), Some(SecretSlot::OpenAI)),
+        "mistral" => ("https://api.mistral.ai/v1", Some(SecretSlot::Mistral)),
+        _ => (settings.custom_base_url.trim(), Some(SecretSlot::Custom)),
+    };
+    let endpoint = format!("{}/models", base.trim_end_matches('/'));
+    let secret = match slot {
+        Some(s) => read_secret(s)?,
+        None => None,
+    };
+    validate_endpoint_url(&endpoint, secret.is_some())?;
+    let mut req = client.get(&endpoint);
+    if let Some(key) = secret {
+        req = req.header("Authorization", format!("Bearer {}", key.as_str()));
+    }
+    let resp = req
+        .send()
+        .await
+        .map_err(|_| format!("Could not reach {engine} endpoint."))?;
+    if !resp.status().is_success() {
+        return Err(format!(
+            "{engine} returned HTTP {}.",
+            resp.status().as_u16()
+        ));
+    }
+    Ok(format!("Connected ({engine})"))
 }
 
 #[derive(Deserialize)]

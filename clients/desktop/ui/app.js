@@ -24,6 +24,7 @@ const state = {
   undoStack: [],
   draftSettings: null,
   onboardChoice: "offline",
+  locale: null,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -290,7 +291,23 @@ function populateLanguageSelects() {
 function updateEngineFieldVisibility(engine) {
   toggleHidden("localFields", engine !== "local");
   toggleHidden("gatewayFields", engine !== "gateway");
-  toggleHidden("cloudFields", !["openai", "mistral", "custom"].includes(engine));
+  toggleHidden("cloudFields", !["gemini", "claude", "openai", "mistral", "custom"].includes(engine));
+  if (state.draftSettings) {
+    const modelMap = {
+      gemini: state.draftSettings.gemini_model,
+      claude: state.draftSettings.claude_model,
+      openai: state.draftSettings.openai_model,
+      mistral: state.draftSettings.mistral_model,
+      custom: state.draftSettings.custom_model,
+    };
+    if (engine in modelMap) {
+      $("cloudModel").value = modelMap[engine] || "";
+      setText(
+        "cloudKeyStatus",
+        state.hasKeys[engine] ? `● ${engine} key stored in OS Credential Vault` : "No key saved yet"
+      );
+    }
+  }
 }
 
 function renderProtectedTerms(terms) {
@@ -381,8 +398,16 @@ async function saveSettingsForm() {
       value: deeplKey,
     });
   }
+  const cloudModel = $("cloudModel").value.trim();
+  if (cloudModel) {
+    if (s.default_engine === "gemini") s.gemini_model = cloudModel;
+    else if (s.default_engine === "claude") s.claude_model = cloudModel;
+    else if (s.default_engine === "openai") s.openai_model = cloudModel;
+    else if (s.default_engine === "mistral") s.mistral_model = cloudModel;
+    else if (s.default_engine === "custom") s.custom_model = cloudModel;
+  }
   const cloudKey = $("cloudKey").value.trim();
-  if (cloudKey && ["openai", "mistral", "custom"].includes(s.default_engine)) {
+  if (cloudKey && ["gemini", "claude", "openai", "mistral", "custom"].includes(s.default_engine)) {
     state.hasKeys[s.default_engine] = await invoke("lektor_save_secret", {
       slot: s.default_engine,
       value: cloudKey,
@@ -391,6 +416,7 @@ async function saveSettingsForm() {
 
   state.settings = await invoke("lektor_save_settings", { nextSettings: s });
   applyTheme(state.settings.theme);
+  await loadAndApplyLocale(state.settings.ui_language);
   updateLanguagePairButtons();
   updateEngineBadge();
   updatePillarUI();
@@ -412,11 +438,34 @@ function updateEngineBadge() {
     offline: "Offline (0 ms)",
     local: `Local (${state.settings?.local_model || "Ollama"})`,
     gateway: "Self-Hosted Gateway",
-    openai: "OpenAI API",
-    mistral: "Mistral API",
+    gemini: `Gemini (${state.settings?.gemini_model || "flash"})`,
+    claude: `Claude (${state.settings?.claude_model || "haiku"})`,
+    openai: `OpenAI (${state.settings?.openai_model || "gpt-4o-mini"})`,
+    mistral: `Mistral (${state.settings?.mistral_model || "small"})`,
     custom: "Custom API",
   };
   setText("engineBadge", map[eng] || eng);
+}
+
+async function loadAndApplyLocale(uiLang) {
+  const resolved =
+    uiLang === "de" || (uiLang === "auto" && (navigator.language || "").toLowerCase().startsWith("de"))
+      ? "de"
+      : "en";
+  try {
+    state.locale = await invoke("lektor_get_locale", { code: resolved });
+    const s = state.locale?.strings || {};
+    if (s.pillar_fix) document.querySelector('[data-pillar="fix"]').textContent = s.pillar_fix;
+    if (s.pillar_rewrite) document.querySelector('[data-pillar="rewrite"]').textContent = s.pillar_rewrite;
+    if (s.pillar_translate) document.querySelector('[data-pillar="translate"]').textContent = s.pillar_translate;
+    if (s.settings_title) document.querySelector(".settings-title").textContent = s.settings_title;
+    if (s.btn_save) $("saveSettingsBtn").textContent = s.btn_save;
+    if (s.btn_cancel) $("cancelSettingsBtn").textContent = s.btn_cancel;
+    if (s.btn_copy_result) $("copyResultBtn").textContent = s.btn_copy_result;
+    if (s.btn_use_as_input) $("useAsInputBtn").textContent = s.btn_use_as_input;
+  } catch {
+    // Fallback cleanly to built-in English labels
+  }
 }
 
 function wireEvents() {
@@ -552,6 +601,23 @@ function wireEvents() {
   $("saveSettingsBtn").addEventListener("click", saveSettingsForm);
   $("engineSelect").addEventListener("change", (e) => updateEngineFieldVisibility(e.target.value));
 
+  $("testEngineBtn").addEventListener("click", async () => {
+    const btn = $("testEngineBtn");
+    const engine = $("engineSelect").value;
+    btn.disabled = true;
+    setText("testStatusLabel", "Testing…");
+    try {
+      const msg = await invoke("lektor_test_provider", { engine });
+      setText("testStatusLabel", `✓ ${msg}`);
+      btn.classList.add("flash-ok");
+      setTimeout(() => btn.classList.remove("flash-ok"), 1400);
+    } catch (err) {
+      setText("testStatusLabel", String(err));
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
   $("detectLocalBtn").addEventListener("click", async () => {
     setText("localDetectStatus", "Scanning 127.0.0.1…");
     const found = await invoke("lektor_detect_local_ai");
@@ -653,9 +719,22 @@ async function bootstrap() {
 
     populateLanguageSelects();
     applyTheme(state.settings.theme);
+    await loadAndApplyLocale(state.settings.ui_language);
     updateLanguagePairButtons();
     updateEngineBadge();
     updatePillarUI();
+
+    const listen = window.__TAURI__?.event?.listen;
+    if (typeof listen === "function") {
+      listen("lektor:summon", (ev) => {
+        const target = String(ev?.payload || "");
+        if (["fix", "rewrite", "translate"].includes(target)) {
+          state.pillar = target;
+          updatePillarUI();
+          scheduleLocalScan();
+        }
+      });
+    }
 
     if (!state.settings.onboarding_completed) {
       toggleHidden("hudView", true);

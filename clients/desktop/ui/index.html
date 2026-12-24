@@ -110,14 +110,20 @@
         <div class="card">
           <div class="card-head">
             <span class="kicker">DEFAULT ENGINE</span>
-            <button id="detectLocalBtn" class="glass-btn mini-btn" type="button">Detect Local</button>
+            <div class="settings-header-actions">
+              <span id="testStatusLabel" class="muted"></span>
+              <button id="testEngineBtn" class="glass-btn mini-btn" type="button">Test</button>
+              <button id="detectLocalBtn" class="glass-btn mini-btn" type="button">Detect Local</button>
+            </div>
           </div>
           <div class="field-row">
             <label class="field-label" for="engineSelect">Engine</label>
             <select id="engineSelect" class="select-input">
-              <option value="offline">Offline Only (0 ms)</option>
+              <option value="offline">Offline Only (0 ms + Harper EN)</option>
               <option value="local">Local AI (Ollama / LM Studio)</option>
               <option value="gateway">Self-Hosted Gateway</option>
+              <option value="gemini">Google Gemini API</option>
+              <option value="claude">Anthropic Claude API</option>
               <option value="openai">OpenAI API</option>
               <option value="mistral">Mistral API</option>
               <option value="custom">Custom OpenAI-Compatible</option>

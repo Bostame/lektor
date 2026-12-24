@@ -1,9 +1,12 @@
 use crate::languages::{looks_likely_german, LanguageCode};
 use crate::security::MAX_LIVE_SCAN_CHARS;
+use harper_core::linting::{LintGroup, LintKind, Linter, Suggestion};
+use harper_core::spell::FstDictionary;
+use harper_core::{Dialect, Document};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 /// Category of an offline hint (matches Editorial Ink & Teal underline colors).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -119,11 +122,87 @@ pub fn check_local(
     let mut hints = Vec::new();
     collect_formatting_and_repeat_hints(text, &protected_lower, &mut hints);
     collect_duden_hints(text, &mut hints);
+    let mut deep_hints = Vec::new();
     if !is_german && matches!(language, LanguageCode::Auto | LanguageCode::En) {
         collect_english_hints(text, &protected_lower, &mut hints);
+        deep_hints = collect_harper_en_hints(text, &protected_lower);
     }
 
-    merge_hints(hints, Vec::new())
+    merge_hints(hints, deep_hints)
+}
+
+fn harper_dict() -> &'static Arc<FstDictionary> {
+    static DICT: OnceLock<Arc<FstDictionary>> = OnceLock::new();
+    DICT.get_or_init(FstDictionary::curated)
+}
+
+fn char_to_byte_offset(text: &str, char_idx: usize) -> Option<usize> {
+    if char_idx == 0 {
+        return Some(0);
+    }
+    text.char_indices()
+        .nth(char_idx)
+        .map(|(byte_idx, _)| byte_idx)
+        .or_else(|| {
+            if char_idx == text.chars().count() {
+                Some(text.len())
+            } else {
+                None
+            }
+        })
+}
+
+fn collect_harper_en_hints(text: &str, protected_lower: &HashSet<String>) -> Vec<LocalHint> {
+    let dict = harper_dict();
+    let doc = Document::new_plain_english(text, dict.as_ref());
+    let mut linter = LintGroup::new_curated(Arc::clone(dict), Dialect::American);
+    let lints = linter.lint(&doc);
+
+    let mut out = Vec::new();
+    for lint in lints {
+        let Some(start) = char_to_byte_offset(text, lint.span.start) else {
+            continue;
+        };
+        let Some(end) = char_to_byte_offset(text, lint.span.end) else {
+            continue;
+        };
+        if start >= end || end > text.len() {
+            continue;
+        }
+        let original = &text[start..end];
+        if is_protected_span(original, protected_lower) {
+            continue;
+        }
+
+        let (suggestion, is_auto_fixable) = match lint.suggestions.first() {
+            Some(Suggestion::ReplaceWith(chars)) => (chars.iter().collect::<String>(), true),
+            Some(Suggestion::Remove) => (String::new(), true),
+            Some(Suggestion::InsertAfter(chars)) => {
+                let mut combined = original.to_owned();
+                combined.extend(chars.iter());
+                (combined, true)
+            }
+            None => (original.to_owned(), false),
+        };
+
+        let kind = match lint.lint_kind {
+            LintKind::Spelling => HintKind::Spelling,
+            LintKind::Formatting | LintKind::Punctuation => HintKind::Formatting,
+            _ => HintKind::Grammar,
+        };
+
+        out.push(LocalHint {
+            id: format!("harper:{start}:{end}"),
+            start,
+            end,
+            original: original.to_owned(),
+            suggestion,
+            kind,
+            reason: lint.message,
+            is_auto_fixable,
+        });
+    }
+    out
 }
 
 fn collect_formatting_and_repeat_hints(
@@ -373,6 +452,18 @@ mod tests {
         assert_eq!(
             check_local(&huge, LanguageCode::En, &[]),
             Vec::<LocalHint>::new()
+        );
+    }
+
+    #[test]
+    fn embedded_harper_catches_deep_english_typos_offline() {
+        let input = "This is an exmaple of offline grammar checking.";
+        let hints = check_local(input, LanguageCode::En, &[]);
+        assert!(
+            hints
+                .iter()
+                .any(|h| h.original == "exmaple" && h.suggestion == "example"),
+            "Expected embedded harper-core to catch 'exmaple' -> 'example', got: {hints:?}"
         );
     }
 }

@@ -7,8 +7,8 @@ pub mod secrets;
 pub mod settings;
 
 use client::{
-    check_latest_release, detect_local_ai, run_rewrite, DiscoveredLocalRuntime, RewriteInput,
-    RewriteOutput,
+    check_latest_release, detect_local_ai, run_rewrite, test_provider_connection,
+    DiscoveredLocalRuntime, RewriteInput, RewriteOutput,
 };
 use lektor_core::{
     apply_all_auto_fixes, check_local, is_newer_version, supported_languages, LanguageCode,
@@ -22,7 +22,10 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
+
+const LOCALE_EN_JSON: &str = include_str!("../../../../locales/en.json");
+const LOCALE_DE_JSON: &str = include_str!("../../../../locales/de.json");
 
 struct AppState {
     settings: Mutex<DesktopSettings>,
@@ -144,6 +147,30 @@ async fn lektor_detect_local_ai() -> Vec<DiscoveredLocalRuntime> {
 }
 
 #[tauri::command]
+fn lektor_get_locale(code: &str) -> Result<serde_json::Value, String> {
+    let raw = if code.eq_ignore_ascii_case("de") {
+        LOCALE_DE_JSON
+    } else {
+        LOCALE_EN_JSON
+    };
+    serde_json::from_str(raw).map_err(|_| "Invalid embedded locale catalog.".to_owned())
+}
+
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+async fn lektor_test_provider(
+    state: State<'_, AppState>,
+    engine: String,
+) -> Result<String, String> {
+    let snapshot = state
+        .settings
+        .lock()
+        .map_err(|_| "Settings lock poisoned.".to_owned())?
+        .clone();
+    test_provider_connection(&snapshot, &engine).await
+}
+
+#[tauri::command]
 async fn lektor_check_updates() -> Result<UpdateCheckOutput, String> {
     let current = env!("CARGO_PKG_VERSION");
     let release = check_latest_release().await?;
@@ -157,13 +184,16 @@ async fn lektor_check_updates() -> Result<UpdateCheckOutput, String> {
     })
 }
 
-fn toggle_main_window(app: &AppHandle) {
+fn summon_main_window(app: &AppHandle, pillar: Option<&str>) {
     if let Some(win) = app.get_webview_window("main") {
-        if win.is_visible().unwrap_or(false) {
+        if pillar.is_none() && win.is_visible().unwrap_or(false) {
             let _ = win.hide();
-        } else {
-            let _ = win.show();
-            let _ = win.set_focus();
+            return;
+        }
+        let _ = win.show();
+        let _ = win.set_focus();
+        if let Some(p) = pillar {
+            let _ = win.emit("lektor:summon", p);
         }
     }
 }
@@ -197,7 +227,7 @@ pub fn run() -> Result<(), tauri::Error> {
                     .menu(&menu)
                     .tooltip("Lektor — Private Writing Assistant")
                     .on_menu_event(|app_handle, event| match event.id.as_ref() {
-                        "open" => toggle_main_window(app_handle),
+                        "open" => summon_main_window(app_handle, None),
                         "quit" => app_handle.exit(0),
                         _ => {}
                     })
@@ -208,12 +238,16 @@ pub fn run() -> Result<(), tauri::Error> {
             #[cfg(desktop)]
             {
                 use tauri_plugin_global_shortcut::GlobalShortcutExt as _;
-                let handle = app.handle().clone();
-                let _ = app
-                    .global_shortcut()
-                    .on_shortcut("Ctrl+Alt+L", move |_, _, _| {
-                        toggle_main_window(&handle);
+                for (shortcut, pillar) in [
+                    ("Ctrl+Alt+L", None),
+                    ("Ctrl+Alt+R", Some("rewrite")),
+                    ("Ctrl+Alt+T", Some("translate")),
+                ] {
+                    let handle = app.handle().clone();
+                    let _ = app.global_shortcut().on_shortcut(shortcut, move |_, _, _| {
+                        summon_main_window(&handle, pillar);
                     });
+                }
             }
 
             Ok(())
@@ -227,10 +261,12 @@ pub fn run() -> Result<(), tauri::Error> {
         .invoke_handler(tauri::generate_handler![
             lektor_platform_info,
             lektor_list_languages,
+            lektor_get_locale,
             lektor_check_local,
             lektor_get_settings,
             lektor_save_settings,
             lektor_save_secret,
+            lektor_test_provider,
             lektor_rewrite,
             lektor_detect_local_ai,
             lektor_check_updates,
