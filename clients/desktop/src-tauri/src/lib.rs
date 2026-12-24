@@ -7,7 +7,7 @@ pub mod secrets;
 pub mod settings;
 
 use client::{
-    check_latest_release, detect_local_ai, run_rewrite, test_provider_connection,
+    check_latest_release, detect_local_ai, run_rewrite_streaming, test_provider_connection,
     DiscoveredLocalRuntime, RewriteInput, RewriteOutput,
 };
 use lektor_core::{
@@ -19,6 +19,7 @@ use serde::Serialize;
 use settings::{load_settings, save_settings, DesktopSettings, SettingsSnapshot};
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
@@ -30,6 +31,14 @@ const LOCALE_DE_JSON: &str = include_str!("../../../../locales/de.json");
 struct AppState {
     settings: Mutex<DesktopSettings>,
     config_path: PathBuf,
+    is_pinned: AtomicBool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct EngineOption {
+    pub id: String,
+    pub label: String,
+    pub translate_only: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -129,7 +138,110 @@ fn lektor_save_secret(slot: &str, value: &str) -> Result<bool, String> {
 }
 
 #[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+fn lektor_list_available_engines(state: State<'_, AppState>) -> Result<Vec<EngineOption>, String> {
+    let s = state
+        .settings
+        .lock()
+        .map_err(|_| "Settings lock poisoned.".to_owned())?
+        .clone();
+    let mut list = vec![EngineOption {
+        id: "offline".to_owned(),
+        label: "Offline Only (0 ms)".to_owned(),
+        translate_only: false,
+    }];
+    if !s.local_base_url.trim().is_empty() {
+        list.push(EngineOption {
+            id: "local".to_owned(),
+            label: format!("Local ({})", s.local_model.trim()),
+            translate_only: false,
+        });
+    }
+    if !s.gateway_url.trim().is_empty() {
+        list.push(EngineOption {
+            id: "gateway".to_owned(),
+            label: "Self-Hosted Gateway".to_owned(),
+            translate_only: false,
+        });
+    }
+    if has_secret(SecretSlot::Gemini) {
+        list.push(EngineOption {
+            id: "gemini".to_owned(),
+            label: format!("Gemini ({})", s.gemini_model.trim()),
+            translate_only: false,
+        });
+    }
+    if has_secret(SecretSlot::Claude) {
+        list.push(EngineOption {
+            id: "claude".to_owned(),
+            label: format!("Claude ({})", s.claude_model.trim()),
+            translate_only: false,
+        });
+    }
+    if has_secret(SecretSlot::OpenAI) {
+        list.push(EngineOption {
+            id: "openai".to_owned(),
+            label: format!("OpenAI ({})", s.openai_model.trim()),
+            translate_only: false,
+        });
+    }
+    if has_secret(SecretSlot::Mistral) {
+        list.push(EngineOption {
+            id: "mistral".to_owned(),
+            label: format!("Mistral ({})", s.mistral_model.trim()),
+            translate_only: false,
+        });
+    }
+    if !s.custom_base_url.trim().is_empty() {
+        list.push(EngineOption {
+            id: "custom".to_owned(),
+            label: format!("Custom ({})", s.custom_model.trim()),
+            translate_only: false,
+        });
+    }
+    if has_secret(SecretSlot::DeepL) {
+        list.push(EngineOption {
+            id: "deepl".to_owned(),
+            label: "DeepL API".to_owned(),
+            translate_only: true,
+        });
+    }
+    Ok(list)
+}
+
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+fn lektor_set_pinned(app: AppHandle, state: State<'_, AppState>, pinned: bool) -> bool {
+    state.is_pinned.store(pinned, Ordering::Relaxed);
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.set_always_on_top(pinned);
+    }
+    pinned
+}
+
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+fn lektor_quit(app: AppHandle) {
+    app.exit(0);
+}
+
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+fn lektor_apply_result(app: AppHandle, text: &str) -> Result<(), String> {
+    use tauri_plugin_clipboard_manager::ClipboardExt as _;
+    app.clipboard()
+        .write_text(text)
+        .map_err(|_| "Failed to copy text to clipboard.".to_owned())?;
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.hide();
+    }
+    Ok(())
+}
+
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
 async fn lektor_rewrite(
+    app: AppHandle,
     state: State<'_, AppState>,
     input: RewriteInput,
 ) -> Result<RewriteOutput, String> {
@@ -138,7 +250,13 @@ async fn lektor_rewrite(
         .lock()
         .map_err(|_| "Settings lock poisoned.".to_owned())?
         .clone();
-    run_rewrite(&snapshot, &input).await
+    let app_for_stream = app.clone();
+    run_rewrite_streaming(&snapshot, &input, move |chunk| {
+        if let Some(win) = app_for_stream.get_webview_window("main") {
+            let _ = win.emit("lektor:stream_delta", chunk);
+        }
+    })
+    .await
 }
 
 #[tauri::command]
@@ -214,6 +332,7 @@ pub fn run() -> Result<(), tauri::Error> {
             app.manage(AppState {
                 settings: Mutex::new(loaded),
                 config_path,
+                is_pinned: AtomicBool::new(true),
             });
 
             // Build system tray menu (Open / Quit)
@@ -252,21 +371,32 @@ pub fn run() -> Result<(), tauri::Error> {
 
             Ok(())
         })
-        .on_window_event(|window, event| {
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+        .on_window_event(|window, event| match event {
+            tauri::WindowEvent::CloseRequested { api, .. } => {
                 api.prevent_close();
                 let _ = window.hide();
             }
+            tauri::WindowEvent::Focused(false) => {
+                let state = window.state::<AppState>();
+                if !state.is_pinned.load(Ordering::Relaxed) {
+                    let _ = window.hide();
+                }
+            }
+            _ => {}
         })
         .invoke_handler(tauri::generate_handler![
             lektor_platform_info,
             lektor_list_languages,
+            lektor_list_available_engines,
             lektor_get_locale,
             lektor_check_local,
             lektor_get_settings,
             lektor_save_settings,
             lektor_save_secret,
             lektor_test_provider,
+            lektor_set_pinned,
+            lektor_quit,
+            lektor_apply_result,
             lektor_rewrite,
             lektor_detect_local_ai,
             lektor_check_updates,

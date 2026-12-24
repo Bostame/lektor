@@ -8,6 +8,13 @@ const invoke = (cmd, args = {}) => {
   return api(cmd, args);
 };
 
+const BUILTIN_PRESETS = [
+  { id: "de-email", label: "German Email (Sie)", pillar: "rewrite", tone: "professional", lang: "de", formality: "formal" },
+  { id: "de-chat", label: "German Chat (du)", pillar: "rewrite", tone: "casual", lang: "de", formality: "informal" },
+  { id: "en-concise", label: "Concise Update (EN)", pillar: "rewrite", tone: "concise", lang: "en", formality: "auto" },
+  { id: "academic", label: "Academic Paper", pillar: "rewrite", tone: "academic", lang: "auto", formality: "formal" },
+];
+
 const state = {
   pillar: "fix",
   tone: "rephrase",
@@ -15,19 +22,27 @@ const state = {
   formality: "auto",
   explain: false,
   diffMode: "diff",
+  isPinned: true,
   settings: null,
   hasKeys: {},
   languages: [],
+  availableEngines: [],
+  engineOverride: { fix: null, rewrite: null, translate: null },
   platform: { os: "linux", is_wayland: false, version: "0.7.6" },
   lastResult: null,
+  streamingText: "",
   lastLocalHints: [],
   undoStack: [],
   draftSettings: null,
   onboardChoice: "offline",
-  locale: null,
+  locale: {},
 };
 
 const $ = (id) => document.getElementById(id);
+
+function t(key, fallback) {
+  return (state.locale && state.locale[key]) || fallback;
+}
 
 function setText(id, text) {
   const el = $(id);
@@ -62,10 +77,108 @@ function activeMode() {
   return state.tone;
 }
 
+function effectiveEngineId() {
+  const ov = state.engineOverride[state.pillar];
+  if (ov) return ov;
+  const routed = state.settings?.routing?.[state.pillar];
+  if (routed && routed !== "default") return routed;
+  return state.settings?.default_engine || "offline";
+}
+
 function updateCounter() {
   const text = $("draftInput").value;
   const words = text.trim() ? text.trim().split(/\s+/).length : 0;
   setText("counterLabel", `${words}w · ${text.length}c`);
+}
+
+function updateEngineBadge() {
+  const id = effectiveEngineId();
+  const found = state.availableEngines.find((e) => e.id === id);
+  if (found) {
+    setText("engineBadge", found.label);
+    return;
+  }
+  const map = {
+    offline: "Offline (0 ms)",
+    local: `Local (${state.settings?.local_model || "Ollama"})`,
+    gateway: "Self-Hosted Gateway",
+    gemini: `Gemini (${state.settings?.gemini_model || "flash"})`,
+    claude: `Claude (${state.settings?.claude_model || "haiku"})`,
+    openai: `OpenAI (${state.settings?.openai_model || "gpt-4o-mini"})`,
+    mistral: `Mistral (${state.settings?.mistral_model || "small"})`,
+    deepl: "DeepL API",
+    custom: "Custom API",
+  };
+  setText("engineBadge", map[id] || id);
+}
+
+function renderEngineMenu() {
+  const menu = $("engineMenu");
+  menu.replaceChildren();
+  const current = effectiveEngineId();
+  const items = state.availableEngines.filter(
+    (eng) => !eng.translate_only || state.pillar === "translate"
+  );
+  items.forEach((eng) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `menu-item${eng.id === current ? " active" : ""}`;
+    btn.setAttribute("role", "menuitem");
+
+    const name = document.createElement("span");
+    name.textContent = eng.label;
+    btn.appendChild(name);
+
+    if (eng.id === current) {
+      const mark = document.createElement("span");
+      mark.textContent = "✓";
+      btn.appendChild(mark);
+    }
+
+    btn.addEventListener("click", () => {
+      state.engineOverride[state.pillar] = eng.id;
+      menu.classList.add("hidden");
+      $("engineSwitcherBtn").setAttribute("aria-expanded", "false");
+      updateEngineBadge();
+      updatePillarUI();
+    });
+    menu.appendChild(btn);
+  });
+}
+
+function renderPresetsMenu() {
+  const menu = $("presetsMenu");
+  menu.replaceChildren();
+  BUILTIN_PRESETS.forEach((preset) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "menu-item";
+    btn.setAttribute("role", "menuitem");
+    btn.textContent = preset.label;
+    btn.addEventListener("click", () => {
+      state.pillar = preset.pillar;
+      state.tone = preset.tone;
+      state.language = preset.lang;
+      state.formality = preset.formality;
+      syncControlSelections();
+      updatePillarUI();
+      menu.classList.add("hidden");
+      $("presetsBtn").setAttribute("aria-expanded", "false");
+    });
+    menu.appendChild(btn);
+  });
+}
+
+function syncControlSelections() {
+  document.querySelectorAll(".subpill").forEach((b) => {
+    b.classList.toggle("active", b.dataset.tone === state.tone);
+  });
+  document.querySelectorAll("#langSeg .seg").forEach((b) => {
+    b.classList.toggle("active", b.dataset.lang === state.language);
+  });
+  document.querySelectorAll("#formalitySeg .seg").forEach((b) => {
+    b.classList.toggle("active", b.dataset.formality === state.formality);
+  });
 }
 
 function updatePillarUI() {
@@ -77,16 +190,19 @@ function updatePillarUI() {
   toggleHidden("rewriteTones", state.pillar !== "rewrite");
   toggleHidden("instructionRow", state.pillar !== "rewrite");
 
-  const engine = state.settings?.default_engine || "offline";
+  const engine = effectiveEngineId();
   const cta = $("primaryActionBtn");
+  const aiPrefix = t("btn.aiPrefix", "AI");
   if (state.pillar === "fix") {
-    cta.textContent = engine === "offline" ? "Fix" : "AI Fix";
+    cta.textContent = engine === "offline" ? t("tab.fix", "Fix") : `${aiPrefix} ${t("tab.fix", "Fix")}`;
   } else if (state.pillar === "translate") {
-    cta.textContent = "Translate";
+    cta.textContent = t("btn.translate", "Translate");
   } else {
-    const label = state.tone.charAt(0).toUpperCase() + state.tone.slice(1);
-    cta.textContent = `AI ${label}`;
+    const toneKey = state.tone === "professional" ? "style.formal" : `style.${state.tone}`;
+    const label = t(toneKey, state.tone.charAt(0).toUpperCase() + state.tone.slice(1));
+    cta.textContent = `${aiPrefix} ${label}`;
   }
+  updateEngineBadge();
   updateCapabilityNotice();
 }
 
@@ -103,15 +219,12 @@ function updateLanguagePairButtons() {
 
 function updateCapabilityNotice() {
   const notice = $("capabilityNotice");
-  const routeTranslate = state.settings?.routing?.translate || "default";
-  const targetLangs = [
-    state.settings?.primary_language,
-    state.settings?.secondary_language,
-  ];
-  const usesDeepL =
-    state.pillar === "translate" &&
-    (routeTranslate === "deepl" || state.settings?.default_engine === "deepl");
+  const usesDeepL = state.pillar === "translate" && effectiveEngineId() === "deepl";
   if (usesDeepL) {
+    const targetLangs = [
+      state.settings?.primary_language,
+      state.settings?.secondary_language,
+    ];
     const unsupported = state.languages.find(
       (l) => targetLangs.includes(l.code_str) && !l.deepl_target
     );
@@ -136,17 +249,15 @@ function renderLocalHints(hints) {
     fixBtn.classList.add("hidden");
     return;
   }
-  fixBtn.textContent = `Fix All (${fixable.length})`;
+  fixBtn.textContent = t("btn.fixAll", "Fix All ({count})").replace("{count}", String(fixable.length));
   fixBtn.classList.toggle("hidden", fixable.length === 0);
 
   hints.slice(0, 6).forEach((hint) => {
     const row = document.createElement("div");
     row.className = "hint-item";
-
     const desc = document.createElement("span");
     desc.textContent = `${hint.original} → ${hint.suggestion} (${hint.reason})`;
     row.appendChild(desc);
-
     box.appendChild(row);
   });
   box.classList.remove("hidden");
@@ -171,6 +282,14 @@ function scheduleLocalScan() {
       renderLocalHints([]);
     }
   }, 140);
+}
+
+function renderStreamingPreview() {
+  const sec = $("resultSection");
+  setText("resultMeta", "Streaming…");
+  const body = $("resultBody");
+  body.textContent = state.streamingText;
+  sec.classList.remove("hidden");
 }
 
 function renderResult() {
@@ -210,7 +329,10 @@ function renderResult() {
   }
 
   toggleHidden("undoBtn", state.undoStack.length === 0);
-  toggleHidden("waylandHint", !state.platform.is_wayland);
+  setText(
+    "shortcutFooterHint",
+    state.platform.is_wayland ? "Wayland: Ctrl+V to paste" : "Ctrl+Shift+Enter apply · Ctrl+Enter AI"
+  );
   sec.classList.remove("hidden");
 }
 
@@ -222,10 +344,8 @@ async function runPrimaryAction() {
     return;
   }
 
-  // Offline Fix fast path (0 ms)
-  const engine = state.settings?.default_engine || "offline";
-  const routeFix = state.settings?.routing?.fix || "default";
-  if (state.pillar === "fix" && (engine === "offline" || routeFix === "offline")) {
+  const engine = effectiveEngineId();
+  if (state.pillar === "fix" && engine === "offline") {
     try {
       const out = await invoke("lektor_check_local", { text, language: state.language });
       state.lastResult = {
@@ -247,6 +367,7 @@ async function runPrimaryAction() {
   const prevLabel = cta.textContent;
   cta.disabled = true;
   cta.textContent = "Working…";
+  state.streamingText = "";
   try {
     const out = await invoke("lektor_rewrite", {
       input: {
@@ -256,6 +377,7 @@ async function runPrimaryAction() {
         formality: state.formality,
         explain: state.explain,
         instruction: state.pillar === "rewrite" ? $("instructionInput").value.trim() : "",
+        engine_override: state.engineOverride[state.pillar],
       },
     });
     if (state.lastResult) state.undoStack.push(state.lastResult);
@@ -324,12 +446,18 @@ function renderProtectedTerms(terms) {
     rm.textContent = "✕";
     rm.addEventListener("click", () => {
       state.draftSettings.protected_terms = state.draftSettings.protected_terms.filter(
-        (t) => t !== term
+        (item) => item !== term
       );
       renderProtectedTerms(state.draftSettings.protected_terms);
     });
     chip.append(lbl, rm);
     wrap.appendChild(chip);
+  });
+}
+
+function showView(viewId) {
+  ["hudView", "settingsView", "shortcutsView", "onboardingView"].forEach((id) => {
+    toggleHidden(id, id !== viewId);
   });
 }
 
@@ -367,8 +495,7 @@ function openSettings() {
 
   updateEngineFieldVisibility(state.draftSettings.default_engine);
   renderProtectedTerms(state.draftSettings.protected_terms);
-  toggleHidden("hudView", true);
-  toggleHidden("settingsView", false);
+  showView("settingsView");
 }
 
 async function saveSettingsForm() {
@@ -415,36 +542,21 @@ async function saveSettingsForm() {
   }
 
   state.settings = await invoke("lektor_save_settings", { nextSettings: s });
+  state.availableEngines = await invoke("lektor_list_available_engines");
+  state.engineOverride = { fix: null, rewrite: null, translate: null };
   applyTheme(state.settings.theme);
   await loadAndApplyLocale(state.settings.ui_language);
   updateLanguagePairButtons();
-  updateEngineBadge();
   updatePillarUI();
 
   const btn = $("saveSettingsBtn");
   btn.textContent = "✓ Saved";
   btn.classList.add("flash-ok");
   setTimeout(() => {
-    btn.textContent = "Save";
+    btn.textContent = t("btn.save", "Save");
     btn.classList.remove("flash-ok");
-    toggleHidden("settingsView", true);
-    toggleHidden("hudView", false);
+    showView("hudView");
   }, 900);
-}
-
-function updateEngineBadge() {
-  const eng = state.settings?.default_engine || "offline";
-  const map = {
-    offline: "Offline (0 ms)",
-    local: `Local (${state.settings?.local_model || "Ollama"})`,
-    gateway: "Self-Hosted Gateway",
-    gemini: `Gemini (${state.settings?.gemini_model || "flash"})`,
-    claude: `Claude (${state.settings?.claude_model || "haiku"})`,
-    openai: `OpenAI (${state.settings?.openai_model || "gpt-4o-mini"})`,
-    mistral: `Mistral (${state.settings?.mistral_model || "small"})`,
-    custom: "Custom API",
-  };
-  setText("engineBadge", map[eng] || eng);
 }
 
 async function loadAndApplyLocale(uiLang) {
@@ -453,22 +565,91 @@ async function loadAndApplyLocale(uiLang) {
       ? "de"
       : "en";
   try {
-    state.locale = await invoke("lektor_get_locale", { code: resolved });
-    const s = state.locale?.strings || {};
-    if (s.pillar_fix) document.querySelector('[data-pillar="fix"]').textContent = s.pillar_fix;
-    if (s.pillar_rewrite) document.querySelector('[data-pillar="rewrite"]').textContent = s.pillar_rewrite;
-    if (s.pillar_translate) document.querySelector('[data-pillar="translate"]').textContent = s.pillar_translate;
-    if (s.settings_title) document.querySelector(".settings-title").textContent = s.settings_title;
-    if (s.btn_save) $("saveSettingsBtn").textContent = s.btn_save;
-    if (s.btn_cancel) $("cancelSettingsBtn").textContent = s.btn_cancel;
-    if (s.btn_copy_result) $("copyResultBtn").textContent = s.btn_copy_result;
-    if (s.btn_use_as_input) $("useAsInputBtn").textContent = s.btn_use_as_input;
+    state.locale = (await invoke("lektor_get_locale", { code: resolved })) || {};
+    document.querySelectorAll("[data-i18n]").forEach((el) => {
+      const key = el.getAttribute("data-i18n");
+      if (key && state.locale[key]) {
+        el.textContent = state.locale[key];
+      }
+    });
+    if (state.locale["placeholder.input"]) {
+      $("draftInput").placeholder = state.locale["placeholder.input"];
+    }
+    if (state.locale["placeholder.askLektor"]) {
+      $("instructionInput").placeholder = state.locale["placeholder.askLektor"];
+    }
+    if (state.locale["placeholder.glossary"]) {
+      $("termInput").placeholder = state.locale["placeholder.glossary"];
+    }
   } catch {
-    // Fallback cleanly to built-in English labels
+    state.locale = {};
   }
 }
 
 function wireEvents() {
+  document.addEventListener("click", (ev) => {
+    if (!ev.target.closest(".dropdown-anchor")) {
+      $("engineMenu").classList.add("hidden");
+      $("presetsMenu").classList.add("hidden");
+      $("engineSwitcherBtn").setAttribute("aria-expanded", "false");
+      $("presetsBtn").setAttribute("aria-expanded", "false");
+    }
+  });
+
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape") {
+      if (!$("shortcutsView").classList.contains("hidden") || !$("settingsView").classList.contains("hidden")) {
+        showView("hudView");
+      } else {
+        window.__TAURI__?.window?.getCurrentWindow?.().hide();
+      }
+    } else if ((ev.ctrlKey || ev.metaKey) && ev.key === "Enter") {
+      ev.preventDefault();
+      if (ev.shiftKey && state.lastResult) {
+        invoke("lektor_apply_result", { text: state.lastResult.rewritten_text });
+      } else {
+        runPrimaryAction();
+      }
+    } else if ((ev.ctrlKey || ev.metaKey) && ["1", "2", "3"].includes(ev.key)) {
+      ev.preventDefault();
+      const map = { "1": "fix", "2": "rewrite", "3": "translate" };
+      state.pillar = map[ev.key];
+      updatePillarUI();
+      scheduleLocalScan();
+    }
+  });
+
+  $("engineSwitcherBtn").addEventListener("click", () => {
+    const menu = $("engineMenu");
+    const open = menu.classList.contains("hidden");
+    $("presetsMenu").classList.add("hidden");
+    if (open) renderEngineMenu();
+    menu.classList.toggle("hidden", !open);
+    $("engineSwitcherBtn").setAttribute("aria-expanded", String(open));
+  });
+
+  $("presetsBtn").addEventListener("click", () => {
+    const menu = $("presetsMenu");
+    const open = menu.classList.contains("hidden");
+    $("engineMenu").classList.add("hidden");
+    if (open) renderPresetsMenu();
+    menu.classList.toggle("hidden", !open);
+    $("presetsBtn").setAttribute("aria-expanded", String(open));
+  });
+
+  $("pinBtn").addEventListener("click", async () => {
+    state.isPinned = await invoke("lektor_set_pinned", { pinned: !state.isPinned });
+    $("pinBtn").classList.toggle("active-accent", state.isPinned);
+    $("pinBtn").setAttribute("aria-pressed", String(state.isPinned));
+    $("pinBtn").title = state.isPinned
+      ? t("tooltip.unpin", "Pinned on top — click to auto-hide when clicking another app")
+      : t("tooltip.pin", "Auto-hides when clicking away — click to pin window on top");
+  });
+
+  $("shortcutsBtn").addEventListener("click", () => showView("shortcutsView"));
+  $("closeShortcutsBtn").addEventListener("click", () => showView("hudView"));
+  $("quitBtn").addEventListener("click", () => invoke("lektor_quit"));
+
   document.querySelectorAll(".pillar").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.pillar = btn.dataset.pillar;
@@ -480,7 +661,7 @@ function wireEvents() {
   document.querySelectorAll(".subpill").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.tone = btn.dataset.tone;
-      document.querySelectorAll(".subpill").forEach((b) => b.classList.toggle("active", b === btn));
+      syncControlSelections();
       updatePillarUI();
     });
   });
@@ -488,7 +669,7 @@ function wireEvents() {
   document.querySelectorAll("#langSeg .seg").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.language = btn.dataset.lang;
-      document.querySelectorAll("#langSeg .seg").forEach((b) => b.classList.toggle("active", b === btn));
+      syncControlSelections();
       scheduleLocalScan();
     });
   });
@@ -496,9 +677,7 @@ function wireEvents() {
   document.querySelectorAll("#formalitySeg .seg").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.formality = btn.dataset.formality;
-      document
-        .querySelectorAll("#formalitySeg .seg")
-        .forEach((b) => b.classList.toggle("active", b === btn));
+      syncControlSelections();
     });
   });
 
@@ -506,6 +685,7 @@ function wireEvents() {
     state.explain = !state.explain;
     $("explainBtn").classList.toggle("active-accent", state.explain);
     $("explainBtn").setAttribute("aria-pressed", String(state.explain));
+    toggleHidden("explainLabel", !state.explain);
   });
 
   $("draftInput").addEventListener("input", () => {
@@ -565,14 +745,19 @@ function wireEvents() {
     renderResult();
   });
 
+  $("applyResultBtn").addEventListener("click", async () => {
+    if (!state.lastResult) return;
+    await invoke("lektor_apply_result", { text: state.lastResult.rewritten_text });
+  });
+
   $("copyResultBtn").addEventListener("click", async () => {
     if (!state.lastResult) return;
     await navigator.clipboard.writeText(state.lastResult.rewritten_text);
     const btn = $("copyResultBtn");
-    btn.textContent = "✓ Copied";
+    btn.textContent = `✓ ${t("btn.copied", "Copied")}`;
     btn.classList.add("flash-ok");
     setTimeout(() => {
-      btn.textContent = "Copy Result";
+      btn.textContent = t("btn.copyResult", "Copy Result");
       btn.classList.remove("flash-ok");
     }, 1200);
   });
@@ -595,8 +780,7 @@ function wireEvents() {
   $("settingsBtn").addEventListener("click", openSettings);
   $("cancelSettingsBtn").addEventListener("click", () => {
     applyTheme(state.settings.theme);
-    toggleHidden("settingsView", true);
-    toggleHidden("hudView", false);
+    showView("hudView");
   });
   $("saveSettingsBtn").addEventListener("click", saveSettingsForm);
   $("engineSelect").addEventListener("change", (e) => updateEngineFieldVisibility(e.target.value));
@@ -605,7 +789,7 @@ function wireEvents() {
     const btn = $("testEngineBtn");
     const engine = $("engineSelect").value;
     btn.disabled = true;
-    setText("testStatusLabel", "Testing…");
+    setText("testStatusLabel", t("btn.testing", "Testing…"));
     try {
       const msg = await invoke("lektor_test_provider", { engine });
       setText("testStatusLabel", `✓ ${msg}`);
@@ -619,7 +803,7 @@ function wireEvents() {
   });
 
   $("detectLocalBtn").addEventListener("click", async () => {
-    setText("localDetectStatus", "Scanning 127.0.0.1…");
+    setText("localDetectStatus", t("btn.scanning", "Scanning…"));
     const found = await invoke("lektor_detect_local_ai");
     if (!found.length) {
       setText("localDetectStatus", "No local Ollama / LM Studio / MLX server detected on 127.0.0.1.");
@@ -662,19 +846,15 @@ function wireEvents() {
 
   $("checkUpdatesBtn").addEventListener("click", async () => {
     const btn = $("checkUpdatesBtn");
-    btn.textContent = "Checking…";
+    btn.textContent = t("btn.checking", "Checking…");
     try {
       const info = await invoke("lektor_check_updates");
       btn.textContent = info.update_available
-        ? `Update v${info.release.version} available`
-        : "Up to date";
+        ? t("btn.updateVersion", "Update v{version}").replace("{version}", info.release.version)
+        : t("btn.upToDate", "Up to date");
     } catch {
-      btn.textContent = "Check failed";
+      btn.textContent = t("btn.retryUpdate", "Retry update");
     }
-  });
-
-  $("hideBtn").addEventListener("click", () => {
-    window.__TAURI__?.window?.getCurrentWindow?.().hide();
   });
 
   document.querySelectorAll(".onboard-opt").forEach((btn) => {
@@ -689,39 +869,39 @@ function wireEvents() {
     next.default_engine = state.onboardChoice;
     next.onboarding_completed = true;
     state.settings = await invoke("lektor_save_settings", { nextSettings: next });
-    updateEngineBadge();
+    state.availableEngines = await invoke("lektor_list_available_engines");
     updatePillarUI();
-    toggleHidden("onboardingView", true);
-    toggleHidden("hudView", false);
+    showView("hudView");
   });
 }
 
 async function bootstrap() {
   wireEvents();
   try {
-    const [platform, languages, snap] = await Promise.all([
+    const [platform, languages, snap, engines] = await Promise.all([
       invoke("lektor_platform_info"),
       invoke("lektor_list_languages"),
       invoke("lektor_get_settings"),
+      invoke("lektor_list_available_engines"),
     ]);
     state.platform = platform;
     state.languages = languages;
     state.settings = snap.settings;
     state.hasKeys = snap.has_keys || {};
+    state.availableEngines = engines || [];
 
     setText("versionLabel", `v${platform.version}`);
     setText(
       "onboardPlatformNote",
       platform.is_wayland
         ? "Wayland detected: Copy Result workflow active"
-        : "Global shortcut: Ctrl+Alt+L"
+        : "Global shortcuts: Ctrl+Alt+L / R / T"
     );
 
     populateLanguageSelects();
     applyTheme(state.settings.theme);
     await loadAndApplyLocale(state.settings.ui_language);
     updateLanguagePairButtons();
-    updateEngineBadge();
     updatePillarUI();
 
     const listen = window.__TAURI__?.event?.listen;
@@ -734,11 +914,17 @@ async function bootstrap() {
           scheduleLocalScan();
         }
       });
+      listen("lektor:stream_delta", (ev) => {
+        const chunk = String(ev?.payload || "");
+        if (chunk) {
+          state.streamingText += chunk;
+          renderStreamingPreview();
+        }
+      });
     }
 
     if (!state.settings.onboarding_completed) {
-      toggleHidden("hudView", true);
-      toggleHidden("onboardingView", false);
+      showView("onboardingView");
     }
   } catch (err) {
     showError(err);

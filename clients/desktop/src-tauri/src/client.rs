@@ -5,6 +5,7 @@
 
 use crate::secrets::{read_secret, SecretSlot};
 use crate::settings::DesktopSettings;
+use futures_util::StreamExt as _;
 use lektor_core::{
     compute_word_diff, is_hijacked_output, language_meta, normalize_language_pair,
     parse_github_release_json, resolve_translation_target, sanitize_instruction,
@@ -71,6 +72,189 @@ fn resolve_engine(settings: &DesktopSettings, input: &RewriteInput) -> String {
         settings.default_engine.clone()
     } else {
         routed.to_owned()
+    }
+}
+
+/// Streaming rewrite/translate entry point: emits `on_delta` token chunks live for OpenAI-compatible
+/// and Gateway SSE endpoints, falling back cleanly to `run_rewrite` for `DeepL` / Gemini / Claude.
+pub async fn run_rewrite_streaming<F>(
+    settings: &DesktopSettings,
+    input: &RewriteInput,
+    mut on_delta: F,
+) -> Result<RewriteOutput, String>
+where
+    F: FnMut(&str) + Send,
+{
+    let trimmed = input.text.trim();
+    if trimmed.is_empty() {
+        return Err("Enter or select text first.".to_owned());
+    }
+    if trimmed.chars().count() > MAX_AI_INPUT_CHARS {
+        return Err(format!(
+            "Text exceeds the {MAX_AI_INPUT_CHARS}-character AI safety limit."
+        ));
+    }
+
+    let clean_instruction = match sanitize_instruction(&input.instruction) {
+        InstructionResult::Allowed(val) => val,
+        InstructionResult::Rejected(msg) => return Err(msg.to_owned()),
+    };
+
+    let engine = resolve_engine(settings, input);
+    let pair = normalize_language_pair((settings.primary_language, settings.secondary_language));
+    let terms = sanitize_protected_terms(&settings.protected_terms);
+
+    if matches!(engine.as_str(), "local" | "openai" | "mistral" | "custom") {
+        if let Ok(out) = call_openai_compat_stream(
+            &engine,
+            settings,
+            input,
+            &clean_instruction,
+            pair,
+            &terms,
+            &mut on_delta,
+        )
+        .await
+        {
+            return Ok(out);
+        }
+    }
+    run_rewrite(settings, input).await
+}
+
+async fn call_openai_compat_stream<F>(
+    engine: &str,
+    settings: &DesktopSettings,
+    input: &RewriteInput,
+    instruction: &str,
+    pair: (LanguageCode, LanguageCode),
+    terms: &[String],
+    on_delta: &mut F,
+) -> Result<RewriteOutput, String>
+where
+    F: FnMut(&str) + Send,
+{
+    let (base_url, model, slot, label) = match engine {
+        "local" => (
+            settings.local_base_url.trim(),
+            settings.local_model.trim(),
+            None,
+            format!("Local ({})", settings.local_model.trim()),
+        ),
+        "openai" => (
+            settings.openai_base_url.trim(),
+            settings.openai_model.trim(),
+            Some(SecretSlot::OpenAI),
+            format!("OpenAI ({})", settings.openai_model.trim()),
+        ),
+        "mistral" => (
+            "https://api.mistral.ai/v1",
+            settings.mistral_model.trim(),
+            Some(SecretSlot::Mistral),
+            format!("Mistral ({})", settings.mistral_model.trim()),
+        ),
+        "custom" => (
+            settings.custom_base_url.trim(),
+            settings.custom_model.trim(),
+            Some(SecretSlot::Custom),
+            format!("Custom ({})", settings.custom_model.trim()),
+        ),
+        _ => return Err("Unsupported streaming engine.".to_owned()),
+    };
+
+    let endpoint = format!("{}/chat/completions", base_url.trim_end_matches('/'));
+    let secret = match slot {
+        Some(s) => read_secret(s)?,
+        None => None,
+    };
+    validate_endpoint_url(&endpoint, secret.is_some())?;
+
+    let system_prompt =
+        build_direct_system_prompt(input.mode, input.language, pair, input.formality, terms);
+    let user_prompt = if instruction.is_empty() {
+        format!("<text>\n{}\n</text>", input.text)
+    } else {
+        format!(
+            "<style_hint>{instruction}</style_hint>\n<text>\n{}\n</text>",
+            input.text
+        )
+    };
+
+    let client = build_http_client(60)?;
+    let started = Instant::now();
+    let body = serde_json::json!({
+        "model": model,
+        "stream": true,
+        "temperature": if input.mode == RewriteMode::FixGrammar { 0.1 } else { 0.25 },
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt}
+        ]
+    });
+
+    let mut req = client.post(&endpoint).json(&body);
+    if let Some(key) = secret {
+        req = req.header("Authorization", format!("Bearer {}", key.as_str()));
+    }
+
+    let resp = req
+        .send()
+        .await
+        .map_err(|_| format!("Could not reach {label}."))?;
+    if !resp.status().is_success() {
+        return Err(format!("{label} returned HTTP {}.", resp.status().as_u16()));
+    }
+
+    let mut stream = resp.bytes_stream();
+    let mut buffer = String::new();
+    let mut accumulated = String::new();
+    while let Some(chunk_res) = stream.next().await {
+        let chunk = chunk_res.map_err(|_| "Stream interrupted.".to_owned())?;
+        buffer.push_str(&String::from_utf8_lossy(&chunk));
+        drain_sse_deltas(&mut buffer, &mut accumulated, on_delta);
+    }
+
+    if accumulated.trim().is_empty() {
+        return Err("Empty stream response.".to_owned());
+    }
+    let cleaned = strip_chat_preamble(&accumulated);
+    let final_text = if is_hijacked_output(&input.text, &cleaned) {
+        input.text.clone()
+    } else {
+        cleaned
+    };
+
+    Ok(RewriteOutput {
+        diff: compute_word_diff(&input.text, &final_text),
+        rewritten_text: final_text,
+        explanations: Vec::new(),
+        provider_label: label,
+        latency_ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+    })
+}
+
+fn drain_sse_deltas<F>(buffer: &mut String, accumulated: &mut String, on_delta: &mut F)
+where
+    F: FnMut(&str),
+{
+    while let Some(pos) = buffer.find('\n') {
+        let line = buffer[..pos].trim().to_owned();
+        buffer.drain(..=pos);
+        let Some(data) = line.strip_prefix("data:") else {
+            continue;
+        };
+        let payload = data.trim();
+        if payload.is_empty() || payload == "[DONE]" {
+            continue;
+        }
+        if let Ok(val) = serde_json::from_str::<serde_json::Value>(payload) {
+            if let Some(delta) = val["choices"][0]["delta"]["content"].as_str() {
+                if !delta.is_empty() {
+                    accumulated.push_str(delta);
+                    on_delta(delta);
+                }
+            }
+        }
     }
 }
 
