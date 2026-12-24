@@ -33,6 +33,7 @@
     "targets": ["msi", "nsis", "deb", "rpm", "appimage"],
     "icon": [
       "icons/icon.png",
+      "icons/512x512.png",
       "icons/icon.ico"
     ],
     "publisher": "Md Bayazid Bostame",

@@ -116,7 +116,11 @@ jobs:
       - name: Install Tauri Linux system libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libsecret-1-dev rpm
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libsecret-1-dev rpm desktop-file-utils libxml2-utils
+      - name: Validate Flathub metadata (.metainfo.xml & .desktop)
+        run: |
+          xmllint --noout clients/desktop/packaging/flathub/io.github.bostame.lektor.metainfo.xml
+          desktop-file-validate clients/desktop/packaging/flathub/io.github.bostame.lektor.desktop
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
