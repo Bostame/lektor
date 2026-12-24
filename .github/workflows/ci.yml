@@ -121,6 +121,9 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: clients/desktop
       - name: Verify desktop UI CSP & zero unsafe DOM sinks
         run: |
           node --check clients/desktop/ui/app.js
@@ -157,6 +160,9 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: clients/desktop
       - name: Verify desktop UI CSP & zero unsafe DOM sinks
         run: |
           node --check clients/desktop/ui/app.js
