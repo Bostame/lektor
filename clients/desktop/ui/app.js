@@ -499,64 +499,70 @@ function openSettings() {
 }
 
 async function saveSettingsForm() {
-  const s = state.draftSettings;
-  s.default_engine = $("engineSelect").value;
-  s.local_base_url = $("localBaseUrl").value.trim();
-  s.local_model = $("localModel").value.trim();
-  s.gateway_url = $("gatewayUrl").value.trim();
-  s.deepl_base_url = $("deeplBaseUrl").value.trim();
-  s.routing.fix = $("routeFix").value;
-  s.routing.rewrite = $("routeRewrite").value;
-  s.routing.translate = $("routeTranslate").value;
-  s.primary_language = $("primaryLangSelect").value;
-  s.secondary_language = $("secondaryLangSelect").value;
+  showError("");
+  setText("testStatusLabel", "");
+  try {
+    const s = state.draftSettings;
+    s.default_engine = $("engineSelect").value;
+    s.local_base_url = $("localBaseUrl").value.trim();
+    s.local_model = $("localModel").value.trim();
+    s.gateway_url = $("gatewayUrl").value.trim();
+    s.deepl_base_url = $("deeplBaseUrl").value.trim();
+    s.routing.fix = $("routeFix").value;
+    s.routing.rewrite = $("routeRewrite").value;
+    s.routing.translate = $("routeTranslate").value;
+    s.primary_language = $("primaryLangSelect").value;
+    s.secondary_language = $("secondaryLangSelect").value;
 
-  const gwKey = $("gatewayKey").value.trim();
-  if (gwKey) {
-    state.hasKeys.gateway = await invoke("lektor_save_secret", {
-      slot: "gateway",
-      value: gwKey,
-    });
-  }
-  const deeplKey = $("deeplKey").value.trim();
-  if (deeplKey) {
-    state.hasKeys.deepl = await invoke("lektor_save_secret", {
-      slot: "deepl",
-      value: deeplKey,
-    });
-  }
-  const cloudModel = $("cloudModel").value.trim();
-  if (cloudModel) {
-    if (s.default_engine === "gemini") s.gemini_model = cloudModel;
-    else if (s.default_engine === "claude") s.claude_model = cloudModel;
-    else if (s.default_engine === "openai") s.openai_model = cloudModel;
-    else if (s.default_engine === "mistral") s.mistral_model = cloudModel;
-    else if (s.default_engine === "custom") s.custom_model = cloudModel;
-  }
-  const cloudKey = $("cloudKey").value.trim();
-  if (cloudKey && ["gemini", "claude", "openai", "mistral", "custom"].includes(s.default_engine)) {
-    state.hasKeys[s.default_engine] = await invoke("lektor_save_secret", {
-      slot: s.default_engine,
-      value: cloudKey,
-    });
-  }
+    const gwKey = $("gatewayKey").value.trim();
+    if (gwKey) {
+      state.hasKeys.gateway = await invoke("lektor_save_secret", {
+        slot: "gateway",
+        value: gwKey,
+      });
+    }
+    const deeplKey = $("deeplKey").value.trim();
+    if (deeplKey) {
+      state.hasKeys.deepl = await invoke("lektor_save_secret", {
+        slot: "deepl",
+        value: deeplKey,
+      });
+    }
+    const cloudModel = $("cloudModel").value.trim();
+    if (cloudModel) {
+      if (s.default_engine === "gemini") s.gemini_model = cloudModel;
+      else if (s.default_engine === "claude") s.claude_model = cloudModel;
+      else if (s.default_engine === "openai") s.openai_model = cloudModel;
+      else if (s.default_engine === "mistral") s.mistral_model = cloudModel;
+      else if (s.default_engine === "custom") s.custom_model = cloudModel;
+    }
+    const cloudKey = $("cloudKey").value.trim();
+    if (cloudKey && ["gemini", "claude", "openai", "mistral", "custom"].includes(s.default_engine)) {
+      state.hasKeys[s.default_engine] = await invoke("lektor_save_secret", {
+        slot: s.default_engine,
+        value: cloudKey,
+      });
+    }
 
-  state.settings = await invoke("lektor_save_settings", { nextSettings: s });
-  state.availableEngines = await invoke("lektor_list_available_engines");
-  state.engineOverride = { fix: null, rewrite: null, translate: null };
-  applyTheme(state.settings.theme);
-  await loadAndApplyLocale(state.settings.ui_language);
-  updateLanguagePairButtons();
-  updatePillarUI();
+    state.settings = await invoke("lektor_save_settings", { nextSettings: s });
+    state.availableEngines = await invoke("lektor_list_available_engines");
+    state.engineOverride = { fix: null, rewrite: null, translate: null };
+    applyTheme(state.settings.theme);
+    await loadAndApplyLocale(state.settings.ui_language);
+    updateLanguagePairButtons();
+    updatePillarUI();
 
-  const btn = $("saveSettingsBtn");
-  btn.textContent = "✓ Saved";
-  btn.classList.add("flash-ok");
-  setTimeout(() => {
-    btn.textContent = t("btn.save", "Save");
-    btn.classList.remove("flash-ok");
-    showView("hudView");
-  }, 900);
+    const btn = $("saveSettingsBtn");
+    btn.textContent = "✓ Saved";
+    btn.classList.add("flash-ok");
+    setTimeout(() => {
+      btn.textContent = t("btn.save", "Save");
+      btn.classList.remove("flash-ok");
+      showView("hudView");
+    }, 900);
+  } catch (err) {
+    setText("testStatusLabel", String(err));
+  }
 }
 
 async function loadAndApplyLocale(uiLang) {

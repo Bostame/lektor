@@ -50,10 +50,23 @@ pub struct DiscoveredLocalRuntime {
 fn build_http_client(timeout_secs: u64) -> Result<Client, String> {
     Client::builder()
         .timeout(Duration::from_secs(timeout_secs))
-        .connect_timeout(Duration::from_secs(5))
+        .connect_timeout(Duration::from_secs(8))
         .user_agent("Lektor-Desktop/0.7.6")
         .build()
         .map_err(|_| "Failed to initialize TLS HTTP client.".to_owned())
+}
+
+/// Zero-PII network error summary (never logs URLs with secrets or user drafts).
+fn describe_net_error(label: &str, err: &reqwest::Error) -> String {
+    if err.is_timeout() {
+        format!("{label} timed out.")
+    } else if err.is_connect() {
+        format!("Could not connect to {label} (check URL, TLS, or network).")
+    } else if err.is_request() {
+        format!("Request to {label} failed (check URL or TLS certificate).")
+    } else {
+        format!("Could not reach {label}.")
+    }
 }
 
 fn resolve_engine(settings: &DesktopSettings, input: &RewriteInput) -> String {
@@ -534,7 +547,7 @@ async fn test_gateway(
     let resp = req
         .send()
         .await
-        .map_err(|_| "Could not reach Lektor Gateway.".to_owned())?;
+        .map_err(|e| describe_net_error("Lektor Gateway", &e))?;
     if !resp.status().is_success() {
         return Err(format!("Gateway returned HTTP {}.", resp.status().as_u16()));
     }
