@@ -372,7 +372,10 @@ function renderResult() {
   const body = $("resultBody");
   body.replaceChildren();
 
-  if (state.diffMode === "diff" && Array.isArray(res.diff) && res.diff.length > 0) {
+  const isDiff = state.diffMode === "diff" && Array.isArray(res.diff) && res.diff.length > 0;
+  $("diffViewBtn").classList.toggle("active", isDiff);
+  $("cleanViewBtn").classList.toggle("active", !isDiff);
+  if (isDiff) {
     res.diff.forEach((seg) => {
       const span = document.createElement("span");
       if (seg.op === "delete") span.className = "diff-del";
@@ -452,7 +455,7 @@ async function runPrimaryAction() {
     });
     if (state.lastResult) state.undoStack.push(state.lastResult);
     state.lastResult = out;
-    state.diffMode = "diff";
+    state.diffMode = state.pillar === "translate" ? "clean" : "diff";
     renderResult();
   } catch (err) {
     showError(err);
@@ -625,6 +628,10 @@ function showView(viewId) {
   $("settingsBtn").title = inSettings
     ? t("tooltip.saveDone", "Save & Done")
     : t("tooltip.settings", "Settings");
+  if (viewId === "hudView") {
+    const draftEl = $("draftInput");
+    if (draftEl) draftEl.focus();
+  }
   scheduleWindowResize();
 }
 
@@ -812,6 +819,14 @@ async function loadAndApplyLocale(uiLang) {
 }
 
 function wireEvents() {
+  // Suppress WebView2 / WebKitGTK browser context menu outside text inputs so Lektor feels native
+  document.addEventListener("contextmenu", (ev) => {
+    const tag = ev.target?.tagName;
+    if (tag !== "INPUT" && tag !== "TEXTAREA") {
+      ev.preventDefault();
+    }
+  });
+
   document.addEventListener("click", (ev) => {
     if (!ev.target.closest(".dropdown-anchor")) {
       $("engineMenu").classList.add("hidden");
@@ -822,25 +837,61 @@ function wireEvents() {
   });
 
   document.addEventListener("keydown", (ev) => {
+    const mod = ev.ctrlKey || ev.metaKey;
+    const keyLower = (ev.key || "").toLowerCase();
+
+    // Block WebView browser reload/print/find shortcuts
+    if (ev.key === "F5" || (mod && ["r", "p", "f"].includes(keyLower))) {
+      ev.preventDefault();
+      return;
+    }
+
     if (ev.key === "Escape") {
-      if (!$("shortcutsView").classList.contains("hidden") || !$("settingsView").classList.contains("hidden")) {
+      if (state.activeView === "shortcutsView" || state.activeView === "settingsView") {
+        if (state.activeView === "settingsView") applyTheme(state.settings.theme);
         showView("hudView");
-      } else {
+      } else if (state.activeView === "hudView") {
         window.__TAURI__?.window?.getCurrentWindow?.().hide();
       }
-    } else if ((ev.ctrlKey || ev.metaKey) && ev.key === "Enter") {
+      return;
+    }
+
+    if (mod && keyLower === ",") {
+      ev.preventDefault();
+      if (state.activeView === "settingsView") {
+        applyTheme(state.settings.theme);
+        showView("hudView");
+      } else if (state.activeView !== "onboardingView") {
+        openSettings();
+      }
+      return;
+    }
+
+    if (state.activeView === "settingsView" && mod && keyLower === "s") {
+      ev.preventDefault();
+      saveSettingsForm();
+      return;
+    }
+
+    if (state.activeView !== "hudView") return;
+
+    if (mod && ev.key === "Enter") {
       ev.preventDefault();
       if (ev.shiftKey && state.lastResult) {
         invoke("lektor_apply_result", { text: state.lastResult.rewritten_text });
       } else {
         runPrimaryAction();
       }
-    } else if ((ev.ctrlKey || ev.metaKey) && ["1", "2", "3"].includes(ev.key)) {
+    } else if (mod && ["1", "2", "3"].includes(ev.key)) {
       ev.preventDefault();
       const map = { "1": "fix", "2": "rewrite", "3": "translate" };
       state.pillar = map[ev.key];
+      showError("");
       updatePillarUI();
       scheduleLocalScan();
+    } else if (mod && keyLower === "e") {
+      ev.preventDefault();
+      $("explainBtn").click();
     }
   });
 
@@ -915,6 +966,15 @@ function wireEvents() {
 
   $("draftInput").addEventListener("input", () => {
     updateCounter();
+    if (!$("draftInput").value.trim()) {
+      state.lastResult = null;
+      state.streamingText = "";
+      state.undoStack = [];
+      renderResult();
+      renderLocalHints([]);
+      showError("");
+      return;
+    }
     scheduleLocalScan();
     scheduleLiveAi();
   });
@@ -934,7 +994,11 @@ function wireEvents() {
 
   $("clearBtn").addEventListener("click", () => {
     $("draftInput").value = "";
+    state.lastResult = null;
+    state.streamingText = "";
+    state.undoStack = [];
     updateCounter();
+    renderResult();
     renderLocalHints([]);
     showError("");
   });
@@ -1309,9 +1373,12 @@ async function bootstrap() {
           updatePillarUI();
         }
         const draftEl = $("draftInput");
-        if (clip && (!draftEl.value.trim() || (autoRun && clip !== state.lastSummonClipboard))) {
+        if (clip && (!draftEl.value.trim() || clip !== state.lastSummonClipboard)) {
           draftEl.value = clip;
           state.lastSummonClipboard = clip;
+          state.lastResult = null;
+          state.streamingText = "";
+          renderResult();
           updateCounter();
         }
         draftEl.focus();

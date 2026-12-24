@@ -4,6 +4,7 @@
   "description": "Least-privilege capability for Lektor main HUD window: zero fs, shell, process, or direct HTTP permissions.",
   "windows": ["main"],
   "permissions": [
+    "core:event:default",
     "core:window:allow-hide",
     "core:window:allow-show",
     "core:window:allow-set-focus",

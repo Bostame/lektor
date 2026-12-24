@@ -13,9 +13,8 @@ final class AppState: ObservableObject {
             if !isRestoringSettings {
                 isRestoringSettings = true
                 directAPIKey = providerKeys[directPreset.rawValue] ?? ""
-                directBaseURL = routeBaseURLs[directPreset.rawValue] ?? directPreset.defaultBaseURL
-                let hasKey = !directPreset.showsAPIKeyInput || directPreset == .custom || !directAPIKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                directModel = routeModels[directPreset.rawValue] ?? (hasKey && directPreset == .ollama ? directPreset.defaultModel : "")
+                directBaseURL = routeBaseURLs[directPreset.rawValue] ?? (directPreset == .ollama ? "" : directPreset.defaultBaseURL)
+                directModel = routeModels[directPreset.rawValue] ?? ""
                 isRestoringSettings = false
                 hydrateVerifiedStatus(for: "direct")
             }
@@ -432,7 +431,13 @@ final class AppState: ObservableObject {
         if abs(editorHeight - targetEditor) > 1 { editorHeight = targetEditor }
         if abs(resultMaxHeight - targetResultMax) > 1 { resultMaxHeight = targetResultMax }
     }
-    @Published var selectedProvider: String = ""
+    @Published var selectedProvider: String = "" {
+        didSet {
+            if !isEditingSettings {
+                UserDefaults.standard.set(selectedProvider, forKey: "lektor.selectedProvider")
+            }
+        }
+    }
 
     enum SaveFeedback: Equatable {
         case none, saved, failed
@@ -655,6 +660,7 @@ final class AppState: ObservableObject {
         let connectionMode: ConnectionMode
         let gatewayURL: String
         let apiKey: String
+        let selectedProvider: String
         let directPreset: DirectProviderPreset
         let directAPIKey: String
         let directBaseURL: String
@@ -683,6 +689,7 @@ final class AppState: ObservableObject {
                 connectionMode: connectionMode,
                 gatewayURL: gatewayURL,
                 apiKey: apiKey,
+                selectedProvider: selectedProvider,
                 directPreset: directPreset,
                 directAPIKey: directAPIKey,
                 directBaseURL: directBaseURL,
@@ -720,6 +727,7 @@ final class AppState: ObservableObject {
             connectionMode = snap.connectionMode
             gatewayURL = snap.gatewayURL
             apiKey = snap.apiKey
+            selectedProvider = snap.selectedProvider
             directPreset = snap.directPreset
             directAPIKey = snap.directAPIKey
             directBaseURL = snap.directBaseURL
@@ -783,6 +791,7 @@ final class AppState: ObservableObject {
         // Persist all Settings values atomically to UserDefaults + single Keychain bundle
         UserDefaults.standard.set(connectionMode.rawValue, forKey: "lektor.connectionMode")
         UserDefaults.standard.set(gatewayURL, forKey: "lektor.gatewayURL")
+        UserDefaults.standard.set(selectedProvider, forKey: "lektor.selectedProvider")
         UserDefaults.standard.set(directPreset.rawValue, forKey: "lektor.directPreset")
         UserDefaults.standard.set(directBaseURL, forKey: "lektor.directBaseURL")
         UserDefaults.standard.set(directModel, forKey: "lektor.directModel")
@@ -973,8 +982,8 @@ final class AppState: ObservableObject {
     func resetDirectProviderSettings() {
         let pid = directPreset.rawValue
         isRestoringSettings = true
-        directBaseURL = directPreset.defaultBaseURL
-        directModel = directPreset.defaultModel
+        directBaseURL = directPreset == .ollama ? "" : directPreset.defaultBaseURL
+        directModel = ""
         directAPIKey = ""
         routeBaseURLs.removeValue(forKey: pid)
         routeModels.removeValue(forKey: pid)
@@ -1000,8 +1009,8 @@ final class AppState: ObservableObject {
         } else if route.directPreset == directPreset {
             isRestoringSettings = true
             directAPIKey = ""
-            directBaseURL = directPreset.defaultBaseURL
-            directModel = directPreset.defaultModel
+            directBaseURL = directPreset == .ollama ? "" : directPreset.defaultBaseURL
+            directModel = ""
             isRestoringSettings = false
         }
         clearVerified(for: rid)
@@ -1212,12 +1221,14 @@ final class AppState: ObservableObject {
         self.gatewayURL = savedGatewayURL
         self.apiKey = savedAPIKey
 
-        if let rawMode = UserDefaults.standard.string(forKey: "lektor.connectionMode"),
-           let mode = ConnectionMode(rawValue: rawMode) {
-            self.connectionMode = mode
-        } else {
-            self.connectionMode = .gateway
-        }
+        let savedMode: ConnectionMode = {
+            if let rawMode = UserDefaults.standard.string(forKey: "lektor.connectionMode"),
+               let mode = ConnectionMode(rawValue: rawMode) {
+                return mode
+            }
+            return .gateway
+        }()
+        self.connectionMode = savedMode
 
         self.directPreset = savedPreset
         self.directAPIKey = savedDirectKey
@@ -1238,11 +1249,18 @@ final class AppState: ObservableObject {
         let rawDirectBase = UserDefaults.standard.string(forKey: "lektor.directBaseURL") ?? ""
         let rawDirectModel = UserDefaults.standard.string(forKey: "lektor.directModel") ?? ""
         self.directBaseURL = rawDirectBase.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            ? (loadedURLs[savedPreset.rawValue] ?? savedPreset.defaultBaseURL)
+            ? (loadedURLs[savedPreset.rawValue] ?? (savedPreset == .ollama ? "" : savedPreset.defaultBaseURL))
             : rawDirectBase
-        self.directModel = rawDirectModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            ? (loadedModels[savedPreset.rawValue] ?? savedPreset.defaultModel)
-            : rawDirectModel
+        // Never pre-populate a hardcoded Ollama model name (`qwen2.5:7b-instruct`) unless explicitly configured or detected.
+        let cleanedDirectModel = rawDirectModel.trimmingCharacters(in: .whitespacesAndNewlines)
+        if cleanedDirectModel.isEmpty {
+            self.directModel = loadedModels[savedPreset.rawValue] ?? ""
+        } else if savedPreset == .ollama && savedMode != .direct && cleanedDirectModel == DirectProviderPreset.ollama.defaultModel {
+            self.directModel = ""
+        } else {
+            self.directModel = rawDirectModel
+        }
+        self.selectedProvider = UserDefaults.standard.string(forKey: "lektor.selectedProvider") ?? ""
         self.fixRoute = ActionRoute(rawValue: UserDefaults.standard.string(forKey: "lektor.route.fix") ?? "") ?? .inherit
         self.rewriteRoute = ActionRoute(rawValue: UserDefaults.standard.string(forKey: "lektor.route.rewrite") ?? "") ?? .inherit
         self.translateRoute = ActionRoute(rawValue: UserDefaults.standard.string(forKey: "lektor.route.translate") ?? "") ?? .inherit
@@ -1337,8 +1355,8 @@ final class AppState: ObservableObject {
         do {
             let fetched = try await client.fetchProviders(baseURL: gatewayURL, apiKey: apiKey)
             providers = fetched
-            if selectedProvider.isEmpty, let def = fetched.first(where: { $0.isDefault }) {
-                selectedProvider = def.id
+            if !selectedProvider.isEmpty && !fetched.contains(where: { $0.id == selectedProvider }) {
+                selectedProvider = ""
             }
             errorMessage = nil
             let countMsg = "Connected · \(fetched.count) \(fetched.count == 1 ? "provider" : "providers")"

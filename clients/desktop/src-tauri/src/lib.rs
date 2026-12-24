@@ -419,8 +419,10 @@ fn summon_main_window(app: &AppHandle, pillar: Option<&'static str>, auto_run: b
         let state = app.state::<AppState>();
         let visible = win.is_visible().unwrap_or(false);
         let focused = win.is_focused().unwrap_or(false);
-        // Main summon (`Ctrl+Alt+L`) toggles closed only when already visible & focused
-        if pillar.is_none() && visible && focused {
+        let modal_open = state.is_modal_open.load(Ordering::Relaxed);
+        // Main summon (`Ctrl+Alt+L`) toggles closed only when already on HUD, visible & focused.
+        // If Help/Settings is open, keep visible and switch straight back to HUD.
+        if pillar.is_none() && visible && focused && !modal_open {
             let _ = win.hide();
             return;
         }

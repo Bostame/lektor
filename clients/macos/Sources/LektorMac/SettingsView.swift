@@ -194,6 +194,70 @@ struct SettingsView: View {
                                 styledSecureField("Paste LEKTOR_API_KEY…", text: $state.apiKey)
                             }
                         }
+
+                        if !state.providers.isEmpty {
+                            VStack(alignment: .leading, spacing: 4) {
+                                fieldLabel("Gateway Provider / Model")
+                                ZStack(alignment: .trailing) {
+                                    Menu {
+                                        Button {
+                                            state.selectedProvider = ""
+                                        } label: {
+                                            if state.selectedProvider.isEmpty {
+                                                Label("Auto (Server Default)", systemImage: "checkmark")
+                                            } else {
+                                                Text("Auto (Server Default)")
+                                            }
+                                        }
+                                        ForEach(state.providers) { p in
+                                            let display = p.model.isEmpty || p.label.localizedCaseInsensitiveContains(p.model)
+                                                ? p.label
+                                                : "\(p.label) (\(p.model))"
+                                            Button {
+                                                state.selectedProvider = p.id
+                                            } label: {
+                                                if state.selectedProvider == p.id {
+                                                    Label(display, systemImage: "checkmark")
+                                                } else {
+                                                    Text(display)
+                                                }
+                                            }
+                                        }
+                                    } label: {
+                                        let activeLabel: String = {
+                                            if let p = state.providers.first(where: { $0.id == state.selectedProvider }) {
+                                                return p.model.isEmpty || p.label.localizedCaseInsensitiveContains(p.model)
+                                                    ? p.label
+                                                    : "\(p.label) (\(p.model))"
+                                            }
+                                            return "Auto (Server Default)"
+                                        }()
+                                        Text(activeLabel)
+                                            .font(.system(size: 12, weight: .medium))
+                                            .foregroundColor(.primary)
+                                            .lineLimit(1)
+                                    }
+                                    .menuStyle(.borderlessButton)
+                                    .menuIndicator(.hidden)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.leading, 10)
+                                    .padding(.trailing, 26)
+                                    .frame(height: 29)
+
+                                    Image(systemName: "chevron.up.chevron.down")
+                                        .font(.system(size: 10, weight: .semibold))
+                                        .foregroundColor(.secondary)
+                                        .padding(.trailing, 10)
+                                        .allowsHitTesting(false)
+                                }
+                                .background(Color(nsColor: .textBackgroundColor).opacity(0.52))
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .stroke(LektorTheme.borderControl, lineWidth: 0.75)
+                                )
+                            }
+                        }
                     } else {
                         HStack(spacing: 8) {
                             Image(systemName: "bolt.shield")

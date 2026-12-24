@@ -44,6 +44,11 @@ test("tauri.conf.json enforces strict CSP and capabilities/default.json denies f
     fs.readFileSync(path.join(__dirname, "src-tauri", "capabilities", "default.json"), "utf8")
   );
   const perms = cap.permissions || [];
+  assert.equal(
+    perms.includes("core:event:default"),
+    true,
+    "Capability must include core:event:default so global hotkeys & SSE streaming events reach the HUD"
+  );
   for (const p of perms) {
     const s = String(p);
     assert.equal(s.startsWith("fs:"), false, `Capability must not grant fs permission: ${s}`);
