@@ -88,8 +88,7 @@ body {
 .shell {
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
-  padding: 10px 14px 14px;
+  padding: 12px 14px 14px;
   gap: 10px;
 }
 
@@ -772,4 +771,66 @@ kbd {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.engine-select-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.engine-select-row .glass-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.lang-pair-row {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 8px;
+  align-items: center;
+}
+
+.routing-summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.routing-summary .muted {
+  margin-left: auto;
+}
+
+.accent-badge {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--lk-accent-ink);
+  background: rgba(13, 148, 136, 0.16);
+  border-radius: 4px;
+  padding: 1px 6px;
+}
+
+.footer-meta {
+  gap: 2px;
+}
+
+.update-pill-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--lk-border);
+  background: var(--lk-card);
+}
+
+.auto-dot-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--lk-accent-ink);
+  font-weight: 600;
 }

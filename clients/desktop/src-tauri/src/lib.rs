@@ -258,6 +258,15 @@ fn lektor_list_available_engines(state: State<'_, AppState>) -> Result<Vec<Engin
 
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)]
+fn lektor_resize_window(app: AppHandle, height: f64) {
+    if let Some(win) = app.get_webview_window("main") {
+        let clamped_h = height.clamp(300.0, 740.0);
+        let _ = win.set_size(tauri::LogicalSize::new(588.0, clamped_h));
+    }
+}
+
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
 fn lektor_set_pinned(app: AppHandle, state: State<'_, AppState>, pinned: bool) -> bool {
     state.is_pinned.store(pinned, Ordering::Relaxed);
     if let Some(win) = app.get_webview_window("main") {
@@ -457,6 +466,7 @@ pub fn run() -> Result<(), tauri::Error> {
             lektor_save_settings,
             lektor_save_secret,
             lektor_test_provider,
+            lektor_resize_window,
             lektor_set_pinned,
             lektor_quit,
             lektor_apply_result,

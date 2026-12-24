@@ -311,6 +311,16 @@ function renderResult() {
     return;
   }
   setText("resultMeta", `${res.provider_label} · ${res.latency_ms} ms`);
+  if (state.pillar === "translate") {
+    const p = (state.settings?.primary_language || "en").toUpperCase();
+    const s = (state.settings?.secondary_language || "de").toUpperCase();
+    setText(
+      "resultTitle",
+      t("result.translation", "Translation ({pair})").replace("{pair}", `${p} ⇄ ${s}`)
+    );
+  } else {
+    setText("resultTitle", t("result.suggestedChanges", "Suggested Changes"));
+  }
   const body = $("resultBody");
   body.replaceChildren();
 
@@ -489,17 +499,71 @@ function populateGatewayProviderSelect(selectedId) {
   row.classList.remove("hidden");
 }
 
+let saveFeedbackTimer = null;
+function showSaveFeedback(ok) {
+  if (saveFeedbackTimer) clearTimeout(saveFeedbackTimer);
+  const topBtn = $("settingsBtn");
+  toggleHidden("settingsGearIcon", true);
+  toggleHidden("settingsCheckIcon", false);
+  topBtn.classList.toggle("flash-ok", ok);
+  saveFeedbackTimer = setTimeout(() => {
+    saveFeedbackTimer = null;
+    topBtn.classList.remove("flash-ok");
+    if (state.activeView !== "settingsView") {
+      toggleHidden("settingsGearIcon", false);
+      toggleHidden("settingsCheckIcon", true);
+    }
+  }, 1600);
+}
+
+function updateRoutingBadges() {
+  const rFix = $("routeFix").value;
+  const rRew = $("routeRewrite").value;
+  const rTr = $("routeTranslate").value;
+  const hasCustom = rFix !== "default" || rRew !== "default" || rTr !== "default";
+  toggleHidden("routingCustomBadge", !hasCustom);
+  toggleHidden("routingOptionalLabel", hasCustom);
+  toggleHidden("deeplRouteFields", rTr !== "deepl");
+}
+
+function updateLangPairSubtitle() {
+  const p = ($("primaryLangSelect").value || state.settings?.primary_language || "en").toUpperCase();
+  const s = ($("secondaryLangSelect").value || state.settings?.secondary_language || "de").toUpperCase();
+  const tpl = t(
+    "settings.languagePairSub",
+    "Sets the 3-slot HUD switcher (Auto · {l1} · {l2}) and Auto Translate direction"
+  );
+  setText("langPairSubLabel", tpl.replace("{l1}", p).replace("{l2}", s));
+}
+
 function showView(viewId) {
   state.activeView = viewId;
   ["hudView", "settingsView", "shortcutsView", "onboardingView"].forEach((id) => {
     toggleHidden(id, id !== viewId);
   });
   const inSettings = viewId === "settingsView";
-  toggleHidden("settingsGearIcon", inSettings);
-  toggleHidden("settingsCheckIcon", !inSettings);
+  const inOnboarding = viewId === "onboardingView";
+  // Match macOS PopoverContentView headerBar: hide engine chip in Settings/Onboarding;
+  // hide Pin/?/Settings during Onboarding.
+  toggleHidden("engineSwitcherWrap", inSettings || inOnboarding);
+  toggleHidden("topbarSep", inSettings || inOnboarding);
+  toggleHidden("pinBtn", inOnboarding);
+  toggleHidden("shortcutsBtn", inOnboarding);
+  toggleHidden("settingsBtn", inOnboarding);
+
+  if (inSettings) {
+    if (saveFeedbackTimer) clearTimeout(saveFeedbackTimer);
+    $("settingsBtn").classList.remove("flash-ok");
+    toggleHidden("settingsGearIcon", true);
+    toggleHidden("settingsCheckIcon", false);
+  } else if (!saveFeedbackTimer) {
+    toggleHidden("settingsGearIcon", false);
+    toggleHidden("settingsCheckIcon", true);
+  }
   $("settingsBtn").title = inSettings
     ? t("tooltip.saveDone", "Save & Done")
     : t("tooltip.settings", "Settings");
+  scheduleWindowResize();
 }
 
 function openOnboarding() {
@@ -568,6 +632,8 @@ function openSettings() {
   });
 
   updateEngineFieldVisibility(state.draftSettings.default_engine);
+  updateRoutingBadges();
+  updateLangPairSubtitle();
   renderProtectedTerms(state.draftSettings.protected_terms);
   showView("settingsView");
 }
@@ -638,18 +704,8 @@ async function saveSettingsForm() {
     await loadAndApplyLocale(state.settings.ui_language);
     updateLanguagePairButtons();
     updatePillarUI();
-
-    const btn = $("saveSettingsBtn");
-    const topBtn = $("settingsBtn");
-    btn.textContent = "✓ Saved";
-    btn.classList.add("flash-ok");
-    topBtn.classList.add("flash-ok");
-    setTimeout(() => {
-      btn.textContent = t("btn.save", "Save");
-      btn.classList.remove("flash-ok");
-      topBtn.classList.remove("flash-ok");
-      showView("hudView");
-    }, 900);
+    showView("hudView");
+    showSaveFeedback(true);
   } catch (err) {
     setText("testStatusLabel", String(err));
   }
@@ -885,8 +941,27 @@ function wireEvents() {
     applyTheme(state.settings.theme);
     showView("hudView");
   });
-  $("saveSettingsBtn").addEventListener("click", saveSettingsForm);
-  $("engineSelect").addEventListener("change", (e) => updateEngineFieldVisibility(e.target.value));
+  $("engineSelect").addEventListener("change", (e) => {
+    updateEngineFieldVisibility(e.target.value);
+    scheduleWindowResize();
+  });
+  ["routeFix", "routeRewrite", "routeTranslate"].forEach((id) => {
+    $(id).addEventListener("change", () => {
+      updateRoutingBadges();
+      scheduleWindowResize();
+    });
+  });
+  $("routingDetails").addEventListener("toggle", scheduleWindowResize);
+  $("primaryLangSelect").addEventListener("change", updateLangPairSubtitle);
+  $("secondaryLangSelect").addEventListener("change", updateLangPairSubtitle);
+  $("swapLangPairBtn").addEventListener("click", () => {
+    const pSel = $("primaryLangSelect");
+    const sSel = $("secondaryLangSelect");
+    const tmp = pSel.value;
+    pSel.value = sSel.value;
+    sSel.value = tmp;
+    updateLangPairSubtitle();
+  });
 
   $("testEngineBtn").addEventListener("click", async () => {
     const btn = $("testEngineBtn");
@@ -1086,10 +1161,29 @@ async function bootstrap() {
 
     if (!state.settings.onboarding_completed) {
       openOnboarding();
+    } else {
+      showView("hudView");
     }
+
+    if (typeof ResizeObserver === "function") {
+      const ro = new ResizeObserver(scheduleWindowResize);
+      ro.observe($("shell"));
+    }
+    scheduleWindowResize();
   } catch (err) {
     showError(err);
   }
+}
+
+let resizeTimer = null;
+function scheduleWindowResize() {
+  if (resizeTimer) clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    const shell = $("shell");
+    if (!shell) return;
+    const desired = Math.ceil(shell.scrollHeight) + 6;
+    invoke("lektor_resize_window", { height: desired }).catch(() => {});
+  }, 40);
 }
 
 bootstrap();
