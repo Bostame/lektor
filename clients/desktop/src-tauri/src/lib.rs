@@ -20,10 +20,11 @@ use serde::Serialize;
 use settings::{load_settings, save_settings, DesktopSettings, SettingsSnapshot};
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
+use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::menu::{Menu, MenuItem};
-use tauri::tray::TrayIconBuilder;
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 const LOCALE_EN_JSON: &str = include_str!("../../../../locales/en.json");
@@ -34,6 +35,39 @@ struct AppState {
     gateway_providers: Mutex<Vec<GatewayProviderInfo>>,
     config_path: PathBuf,
     is_pinned: AtomicBool,
+    is_modal_open: AtomicBool,
+    last_summon_ms: AtomicU64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct SummonPayload {
+    pillar: &'static str,
+    auto_run: bool,
+    clipboard_text: Option<String>,
+}
+
+fn now_epoch_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
+}
+
+fn format_gateway_provider_label(p: &GatewayProviderInfo) -> String {
+    let base = if p.label.trim().is_empty() {
+        p.id.trim()
+    } else {
+        p.label.trim()
+    };
+    let model = p.model.trim();
+    if model.is_empty()
+        || base
+            .to_ascii_lowercase()
+            .contains(&model.to_ascii_lowercase())
+    {
+        base.to_owned()
+    } else {
+        format!("{base} ({model})")
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -193,19 +227,14 @@ fn lektor_list_available_engines(state: State<'_, AppState>) -> Result<Vec<Engin
                 translate_only: false,
             });
         } else {
+            let mut seen_ids = std::collections::HashSet::new();
             for p in gw_providers {
-                let display = if p.label.trim().is_empty() {
-                    if p.model.trim().is_empty() {
-                        p.id.clone()
-                    } else {
-                        format!("{} ({})", p.id, p.model.trim())
-                    }
-                } else {
-                    p.label.clone()
-                };
+                if !seen_ids.insert(p.id.clone()) {
+                    continue;
+                }
                 list.push(EngineOption {
                     id: format!("gateway:{}", p.id),
-                    label: display,
+                    label: format_gateway_provider_label(&p),
                     translate_only: p.translate_only,
                 });
             }
@@ -269,10 +298,20 @@ fn lektor_resize_window(app: AppHandle, height: f64) {
 #[allow(clippy::needless_pass_by_value)]
 fn lektor_set_pinned(app: AppHandle, state: State<'_, AppState>, pinned: bool) -> bool {
     state.is_pinned.store(pinned, Ordering::Relaxed);
+    if let Ok(mut guard) = state.settings.lock() {
+        guard.is_pinned = pinned;
+        let _ = save_settings(&state.config_path, &guard);
+    }
     if let Some(win) = app.get_webview_window("main") {
         let _ = win.set_always_on_top(pinned);
     }
     pinned
+}
+
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+fn lektor_set_modal_open(state: State<'_, AppState>, open: bool) {
+    state.is_modal_open.store(open, Ordering::Relaxed);
 }
 
 #[tauri::command]
@@ -366,18 +405,90 @@ async fn lektor_check_updates() -> Result<UpdateCheckOutput, String> {
     })
 }
 
-fn summon_main_window(app: &AppHandle, pillar: Option<&str>) {
+fn read_clipboard_snapshot(app: &AppHandle) -> Option<String> {
+    use tauri_plugin_clipboard_manager::ClipboardExt as _;
+    app.clipboard()
+        .read_text()
+        .ok()
+        .map(|s| s.trim().to_owned())
+        .filter(|s| !s.is_empty() && s.chars().count() <= lektor_core::MAX_AI_INPUT_CHARS)
+}
+
+fn summon_main_window(app: &AppHandle, pillar: Option<&'static str>, auto_run: bool) {
     if let Some(win) = app.get_webview_window("main") {
-        if pillar.is_none() && win.is_visible().unwrap_or(false) {
+        let state = app.state::<AppState>();
+        let visible = win.is_visible().unwrap_or(false);
+        let focused = win.is_focused().unwrap_or(false);
+        // Main summon (`Ctrl+Alt+L`) toggles closed only when already visible & focused
+        if pillar.is_none() && visible && focused {
             let _ = win.hide();
             return;
         }
+        state
+            .last_summon_ms
+            .store(now_epoch_ms(), Ordering::Relaxed);
+        let _ = win.unminimize();
         let _ = win.show();
         let _ = win.set_focus();
-        if let Some(p) = pillar {
-            let _ = win.emit("lektor:summon", p);
+        let clipboard_text = read_clipboard_snapshot(app);
+        let _ = win.emit(
+            "lektor:summon",
+            SummonPayload {
+                pillar: pillar.unwrap_or("fix"),
+                auto_run,
+                clipboard_text,
+            },
+        );
+    }
+}
+
+fn setup_tray_and_shortcuts(app: &tauri::App) -> Result<(), tauri::Error> {
+    let open_item = MenuItem::with_id(app, "open", "Open Lektor", true, None::<&str>)?;
+    let quit_item = MenuItem::with_id(app, "quit", "Quit Lektor", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&open_item, &quit_item])?;
+
+    if let Some(icon) = app.default_window_icon().cloned() {
+        let _ = TrayIconBuilder::new()
+            .icon(icon)
+            .menu(&menu)
+            .tooltip("Lektor — Private Writing Assistant")
+            .on_tray_icon_event(|tray, event| {
+                if let TrayIconEvent::Click {
+                    button: MouseButton::Left,
+                    button_state: MouseButtonState::Up,
+                    ..
+                } = event
+                {
+                    summon_main_window(tray.app_handle(), None, false);
+                }
+            })
+            .on_menu_event(|app_handle, event| match event.id.as_ref() {
+                "open" => summon_main_window(app_handle, None, false),
+                "quit" => app_handle.exit(0),
+                _ => {}
+            })
+            .build(app);
+    }
+
+    #[cfg(desktop)]
+    {
+        use tauri_plugin_global_shortcut::{GlobalShortcutExt as _, ShortcutState};
+        for (shortcut, pillar, auto_run) in [
+            ("Ctrl+Alt+L", None, false),
+            ("Ctrl+Alt+R", Some("rewrite"), true),
+            ("Ctrl+Alt+T", Some("translate"), true),
+        ] {
+            let handle = app.handle().clone();
+            let _ = app
+                .global_shortcut()
+                .on_shortcut(shortcut, move |_, _, ev| {
+                    if ev.state == ShortcutState::Pressed {
+                        summon_main_window(&handle, pillar, auto_run);
+                    }
+                });
         }
     }
+    Ok(())
 }
 
 /// Boots the hardened Tauri v2 desktop runtime.
@@ -392,50 +503,21 @@ pub fn run() -> Result<(), tauri::Error> {
                 .unwrap_or_else(|_| PathBuf::from("."));
             let config_path = config_dir.join("settings.json");
             let loaded = load_settings(&config_path);
+            let initial_pinned = loaded.is_pinned;
 
             app.manage(AppState {
                 settings: Mutex::new(loaded),
                 gateway_providers: Mutex::new(Vec::new()),
                 config_path,
-                is_pinned: AtomicBool::new(true),
+                is_pinned: AtomicBool::new(initial_pinned),
+                is_modal_open: AtomicBool::new(false),
+                last_summon_ms: AtomicU64::new(0),
             });
 
-            // Build system tray menu (Open / Quit)
-            let open_item = MenuItem::with_id(app, "open", "Open Lektor", true, None::<&str>)?;
-            let quit_item = MenuItem::with_id(app, "quit", "Quit Lektor", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open_item, &quit_item])?;
+            setup_tray_and_shortcuts(app)?;
 
-            if let Some(icon) = app.default_window_icon().cloned() {
-                let _ = TrayIconBuilder::new()
-                    .icon(icon)
-                    .menu(&menu)
-                    .tooltip("Lektor — Private Writing Assistant")
-                    .on_menu_event(|app_handle, event| match event.id.as_ref() {
-                        "open" => summon_main_window(app_handle, None),
-                        "quit" => app_handle.exit(0),
-                        _ => {}
-                    })
-                    .build(app);
-            }
-
-            // Register global shortcuts cleanly (non-fatal on Wayland compositors)
-            #[cfg(desktop)]
-            {
-                use tauri_plugin_global_shortcut::GlobalShortcutExt as _;
-                for (shortcut, pillar) in [
-                    ("Ctrl+Alt+L", None),
-                    ("Ctrl+Alt+R", Some("rewrite")),
-                    ("Ctrl+Alt+T", Some("translate")),
-                ] {
-                    let handle = app.handle().clone();
-                    let _ = app.global_shortcut().on_shortcut(shortcut, move |_, _, _| {
-                        summon_main_window(&handle, pillar);
-                    });
-                }
-            }
-
-            // Show main window immediately on launch (opens centered Onboarding on first run)
             if let Some(win) = app.get_webview_window("main") {
+                let _ = win.set_always_on_top(initial_pinned);
                 let _ = win.show();
                 let _ = win.set_focus();
             }
@@ -449,7 +531,12 @@ pub fn run() -> Result<(), tauri::Error> {
             }
             tauri::WindowEvent::Focused(false) => {
                 let state = window.state::<AppState>();
-                if !state.is_pinned.load(Ordering::Relaxed) {
+                let since_summon =
+                    now_epoch_ms().saturating_sub(state.last_summon_ms.load(Ordering::Relaxed));
+                if !state.is_pinned.load(Ordering::Relaxed)
+                    && !state.is_modal_open.load(Ordering::Relaxed)
+                    && since_summon > 600
+                {
                     let _ = window.hide();
                 }
             }
@@ -468,6 +555,7 @@ pub fn run() -> Result<(), tauri::Error> {
             lektor_test_provider,
             lektor_resize_window,
             lektor_set_pinned,
+            lektor_set_modal_open,
             lektor_quit,
             lektor_apply_result,
             lektor_rewrite,
@@ -475,4 +563,33 @@ pub fn run() -> Result<(), tauri::Error> {
             lektor_check_updates,
         ])
         .run(tauri::generate_context!())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn gateway_provider_label_always_includes_distinct_model_name() {
+        let p1 = GatewayProviderInfo {
+            id: "self-hosted".to_owned(),
+            label: "Self-Hosted AI".to_owned(),
+            model: "qwen3:4b-instruct".to_owned(),
+            is_default: true,
+            translate_only: false,
+        };
+        assert_eq!(
+            format_gateway_provider_label(&p1),
+            "Self-Hosted AI (qwen3:4b-instruct)"
+        );
+
+        let p2 = GatewayProviderInfo {
+            id: "deepl".to_owned(),
+            label: "DeepL API".to_owned(),
+            model: String::new(),
+            is_default: false,
+            translate_only: true,
+        };
+        assert_eq!(format_gateway_provider_label(&p2), "DeepL API");
+    }
 }

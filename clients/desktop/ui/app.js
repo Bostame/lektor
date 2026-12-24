@@ -23,6 +23,8 @@ const state = {
   explain: false,
   diffMode: "diff",
   isPinned: true,
+  isLoading: false,
+  lastSummonClipboard: "",
   settings: null,
   hasKeys: {},
   languages: [],
@@ -50,6 +52,33 @@ function t(key, fallback) {
 function setText(id, text) {
   const el = $(id);
   if (el) el.textContent = text;
+}
+
+function setStatus(id, text, kind = "") {
+  const el = $(id);
+  if (!el) return;
+  el.textContent = text || "";
+  el.classList.toggle("status-ok", kind === "ok");
+  el.classList.toggle("status-err", kind === "err");
+}
+
+function formatGatewayProviderLabel(p) {
+  const base = (p.label || "").trim() || (p.id || "").trim();
+  const model = (p.model || "").trim();
+  if (!model || base.toLowerCase().includes(model.toLowerCase())) {
+    return base;
+  }
+  return `${base} (${model})`;
+}
+
+function syncPinButton() {
+  const btn = $("pinBtn");
+  if (!btn) return;
+  btn.classList.toggle("active-accent", state.isPinned);
+  btn.setAttribute("aria-pressed", String(state.isPinned));
+  btn.title = state.isPinned
+    ? t("tooltip.unpin", "Pinned on top — click to auto-hide when clicking another app")
+    : t("tooltip.pin", "Auto-hides when clicking away — click to pin window on top");
 }
 
 function toggleHidden(id, hide) {
@@ -209,7 +238,12 @@ function updatePillarUI() {
   } else if (state.pillar === "translate") {
     cta.textContent = t("btn.translate", "Translate");
   } else {
-    const toneKey = state.tone === "professional" ? "style.formal" : `style.${state.tone}`;
+    const toneKey =
+      state.tone === "professional"
+        ? "style.formal"
+        : state.tone === "improve_clarity"
+          ? "style.clarity"
+          : `style.${state.tone}`;
     const label = t(toneKey, state.tone.charAt(0).toUpperCase() + state.tone.slice(1));
     cta.textContent = `${aiPrefix} ${label}`;
   }
@@ -293,6 +327,20 @@ function scheduleLocalScan() {
       renderLocalHints([]);
     }
   }, 140);
+}
+
+let liveAiTimer = null;
+function scheduleLiveAi() {
+  if (liveAiTimer) clearTimeout(liveAiTimer);
+  if (!state.settings?.live_ai_enabled) return;
+  if (effectiveEngineId() === "offline") return;
+  const text = $("draftInput").value.trim();
+  if (text.length < 3) return;
+  liveAiTimer = setTimeout(() => {
+    if (!state.isLoading && state.activeView === "hudView") {
+      runPrimaryAction();
+    }
+  }, 450);
 }
 
 function renderStreamingPreview() {
@@ -386,6 +434,7 @@ async function runPrimaryAction() {
 
   const cta = $("primaryActionBtn");
   const prevLabel = cta.textContent;
+  state.isLoading = true;
   cta.disabled = true;
   cta.textContent = "Working…";
   state.streamingText = "";
@@ -408,6 +457,7 @@ async function runPrimaryAction() {
   } catch (err) {
     showError(err);
   } finally {
+    state.isLoading = false;
     cta.disabled = false;
     cta.textContent = prevLabel;
   }
@@ -445,10 +495,12 @@ function updateEngineFieldVisibility(engine) {
     };
     if (engine in modelMap) {
       $("cloudModel").value = modelMap[engine] || "";
+      const hasCloud = Boolean(state.hasKeys[engine]);
       setText(
         "cloudKeyStatus",
-        state.hasKeys[engine] ? `● ${engine} key stored in OS Credential Vault` : "No key saved yet"
+        hasCloud ? `● ${engine} key stored in OS Credential Vault` : "No key saved yet"
       );
+      toggleHidden("clearCloudKeyBtn", !hasCloud);
     }
   }
 }
@@ -456,6 +508,11 @@ function updateEngineFieldVisibility(engine) {
 function renderProtectedTerms(terms) {
   const wrap = $("termsChips");
   wrap.replaceChildren();
+  const tpl = t(
+    "settings.protectedTermsSub",
+    "Never flagged locally or altered/translated by AI ({count}/50)"
+  );
+  setText("termsSubLabel", tpl.replace("{count}", String(terms.length)));
   terms.forEach((term) => {
     const chip = document.createElement("span");
     chip.className = "chip";
@@ -489,10 +546,13 @@ function populateGatewayProviderSelect(selectedId) {
     row.classList.add("hidden");
     return;
   }
+  const seen = new Set();
   state.gatewayProviders.forEach((p) => {
+    if (seen.has(p.id)) return;
+    seen.add(p.id);
     const opt = document.createElement("option");
     opt.value = p.id;
-    opt.textContent = p.label || (p.model ? `${p.id} (${p.model})` : p.id);
+    opt.textContent = formatGatewayProviderLabel(p);
     sel.appendChild(opt);
   });
   sel.value = selectedId || "";
@@ -523,6 +583,7 @@ function updateRoutingBadges() {
   const hasCustom = rFix !== "default" || rRew !== "default" || rTr !== "default";
   toggleHidden("routingCustomBadge", !hasCustom);
   toggleHidden("routingOptionalLabel", hasCustom);
+  toggleHidden("resetRoutingBtn", !hasCustom);
   toggleHidden("deeplRouteFields", rTr !== "deepl");
 }
 
@@ -538,6 +599,7 @@ function updateLangPairSubtitle() {
 
 function showView(viewId) {
   state.activeView = viewId;
+  invoke("lektor_set_modal_open", { open: viewId !== "hudView" }).catch(() => {});
   ["hudView", "settingsView", "shortcutsView", "onboardingView"].forEach((id) => {
     toggleHidden(id, id !== viewId);
   });
@@ -613,16 +675,25 @@ function openSettings() {
   $("routeTranslate").value = state.draftSettings.routing.translate;
   $("primaryLangSelect").value = state.draftSettings.primary_language;
   $("secondaryLangSelect").value = state.draftSettings.secondary_language;
+  $("liveAiToggle").checked = Boolean(state.draftSettings.live_ai_enabled);
+  toggleHidden("localModelsRow", true);
+  setStatus("testStatusLabel", "");
+  setStatus("deeplTestStatus", "");
   populateGatewayProviderSelect(state.draftSettings.gateway_provider);
 
+  const hasGw = Boolean(state.hasKeys.gateway);
   setText(
     "gatewayKeyStatus",
-    state.hasKeys.gateway ? "● Key stored in OS Credential Vault" : "No key saved yet"
+    hasGw ? "● Key stored in OS Credential Vault" : "No key saved yet"
   );
+  toggleHidden("clearGatewayKeyBtn", !hasGw);
+
+  const hasDl = Boolean(state.hasKeys.deepl);
   setText(
     "deeplKeyStatus",
-    state.hasKeys.deepl ? "● DeepL key stored in OS Credential Vault" : "No DeepL key saved"
+    hasDl ? "● DeepL key stored in OS Credential Vault" : "No DeepL key saved"
   );
+  toggleHidden("clearDeeplKeyBtn", !hasDl);
 
   document.querySelectorAll("#uiLangSeg .seg").forEach((b) => {
     b.classList.toggle("active", b.dataset.uilang === state.draftSettings.ui_language);
@@ -654,6 +725,8 @@ async function saveSettingsForm() {
     s.routing.translate = $("routeTranslate").value;
     s.primary_language = $("primaryLangSelect").value;
     s.secondary_language = $("secondaryLangSelect").value;
+    s.live_ai_enabled = Boolean($("liveAiToggle").checked);
+    s.is_pinned = state.isPinned;
 
     const gwKey = $("gatewayKey").value.trim();
     if (gwKey) {
@@ -707,7 +780,7 @@ async function saveSettingsForm() {
     showView("hudView");
     showSaveFeedback(true);
   } catch (err) {
-    setText("testStatusLabel", String(err));
+    setStatus("testStatusLabel", String(err), "err");
   }
 }
 
@@ -791,11 +864,8 @@ function wireEvents() {
 
   $("pinBtn").addEventListener("click", async () => {
     state.isPinned = await invoke("lektor_set_pinned", { pinned: !state.isPinned });
-    $("pinBtn").classList.toggle("active-accent", state.isPinned);
-    $("pinBtn").setAttribute("aria-pressed", String(state.isPinned));
-    $("pinBtn").title = state.isPinned
-      ? t("tooltip.unpin", "Pinned on top — click to auto-hide when clicking another app")
-      : t("tooltip.pin", "Auto-hides when clicking away — click to pin window on top");
+    if (state.settings) state.settings.is_pinned = state.isPinned;
+    syncPinButton();
   });
 
   $("shortcutsBtn").addEventListener("click", () => showView("shortcutsView"));
@@ -806,6 +876,7 @@ function wireEvents() {
   document.querySelectorAll(".pillar").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.pillar = btn.dataset.pillar;
+      showError("");
       updatePillarUI();
       scheduleLocalScan();
     });
@@ -814,6 +885,7 @@ function wireEvents() {
   document.querySelectorAll(".subpill").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.tone = btn.dataset.tone;
+      showError("");
       syncControlSelections();
       updatePillarUI();
     });
@@ -844,6 +916,7 @@ function wireEvents() {
   $("draftInput").addEventListener("input", () => {
     updateCounter();
     scheduleLocalScan();
+    scheduleLiveAi();
   });
 
   $("primaryActionBtn").addEventListener("click", runPrimaryAction);
@@ -952,6 +1025,55 @@ function wireEvents() {
     });
   });
   $("routingDetails").addEventListener("toggle", scheduleWindowResize);
+  $("resetRoutingBtn").addEventListener("click", (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    $("routeFix").value = "default";
+    $("routeRewrite").value = "default";
+    $("routeTranslate").value = "default";
+    updateRoutingBadges();
+    scheduleWindowResize();
+  });
+  $("localModelSelect").addEventListener("change", (ev) => {
+    if (ev.target.value) $("localModel").value = ev.target.value;
+  });
+  $("clearGatewayKeyBtn").addEventListener("click", async () => {
+    state.hasKeys.gateway = await invoke("lektor_save_secret", { slot: "gateway", value: "" });
+    $("gatewayKey").value = "";
+    setText("gatewayKeyStatus", "No key saved yet");
+    toggleHidden("clearGatewayKeyBtn", true);
+  });
+  $("clearCloudKeyBtn").addEventListener("click", async () => {
+    const engine = $("engineSelect").value;
+    if (!["gemini", "claude", "openai", "mistral", "custom"].includes(engine)) return;
+    state.hasKeys[engine] = await invoke("lektor_save_secret", { slot: engine, value: "" });
+    $("cloudKey").value = "";
+    setText("cloudKeyStatus", "No key saved yet");
+    toggleHidden("clearCloudKeyBtn", true);
+  });
+  $("clearDeeplKeyBtn").addEventListener("click", async () => {
+    state.hasKeys.deepl = await invoke("lektor_save_secret", { slot: "deepl", value: "" });
+    $("deeplKey").value = "";
+    setText("deeplKeyStatus", "No DeepL key saved");
+    toggleHidden("clearDeeplKeyBtn", true);
+  });
+  $("testDeeplBtn").addEventListener("click", async () => {
+    const btn = $("testDeeplBtn");
+    const draftKey = $("deeplKey").value.trim() || null;
+    const draftUrl = $("deeplBaseUrl").value.trim() || null;
+    btn.disabled = true;
+    setStatus("deeplTestStatus", t("btn.testing", "Testing…"));
+    try {
+      const msg = await invoke("lektor_test_provider", { engine: "deepl", draftUrl, draftKey });
+      setStatus("deeplTestStatus", `● ${msg}`, "ok");
+      btn.classList.add("flash-ok");
+      setTimeout(() => btn.classList.remove("flash-ok"), 1400);
+    } catch (err) {
+      setStatus("deeplTestStatus", String(err), "err");
+    } finally {
+      btn.disabled = false;
+    }
+  });
   $("primaryLangSelect").addEventListener("change", updateLangPairSubtitle);
   $("secondaryLangSelect").addEventListener("change", updateLangPairSubtitle);
   $("swapLangPairBtn").addEventListener("click", () => {
@@ -977,7 +1099,7 @@ function wireEvents() {
       draftKey = $("cloudKey").value.trim() || null;
     }
     btn.disabled = true;
-    setText("testStatusLabel", t("btn.testing", "Testing…"));
+    setStatus("testStatusLabel", t("btn.testing", "Testing…"));
     try {
       const msg = await invoke("lektor_test_provider", { engine, draftUrl, draftKey });
       if (engine === "gateway") {
@@ -988,41 +1110,68 @@ function wireEvents() {
           });
           populateGatewayProviderSelect($("gatewayProviderSelect").value);
           state.availableEngines = await invoke("lektor_list_available_engines");
-          setText(
+          setStatus(
             "testStatusLabel",
-            `✓ Connected · ${state.gatewayProviders.length} provider${state.gatewayProviders.length === 1 ? "" : "s"}`
+            `● Connected · ${state.gatewayProviders.length} provider${state.gatewayProviders.length === 1 ? "" : "s"}`,
+            "ok"
           );
         } catch {
-          setText("testStatusLabel", `✓ ${msg}`);
+          setStatus("testStatusLabel", `● ${msg}`, "ok");
         }
       } else {
-        setText("testStatusLabel", `✓ ${msg}`);
+        setStatus("testStatusLabel", `● ${msg}`, "ok");
       }
       btn.classList.add("flash-ok");
       setTimeout(() => btn.classList.remove("flash-ok"), 1400);
     } catch (err) {
-      setText("testStatusLabel", String(err));
+      setStatus("testStatusLabel", String(err), "err");
     } finally {
       btn.disabled = false;
     }
   });
 
   $("detectLocalBtn").addEventListener("click", async () => {
-    setText("localDetectStatus", t("btn.scanning", "Scanning…"));
-    const found = await invoke("lektor_detect_local_ai");
-    if (!found.length) {
-      setText("localDetectStatus", "No local Ollama / LM Studio / MLX server detected on 127.0.0.1.");
-      return;
+    const btn = $("detectLocalBtn");
+    btn.disabled = true;
+    setStatus("testStatusLabel", t("btn.scanning", "Scanning…"));
+    try {
+      const found = await invoke("lektor_detect_local_ai");
+      if (!found.length) {
+        setStatus(
+          "testStatusLabel",
+          "No Ollama / LM Studio / MLX found on 127.0.0.1.",
+          "err"
+        );
+        return;
+      }
+      const first = found[0];
+      $("engineSelect").value = "local";
+      updateEngineFieldVisibility("local");
+      $("localBaseUrl").value = first.base_url;
+      if (first.recommended_model) $("localModel").value = first.recommended_model;
+
+      const sel = $("localModelSelect");
+      sel.replaceChildren();
+      first.models.forEach((m) => {
+        const opt = document.createElement("option");
+        opt.value = m;
+        opt.textContent = m;
+        sel.appendChild(opt);
+      });
+      if (first.recommended_model) sel.value = first.recommended_model;
+      toggleHidden("localModelsRow", first.models.length === 0);
+
+      setStatus(
+        "testStatusLabel",
+        `● ${first.name} · ${first.models.length} model${first.models.length === 1 ? "" : "s"}`,
+        "ok"
+      );
+      scheduleWindowResize();
+    } catch (err) {
+      setStatus("testStatusLabel", String(err), "err");
+    } finally {
+      btn.disabled = false;
     }
-    const first = found[0];
-    $("engineSelect").value = "local";
-    updateEngineFieldVisibility("local");
-    $("localBaseUrl").value = first.base_url;
-    if (first.recommended_model) $("localModel").value = first.recommended_model;
-    setText(
-      "localDetectStatus",
-      `Detected ${first.name} (${first.models.length} model${first.models.length === 1 ? "" : "s"})`
-    );
   });
 
   document.querySelectorAll("#uiLangSeg .seg").forEach((b) => {
@@ -1113,6 +1262,8 @@ async function bootstrap() {
     state.languages = languages;
     state.settings = snap.settings;
     state.hasKeys = snap.has_keys || {};
+    state.isPinned = Boolean(state.settings.is_pinned);
+    syncPinButton();
 
     if (state.settings.gateway_url) {
       try {
@@ -1143,11 +1294,30 @@ async function bootstrap() {
     const listen = window.__TAURI__?.event?.listen;
     if (typeof listen === "function") {
       listen("lektor:summon", (ev) => {
-        const target = String(ev?.payload || "");
+        const payload = ev?.payload;
+        const target = typeof payload === "string" ? payload : String(payload?.pillar || "fix");
+        const autoRun = Boolean(payload && typeof payload === "object" && payload.auto_run);
+        const clip =
+          payload && typeof payload === "object" && typeof payload.clipboard_text === "string"
+            ? payload.clipboard_text.trim()
+            : "";
+
+        showView("hudView");
+        showError("");
         if (["fix", "rewrite", "translate"].includes(target)) {
           state.pillar = target;
           updatePillarUI();
-          scheduleLocalScan();
+        }
+        const draftEl = $("draftInput");
+        if (clip && (!draftEl.value.trim() || (autoRun && clip !== state.lastSummonClipboard))) {
+          draftEl.value = clip;
+          state.lastSummonClipboard = clip;
+          updateCounter();
+        }
+        draftEl.focus();
+        scheduleLocalScan();
+        if (autoRun && draftEl.value.trim()) {
+          runPrimaryAction();
         }
       });
       listen("lektor:stream_delta", (ev) => {

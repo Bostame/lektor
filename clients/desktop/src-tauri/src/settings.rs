@@ -28,6 +28,7 @@ impl Default for RoutingConfig {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
+#[allow(clippy::struct_excessive_bools)]
 pub struct DesktopSettings {
     pub default_engine: String,
     pub gateway_url: String,
@@ -48,6 +49,8 @@ pub struct DesktopSettings {
     pub ui_language: String,
     pub theme: String,
     pub protected_terms: Vec<String>,
+    pub live_ai_enabled: bool,
+    pub is_pinned: bool,
     pub onboarding_completed: bool,
     pub check_updates_auto: bool,
 }
@@ -74,6 +77,8 @@ impl Default for DesktopSettings {
             ui_language: "auto".to_owned(),
             theme: "auto".to_owned(),
             protected_terms: Vec::new(),
+            live_ai_enabled: false,
+            is_pinned: true,
             onboarding_completed: false,
             check_updates_auto: true,
         }
@@ -145,12 +150,54 @@ pub fn save_settings(path: &Path, settings: &DesktopSettings) -> Result<(), Stri
         let _ = fs::set_permissions(&tmp_path, fs::Permissions::from_mode(0o600));
     }
 
-    fs::rename(&tmp_path, path).map_err(|_| "Failed to commit settings file.".to_owned())
+    // On Windows, `std::fs::rename` fails with ERROR_ALREADY_EXISTS when `path` already exists.
+    // Remove the existing target right before committing, with a direct-write fallback if locked.
+    #[cfg(windows)]
+    {
+        if path.exists() {
+            let _ = fs::remove_file(path);
+        }
+    }
+
+    if fs::rename(&tmp_path, path).is_err() {
+        let fallback_json = serde_json::to_string_pretty(&clean)
+            .map_err(|_| "Failed to serialize settings.".to_owned())?;
+        fs::write(path, fallback_json).map_err(|_| "Failed to commit settings file.".to_owned())?;
+        let _ = fs::remove_file(&tmp_path);
+    }
+    Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn save_settings_overwrites_existing_file_cleanly() {
+        let dir = std::env::temp_dir().join(format!("lektor-settings-test-{}", std::process::id()));
+        let path = dir.join("settings.json");
+        let first = DesktopSettings {
+            default_engine: "offline".to_owned(),
+            onboarding_completed: true,
+            ..DesktopSettings::default()
+        };
+        assert!(save_settings(&path, &first).is_ok());
+
+        let second = DesktopSettings {
+            default_engine: "gateway".to_owned(),
+            gateway_url: "https://example.com".to_owned(),
+            live_ai_enabled: true,
+            onboarding_completed: true,
+            ..DesktopSettings::default()
+        };
+        assert!(save_settings(&path, &second).is_ok());
+
+        let reloaded = load_settings(&path);
+        assert_eq!(reloaded.default_engine, "gateway");
+        assert_eq!(reloaded.gateway_url, "https://example.com");
+        assert!(reloaded.live_ai_enabled);
+        let _ = fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn settings_sanitization_normalizes_pair_and_theme() {

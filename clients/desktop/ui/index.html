@@ -57,7 +57,7 @@
 
         <div id="rewriteTones" class="substrip hidden" role="group" aria-label="Rewrite styles">
           <button class="subpill active" data-tone="rephrase" data-i18n="style.rephrase" type="button">Rephrase</button>
-          <button class="subpill" data-tone="clarity" data-i18n="style.clarity" type="button">Clarity</button>
+          <button class="subpill" data-tone="improve_clarity" data-i18n="style.clarity" type="button">Clarity</button>
           <button class="subpill" data-tone="concise" data-i18n="style.concise" type="button">Concise</button>
           <button class="subpill" data-tone="professional" data-i18n="style.formal" type="button">Formal</button>
           <button class="subpill" data-tone="casual" data-i18n="style.casual" type="button">Casual</button>
@@ -204,7 +204,10 @@
                 <input id="localModel" class="text-input" type="text" placeholder="qwen2.5:7b-instruct" />
               </label>
             </div>
-            <div id="localDetectStatus" class="muted"></div>
+            <label id="localModelsRow" class="small-field hidden">
+              <span>Detected Local Models</span>
+              <select id="localModelSelect" class="select-input"></select>
+            </label>
           </div>
           <div id="gatewayFields" class="stack hidden">
             <div class="field-grid">
@@ -217,13 +220,16 @@
                 <input id="gatewayKey" class="text-input" type="password" autocomplete="off" placeholder="Paste LEKTOR_API_KEY…" />
               </label>
             </div>
-            <div id="gatewayProviderRow" class="field-row hidden">
-              <label class="field-label" for="gatewayProviderSelect">Model</label>
+            <label id="gatewayProviderRow" class="small-field hidden">
+              <span>Gateway Provider / Model</span>
               <select id="gatewayProviderSelect" class="select-input">
                 <option value="">Auto (Server Default)</option>
               </select>
+            </label>
+            <div class="key-status-row">
+              <span id="gatewayKeyStatus" class="muted"></span>
+              <button id="clearGatewayKeyBtn" class="quiet-link hidden" type="button">Clear key</button>
             </div>
-            <div id="gatewayKeyStatus" class="muted"></div>
           </div>
           <div id="cloudFields" class="stack hidden">
             <div class="field-grid">
@@ -236,13 +242,20 @@
                 <input id="cloudKey" class="text-input" type="password" autocomplete="off" placeholder="Paste API key…" />
               </label>
             </div>
-            <div id="cloudKeyStatus" class="muted"></div>
+            <div class="key-status-row">
+              <span id="cloudKeyStatus" class="muted"></span>
+              <button id="clearCloudKeyBtn" class="quiet-link hidden" type="button">Clear key</button>
+            </div>
           </div>
           <details id="routingDetails" class="routing-details">
             <summary class="routing-summary">
+              <svg class="ico ico-xs routing-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 4l4 4-4 4" stroke-linecap="round" stroke-linejoin="round"/></svg>
               <span data-i18n="settings.perActionRouting">Per-Action Routing</span>
               <span id="routingCustomBadge" class="accent-badge hidden" data-i18n="settings.custom">Custom</span>
               <span id="routingOptionalLabel" class="muted" data-i18n="settings.optional">Optional</span>
+              <button id="resetRoutingBtn" class="icon-btn icon-btn-sm routing-reset hidden" type="button" title="Reset routing to Default">
+                <svg class="ico ico-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3.5 8a4.5 4.5 0 1 0 1.2-3.1L3 6.5M3 3.5v3h3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
             </summary>
             <div class="routing-grid">
               <label class="small-field">
@@ -284,12 +297,28 @@
                 </select>
               </label>
             </div>
-            <div id="deeplRouteFields" class="stack hidden">
-              <div class="field-grid">
-                <input id="deeplBaseUrl" class="text-input" type="url" placeholder="DeepL endpoint (optional, auto :fx / Pro)" />
-                <input id="deeplKey" class="text-input" type="password" autocomplete="off" placeholder="DeepL API Key (:fx or Pro)" />
+            <div id="deeplRouteFields" class="deepl-subcard hidden">
+              <div class="card-head">
+                <span class="subcard-title">DeepL API</span>
+                <div class="settings-header-actions">
+                  <span id="deeplTestStatus" class="muted"></span>
+                  <button id="testDeeplBtn" class="glass-btn mini-btn" data-i18n="btn.test" type="button">Test</button>
+                </div>
               </div>
-              <div id="deeplKeyStatus" class="muted"></div>
+              <div class="field-grid">
+                <label class="small-field">
+                  <span>Endpoint (optional)</span>
+                  <input id="deeplBaseUrl" class="text-input" type="url" placeholder="Auto (:fx / Pro)" />
+                </label>
+                <label class="small-field">
+                  <span>API Key (:fx or Pro)</span>
+                  <input id="deeplKey" class="text-input" type="password" autocomplete="off" placeholder="Paste DeepL API key…" />
+                </label>
+              </div>
+              <div class="key-status-row">
+                <span id="deeplKeyStatus" class="muted"></span>
+                <button id="clearDeeplKeyBtn" class="quiet-link hidden" type="button">Clear key</button>
+              </div>
             </div>
           </details>
         </div>
@@ -331,7 +360,22 @@
 
         <div class="card">
           <div class="card-head">
-            <span class="kicker" data-i18n="settings.protectedTerms">PROTECTED TERMS (GLOSSARY)</span>
+            <span class="kicker" data-i18n="settings.writingShortcuts">WRITING &amp; SHORTCUTS</span>
+          </div>
+          <label class="toggle-row">
+            <div class="toggle-copy">
+              <span class="toggle-title" data-i18n="settings.liveAI">Live AI while typing</span>
+              <span class="muted" data-i18n="settings.liveAISub">Auto-run AI ~0.45s after pausing (best with free local models)</span>
+            </div>
+            <span class="toggle-switch">
+              <input id="liveAiToggle" type="checkbox" />
+              <span class="toggle-track"></span>
+            </span>
+          </label>
+          <div class="card-divider"></div>
+          <div class="small-field">
+            <span class="toggle-title" data-i18n="settings.protectedTerms">Protected Terms (Glossary)</span>
+            <span id="termsSubLabel" class="muted">Never flagged locally or altered/translated by AI (0/50)</span>
           </div>
           <div class="instruction-row">
             <input id="termInput" class="text-input" type="text" maxlength="64" placeholder="Add brand or term (e.g. Ollama, WireGuard)…" />

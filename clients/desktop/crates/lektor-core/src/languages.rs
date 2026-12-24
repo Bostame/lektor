@@ -26,6 +26,7 @@ pub enum LanguageCode {
 pub enum RewriteMode {
     FixGrammar,
     Rephrase,
+    #[serde(rename = "improve_clarity", alias = "clarity")]
     Clarity,
     Concise,
     Professional,
