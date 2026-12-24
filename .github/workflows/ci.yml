@@ -95,7 +95,7 @@ jobs:
     name: macOS Client (Swift Core Tests + Universal Build)
     needs: changes
     if: needs.changes.outputs.macos == 'true'
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     defaults:
       run:
         working-directory: clients/macos

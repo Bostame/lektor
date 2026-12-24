@@ -11,7 +11,7 @@ permissions:
 jobs:
   build-macos-and-extensions:
     name: Build macOS .dmg, Browser Extension & iOS Shortcuts
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     outputs:
       version: ${{ steps.meta.outputs.version }}
     steps:
