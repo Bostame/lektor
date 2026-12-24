@@ -144,7 +144,7 @@ jobs:
           cargo install tauri-cli --version "^2" --locked
           cargo tauri build
       - name: Upload Linux test artifacts (private CI artifact)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: lektor-desktop-linux-x64
           path: |
@@ -183,7 +183,7 @@ jobs:
           cargo install tauri-cli --version "^2" --locked
           cargo tauri build
       - name: Upload Windows test artifacts (private CI artifact)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: lektor-desktop-windows-x64
           path: |
