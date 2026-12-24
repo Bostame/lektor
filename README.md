@@ -54,6 +54,13 @@ brew install harper   # optional: deeper offline English grammar (0 AI tokens)
 
 Or download **`Lektor-macOS-Universal-v0.7.6.dmg`** directly from [GitHub Releases](https://github.com/Bostame/lektor/releases/latest) and drag `Lektor.app` into `/Applications`.
 
+> [!NOTE]
+> **First launch on macOS (Gatekeeper):** Because Lektor is a free, open-source app distributed with ad-hoc code signing (no paid Apple Developer notarization), macOS may show *"Apple could not verify 'Lektor' is free of malware"* on first launch. Click **Done**, open **System Settings → Privacy & Security**, and click **Open Anyway** — or clear the download quarantine flag once in Terminal:
+> ```bash
+> xattr -dr com.apple.quarantine /Applications/Lektor.app
+> ```
+> *(Homebrew users can also pass `brew install --cask --no-quarantine lektor`.)*
+
 ### Browsers, iPhone / iPad & Self-Hosted
 
 | Surface | Install |
