@@ -741,7 +741,7 @@ function syncVisibility() {
   if (directModelInput) {
     directModelInput.placeholder = PRESET_DEFAULTS[preset]?.model || "Model ID";
     if (!directModelInput.value.trim()) {
-      directModelInput.value = currentRouteModels[preset] || PRESET_DEFAULTS[preset]?.model || "";
+      directModelInput.value = currentRouteModels[preset] || (preset === "ollama" ? "" : (PRESET_DEFAULTS[preset]?.model || ""));
     }
   }
   directApiKeyWrap?.classList.toggle("hidden", !showsApiKey);
@@ -1395,7 +1395,7 @@ defaultEngineSel?.addEventListener("change", () => {
     if (directModelInput) {
       const hasKey = val === "ollama" || val === "custom" || Boolean((currentProviderKeys[val] || "").trim());
       directModelInput.placeholder = hasKey ? (PRESET_DEFAULTS[val]?.model || "Model ID") : "Add API key & click Test…";
-      directModelInput.value = currentRouteModels[val] || (val === "ollama" ? (PRESET_DEFAULTS[val]?.model || "") : "");
+      directModelInput.value = currentRouteModels[val] || "";
     }
     detectedModelsWrap?.classList.add("hidden");
   }
