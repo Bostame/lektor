@@ -97,12 +97,25 @@ struct OnboardingView: View {
                 }
                 Spacer()
                 if state.onboardingStep < 2 {
+                    let step0Blocked: Bool = {
+                        guard state.onboardingStep == 0 else { return false }
+                        if state.defaultEngineChoice == .ollama {
+                            return state.directBaseURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                                || state.directModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        }
+                        if state.defaultEngineChoice == .gateway {
+                            return state.gatewayURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        }
+                        return false
+                    }()
                     Button(state.t("onboarding.continue")) {
                         withAnimation(.easeInOut(duration: 0.22)) {
                             state.goToOnboardingStep(state.onboardingStep + 1)
                         }
                     }
                     .buttonStyle(LektorActionButtonStyle(variant: .primary, compact: true))
+                    .disabled(step0Blocked)
+                    .opacity(step0Blocked ? 0.5 : 1.0)
                 } else {
                     let needsCreds = !state.hasConfiguredCredentials(for: state.defaultEngineChoice)
                     if needsCreds {

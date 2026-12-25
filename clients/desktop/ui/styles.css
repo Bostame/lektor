@@ -1019,6 +1019,26 @@ kbd {
   gap: 8px;
 }
 
+.store-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.accent-link {
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: var(--lk-accent-ink);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.accent-link:hover {
+  text-decoration: underline;
+}
+
 .toggle-switch input:checked + .toggle-track {
   background: var(--lk-accent);
   border-color: var(--lk-accent);

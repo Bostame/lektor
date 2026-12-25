@@ -159,5 +159,7 @@
   "settings.detectedModels": "Detected Local Models",
   "settings.keyStored": "● Encrypted in Credential Vault",
   "settings.noKeySaved": "No key saved",
-  "settings.noLocalServer": "No local server found on 127.0.0.1"
+  "settings.noLocalServer": "No local server found on 127.0.0.1",
+  "onboarding.needLocalSetup": "Enter Base URL & Model, or click Detect Local.",
+  "onboarding.needGatewayUrl": "Enter your Gateway URL before continuing."
 }

@@ -422,9 +422,8 @@
             <div class="step-dots" aria-hidden="true">
               <span class="step-dot active" data-step-dot="0"></span>
               <span class="step-dot" data-step-dot="1"></span>
-              <span class="step-dot" data-step-dot="2"></span>
             </div>
-            <span id="onboardStepLabel" class="muted">1 / 3</span>
+            <span id="onboardStepLabel" class="muted">1 / 2</span>
             <div class="controls-spacer"></div>
             <button id="skipOnboardBtn" class="quiet-link" data-i18n="onboarding.skip" type="button">Skip</button>
           </div>
@@ -497,27 +496,25 @@
 
           <div id="onboardStep1" class="onboard-stage hidden">
             <div class="onboarding-head">
-              <h2 data-i18n="onboarding.permTitle">Global Shortcuts</h2>
-              <p class="muted" data-i18n="onboarding.permSub">Highlight text in any app and summon Lektor instantly:</p>
+              <h2 data-i18n="onboarding.readyTitle">You're ready to write</h2>
+              <p class="muted" data-i18n="onboarding.readySub">Zero telemetry. Keys stay encrypted in your OS Credential Vault.</p>
             </div>
             <div class="card">
               <div class="shortcut-row"><span data-i18n="shortcut.summonFix">Fix / Toggle Lektor</span><kbd>Ctrl+Alt+L</kbd></div>
               <div class="shortcut-row"><span data-i18n="shortcut.rewrite">Rewrite (6 styles + Ask Lektor)</span><kbd>Ctrl+Alt+R</kbd></div>
               <div class="shortcut-row"><span data-i18n="shortcut.translate">Translate (11 languages)</span><kbd>Ctrl+Alt+T</kbd></div>
-            </div>
-            <p id="onboardPlatformNote" class="muted"></p>
-          </div>
-
-          <div id="onboardStep2" class="onboard-stage hidden">
-            <div class="onboarding-head">
-              <h2 data-i18n="onboarding.readyTitle">You're ready to write</h2>
-              <p class="muted" data-i18n="onboarding.readySub">Zero telemetry. Keys stay encrypted in your OS Credential Vault.</p>
-            </div>
-            <div class="card">
               <div class="shortcut-row"><span data-i18n="shortcut.runAi">Run AI Rewrite / Translate</span><kbd>Ctrl+Enter</kbd></div>
               <div class="shortcut-row"><span data-i18n="shortcut.applyResult">Apply to app (Copy &amp; Paste)</span><kbd>Ctrl+Shift+Enter</kbd></div>
-              <div class="shortcut-row"><span data-i18n="onboarding.browserUnderlines">Browser inline underlines</span><span class="muted">Chrome Web Store · Firefox Add-ons</span></div>
+              <div class="shortcut-row">
+                <span data-i18n="onboarding.browserUnderlines">Browser inline underlines</span>
+                <span class="store-links">
+                  <button id="openChromeStoreBtn" class="accent-link" type="button">Chrome Web Store</button>
+                  <span class="muted">·</span>
+                  <button id="openFirefoxStoreBtn" class="accent-link" type="button">Firefox Add-ons</button>
+                </span>
+              </div>
             </div>
+            <p id="onboardPlatformNote" class="muted"></p>
           </div>
 
           <div class="onboarding-footer">

@@ -336,6 +336,50 @@ fn lektor_quit(app: AppHandle) {
 
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)]
+fn lektor_read_clipboard(app: AppHandle) -> Result<String, String> {
+    use tauri_plugin_clipboard_manager::ClipboardExt as _;
+    app.clipboard()
+        .read_text()
+        .map_err(|_| "Clipboard is empty or contains non-text data.".to_owned())
+}
+
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+fn lektor_write_clipboard(app: AppHandle, text: &str) -> Result<(), String> {
+    use tauri_plugin_clipboard_manager::ClipboardExt as _;
+    app.clipboard()
+        .write_text(text)
+        .map_err(|_| "Failed to copy text to clipboard.".to_owned())
+}
+
+#[tauri::command]
+fn lektor_open_external_url(url: &str) -> Result<(), String> {
+    // Strict allowlist of official Lektor URLs only (zero arbitrary shell/URL execution)
+    const ALLOWED_URLS: &[&str] = &[
+        "https://chromewebstore.google.com/detail/lektor/kiihcfacgomnimolaofkimicpfnnodjo",
+        "https://addons.mozilla.org/en-US/firefox/addon/lektor/",
+        "https://github.com/Bostame/lektor/releases/latest",
+        "https://bostame.github.io/lektor/",
+    ];
+    let trimmed = url.trim();
+    if !ALLOWED_URLS.contains(&trimmed) {
+        return Err("URL is not in the Lektor allowlist.".to_owned());
+    }
+    #[cfg(target_os = "windows")]
+    let status = std::process::Command::new("cmd")
+        .args(["/C", "start", "", trimmed])
+        .status();
+    #[cfg(target_os = "macos")]
+    let status = std::process::Command::new("open").arg(trimmed).status();
+    #[cfg(target_os = "linux")]
+    let status = std::process::Command::new("xdg-open").arg(trimmed).status();
+    status
+        .map(|_| ())
+        .map_err(|_| "Could not open link in default browser.".to_owned())
+}
+
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
 fn lektor_apply_result(app: AppHandle, text: &str) -> Result<(), String> {
     use tauri_plugin_clipboard_manager::ClipboardExt as _;
     app.clipboard()
@@ -630,6 +674,9 @@ pub fn run() -> Result<(), tauri::Error> {
             lektor_set_pinned,
             lektor_set_modal_open,
             lektor_quit,
+            lektor_read_clipboard,
+            lektor_write_clipboard,
+            lektor_open_external_url,
             lektor_apply_result,
             lektor_rewrite,
             lektor_detect_local_ai,
