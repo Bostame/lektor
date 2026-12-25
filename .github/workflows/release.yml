@@ -227,3 +227,34 @@ jobs:
             fi
             gh release create "${TAG}" dist/* --title "Lektor ${TAG}" --notes-file RELEASE_NOTES.md
           fi
+
+  publish-browser-stores:
+    name: Publish Browser Extensions (Chrome / Firefox / Edge — Opt-in)
+    needs: [build-macos-and-extensions, publish-release]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Download browser extension release zips
+        uses: actions/download-artifact@v8
+        with:
+          name: release-macos-browser-ios
+          path: dist
+      - name: Publish to configured browser stores (Chrome v2, Firefox AMO v5, Edge v1.1)
+        env:
+          VER: ${{ needs.build-macos-and-extensions.outputs.version }}
+          CHROME_PUBLISHER_ID: ${{ secrets.CHROME_PUBLISHER_ID }}
+          CHROME_EXTENSION_ID: ${{ secrets.CHROME_EXTENSION_ID }}
+          CHROME_CLIENT_ID: ${{ secrets.CHROME_CLIENT_ID }}
+          CHROME_CLIENT_SECRET: ${{ secrets.CHROME_CLIENT_SECRET }}
+          CHROME_REFRESH_TOKEN: ${{ secrets.CHROME_REFRESH_TOKEN }}
+          FIREFOX_ADDON_ID: ${{ secrets.FIREFOX_ADDON_ID }}
+          FIREFOX_JWT_ISSUER: ${{ secrets.FIREFOX_JWT_ISSUER }}
+          FIREFOX_JWT_SECRET: ${{ secrets.FIREFOX_JWT_SECRET }}
+          EDGE_PRODUCT_ID: ${{ secrets.EDGE_PRODUCT_ID }}
+          EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
+          EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
+        run: |
+          python3 scripts/publish-browser-stores.py \
+            --chromium-zip "dist/lektor-browser-extension-v${VER}.zip" \
+            --firefox-zip "dist/lektor-browser-extension-firefox-v${VER}.zip" \
+            --version "${VER}"
