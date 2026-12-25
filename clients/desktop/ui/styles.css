@@ -745,6 +745,12 @@ body::-webkit-scrollbar {
   border-color: var(--lk-border);
 }
 
+.menu-sep {
+  height: 1px;
+  background: var(--lk-border);
+  margin: 3px 4px;
+}
+
 .pillar,
 .seg,
 .mini-btn {

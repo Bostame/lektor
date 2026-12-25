@@ -14,6 +14,20 @@
 ### macOS Client (`clients/macos/`)
 - **Zero third-party packages.** Built exclusively against Apple macOS system frameworks (`Foundation`, `AppKit`, `SwiftUI`, `Carbon`, `Security`, `CryptoKit`).
 
+### Windows & Linux Desktop Client (`clients/desktop/`)
+- **Frontend UI:** Pure vanilla HTML, CSS, and ES2022 JavaScript (`zero node_modules`, strict `script-src 'self'` CSP, zero unsafe DOM sinks).
+- **Direct Rust Dependencies (`#![forbid(unsafe_code)]`, 100% Apache-2.0 / MIT compatible):**
+
+| Crate | License | Role |
+| --- | --- | --- |
+| `tauri` / `tauri-plugin-clipboard-manager` / `tauri-plugin-global-shortcut` | Apache-2.0 OR MIT | Native desktop window, tray, clipboard & global shortcuts |
+| `harper-core` (`v3.2`) | Apache-2.0 | Embedded offline English grammar engine (`0–4 ms`) |
+| `reqwest` + `rustls` | Apache-2.0 OR MIT | TLS-hardened HTTP/SSE client using OS native root certificates |
+| `keyring` | Apache-2.0 OR MIT | OS Credential Vault integration (Windows Credential Manager / Linux Secret Service) |
+| `zeroize` | Apache-2.0 OR MIT | Deterministic RAM scrubbing for API key material |
+| `enigo` | MIT | 1-step selection capture & apply paste (Win32 `SendInput` / pure-Rust `x11rb`) |
+| `tokio` / `futures-util` / `serde` / `serde_json` / `sha2` | MIT OR Apache-2.0 | Async runtime, serialization, and SHA-256 verification |
+
 ### Browser Extension (`clients/browser/`), Mobile Web App (`/app` PWA), & Website (`site/`)
 - **Core UI & rules:** Pure vanilla HTML, CSS, ES2022 JavaScript, and original SVG/PNG brand assets created specifically for Lektor.
 - **Packaged Browser Release Zips (Optional Offline Grammar):** Include `harper.js` (`v3.2.0` slim WebAssembly binary + glue, **Apache-2.0 License**, fetched & SHA-256 verified via `scripts/fetch-harper-wasm.sh` with its original Apache-2.0 `LICENSE` file preserved inside `vendor/harper/LICENSE`).

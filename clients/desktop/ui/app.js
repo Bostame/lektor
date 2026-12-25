@@ -224,6 +224,25 @@ function renderEngineMenu() {
     });
     menu.appendChild(btn);
   });
+
+  const sep = document.createElement("div");
+  sep.className = "menu-sep";
+  menu.appendChild(sep);
+
+  const cfgBtn = document.createElement("button");
+  cfgBtn.type = "button";
+  cfgBtn.className = "menu-item";
+  cfgBtn.setAttribute("role", "menuitem");
+  cfgBtn.textContent = "Configure Engines…";
+  cfgBtn.addEventListener("click", () => {
+    menu.classList.add("hidden");
+    $("engineSwitcherBtn").setAttribute("aria-expanded", "false");
+    openSettings();
+    const details = $("routingDetails");
+    if (details) details.open = true;
+    resizeWindowImmediate();
+  });
+  menu.appendChild(cfgBtn);
 }
 
 function renderPresetsMenu() {
@@ -1249,6 +1268,12 @@ function wireEvents() {
 
   $("primaryActionBtn").addEventListener("click", runPrimaryAction);
   $("runInstructionBtn").addEventListener("click", runPrimaryAction);
+  $("instructionInput").addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" && !ev.shiftKey) {
+      ev.preventDefault();
+      runPrimaryAction();
+    }
+  });
 
   $("localFixBtn").addEventListener("click", async () => {
     const out = await invoke("lektor_check_local", {
