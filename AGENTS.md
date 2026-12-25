@@ -30,16 +30,18 @@ Lektor is a privacy-first, open-source, local-first writing assistant (instant `
 - `.github/CODEOWNERS`, `.github/ISSUE_TEMPLATE/`, & `.github/pull_request_template.md` — Maintainer code-ownership, YAML issue forms (`blank_issues_enabled: false`), and human-reviewed PR gates
 - `docs/APP_BLUEPRINT.md` — Product design system, 3-pillar HUD, 8 modes, shortcuts & client UX parity
 - `docs/AUDIT_PLAYBOOK.md` — Industry-standard 11-domain pre-release security, architecture, dynamicness, UI & release audit standard
+- `docs/CODE_SIGNING_POLICY.md` — Windows SignPath Foundation signing governance, HSM key custody & build provenance policy
 - `locales/` — Shared UI localization templates (`en.json`, `de.json`) & community contributor guide
 - `docs/INFRASTRUCTURE_BLUEPRINT.md` — Deployment topologies, WireGuard/Docker hardening & CI/CD
 - `docs/LOCAL_MODELS.md` — Step-by-step local model setup (Ollama, LM Studio, llama.cpp)
 - `docs/SELF_HOSTED_DEPLOYMENT.md` & `deploy/caddy/` — Generic automatic-HTTPS Caddy 2 reverse-proxy deployment overlay (zero personal domains/IPs)
 - `docs/HOMELAB_DEPLOYMENT.md` — Dedicated homelab CT/Docker + WireGuard + energy-saving setup
-- `docs/adr/` — Architecture Decision Records (`ADR-001` .. `ADR-006`)
+- `docs/adr/` — Architecture Decision Records (`ADR-001` .. `ADR-007`)
 - `Casks/lektor.rb` — Homebrew Cask formula for macOS (`brew install --cask lektor`)
-- `gateway/` — FastAPI AI Gateway (`REST`, `SSE`, `plain` + `?instruction=` + `?pair=`, OpenAI-compatible `/v1/models` & `/v1/chat/completions`, `/v1/check` LanguageTool/Harper, `/v1/routing`, `/v1/languages` capability flags, opt-in `LEKTOR_TRUST_PROXY`, pre-parse `413` body cap, auth-locked `/app` Mobile PWA with strict `script-src 'self'` CSP, external `app.js`, iOS Share, `apple-touch-icon.png` & read-only Server Routing, `MCP`) + isolated `.venv` + macOS `LaunchAgent` scripts (`127.0.0.1` default) + Docker with `HEALTHCHECK`
+- `gateway/` — FastAPI AI Gateway (`REST`, `SSE`, `plain` + `?instruction=` + `?pair=`, OpenAI-compatible `/v1/models` & `/v1/chat/completions`, `/v1/check` LanguageTool/Harper, `/v1/routing`, `/v1/languages` capability flags, opt-in `LEKTOR_TRUST_PROXY`, pre-parse `413` body cap, auth-locked `/app` Mobile PWA with strict `script-src 'self'` CSP, live `/v1/rewrite/stream` SSE, external `app.js`, iOS Share, `apple-touch-icon.png` & read-only Server Routing, `MCP`) + isolated `.venv` + macOS `LaunchAgent` scripts (`127.0.0.1` default) + Docker with `HEALTHCHECK`
 - `clients/macos/Sources/LektorCore/` — Pure deterministic `0 ms` EN+DE rule engine, `WordDiff`, `HarperOutputParser`, `LocalAIDiscovery` (`127.0.0.1` Ollama/LM Studio/MLX scanner), `SelectionQuickButtonPolicy` (smart ignore list & screen clamping), and CryptoKit SHA-256 verified `UpdateChecker` (unit-tested)
-- `clients/macos/Sources/LektorMac/` — Native Universal (`arm64` + `x86_64`) code-signed macOS app (`NSStatusItem`, unified borderless draggable `LektorFloatingPanel`, toggleable non-activating hover-expand `[ Fix · Rewrite · Translate ]` `SelectionQuickButtonController`, centered 3-step `OnboardingView` with live Accessibility polling, single-item `"Lektor API Keys"` Keychain bundle, calm neutral toolbar hovers + Crimson Quit, emerald/coral Save flash, 1-click Local AI auto-detect, collapsed Per-Action Routing + native DeepL Translate API, inline `Auto/EN/DE` & Tone squircles, unified `LektorActionButtonStyle`, 3 global Carbon hotkeys `⌥⌘L`/`⌃⌥R`/`⌃⌥T`, `NSServices` right-click menu, unified `SettingsView` with 1-click SHA-256 verified updater + `ShortcutGuideView`, `ErrorPresenter`, `.dmg`)
+- `clients/macos/Sources/LektorMac/` — Native Universal (`arm64` + `x86_64`) code-signed macOS app (`NSStatusItem`, unified borderless draggable `LektorFloatingPanel`, toggleable non-activating hover-expand `[ Fix · Rewrite · Translate ]` `SelectionQuickButtonController`, centered 3-step `OnboardingView` with inline setup & live Accessibility polling, single-item `"Lektor API Keys"` Keychain bundle, Home + calm neutral toolbar hovers + Crimson Quit, inline `Save` + top-bar `✓` Save & Done, conditional `Detect Local`, `Gateway Provider / Model` picker, collapsed Per-Action Routing + native DeepL Translate API, inline `Auto/EN/DE` & Tone squircles, unified `LektorActionButtonStyle`, 3 global Carbon hotkeys `⌥⌘L`/`⌃⌥R`/`⌃⌥T`, `NSServices` right-click menu, unified `SettingsView` with 1-click SHA-256 verified updater + `ShortcutGuideView`, `ErrorPresenter`, `.dmg`)
+- `clients/desktop/` — Native Windows & Linux companion desktop app (Rust + Tauri v2, `#![forbid(unsafe_code)]`, embedded `harper-core`, pooled `OnceLock` TLS client, OS Credential Vault + `zeroize`, 1-step `Ctrl+Alt+L/R/T` selection capture & Apply paste via `enigo`, live `/v1/rewrite/stream` SSE, 2-step validated Onboarding, pure-DOM zero-`node_modules` Editorial Ink & Teal UI, Flathub & SignPath packaging)
 - `clients/browser/` — Zero-dependency pure-DOM Manifest V3 browser extension (bundled SHA-256-verified offline Harper WASM `~4 ms`, toggleable flat `2 px` inline underlines + 1-click hover quick-fix card, toggleable floating **Selection Quick Button** beside highlighted text, surgical `Range` replacement, background-isolated auth, 1-click `127.0.0.1` Local AI auto-detect, collapsed Per-Action Routing + `Custom` badge + native DeepL API via on-demand `optional_host_permissions`, side-by-side non-overlapping draggable 3-pillar HUD with icon-only `[💡]` → `[💡 Why]` explanations & Custom Instruction, least-privilege `host_permissions`, Firefox `manifest.firefox.json`, `store-assets/`, and `STORE_LISTING.md` submission kit)
 - `clients/ios-shortcuts/` — Auditable `build_shortcut.py`, Apple-signed zero-secret `Lektor.shortcut` (9 modes + Language Pair + Import Questions + Preview Before Copy) & `Lektor-Quick-Fix.shortcut` (zero-menu 1-tap grammar fix for Back Tap / Action Button), `README.md` how-to, `print-setup.sh` (`make ios-setup`), and connectivity test script
 - `scripts/` — Guided interactive installer (`setup.sh` / `make setup`), community locale parity validator (`check-locales.py`), and EN+DE latency benchmark suite (`benchmark.py` / `make benchmark`)
@@ -58,6 +60,11 @@ make browser-test
 # macOS native client tests & Universal release build (arm64 + x86_64)
 make macos-test
 make macos-bundle
+
+# Windows & Linux desktop client security tests, Clippy & Rust unit tests
+node --test clients/desktop/ui_security.test.mjs
+cargo clippy --workspace --all-targets --manifest-path clients/desktop/Cargo.toml -- -D warnings
+cargo test --workspace --manifest-path clients/desktop/Cargo.toml
 ```
 
 ## 5. Secrets & Local Development
