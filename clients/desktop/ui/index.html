@@ -9,7 +9,7 @@
   <body>
     <div id="shell" class="shell">
       <header class="topbar" data-tauri-drag-region>
-        <div class="brand" data-tauri-drag-region>
+        <div id="brandHomeBtn" class="brand" data-tauri-drag-region>
           <img class="brand-icon" src="icon.png" alt="" width="19" height="19" />
           <span class="brand-title">Lektor</span>
         </div>
@@ -23,6 +23,9 @@
             <div id="engineMenu" class="popover-menu hidden" role="menu"></div>
           </div>
           <span id="topbarSep" class="topbar-sep" aria-hidden="true"></span>
+          <button id="homeBtn" class="icon-btn hidden" type="button" title="Back to Lektor HUD">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2.5 7.5 8 3l5.5 4.5M4 6.8v6.2h3v-3.5h2V13h3V6.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
           <button id="pinBtn" class="icon-btn active-accent" type="button" aria-pressed="true" title="Pinned on top">
             <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5.5 2.5h5l-.8 4.2 1.8 1.8v1H4.5v-1l1.8-1.8-.8-4.2ZM8 9.5v4" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
@@ -136,9 +139,9 @@
               </button>
               <button id="copyResultBtn" class="glass-btn" data-i18n="btn.copyResult" type="button">Copy Result</button>
               <button id="useAsInputBtn" class="glass-btn" data-i18n="btn.useAsInput" type="button">Use as Input</button>
-              <button id="undoBtn" class="quiet-link hidden" type="button">← Prev</button>
+              <button id="undoBtn" class="quiet-link nowrap-link hidden" type="button">← <span data-i18n="btn.prev">Prev</span></button>
             </div>
-            <span id="shortcutFooterHint" class="shortcut-hint">↵ Ctrl+Shift+Enter Apply &amp; Paste · Ctrl+Enter AI</span>
+            <span id="shortcutFooterHint" class="shortcut-hint">Ctrl+Shift+↵ Apply · Ctrl+↵ AI</span>
           </div>
         </section>
 
@@ -381,13 +384,14 @@
           <label class="toggle-row">
             <div class="toggle-copy">
               <span class="toggle-title" data-i18n="settings.rememberToneMobile">Remember last tone &amp; language</span>
-              <span class="muted" data-i18n="settings.rememberToneAppSub">Auto-recalls Formal/Casual &amp; language (stored locally)</span>
+              <span class="muted" data-i18n="settings.rememberToneDesktopSub">Auto-recalls your last Rewrite style, tone, and language</span>
             </div>
             <span class="toggle-switch">
               <input id="rememberToneToggle" type="checkbox" />
               <span class="toggle-track"></span>
             </span>
           </label>
+          <div id="rememberedToneWrap" class="chips-wrap hidden"></div>
           <div class="card-divider"></div>
           <div class="small-field">
             <span class="toggle-title" data-i18n="settings.protectedTerms">Protected Terms (Glossary)</span>

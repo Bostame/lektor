@@ -161,5 +161,9 @@
   "settings.noKeySaved": "No key saved",
   "settings.noLocalServer": "No local server found on 127.0.0.1",
   "onboarding.needLocalSetup": "Enter Base URL & Model, or click Detect Local.",
-  "onboarding.needGatewayUrl": "Enter your Gateway URL before continuing."
+  "onboarding.needGatewayUrl": "Enter your Gateway URL before continuing.",
+  "tooltip.home": "Back to Lektor HUD",
+  "settings.rememberToneDesktopSub": "Auto-recalls your last Rewrite style, tone, and language",
+  "hint.applyDesktop": "Ctrl+Shift+↵ Apply · Ctrl+↵ AI",
+  "hint.applyWayland": "Ctrl+Shift+↵ Copy · Ctrl+V Paste"
 }

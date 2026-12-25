@@ -465,8 +465,8 @@ function renderResult() {
   setText(
     "shortcutFooterHint",
     state.platform.is_wayland
-      ? "Ctrl+Shift+Enter Copy & Hide · Ctrl+V to paste"
-      : "↵ Ctrl+Shift+Enter Apply & Paste · Ctrl+Enter AI"
+      ? t("hint.applyWayland", "Ctrl+Shift+↵ Copy · Ctrl+V Paste")
+      : t("hint.applyDesktop", "Ctrl+Shift+↵ Apply · Ctrl+↵ AI")
   );
   sec.classList.remove("hidden");
   resizeWindowImmediate();
@@ -681,6 +681,51 @@ function updateLangPairSubtitle() {
   setText("langPairSubLabel", tpl.replace("{l1}", p).replace("{l2}", s));
 }
 
+function renderRememberedToneChip() {
+  const wrap = $("rememberedToneWrap");
+  if (!wrap) return;
+  wrap.replaceChildren();
+  const enabled = $("rememberToneToggle")?.checked;
+  if (!enabled) {
+    wrap.classList.add("hidden");
+    return;
+  }
+  const toneLabel =
+    state.tone === "professional"
+      ? t("style.formal", "Formal")
+      : state.tone === "improve_clarity"
+        ? t("style.clarity", "Clarity")
+        : t(`style.${state.tone}`, state.tone);
+  const formLabel =
+    state.formality === "formal"
+      ? t("tone.formal", "Formal")
+      : state.formality === "informal"
+        ? t("tone.casual", "Casual")
+        : t("tone.auto", "Auto");
+  const langLabel = state.language === "auto" ? t("lang.auto", "Auto") : state.language.toUpperCase();
+
+  const chip = document.createElement("span");
+  chip.className = "chip";
+  const lbl = document.createElement("span");
+  lbl.textContent = `${toneLabel} · ${formLabel} · ${langLabel}`;
+  const rm = document.createElement("button");
+  rm.type = "button";
+  rm.className = "chip-remove";
+  rm.title = "Reset remembered tone & language";
+  rm.textContent = "✕";
+  rm.addEventListener("click", () => {
+    state.tone = "rephrase";
+    state.formality = "auto";
+    state.language = "auto";
+    syncControlSelections();
+    updatePillarUI();
+    renderRememberedToneChip();
+  });
+  chip.append(lbl, rm);
+  wrap.appendChild(chip);
+  wrap.classList.remove("hidden");
+}
+
 function showView(viewId) {
   state.activeView = viewId;
   invoke("lektor_set_modal_open", { open: viewId !== "hudView" }).catch(() => {});
@@ -688,11 +733,15 @@ function showView(viewId) {
     toggleHidden(id, id !== viewId);
   });
   const inSettings = viewId === "settingsView";
+  const inShortcuts = viewId === "shortcutsView";
   const inOnboarding = viewId === "onboardingView";
   // Match macOS PopoverContentView headerBar: hide engine chip in Settings/Onboarding;
-  // hide Pin/?/Settings during Onboarding.
+  // show Home icon in Settings & Shortcuts; hide Pin/?/Settings during Onboarding.
   toggleHidden("engineSwitcherWrap", inSettings || inOnboarding);
   toggleHidden("topbarSep", inSettings || inOnboarding);
+  toggleHidden("homeBtn", !(inSettings || inShortcuts));
+  $("homeBtn").title = t("tooltip.home", "Back to Lektor HUD");
+  $("brandHomeBtn")?.classList.toggle("brand-clickable", inSettings || inShortcuts);
   toggleHidden("pinBtn", inOnboarding);
   toggleHidden("shortcutsBtn", inOnboarding);
   toggleHidden("settingsBtn", inOnboarding);
@@ -825,6 +874,7 @@ function openSettings() {
   updateEngineFieldVisibility(state.draftSettings.default_engine);
   updateRoutingBadges();
   updateLangPairSubtitle();
+  renderRememberedToneChip();
   renderProtectedTerms(state.draftSettings.protected_terms);
   showView("settingsView");
 
@@ -857,9 +907,11 @@ async function saveSettingsForm({ closeAfter = true } = {}) {
     s.gateway_url = $("gatewayUrl").value.trim();
     s.gateway_provider = $("gatewayProviderSelect").value;
     s.deepl_base_url = $("deeplBaseUrl").value.trim();
-    s.routing.fix = $("routeFix").value;
-    s.routing.rewrite = $("routeRewrite").value;
-    s.routing.translate = $("routeTranslate").value;
+    const keepSpecificGatewayRoute = (prev, nextVal) =>
+      nextVal === "gateway" && typeof prev === "string" && prev.startsWith("gateway:") ? prev : nextVal;
+    s.routing.fix = keepSpecificGatewayRoute(s.routing.fix, $("routeFix").value);
+    s.routing.rewrite = keepSpecificGatewayRoute(s.routing.rewrite, $("routeRewrite").value);
+    s.routing.translate = keepSpecificGatewayRoute(s.routing.translate, $("routeTranslate").value);
     s.primary_language = $("primaryLangSelect").value;
     s.secondary_language = $("secondaryLangSelect").value;
     s.live_ai_enabled = Boolean($("liveAiToggle").checked);
@@ -1091,6 +1143,25 @@ function wireEvents() {
     state.isPinned = await invoke("lektor_set_pinned", { pinned: !state.isPinned });
     if (state.settings) state.settings.is_pinned = state.isPinned;
     syncPinButton();
+  });
+
+  function returnHomeFromModal() {
+    if (state.activeView === "settingsView") {
+      applyTheme(state.settings.theme);
+    }
+    if (state.activeView === "settingsView" || state.activeView === "shortcutsView") {
+      showView("hudView");
+    }
+  }
+  $("homeBtn").addEventListener("click", returnHomeFromModal);
+  $("brandHomeBtn").addEventListener("click", () => {
+    if (state.activeView === "settingsView" || state.activeView === "shortcutsView") {
+      returnHomeFromModal();
+    }
+  });
+  $("rememberToneToggle").addEventListener("change", () => {
+    renderRememberedToneChip();
+    resizeWindowImmediate();
   });
 
   $("shortcutsBtn").addEventListener("click", () => showView("shortcutsView"));

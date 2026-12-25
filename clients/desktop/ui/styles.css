@@ -99,16 +99,27 @@ body::-webkit-scrollbar {
 .shell {
   display: flex;
   flex-direction: column;
-  padding: 12px 14px 14px;
+  padding: 0 14px 14px;
   gap: 10px;
 }
 
 .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: var(--lk-bg);
+  margin: 0 -14px;
+  padding: 10px 14px 8px;
+  border-bottom: 1px solid var(--lk-border);
   display: flex;
   align-items: center;
   justify-content: space-between;
   user-select: none;
   cursor: grab;
+}
+
+.brand.brand-clickable {
+  cursor: pointer;
 }
 
 .brand {
@@ -845,11 +856,18 @@ kbd {
   font-weight: 700;
 }
 
+.nowrap-link {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 .shortcut-hint {
   font-size: 11px;
   color: var(--lk-text);
   opacity: 0.72;
   font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .meta-pill.streaming-pill {

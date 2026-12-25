@@ -161,5 +161,9 @@
   "settings.noKeySaved": "Kein Schlüssel gespeichert",
   "settings.noLocalServer": "Kein lokaler Server auf 127.0.0.1 gefunden",
   "onboarding.needLocalSetup": "Bitte Base URL & Modell eingeben oder Lokal suchen.",
-  "onboarding.needGatewayUrl": "Bitte zuerst deine Gateway-URL eingeben."
+  "onboarding.needGatewayUrl": "Bitte zuerst deine Gateway-URL eingeben.",
+  "tooltip.home": "Zurück zur Hauptansicht",
+  "settings.rememberToneDesktopSub": "Merkt sich zuletzt gewählten Stil, Ton und Sprache",
+  "hint.applyDesktop": "Strg+⇧+↵ Anwenden · Strg+↵ KI",
+  "hint.applyWayland": "Strg+⇧+↵ Kopieren · Strg+V Einfügen"
 }

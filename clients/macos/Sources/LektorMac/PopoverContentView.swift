@@ -119,11 +119,23 @@ struct PopoverContentView: View {
     private var headerBar: some View {
         HStack(spacing: 8) {
             HStack(spacing: 7) {
-                LektorBrandMark()
-                    .frame(width: 19, height: 19)
-                Text("Lektor")
-                    .font(.system(size: 15.5, weight: .semibold))
-                    .foregroundColor(.primary)
+                Button {
+                    if state.showSettings {
+                        state.cancelSettings()
+                    } else if state.showShortcutGuide {
+                        state.showShortcutGuide = false
+                    }
+                } label: {
+                    HStack(spacing: 7) {
+                        LektorBrandMark()
+                            .frame(width: 19, height: 19)
+                        Text("Lektor")
+                            .font(.system(size: 15.5, weight: .semibold))
+                            .foregroundColor(.primary)
+                    }
+                }
+                .buttonStyle(.plain)
+                .disabled(!(state.showSettings || state.showShortcutGuide))
                 if let release = state.availableUpdate, !(state.showSettings || state.showOnboarding) {
                     Button {
                         state.beginEditingSettings()
@@ -164,6 +176,20 @@ struct PopoverContentView: View {
 
             HStack(spacing: 2) {
                 if !state.showOnboarding {
+                if state.showSettings || state.showShortcutGuide {
+                    LektorToolbarIconButton(
+                        systemName: "house",
+                        isActive: false,
+                        helpText: state.t("tooltip.home")
+                    ) {
+                        if state.showSettings {
+                            state.cancelSettings()
+                        } else {
+                            state.showShortcutGuide = false
+                        }
+                    }
+                }
+
                 LektorToolbarIconButton(
                     systemName: state.isPinned ? "pin.fill" : "pin",
                     isActive: state.isPinned,
