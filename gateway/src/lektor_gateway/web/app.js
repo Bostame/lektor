@@ -552,7 +552,7 @@
           const terms = parseGlossary(localStorage.getItem(GLOSSARY_STORAGE_KEY) || "");
           if (terms.length) payload.protected_terms = terms;
 
-          const resp = await fetch("/v1/rewrite", {
+          const resp = await fetch("/v1/rewrite/stream", {
             method: "POST",
             headers: headers(),
             body: JSON.stringify(payload),
@@ -576,7 +576,64 @@
                 : (err.detail || `Gateway returned an error (HTTP ${resp.status}).`)
             );
           }
-          state.lastResult = await resp.json();
+
+          let finalPayload = null;
+          if (resp.body && typeof resp.body.getReader === "function") {
+            const reader = resp.body.getReader();
+            const decoder = new TextDecoder("utf-8");
+            let buf = "";
+            let evType = "";
+            let streamed = "";
+            const card = $("resultCard");
+            const outEl = $("diffOut");
+            const metaEl = $("metaTag");
+            card.classList.remove("hidden");
+            metaEl.textContent = "● Streaming…";
+            outEl.textContent = "…";
+
+            while (true) {
+              const { value, done } = await reader.read();
+              if (done) break;
+              buf += decoder.decode(value, { stream: true });
+              let nl;
+              while ((nl = buf.indexOf("\n")) !== -1) {
+                const line = buf.slice(0, nl).replace(/\r$/, "").trim();
+                buf = buf.slice(nl + 1);
+                if (!line) {
+                  evType = "";
+                  continue;
+                }
+                if (line.startsWith("event:")) {
+                  evType = line.slice(6).trim();
+                  continue;
+                }
+                if (!line.startsWith("data:")) continue;
+                const raw = line.slice(5).trim();
+                if (!raw) continue;
+                let parsed = null;
+                try { parsed = JSON.parse(raw); } catch { continue; }
+                if (evType === "done") {
+                  finalPayload = parsed;
+                } else if (evType === "error") {
+                  throw new Error(parsed.detail || "Gateway streaming error.");
+                } else if (parsed && typeof parsed.delta === "string") {
+                  streamed += parsed.delta;
+                  outEl.textContent = streamed;
+                }
+              }
+            }
+          }
+
+          if (!finalPayload) {
+            const fallback = await fetch("/v1/rewrite", {
+              method: "POST",
+              headers: headers(),
+              body: JSON.stringify(payload),
+            });
+            if (!fallback.ok) throw new Error(`Gateway returned HTTP ${fallback.status}.`);
+            finalPayload = await fallback.json();
+          }
+          state.lastResult = finalPayload;
           state.viewMode = activeMode() === "translate" ? "clean" : "diff";
           renderResult();
         } catch (err) {
