@@ -52,7 +52,7 @@ const ROUTE_META = {
   claude: { label: "Claude", placeholder: "Paste Claude API key…", needsKey: true, needsUrl: false, defaultUrl: PRESET_DEFAULTS.claude.baseUrl, defaultModel: PRESET_DEFAULTS.claude.model },
   openai: { label: "OpenAI", placeholder: "Paste OpenAI API key…", needsKey: true, needsUrl: false, defaultUrl: PRESET_DEFAULTS.openai.baseUrl, defaultModel: PRESET_DEFAULTS.openai.model },
   mistral: { label: "Mistral", placeholder: "Paste Mistral API key…", needsKey: true, needsUrl: false, defaultUrl: PRESET_DEFAULTS.mistral.baseUrl, defaultModel: PRESET_DEFAULTS.mistral.model },
-  ollama: { label: "Local Model", placeholder: "http://127.0.0.1:11434/v1", needsKey: false, needsUrl: true, defaultUrl: PRESET_DEFAULTS.ollama.baseUrl, defaultModel: PRESET_DEFAULTS.ollama.model },
+  ollama: { label: "Local AI", placeholder: "http://127.0.0.1:11434/v1", needsKey: false, needsUrl: true, defaultUrl: PRESET_DEFAULTS.ollama.baseUrl, defaultModel: PRESET_DEFAULTS.ollama.model },
   custom: { label: "Custom Server", placeholder: "Optional Bearer key…", needsKey: true, needsUrl: true, defaultUrl: PRESET_DEFAULTS.custom.baseUrl, defaultModel: PRESET_DEFAULTS.custom.model },
 };
 
@@ -727,6 +727,9 @@ function syncVisibility() {
 
   const preset = directPresetSel?.value || "ollama";
   const showsApiKey = preset !== "ollama";
+  if (detectLocalBtn) {
+    detectLocalBtn.classList.toggle("hidden", !(isDirect && preset === "ollama"));
+  }
   // Always expose Base URL for every provider so endpoints are 100% dynamic
   directBaseUrlWrap?.classList.remove("hidden");
   if (directBaseUrlInput) {
