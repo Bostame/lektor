@@ -33,6 +33,7 @@ const LOCALE_DE_JSON: &str = include_str!("../../../../locales/de.json");
 struct AppState {
     settings: Mutex<DesktopSettings>,
     gateway_providers: Mutex<Vec<GatewayProviderInfo>>,
+    secret_presence: Mutex<HashMap<String, bool>>,
     config_path: PathBuf,
     is_pinned: AtomicBool,
     is_modal_open: AtomicBool,
@@ -139,10 +140,11 @@ fn lektor_get_settings(state: State<'_, AppState>) -> Result<SettingsSnapshot, S
         .lock()
         .map_err(|_| "Settings lock poisoned.".to_owned())?
         .clone();
-    let mut has_keys = HashMap::new();
-    for slot in SecretSlot::all() {
-        has_keys.insert(slot.id().to_owned(), has_secret(slot));
-    }
+    let has_keys = state
+        .secret_presence
+        .lock()
+        .map_err(|_| "Secret cache lock poisoned.".to_owned())?
+        .clone();
     Ok(SettingsSnapshot {
         settings: current,
         has_keys,
@@ -166,11 +168,16 @@ fn lektor_save_settings(
 }
 
 #[tauri::command]
-fn lektor_save_secret(slot: &str, value: &str) -> Result<bool, String> {
+#[allow(clippy::needless_pass_by_value)]
+fn lektor_save_secret(state: State<'_, AppState>, slot: &str, value: &str) -> Result<bool, String> {
     let parsed =
         SecretSlot::from_str_id(slot).ok_or_else(|| "Unsupported secret slot.".to_owned())?;
     save_secret(parsed, value)?;
-    Ok(has_secret(parsed))
+    let present = !value.trim().is_empty() && has_secret(parsed);
+    if let Ok(mut guard) = state.secret_presence.lock() {
+        guard.insert(parsed.id().to_owned(), present);
+    }
+    Ok(present)
 }
 
 #[tauri::command]
@@ -240,28 +247,35 @@ fn lektor_list_available_engines(state: State<'_, AppState>) -> Result<Vec<Engin
             }
         }
     }
-    if has_secret(SecretSlot::Gemini) {
+    let keys_map = state
+        .secret_presence
+        .lock()
+        .map_err(|_| "Secret cache lock poisoned.".to_owned())?
+        .clone();
+    let key_present = |slot: SecretSlot| keys_map.get(slot.id()).copied().unwrap_or(false);
+
+    if key_present(SecretSlot::Gemini) {
         list.push(EngineOption {
             id: "gemini".to_owned(),
             label: format!("Gemini ({})", s.gemini_model.trim()),
             translate_only: false,
         });
     }
-    if has_secret(SecretSlot::Claude) {
+    if key_present(SecretSlot::Claude) {
         list.push(EngineOption {
             id: "claude".to_owned(),
             label: format!("Claude ({})", s.claude_model.trim()),
             translate_only: false,
         });
     }
-    if has_secret(SecretSlot::OpenAI) {
+    if key_present(SecretSlot::OpenAI) {
         list.push(EngineOption {
             id: "openai".to_owned(),
             label: format!("OpenAI ({})", s.openai_model.trim()),
             translate_only: false,
         });
     }
-    if has_secret(SecretSlot::Mistral) {
+    if key_present(SecretSlot::Mistral) {
         list.push(EngineOption {
             id: "mistral".to_owned(),
             label: format!("Mistral ({})", s.mistral_model.trim()),
@@ -275,7 +289,7 @@ fn lektor_list_available_engines(state: State<'_, AppState>) -> Result<Vec<Engin
             translate_only: false,
         });
     }
-    if has_secret(SecretSlot::DeepL) {
+    if key_present(SecretSlot::DeepL) {
         list.push(EngineOption {
             id: "deepl".to_owned(),
             label: "DeepL API".to_owned(),
@@ -558,10 +572,15 @@ pub fn run() -> Result<(), tauri::Error> {
             let config_path = config_dir.join("settings.json");
             let loaded = load_settings(&config_path);
             let initial_pinned = loaded.is_pinned;
+            let mut initial_secrets = HashMap::new();
+            for slot in SecretSlot::all() {
+                initial_secrets.insert(slot.id().to_owned(), has_secret(slot));
+            }
 
             app.manage(AppState {
                 settings: Mutex::new(loaded),
                 gateway_providers: Mutex::new(Vec::new()),
+                secret_presence: Mutex::new(initial_secrets),
                 config_path,
                 is_pinned: AtomicBool::new(initial_pinned),
                 is_modal_open: AtomicBool::new(false),

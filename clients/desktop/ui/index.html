@@ -378,6 +378,16 @@
               <span class="toggle-track"></span>
             </span>
           </label>
+          <label class="toggle-row">
+            <div class="toggle-copy">
+              <span class="toggle-title" data-i18n="settings.rememberToneMobile">Remember last tone &amp; language</span>
+              <span class="muted" data-i18n="settings.rememberToneAppSub">Auto-recalls Formal/Casual &amp; language (stored locally)</span>
+            </div>
+            <span class="toggle-switch">
+              <input id="rememberToneToggle" type="checkbox" />
+              <span class="toggle-track"></span>
+            </span>
+          </label>
           <div class="card-divider"></div>
           <div class="small-field">
             <span class="toggle-title" data-i18n="settings.protectedTerms">Protected Terms (Glossary)</span>
@@ -438,6 +448,50 @@
                 <strong data-i18n="onboarding.optGatewayTitle">Self-Hosted Lektor Gateway</strong>
                 <span class="muted" data-i18n="onboarding.optGatewaySub">Connect your own Gateway URL &amp; Bearer key</span>
               </button>
+            </div>
+            <div id="onboardLocalSetup" class="onboard-inline-setup hidden">
+              <div class="card-head">
+                <span class="subcard-title" data-i18n="onboarding.optLocalTitle">Local AI</span>
+                <div class="settings-header-actions">
+                  <span id="onboardLocalStatus" class="muted"></span>
+                  <button id="onboardDetectLocalBtn" class="glass-btn mini-btn" data-i18n="btn.detectLocal" type="button">Detect Local</button>
+                </div>
+              </div>
+              <div class="field-grid">
+                <label class="small-field">
+                  <span>Base URL</span>
+                  <input id="onboardLocalUrl" class="text-input" type="url" placeholder="http://127.0.0.1:11434/v1" />
+                </label>
+                <label class="small-field">
+                  <span>Model</span>
+                  <input id="onboardLocalModel" class="text-input" type="text" placeholder="qwen2.5:7b-instruct" />
+                </label>
+              </div>
+            </div>
+            <div id="onboardGatewaySetup" class="onboard-inline-setup hidden">
+              <div class="card-head">
+                <span class="subcard-title" data-i18n="onboarding.optGatewayTitle">Self-Hosted Lektor Gateway</span>
+                <div class="settings-header-actions">
+                  <span id="onboardGatewayStatus" class="muted"></span>
+                  <button id="onboardTestGatewayBtn" class="glass-btn mini-btn" data-i18n="btn.test" type="button">Test</button>
+                </div>
+              </div>
+              <div class="field-grid">
+                <label class="small-field">
+                  <span>Gateway URL</span>
+                  <input id="onboardGatewayUrl" class="text-input" type="url" placeholder="https://your-gateway.example.com" />
+                </label>
+                <label class="small-field">
+                  <span>Bearer API Key</span>
+                  <input id="onboardGatewayKey" class="text-input" type="password" autocomplete="off" placeholder="Paste LEKTOR_API_KEY…" />
+                </label>
+              </div>
+              <label id="onboardGatewayModelRow" class="small-field hidden">
+                <span data-i18n="settings.gatewayModel">Gateway Provider / Model</span>
+                <select id="onboardGatewayModelSelect" class="select-input">
+                  <option value="">Auto (Server Default)</option>
+                </select>
+              </label>
             </div>
           </div>
 

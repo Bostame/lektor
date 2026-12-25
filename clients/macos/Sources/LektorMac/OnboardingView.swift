@@ -207,6 +207,84 @@ struct OnboardingView: View {
                     state.defaultEngineChoice = .gateway
                 }
             }
+
+            if state.defaultEngineChoice == .ollama {
+                VStack(alignment: .leading, spacing: 7) {
+                    HStack {
+                        Text("Local AI")
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .foregroundColor(.primary)
+                        Spacer()
+                        Button(state.isDetectingLocalAI ? state.t("btn.scanning") : state.t("btn.detectLocal")) {
+                            state.detectLocalAI(autoApply: true)
+                        }
+                        .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
+                        .disabled(state.isDetectingLocalAI)
+                    }
+                    HStack(spacing: 8) {
+                        TextField("http://127.0.0.1:11434/v1", text: $state.directBaseURL)
+                            .textFieldStyle(.roundedBorder)
+                            .font(.system(size: 11.5))
+                        TextField("qwen2.5:7b-instruct", text: $state.directModel)
+                            .textFieldStyle(.roundedBorder)
+                            .font(.system(size: 11.5))
+                    }
+                }
+                .padding(9)
+                .background(LektorTheme.surfaceQuiet)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .stroke(LektorTheme.borderSubtle, lineWidth: 0.75)
+                )
+            } else if state.defaultEngineChoice == .gateway {
+                VStack(alignment: .leading, spacing: 7) {
+                    HStack {
+                        Text("Self-Hosted Gateway")
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .foregroundColor(.primary)
+                        Spacer()
+                        if case .ok(let msg) = state.gatewayTestStatus {
+                            Text("● \(msg)")
+                                .font(.system(size: 10.5, weight: .medium))
+                                .foregroundColor(LektorTheme.suggestion)
+                        }
+                        Button(state.gatewayTestStatus == .testing ? state.t("btn.testing") : state.t("btn.test")) {
+                            Task { await state.refreshProviders(userInitiated: true) }
+                        }
+                        .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
+                        .disabled(state.gatewayTestStatus == .testing)
+                    }
+                    HStack(spacing: 8) {
+                        TextField("https://your-gateway.example.com", text: $state.gatewayURL)
+                            .textFieldStyle(.roundedBorder)
+                            .font(.system(size: 11.5))
+                        SecureField("Paste LEKTOR_API_KEY…", text: $state.apiKey)
+                            .textFieldStyle(.roundedBorder)
+                            .font(.system(size: 11.5))
+                    }
+                    if !state.providers.isEmpty {
+                        Picker("Model", selection: $state.selectedProvider) {
+                            Text("Auto (Server Default)").tag("")
+                            ForEach(state.providers) { p in
+                                let display = p.model.isEmpty || p.label.localizedCaseInsensitiveContains(p.model)
+                                    ? p.label
+                                    : "\(p.label) (\(p.model))"
+                                Text(display).tag(p.id)
+                            }
+                        }
+                        .pickerStyle(.menu)
+                        .font(.system(size: 11.5))
+                    }
+                }
+                .padding(9)
+                .background(LektorTheme.surfaceQuiet)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .stroke(LektorTheme.borderSubtle, lineWidth: 0.75)
+                )
+            }
         }
     }
 

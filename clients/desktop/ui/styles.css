@@ -19,6 +19,7 @@ html[data-theme="dark"] {
   --lk-fmt: #38bdf8;
   --lk-btn-bg: rgba(255, 255, 255, 0.085);
   --lk-btn-hover: rgba(255, 255, 255, 0.13);
+  --lk-switch-off: rgba(255, 255, 255, 0.16);
 }
 
 html[data-theme="light"] {
@@ -40,6 +41,7 @@ html[data-theme="light"] {
   --lk-fmt: #0369a1;
   --lk-btn-bg: #ffffff;
   --lk-btn-hover: rgba(15, 23, 42, 0.06);
+  --lk-switch-off: rgba(15, 23, 42, 0.22);
 }
 
 @media (prefers-color-scheme: light) {
@@ -62,6 +64,7 @@ html[data-theme="light"] {
     --lk-fmt: #0369a1;
     --lk-btn-bg: #ffffff;
     --lk-btn-hover: rgba(15, 23, 42, 0.06);
+    --lk-switch-off: rgba(15, 23, 42, 0.22);
   }
 }
 
@@ -987,7 +990,7 @@ kbd {
   width: 36px;
   height: 20px;
   border-radius: 99px;
-  background: var(--lk-elevated);
+  background: var(--lk-switch-off);
   border: 1px solid var(--lk-border-strong);
   position: relative;
   transition: background 140ms ease-out, border-color 140ms ease-out;
@@ -1002,7 +1005,18 @@ kbd {
   height: 14px;
   border-radius: 50%;
   background: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
   transition: transform 140ms ease-out;
+}
+
+.onboard-inline-setup {
+  background: var(--lk-input);
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .toggle-switch input:checked + .toggle-track {

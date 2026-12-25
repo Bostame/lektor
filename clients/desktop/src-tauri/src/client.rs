@@ -14,6 +14,7 @@ use lektor_core::{
 };
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 #[derive(Debug, Clone, Deserialize)]
@@ -60,13 +61,39 @@ pub struct DiscoveredLocalRuntime {
     pub recommended_model: Option<String>,
 }
 
+static SHARED_HTTP_CLIENT: OnceLock<Client> = OnceLock::new();
+static LOCAL_PROBE_CLIENT: OnceLock<Client> = OnceLock::new();
+
 fn build_http_client(timeout_secs: u64) -> Result<Client, String> {
-    Client::builder()
-        .timeout(Duration::from_secs(timeout_secs))
+    if timeout_secs <= 3 {
+        if let Some(cached) = LOCAL_PROBE_CLIENT.get() {
+            return Ok(cached.clone());
+        }
+        let client = Client::builder()
+            .timeout(Duration::from_secs(2))
+            .connect_timeout(Duration::from_secs(2))
+            .pool_idle_timeout(Duration::from_secs(30))
+            .user_agent("Lektor-Desktop/0.7.6")
+            .build()
+            .map_err(|_| "Failed to initialize local HTTP client.".to_owned())?;
+        let _ = LOCAL_PROBE_CLIENT.set(client.clone());
+        return Ok(client);
+    }
+
+    if let Some(cached) = SHARED_HTTP_CLIENT.get() {
+        return Ok(cached.clone());
+    }
+    let client = Client::builder()
+        .timeout(Duration::from_secs(60))
         .connect_timeout(Duration::from_secs(8))
+        .pool_idle_timeout(Duration::from_secs(90))
+        .pool_max_idle_per_host(6)
+        .tcp_nodelay(true)
         .user_agent("Lektor-Desktop/0.7.6")
         .build()
-        .map_err(|_| "Failed to initialize TLS HTTP client.".to_owned())
+        .map_err(|_| "Failed to initialize TLS HTTP client.".to_owned())?;
+    let _ = SHARED_HTTP_CLIENT.set(client.clone());
+    Ok(client)
 }
 
 /// Zero-PII network error summary (never logs URLs with secrets or user drafts).
