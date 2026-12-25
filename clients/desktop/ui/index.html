@@ -130,12 +130,15 @@
           <ul id="explainList" class="explain-list hidden"></ul>
           <div class="result-footer">
             <div class="left-meta">
-              <button id="applyResultBtn" class="glass-btn" data-i18n="btn.apply" type="button">Apply</button>
+              <button id="applyResultBtn" class="glass-btn apply-btn" type="button" title="Paste directly back into your active app (Ctrl+Shift+Enter)">
+                <span class="apply-glyph" aria-hidden="true">↵</span>
+                <span data-i18n="btn.apply">Apply</span>
+              </button>
               <button id="copyResultBtn" class="glass-btn" data-i18n="btn.copyResult" type="button">Copy Result</button>
               <button id="useAsInputBtn" class="glass-btn" data-i18n="btn.useAsInput" type="button">Use as Input</button>
               <button id="undoBtn" class="quiet-link hidden" type="button">← Prev</button>
             </div>
-            <span id="shortcutFooterHint" class="muted">Ctrl+Shift+Enter apply · Ctrl+Enter AI</span>
+            <span id="shortcutFooterHint" class="shortcut-hint">↵ Ctrl+Shift+Enter Apply &amp; Paste · Ctrl+Enter AI</span>
           </div>
         </section>
 
@@ -180,10 +183,10 @@
               <button id="testEngineBtn" class="glass-btn mini-btn" data-i18n="btn.test" type="button">Test</button>
             </div>
           </div>
-          <div class="engine-select-row">
+          <div id="engineSelectRow" class="engine-select-row single-col">
             <select id="engineSelect" class="select-input" aria-label="Default Engine">
-              <option value="offline">Offline Only (0 ms + Harper EN)</option>
-              <option value="local">Local AI (Ollama / LM Studio)</option>
+              <option value="offline">Offline Only (0 ms + Harper)</option>
+              <option value="local">Local AI</option>
               <option value="gateway">Self-Hosted Gateway</option>
               <option value="gemini">Google Gemini API</option>
               <option value="claude">Anthropic Claude API</option>
@@ -191,7 +194,7 @@
               <option value="mistral">Mistral API</option>
               <option value="custom">Custom OpenAI-Compatible</option>
             </select>
-            <button id="detectLocalBtn" class="glass-btn" type="button">
+            <button id="detectLocalBtn" class="glass-btn hidden" type="button">
               <svg class="ico ico-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3" stroke-linecap="round"/></svg>
               <span data-i18n="btn.detectLocal">Detect Local</span>
             </button>
@@ -428,7 +431,7 @@
                 <span class="muted" data-i18n="onboarding.optOfflineSub">Instant local grammar &amp; formatting — zero network calls</span>
               </button>
               <button class="onboard-opt" data-onboard="local" type="button">
-                <div class="opt-row"><strong data-i18n="onboarding.optLocalTitle">Local AI (Ollama / LM Studio)</strong><span id="onboardLocalPill" class="meta-pill hidden"></span></div>
+                <div class="opt-row"><strong data-i18n="onboarding.optLocalTitle">Local AI</strong><span id="onboardLocalPill" class="meta-pill hidden"></span></div>
                 <span class="muted" data-i18n="onboarding.optLocalSub">Private models running on 127.0.0.1</span>
               </button>
               <button class="onboard-opt" data-onboard="gateway" type="button">

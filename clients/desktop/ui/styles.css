@@ -79,6 +79,14 @@ body {
   font-size: 13px;
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  display: none;
 }
 
 .hidden {
@@ -167,24 +175,19 @@ body {
   display: flex;
   flex-direction: column;
   gap: 9px;
-  animation: lkFadeIn 140ms ease-out;
 }
 
 @keyframes lkFadeIn {
   from {
     opacity: 0;
-    transform: translateY(2px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 
-.result-card,
-.hints-box,
 .popover-menu {
-  animation: lkFadeIn 130ms ease-out;
+  animation: lkFadeIn 110ms ease-out;
 }
 
 .pillars {
@@ -817,6 +820,55 @@ kbd {
   grid-template-columns: 1fr auto;
   gap: 8px;
   align-items: center;
+}
+
+.engine-select-row.single-col {
+  grid-template-columns: 1fr;
+}
+
+.apply-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-color: rgba(13, 148, 136, 0.48);
+}
+
+.apply-btn:hover {
+  border-color: var(--lk-accent);
+}
+
+.apply-glyph {
+  color: var(--lk-accent-ink);
+  font-weight: 700;
+}
+
+.shortcut-hint {
+  font-size: 11px;
+  color: var(--lk-text);
+  opacity: 0.72;
+  font-weight: 500;
+}
+
+.meta-pill.streaming-pill {
+  color: var(--lk-accent-ink);
+  border-color: rgba(13, 148, 136, 0.45);
+  background: rgba(13, 148, 136, 0.12);
+}
+
+.streaming-caret {
+  display: inline-block;
+  width: 6px;
+  height: 13px;
+  margin-left: 2px;
+  vertical-align: -2px;
+  border-radius: 1px;
+  background: var(--lk-accent-ink);
+  animation: lkBlink 750ms ease-in-out infinite;
+}
+
+@keyframes lkBlink {
+  0%, 100% { opacity: 0.9; }
+  50% { opacity: 0.15; }
 }
 
 .engine-select-row .glass-btn {

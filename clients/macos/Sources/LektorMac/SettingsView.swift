@@ -146,22 +146,24 @@ struct SettingsView: View {
                                 .stroke(LektorTheme.borderControl, lineWidth: 0.75)
                         )
 
-                        Button {
-                            state.detectLocalAI(autoApply: true)
-                        } label: {
-                            HStack(spacing: 5) {
-                                if state.isDetectingLocalAI {
-                                    ProgressView().controlSize(.mini).scaleEffect(0.7)
-                                } else {
-                                    Image(systemName: "magnifyingglass")
-                                        .font(.system(size: 10.5, weight: .medium))
+                        if state.defaultEngineChoice == .ollama {
+                            Button {
+                                state.detectLocalAI(autoApply: true)
+                            } label: {
+                                HStack(spacing: 5) {
+                                    if state.isDetectingLocalAI {
+                                        ProgressView().controlSize(.mini).scaleEffect(0.7)
+                                    } else {
+                                        Image(systemName: "magnifyingglass")
+                                            .font(.system(size: 10.5, weight: .medium))
+                                    }
+                                    Text(state.isDetectingLocalAI ? state.t("btn.scanning") : state.t("btn.detectLocal"))
                                 }
-                                Text(state.isDetectingLocalAI ? state.t("btn.scanning") : state.t("btn.detectLocal"))
                             }
+                            .buttonStyle(LektorActionButtonStyle(variant: .secondary))
+                            .disabled(state.isDetectingLocalAI)
+                            .help("Auto-detect local Ollama, LM Studio, or MLX on 127.0.0.1")
                         }
-                        .buttonStyle(LektorActionButtonStyle(variant: .secondary))
-                        .disabled(state.isDetectingLocalAI)
-                        .help("Auto-detect local Ollama, LM Studio, or MLX on 127.0.0.1")
                     }
 
                     if state.connectionMode == .direct {

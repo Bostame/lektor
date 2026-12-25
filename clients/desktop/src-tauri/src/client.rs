@@ -130,6 +130,54 @@ where
     let pair = normalize_language_pair((settings.primary_language, settings.secondary_language));
     let terms = sanitize_protected_terms(&settings.protected_terms);
 
+    if let Some(gw_prov) = engine.strip_prefix("gateway:") {
+        if let Ok(out) = call_gateway_stream(
+            settings,
+            input,
+            &clean_instruction,
+            pair,
+            &terms,
+            Some(gw_prov),
+            &mut on_delta,
+        )
+        .await
+        {
+            return Ok(out);
+        }
+        return call_gateway(
+            settings,
+            input,
+            &clean_instruction,
+            pair,
+            &terms,
+            Some(gw_prov),
+        )
+        .await;
+    }
+
+    if engine == "gateway" {
+        let preferred = settings.gateway_provider.trim();
+        let prov_opt = if preferred.is_empty() {
+            None
+        } else {
+            Some(preferred)
+        };
+        if let Ok(out) = call_gateway_stream(
+            settings,
+            input,
+            &clean_instruction,
+            pair,
+            &terms,
+            prov_opt,
+            &mut on_delta,
+        )
+        .await
+        {
+            return Ok(out);
+        }
+        return call_gateway(settings, input, &clean_instruction, pair, &terms, prov_opt).await;
+    }
+
     if matches!(engine.as_str(), "local" | "openai" | "mistral" | "custom") {
         if let Ok(out) = call_openai_compat_stream(
             &engine,
@@ -738,6 +786,168 @@ struct OpenAIChoice {
 #[derive(Deserialize)]
 struct OpenAIChatResp {
     choices: Vec<OpenAIChoice>,
+}
+
+async fn call_gateway_stream<F>(
+    settings: &DesktopSettings,
+    input: &RewriteInput,
+    instruction: &str,
+    pair: (LanguageCode, LanguageCode),
+    terms: &[String],
+    provider_id: Option<&str>,
+    on_delta: &mut F,
+) -> Result<RewriteOutput, String>
+where
+    F: FnMut(&str) + Send,
+{
+    let base = settings.gateway_url.trim().trim_end_matches('/');
+    let endpoint = format!("{base}/v1/rewrite/stream");
+    let has_key = read_secret(SecretSlot::Gateway)?;
+    validate_endpoint_url(&endpoint, has_key.is_some())?;
+
+    let client = build_http_client(60)?;
+    let started = Instant::now();
+    let mut payload = serde_json::json!({
+        "text": input.text,
+        "mode": input.mode,
+        "language": input.language,
+        "language_pair": [pair.0, pair.1],
+        "formality": input.formality,
+        "explain": input.explain,
+        "instruction": instruction,
+        "protected_terms": terms,
+    });
+    if let Some(prov) = provider_id {
+        if !prov.is_empty() {
+            payload["provider"] = serde_json::json!(prov);
+        }
+    }
+
+    let mut req = client.post(&endpoint).json(&payload);
+    if let Some(key) = has_key {
+        req = req.header("Authorization", format!("Bearer {}", key.as_str()));
+    }
+
+    let resp = req
+        .send()
+        .await
+        .map_err(|e| describe_net_error("Lektor Gateway", &e))?;
+    if !resp.status().is_success() {
+        return Err(format!(
+            "Lektor Gateway returned HTTP {}.",
+            resp.status().as_u16()
+        ));
+    }
+
+    let mut stream = resp.bytes_stream();
+    let mut buffer = String::new();
+    let mut current_event = String::new();
+    let mut accumulated = String::new();
+    let mut final_resp: Option<GwResp> = None;
+
+    while let Some(chunk_res) = stream.next().await {
+        let chunk = chunk_res.map_err(|_| "Gateway stream interrupted.".to_owned())?;
+        buffer.push_str(&String::from_utf8_lossy(&chunk));
+        drain_gateway_sse(
+            &mut buffer,
+            &mut current_event,
+            &mut accumulated,
+            &mut final_resp,
+            on_delta,
+        )?;
+    }
+
+    if let Some(data) = final_resp {
+        let cleaned = strip_chat_preamble(&data.rewritten_text);
+        let final_text = if is_hijacked_output(&input.text, &cleaned) {
+            input.text.clone()
+        } else {
+            cleaned
+        };
+        let display_label = format_gateway_result_label(&data.provider, &data.model);
+        return Ok(RewriteOutput {
+            diff: compute_word_diff(&input.text, &final_text),
+            rewritten_text: final_text,
+            explanations: data.explanations,
+            provider_label: display_label,
+            latency_ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+        });
+    }
+
+    if accumulated.trim().is_empty() {
+        return Err("Empty stream response from Lektor Gateway.".to_owned());
+    }
+    let cleaned = strip_chat_preamble(&accumulated);
+    let final_text = if is_hijacked_output(&input.text, &cleaned) {
+        input.text.clone()
+    } else {
+        cleaned
+    };
+    Ok(RewriteOutput {
+        diff: compute_word_diff(&input.text, &final_text),
+        rewritten_text: final_text,
+        explanations: Vec::new(),
+        provider_label: "Self-Hosted".to_owned(),
+        latency_ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+    })
+}
+
+fn drain_gateway_sse<F>(
+    buffer: &mut String,
+    current_event: &mut String,
+    accumulated: &mut String,
+    final_resp: &mut Option<GwResp>,
+    on_delta: &mut F,
+) -> Result<(), String>
+where
+    F: FnMut(&str),
+{
+    while let Some(pos) = buffer.find('\n') {
+        let line = buffer[..pos].trim_end_matches('\r').trim().to_owned();
+        buffer.drain(..=pos);
+        if line.is_empty() {
+            current_event.clear();
+            continue;
+        }
+        if let Some(ev) = line.strip_prefix("event:") {
+            current_event.clear();
+            current_event.push_str(ev.trim());
+            continue;
+        }
+        let Some(data_raw) = line.strip_prefix("data:") else {
+            continue;
+        };
+        let payload = data_raw.trim();
+        if payload.is_empty() {
+            continue;
+        }
+        match current_event.as_str() {
+            "done" => {
+                if let Ok(parsed) = serde_json::from_str::<GwResp>(payload) {
+                    *final_resp = Some(parsed);
+                }
+            }
+            "error" => {
+                if let Ok(val) = serde_json::from_str::<serde_json::Value>(payload) {
+                    if let Some(detail) = val["detail"].as_str() {
+                        return Err(detail.to_owned());
+                    }
+                }
+                return Err("Lektor Gateway streaming error.".to_owned());
+            }
+            _ => {
+                if let Ok(val) = serde_json::from_str::<serde_json::Value>(payload) {
+                    if let Some(delta) = val["delta"].as_str() {
+                        if !delta.is_empty() {
+                            accumulated.push_str(delta);
+                            on_delta(delta);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 async fn call_gateway(

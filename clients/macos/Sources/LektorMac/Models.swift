@@ -26,7 +26,7 @@ enum DirectProviderPreset: String, CaseIterable, Identifiable, Codable {
 
     var label: String {
         switch self {
-        case .ollama: return "Local Model"
+        case .ollama: return "Local AI"
         case .custom: return "Custom"
         case .gemini: return "Gemini"
         case .claude: return "Claude"
@@ -112,7 +112,7 @@ enum DefaultEngineChoice: String, CaseIterable, Identifiable {
         switch self {
         case .offline: return "Offline Only (0 ms)"
         case .gateway: return "Self-Hosted Gateway"
-        case .ollama: return "Local Model"
+        case .ollama: return "Local AI"
         case .gemini: return "Gemini"
         case .claude: return "Claude"
         case .openai: return "OpenAI"

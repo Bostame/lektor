@@ -345,20 +345,41 @@ function scheduleLiveAi() {
 
 function renderStreamingPreview() {
   const sec = $("resultSection");
-  setText("resultMeta", "Streaming…");
+  const meta = $("resultMeta");
+  meta.textContent = "● Streaming…";
+  meta.classList.add("streaming-pill");
+  if (state.pillar === "translate") {
+    const p = (state.settings?.primary_language || "en").toUpperCase();
+    const s = (state.settings?.secondary_language || "de").toUpperCase();
+    setText(
+      "resultTitle",
+      t("result.translation", "Translation ({pair})").replace("{pair}", `${p} ⇄ ${s}`)
+    );
+  } else {
+    setText("resultTitle", t("result.suggestedChanges", "Suggested Changes"));
+  }
   const body = $("resultBody");
-  body.textContent = state.streamingText;
+  body.replaceChildren();
+  const textNode = document.createTextNode(state.streamingText || "…");
+  const caret = document.createElement("span");
+  caret.className = "streaming-caret";
+  body.append(textNode, caret);
+  $("explainList").classList.add("hidden");
   sec.classList.remove("hidden");
+  resizeWindowImmediate();
 }
 
 function renderResult() {
   const sec = $("resultSection");
   const res = state.lastResult;
+  const meta = $("resultMeta");
+  meta.classList.remove("streaming-pill");
   if (!res) {
     sec.classList.add("hidden");
+    resizeWindowImmediate();
     return;
   }
-  setText("resultMeta", `${res.provider_label} · ${res.latency_ms} ms`);
+  meta.textContent = `${res.provider_label} · ${res.latency_ms} ms`;
   if (state.pillar === "translate") {
     const p = (state.settings?.primary_language || "en").toUpperCase();
     const s = (state.settings?.secondary_language || "de").toUpperCase();
@@ -403,9 +424,12 @@ function renderResult() {
   toggleHidden("undoBtn", state.undoStack.length === 0);
   setText(
     "shortcutFooterHint",
-    state.platform.is_wayland ? "Wayland: Ctrl+V to paste" : "Ctrl+Shift+Enter apply · Ctrl+Enter AI"
+    state.platform.is_wayland
+      ? "Ctrl+Shift+Enter Copy & Hide · Ctrl+V to paste"
+      : "↵ Ctrl+Shift+Enter Apply & Paste · Ctrl+Enter AI"
   );
   sec.classList.remove("hidden");
+  resizeWindowImmediate();
 }
 
 async function runPrimaryAction() {
@@ -439,8 +463,8 @@ async function runPrimaryAction() {
   const prevLabel = cta.textContent;
   state.isLoading = true;
   cta.disabled = true;
-  cta.textContent = "Working…";
   state.streamingText = "";
+  renderStreamingPreview();
   try {
     const out = await invoke("lektor_rewrite", {
       input: {
@@ -458,11 +482,15 @@ async function runPrimaryAction() {
     state.diffMode = state.pillar === "translate" ? "clean" : "diff";
     renderResult();
   } catch (err) {
+    $("resultMeta").classList.remove("streaming-pill");
+    if (!state.lastResult) $("resultSection").classList.add("hidden");
+    else renderResult();
     showError(err);
   } finally {
     state.isLoading = false;
     cta.disabled = false;
     cta.textContent = prevLabel;
+    updatePillarUI();
   }
 }
 
@@ -485,9 +513,21 @@ function populateLanguageSelects() {
 }
 
 function updateEngineFieldVisibility(engine) {
-  toggleHidden("localFields", engine !== "local");
+  const isLocal = engine === "local";
+  toggleHidden("localFields", !isLocal);
+  toggleHidden("detectLocalBtn", !isLocal);
+  $("engineSelectRow")?.classList.toggle("single-col", !isLocal);
   toggleHidden("gatewayFields", engine !== "gateway");
   toggleHidden("cloudFields", !["gemini", "claude", "openai", "mistral", "custom"].includes(engine));
+  if (engine === "gateway" && state.gatewayProviders.length > 0) {
+    setStatus(
+      "testStatusLabel",
+      `● Connected · ${state.gatewayProviders.length} provider${state.gatewayProviders.length === 1 ? "" : "s"}`,
+      "ok"
+    );
+  } else {
+    setStatus("testStatusLabel", "");
+  }
   if (state.draftSettings) {
     const modelMap = {
       gemini: state.draftSettings.gemini_model,
@@ -961,6 +1001,7 @@ function wireEvents() {
       showError("");
       updatePillarUI();
       scheduleLocalScan();
+      resizeWindowImmediate();
     });
   });
 
@@ -970,6 +1011,9 @@ function wireEvents() {
       showError("");
       syncControlSelections();
       updatePillarUI();
+      if ($("draftInput").value.trim() && effectiveEngineId() !== "offline" && !state.isLoading) {
+        runPrimaryAction();
+      }
     });
   });
 
@@ -978,6 +1022,9 @@ function wireEvents() {
       state.language = btn.dataset.lang;
       syncControlSelections();
       scheduleLocalScan();
+      if (state.lastResult && $("draftInput").value.trim() && effectiveEngineId() !== "offline" && !state.isLoading) {
+        runPrimaryAction();
+      }
     });
   });
 
@@ -985,6 +1032,9 @@ function wireEvents() {
     btn.addEventListener("click", () => {
       state.formality = btn.dataset.formality;
       syncControlSelections();
+      if (state.lastResult && $("draftInput").value.trim() && effectiveEngineId() !== "offline" && !state.isLoading) {
+        runPrimaryAction();
+      }
     });
   });
 
@@ -1445,16 +1495,20 @@ async function bootstrap() {
 
 let resizeTimer = null;
 let lastWindowHeight = 0;
-function scheduleWindowResize() {
-  if (resizeTimer) clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(() => {
+function resizeWindowImmediate() {
+  requestAnimationFrame(() => {
     const shell = $("shell");
     if (!shell) return;
-    const desired = Math.ceil(shell.scrollHeight) + 6;
+    const desired = Math.ceil(shell.scrollHeight) + 4;
     if (Math.abs(desired - lastWindowHeight) <= 2) return;
     lastWindowHeight = desired;
     invoke("lektor_resize_window", { height: desired }).catch(() => {});
-  }, 40);
+  });
+}
+
+function scheduleWindowResize() {
+  if (resizeTimer) clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(resizeWindowImmediate, 16);
 }
 
 bootstrap();

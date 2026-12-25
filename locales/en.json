@@ -135,7 +135,7 @@
   "onboarding.welcomeSub": "Private, local-first writing studio. Pick your starting engine:",
   "onboarding.optOfflineTitle": "Offline Only (0 ms + Harper)",
   "onboarding.optOfflineSub": "Instant local grammar & formatting — zero network calls",
-  "onboarding.optLocalTitle": "Local AI (Ollama / LM Studio)",
+  "onboarding.optLocalTitle": "Local AI",
   "onboarding.optLocalSub": "Private models running on 127.0.0.1",
   "onboarding.optGatewayTitle": "Self-Hosted Lektor Gateway",
   "onboarding.optGatewaySub": "Connect your own Gateway URL & Bearer key",
