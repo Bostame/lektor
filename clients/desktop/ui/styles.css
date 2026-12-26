@@ -551,6 +551,12 @@ button:focus-visible,
   font-weight: 650;
 }
 
+.settings-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .result-body {
   background: var(--lk-input);
   border: 1px solid var(--lk-border);

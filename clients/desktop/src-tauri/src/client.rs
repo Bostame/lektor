@@ -180,9 +180,9 @@ fn normalize_openai_compat_base(raw: &str, default_base: &str) -> String {
     }
 }
 
-fn is_non_chat_model(id: &str) -> bool {
+fn is_non_chat_model(id: &str, engine: &str) -> bool {
     let lower = id.to_ascii_lowercase();
-    [
+    let generic_non_chat = [
         "embed",
         "bge-",
         "minilm",
@@ -192,18 +192,101 @@ fn is_non_chat_model(id: &str) -> bool {
         "dall-e",
         "imagen",
         "veo",
+        "lyria",
+        "sora",
         "audio",
         "realtime",
         "transcribe",
         "moderation",
         "aqa",
+        "-image",
+        "image-generation",
+        "computer-use",
+        "robotics",
+        "deep-research",
         "vision-only",
+        "bison",
+        "gecko",
+        "learnlm",
     ]
     .iter()
-    .any(|kw| lower.contains(kw))
+    .any(|kw| lower.contains(kw));
+    if generic_non_chat {
+        return true;
+    }
+    // Filter retired Gemini 1.x / 2.x model IDs that still appear in /models but return HTTP 404
+    engine == "gemini"
+        && (lower.starts_with("gemini-1.")
+            || lower.starts_with("gemini-2.")
+            || lower.starts_with("gemma-"))
 }
 
-fn parse_live_model_ids(val: &serde_json::Value, is_claude: bool) -> Vec<String> {
+fn model_priority_score(id: &str, engine: &str) -> u32 {
+    let lower = id.to_ascii_lowercase();
+    let penalty: u32 = if lower.contains("preview") || lower.contains("exp") {
+        40
+    } else {
+        0
+    };
+    let base: u32 = match engine {
+        "gemini" => {
+            if lower == "gemini-flash-lite-latest" {
+                0
+            } else if lower == "gemini-flash-latest" {
+                2
+            } else if lower.contains("flash-lite") {
+                5
+            } else if lower.contains("flash") {
+                10
+            } else if lower.contains("pro") {
+                25
+            } else {
+                35
+            }
+        }
+        "claude" => {
+            if lower.contains("haiku") {
+                5
+            } else if lower.contains("sonnet") {
+                15
+            } else {
+                30
+            }
+        }
+        "openai" => {
+            if lower.contains("luna") || lower.contains("nano") || lower.contains("mini") {
+                5
+            } else if lower.contains("gpt-4o") || lower.contains("gpt-4.1") {
+                12
+            } else {
+                28
+            }
+        }
+        "mistral" => {
+            if lower.contains("nano") || lower.contains("flash") || lower.contains("small") {
+                5
+            } else if lower.contains("ministral") {
+                10
+            } else {
+                25
+            }
+        }
+        "local" => {
+            if lower.contains("qwen3") || lower.contains("qwen2.5") {
+                5
+            } else if lower.contains("gemma") || lower.contains("mistral") {
+                12
+            } else {
+                25
+            }
+        }
+        _ => 20,
+    };
+    base.saturating_add(penalty)
+}
+
+fn parse_live_model_ids(val: &serde_json::Value, engine: &str) -> Vec<String> {
+    let is_claude = engine == "claude";
     let mut seen = std::collections::HashSet::new();
     let mut out = Vec::new();
     let items = val["data"].as_array().or_else(|| val["models"].as_array());
@@ -215,18 +298,37 @@ fn parse_live_model_ids(val: &serde_json::Value, is_claude: bool) -> Vec<String>
                 .trim()
                 .strip_prefix("models/")
                 .unwrap_or(raw_id.trim());
-            if clean.is_empty() || (!is_claude && is_non_chat_model(clean)) {
+            if clean.is_empty() || (!is_claude && is_non_chat_model(clean, engine)) {
                 continue;
             }
             if seen.insert(clean.to_owned()) {
                 out.push(clean.to_owned());
             }
-            if out.len() >= 40 {
-                break;
-            }
         }
     }
+    // Sort fast, stable writing models to the top (descending version within same tier)
+    out.sort_by(|a, b| {
+        model_priority_score(a, engine)
+            .cmp(&model_priority_score(b, engine))
+            .then_with(|| b.cmp(a))
+    });
+    out.truncate(40);
     out
+}
+
+fn should_set_low_reasoning_effort(engine: &str, model: &str) -> bool {
+    let lower = model.to_ascii_lowercase();
+    if engine == "gemini" {
+        return true;
+    }
+    if engine == "openai" {
+        return lower.starts_with("o1")
+            || lower.starts_with("o3")
+            || lower.starts_with("o4")
+            || lower.starts_with("gpt-5")
+            || lower.starts_with("gpt-6");
+    }
+    false
 }
 
 fn split_direct_explanations(raw: &str, explain: bool) -> (String, Vec<String>) {
@@ -451,7 +553,7 @@ fn resolve_openai_compat_target(
         "gemini" => {
             let base = normalize_gemini_openai_base(&settings.gemini_base_url);
             let model = if settings.gemini_model.trim().is_empty() {
-                "gemini-2.5-flash-lite".to_owned()
+                "gemini-flash-latest".to_owned()
             } else {
                 settings.gemini_model.trim().to_owned()
             };
@@ -562,7 +664,8 @@ where
 
     let client = build_http_client(60)?;
     let started = Instant::now();
-    let body = serde_json::json!({
+    let use_low_effort = should_set_low_reasoning_effort(engine, &model);
+    let mut body = serde_json::json!({
         "model": model,
         "stream": true,
         "temperature": if input.mode == RewriteMode::FixGrammar { 0.1 } else { 0.25 },
@@ -571,18 +674,38 @@ where
             {"role": "user", "content": user_prompt}
         ]
     });
-
-    let mut req = client.post(&endpoint).json(&body);
-    if let Some(key) = secret {
-        req = req.header("Authorization", format!("Bearer {}", key.as_str()));
+    if use_low_effort {
+        body["reasoning_effort"] = serde_json::json!("low");
     }
 
-    let resp = req
-        .send()
+    let send_req = |payload: &serde_json::Value| {
+        let mut req = client.post(&endpoint).json(payload);
+        if let Some(key) = secret.as_ref() {
+            req = req.header("Authorization", format!("Bearer {}", key.as_str()));
+        }
+        req.send()
+    };
+
+    let mut resp = send_req(&body)
         .await
         .map_err(|_| format!("Could not reach {label}."))?;
+    if resp.status().as_u16() == 400 && use_low_effort {
+        // Safe fallback if a model/proxy does not accept reasoning_effort
+        if let Some(obj) = body.as_object_mut() {
+            obj.remove("reasoning_effort");
+        }
+        resp = send_req(&body)
+            .await
+            .map_err(|_| format!("Could not reach {label}."))?;
+    }
     if !resp.status().is_success() {
-        return Err(format!("{label} returned HTTP {}.", resp.status().as_u16()));
+        let code = resp.status().as_u16();
+        if code == 404 {
+            return Err(format!(
+                "{label} returned HTTP 404 (model retired or unavailable — click Test in Settings to pick an active model)."
+            ));
+        }
+        return Err(format!("{label} returned HTTP {code}."));
     }
 
     let mut stream = resp.bytes_stream();
@@ -1072,7 +1195,7 @@ async fn test_claude(
     let models = resp
         .json::<serde_json::Value>()
         .await
-        .map(|v| parse_live_model_ids(&v, true))
+        .map(|v| parse_live_model_ids(&v, "claude"))
         .unwrap_or_default();
     let message = if models.is_empty() {
         "Connected".to_owned()
@@ -1158,7 +1281,7 @@ async fn test_openai_compat(
     let models = resp
         .json::<serde_json::Value>()
         .await
-        .map(|v| parse_live_model_ids(&v, false))
+        .map(|v| parse_live_model_ids(&v, engine))
         .unwrap_or_default();
     let message = if models.is_empty() {
         "Connected".to_owned()
@@ -1771,7 +1894,8 @@ async fn call_openai_compat(
 
     let client = build_http_client(45)?;
     let started = Instant::now();
-    let body = serde_json::json!({
+    let use_low_effort = should_set_low_reasoning_effort(engine, &model);
+    let mut body = serde_json::json!({
         "model": model,
         "temperature": if input.mode == RewriteMode::FixGrammar { 0.1 } else { 0.25 },
         "messages": [
@@ -1779,19 +1903,38 @@ async fn call_openai_compat(
             {"role": "user", "content": user_prompt}
         ]
     });
-
-    let mut req = client.post(&endpoint).json(&body);
-    if let Some(key) = secret {
-        req = req.header("Authorization", format!("Bearer {}", key.as_str()));
+    if use_low_effort {
+        body["reasoning_effort"] = serde_json::json!("low");
     }
 
-    let resp = req
-        .send()
+    let send_req = |payload: &serde_json::Value| {
+        let mut req = client.post(&endpoint).json(payload);
+        if let Some(key) = secret.as_ref() {
+            req = req.header("Authorization", format!("Bearer {}", key.as_str()));
+        }
+        req.send()
+    };
+
+    let mut resp = send_req(&body)
         .await
         .map_err(|_| format!("Could not reach {label}."))?;
+    if resp.status().as_u16() == 400 && use_low_effort {
+        if let Some(obj) = body.as_object_mut() {
+            obj.remove("reasoning_effort");
+        }
+        resp = send_req(&body)
+            .await
+            .map_err(|_| format!("Could not reach {label}."))?;
+    }
     let status = resp.status();
     if !status.is_success() {
-        return Err(format!("{label} returned HTTP {}.", status.as_u16()));
+        let code = status.as_u16();
+        if code == 404 {
+            return Err(format!(
+                "{label} returned HTTP 404 (model retired or unavailable — click Test in Settings to pick an active model)."
+            ));
+        }
+        return Err(format!("{label} returned HTTP {code}."));
     }
 
     let parsed: OpenAIChatResp = resp
@@ -2018,13 +2161,22 @@ mod tests {
         let payload = serde_json::json!({
             "data": [
                 {"id": "models/gemini-2.5-flash-lite"},
+                {"id": "models/gemini-3.6-flash"},
+                {"id": "models/gemini-flash-lite-latest"},
                 {"id": "models/text-embedding-004"},
                 {"id": "models/imagen-3.0"},
-                {"id": "models/gemini-2.5-pro"}
+                {"id": "models/gemini-3.6-pro"}
             ]
         });
-        let models = parse_live_model_ids(&payload, false);
-        assert_eq!(models, vec!["gemini-2.5-flash-lite", "gemini-2.5-pro"]);
+        let models = parse_live_model_ids(&payload, "gemini");
+        assert_eq!(
+            models,
+            vec![
+                "gemini-flash-lite-latest",
+                "gemini-3.6-flash",
+                "gemini-3.6-pro"
+            ]
+        );
 
         let (text, reasons) = split_direct_explanations(
             "Fixed sentence.\n---EXPLAIN---\n- Fixed subject-verb agreement\n- Tightened phrasing",

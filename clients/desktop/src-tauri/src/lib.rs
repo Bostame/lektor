@@ -319,7 +319,7 @@ fn lektor_list_available_engines(state: State<'_, AppState>) -> Result<Vec<Engin
     if key_present(SecretSlot::Gemini) {
         list.push(EngineOption {
             id: "gemini".to_owned(),
-            label: fmt_model_label("Gemini", &s.gemini_model, "gemini-2.5-flash-lite"),
+            label: fmt_model_label("Gemini", &s.gemini_model, "gemini-flash-latest"),
             translate_only: false,
         });
     }

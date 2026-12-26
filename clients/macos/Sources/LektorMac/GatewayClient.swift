@@ -349,9 +349,26 @@ final class GatewayClient {
             // Keep local Ollama weights warm in VRAM for 15 minutes to avoid cold-start pauses.
             body["keep_alive"] = "15m"
         }
+        let useLowEffort: Bool = {
+            let m = resolvedModel.lowercased()
+            if preset == .gemini { return true }
+            if preset == .openai {
+                return m.hasPrefix("o1") || m.hasPrefix("o3") || m.hasPrefix("o4")
+                    || m.hasPrefix("gpt-5") || m.hasPrefix("gpt-6")
+            }
+            return false
+        }()
+        if useLowEffort {
+            body["reasoning_effort"] = "low"
+        }
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
 
-        let (bytes, resp) = try await session.bytes(for: req)
+        var (bytes, resp) = try await session.bytes(for: req)
+        if let http = resp as? HTTPURLResponse, http.statusCode == 400, useLowEffort {
+            body.removeValue(forKey: "reasoning_effort")
+            req.httpBody = try JSONSerialization.data(withJSONObject: body)
+            (bytes, resp) = try await session.bytes(for: req)
+        }
         if let http = resp as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             var errBytes = Data()
             for try await byte in bytes {
@@ -481,7 +498,7 @@ final class GatewayClient {
             protectedTerms: protectedTerms
         )
         let wrappedUser = Self.wrapUserText(text, mode: mode, language: language, languagePair: languagePair, instruction: instruction)
-        let body: [String: Any] = [
+        var body: [String: Any] = [
             "model": resolvedModel,
             "temperature": mode == .fixGrammar ? 0.1 : 0.25,
             "messages": [
@@ -489,9 +506,26 @@ final class GatewayClient {
                 ["role": "user", "content": wrappedUser]
             ]
         ]
+        let useLowEffort: Bool = {
+            let m = resolvedModel.lowercased()
+            if preset == .gemini { return true }
+            if preset == .openai {
+                return m.hasPrefix("o1") || m.hasPrefix("o3") || m.hasPrefix("o4")
+                    || m.hasPrefix("gpt-5") || m.hasPrefix("gpt-6")
+            }
+            return false
+        }()
+        if useLowEffort {
+            body["reasoning_effort"] = "low"
+        }
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
 
-        let (data, resp) = try await session.data(for: req)
+        var (data, resp) = try await session.data(for: req)
+        if let http = resp as? HTTPURLResponse, http.statusCode == 400, useLowEffort {
+            body.removeValue(forKey: "reasoning_effort")
+            req.httpBody = try JSONSerialization.data(withJSONObject: body)
+            (data, resp) = try await session.data(for: req)
+        }
         try validate(resp: resp, data: data)
 
         struct OpenAIChoice: Decodable {
@@ -1058,7 +1092,7 @@ final class GatewayClient {
         return String(singleLine.prefix(177)) + "…"
     }
 
-    private static func parseLiveModelIDs(from data: Data, isClaude: Bool = false) -> [String] {
+    private static func parseLiveModelIDs(from data: Data, isClaude: Bool = false, isGemini: Bool = false) -> [String] {
         guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let list = obj["data"] as? [[String: Any]] else {
             return []
@@ -1074,6 +1108,12 @@ final class GatewayClient {
             guard !clean.isEmpty else { continue }
             if !isClaude && LocalAIDiscovery.isNonChatModel(clean) {
                 continue
+            }
+            if isGemini {
+                let low = clean.lowercased()
+                if low.hasPrefix("gemini-1.") || low.hasPrefix("gemini-2.") || low.hasPrefix("gemma-") {
+                    continue
+                }
             }
             if seen.insert(clean).inserted {
                 result.append(clean)
@@ -1345,7 +1385,7 @@ final class GatewayClient {
             let (data, resp) = try await session.data(for: req)
             guard let http = resp as? HTTPURLResponse else { return (false, "No response", []) }
             if (200..<300).contains(http.statusCode) {
-                let models = Self.parseLiveModelIDs(from: data, isClaude: false)
+                let models = Self.parseLiveModelIDs(from: data, isClaude: false, isGemini: preset == .gemini)
                 let msg = models.isEmpty
                     ? "Connected"
                     : "Connected (\(models.count) \(models.count == 1 ? "model" : "models"))"

@@ -63,6 +63,11 @@ function formatConnectedProviders(count) {
   return t("status.connectedProviders", "● Connected · {n} providers").replace("{n}", String(count));
 }
 
+function formatConnectedModels(count) {
+  if (count === 1) return t("status.connectedModelOne", "● Connected (1 model)");
+  return t("status.connectedModels", "● Connected ({n} models)").replace("{n}", String(count));
+}
+
 function formatLocalModels(name, count) {
   const tpl =
     count === 1
@@ -167,7 +172,7 @@ function updateEngineBadge() {
     offline: t("engine.offlineOnly", "Offline Only (0 ms)"),
     local: `Local (${state.settings?.local_model || "Ollama"})`,
     gateway: "Self-Hosted Gateway",
-    gemini: `Gemini (${state.settings?.gemini_model || "gemini-2.5-flash-lite"})`,
+    gemini: `Gemini (${state.settings?.gemini_model || "gemini-flash-latest"})`,
     claude: `Claude (${state.settings?.claude_model || "claude-3-5-haiku-latest"})`,
     openai: `OpenAI (${state.settings?.openai_model || "gpt-4o-mini"})`,
     mistral: `Mistral (${state.settings?.mistral_model || "mistral-small-latest"})`,
@@ -683,13 +688,13 @@ const ROUTE_PROVIDER_META = {
   gemini: {
     label: "Gemini",
     defaultUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
-    defaultModel: "gemini-2.5-flash-lite",
+    defaultModel: "gemini-flash-latest",
     urlField: "gemini_base_url",
     modelField: "gemini_model",
     slot: "gemini",
     urlLabel: "Base URL",
     urlPlaceholder: "https://generativelanguage.googleapis.com/v1beta/openai",
-    modelPlaceholder: "gemini-2.5-flash-lite",
+    modelPlaceholder: "gemini-flash-latest",
     keyLabel: "Gemini API Key",
     keyPlaceholderKey: "placeholder.apiKey",
     keyPlaceholderFallback: "Paste Gemini API key…",
@@ -834,23 +839,32 @@ function countConnectedProviders(s) {
 
 function refreshDefaultEngineStatusBadge() {
   const engine = $("engineSelect")?.value || state.draftSettings?.default_engine || "offline";
+  const totalConnected = countConnectedProviders(state.draftSettings);
+  const pill = $("connectedEnginesPill");
+  if (pill) {
+    if (totalConnected > 1) {
+      pill.textContent = t("status.activeEngines", "● {n} engines active").replace(
+        "{n}",
+        String(totalConnected)
+      );
+      pill.classList.remove("hidden");
+    } else {
+      pill.textContent = "";
+      pill.classList.add("hidden");
+    }
+  }
   const live = state.routeTestResults[engine];
   if (live?.kind === "err") {
     setStatus("testStatusLabel", live.text, "err");
     return;
   }
-  const totalConnected = countConnectedProviders(state.draftSettings);
-  if (totalConnected > 1) {
-    setStatus("testStatusLabel", formatConnectedProviders(totalConnected), "ok");
+  if (engine === "gateway" && state.gatewayProviders.length > 0) {
+    setStatus("testStatusLabel", formatConnectedProviders(state.gatewayProviders.length), "ok");
     return;
   }
   const persisted = getPersistedStatus(engine);
   if (persisted?.text) {
     setStatus("testStatusLabel", persisted.text, persisted.kind);
-    return;
-  }
-  if (totalConnected === 1) {
-    setStatus("testStatusLabel", formatConnectedProviders(1), "ok");
     return;
   }
   setStatus("testStatusLabel", "");
@@ -1298,12 +1312,16 @@ function renderRoutedCredentials() {
       statusSpan.classList.remove("status-ok", "status-err");
       try {
         const res = await invoke("lektor_test_provider", { engine: route, draftUrl, draftKey });
-        const msg = typeof res === "string" ? res : res?.message || "Connected";
+        const rawMsg = typeof res === "string" ? res : res?.message || "Connected";
         const models = Array.isArray(res?.models) ? res.models : [];
-        if (models.length > 0 && meta.modelField && !state.draftSettings[meta.modelField]) {
-          state.draftSettings[meta.modelField] = models[0];
-          if (modelInput) modelInput.value = models[0];
-          if (route === "local") $("localModel").value = models[0];
+        const msg = models.length > 0 ? formatConnectedModels(models.length) : rawMsg;
+        if (models.length > 0 && meta.modelField) {
+          const curModel = (state.draftSettings[meta.modelField] || "").trim();
+          if (!curModel || !models.includes(curModel)) {
+            state.draftSettings[meta.modelField] = models[0];
+            if (modelInput) modelInput.value = models[0];
+            if (route === "local") $("localModel").value = models[0];
+          }
         }
         if (route === "gateway") {
           try {
@@ -2338,8 +2356,9 @@ function wireEvents() {
     setStatus("testStatusLabel", t("btn.testing", "Testing…"));
     try {
       const res = await invoke("lektor_test_provider", { engine, draftUrl, draftKey });
-      const msg = typeof res === "string" ? res : res?.message || "Connected";
+      const rawMsg = typeof res === "string" ? res : res?.message || "Connected";
       const models = Array.isArray(res?.models) ? res.models : [];
+      const msg = models.length > 0 ? formatConnectedModels(models.length) : rawMsg;
       if (engine === "gateway") {
         try {
           const list = await invoke("lektor_fetch_gateway_providers", { draftUrl, draftKey });
@@ -2352,6 +2371,15 @@ function wireEvents() {
         }
       } else {
         recordVerifiedStatus(engine, msg, models);
+        const mf = ROUTE_PROVIDER_META[engine]?.modelField;
+        if (models.length > 0 && mf && state.draftSettings) {
+          const cur = (state.draftSettings[mf] || "").trim();
+          if (!cur || !models.includes(cur)) {
+            state.draftSettings[mf] = models[0];
+            if (engine === "local") $("localModel").value = models[0];
+            else $("cloudModel").value = models[0];
+          }
+        }
         if (engine === "local" && models.length > 0) {
           const sel = $("localModelSelect");
           if (sel) {
@@ -2362,10 +2390,6 @@ function wireEvents() {
               opt.textContent = m;
               sel.appendChild(opt);
             });
-            if (!$("localModel").value.trim()) {
-              $("localModel").value = models[0];
-              if (state.draftSettings) state.draftSettings.local_model = models[0];
-            }
             if (models.includes($("localModel").value)) sel.value = $("localModel").value;
             toggleHidden("localModelsRow", false);
           }

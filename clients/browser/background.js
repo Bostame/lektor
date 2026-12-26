@@ -53,7 +53,7 @@ const DIRECT_PRESETS = {
   },
   gemini: {
     baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
-    model: "gemini-3.5-flash-lite",
+    model: "gemini-flash-latest",
   },
   claude: {
     baseUrl: "https://api.anthropic.com",
@@ -628,6 +628,10 @@ async function callDirectRewrite(
     const isOllama = baseUrl.includes(":11434") || baseUrl.toLowerCase().includes("ollama");
     const isLocal = cfg.directPreset === "ollama" || isOllama;
     const label = isLocal ? "Local Model" : cfg.directPreset;
+    const lowerModel = String(model || "").toLowerCase();
+    const useLowEffort =
+      cfg.directPreset === "gemini" ||
+      (cfg.directPreset === "openai" && /^(?:o[134]|gpt-[56])/.test(lowerModel));
     const reqBody = {
       model,
       temperature: mode === "fix_grammar" ? 0.1 : 0.25,
@@ -637,10 +641,10 @@ async function callDirectRewrite(
       ],
     };
     if (isOllama) reqBody.keep_alive = "15m";
+    if (useLowEffort) reqBody.reasoning_effort = "low";
 
-    let resp;
-    try {
-      resp = await fetch(`${baseUrl}/chat/completions`, {
+    const sendOnce = () =>
+      fetch(`${baseUrl}/chat/completions`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -648,6 +652,14 @@ async function callDirectRewrite(
         },
         body: JSON.stringify(reqBody),
       });
+
+    let resp;
+    try {
+      resp = await sendOnce();
+      if (resp.status === 400 && useLowEffort) {
+        delete reqBody.reasoning_effort;
+        resp = await sendOnce();
+      }
     } catch (err) {
       throw new Error(formatNetworkError(err, label));
     }
@@ -1598,7 +1610,10 @@ async function testRouteProvider(route, apiKey = "", baseUrl = "") {
     });
     if (resp.ok) {
       const data = await resp.json().catch(() => ({}));
-      const models = parseLiveModelIds(data, false);
+      let models = parseLiveModelIds(data, false);
+      if (route === "gemini") {
+        models = models.filter((m) => !/^(?:gemini-[12]\.|gemma-)/i.test(m));
+      }
       return {
         ok: true,
         message: models.length ? `Connected (${models.length} ${models.length === 1 ? "model" : "models"})` : "Connected",
