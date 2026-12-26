@@ -158,6 +158,9 @@ pub fn validate_endpoint_url(
     if !parsed.username().is_empty() || parsed.password().is_some() {
         return Err("Endpoint URL must not contain embedded credentials.".to_owned());
     }
+    if parsed.query().is_some() || parsed.fragment().is_some() {
+        return Err("Endpoint URL must not contain query parameters or fragments.".to_owned());
+    }
     let host = parsed
         .host_str()
         .ok_or_else(|| "Endpoint URL must include a valid host.".to_owned())?;

@@ -157,6 +157,7 @@
   "settings.grammarFooter": "Offline: LektorCore + Harper (EN)",
   "settings.gatewayModel": "Gateway-Anbieter / Modell",
   "settings.detectedModels": "Erkannte lokale Modelle",
+  "settings.liveModels": "Verfügbare Modelle",
   "settings.keyStored": "● Im OS-Tresor verschlüsselt",
   "settings.noKeySaved": "Kein Schlüssel gespeichert",
   "settings.noLocalServer": "Kein lokaler Server auf 127.0.0.1 gefunden",

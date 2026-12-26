@@ -183,8 +183,11 @@
           <div class="card-head">
             <span class="kicker" data-i18n="settings.defaultEngine">DEFAULT ENGINE</span>
             <div class="settings-header-actions">
-              <span id="testStatusLabel" class="muted"></span>
+              <span id="testStatusLabel" class="muted status-ellipsis"></span>
               <button id="testEngineBtn" class="glass-btn mini-btn" data-i18n="btn.test" type="button">Test</button>
+              <button id="resetEngineBtn" class="icon-btn icon-btn-sm" type="button" title="Reset engine fields to defaults">
+                <svg class="ico ico-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3.5 8a4.5 4.5 0 1 0 1.2-3.1L3 6.5M3 3.5v3h3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
             </div>
           </div>
           <div id="engineSelectRow" class="engine-select-row single-col">
@@ -252,6 +255,10 @@
                 <input id="cloudModel" class="text-input" type="text" placeholder="Model ID" />
               </label>
             </div>
+            <label id="cloudModelsRow" class="small-field hidden">
+              <span data-i18n="settings.liveModels">Live Models</span>
+              <select id="cloudModelSelect" class="select-input"></select>
+            </label>
             <label class="small-field">
               <span id="cloudKeyLabel">API Key</span>
               <input id="cloudKey" class="text-input" type="password" autocomplete="off" placeholder="Paste API key…" />

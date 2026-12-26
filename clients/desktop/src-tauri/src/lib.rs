@@ -8,8 +8,8 @@ pub mod settings;
 
 use client::{
     check_latest_release, detect_local_ai, fetch_gateway_providers, run_rewrite_streaming,
-    test_provider_connection, DiscoveredLocalRuntime, GatewayProviderInfo, RewriteInput,
-    RewriteOutput,
+    test_provider_connection, DiscoveredLocalRuntime, GatewayProviderInfo, ProviderTestOutput,
+    RewriteInput, RewriteOutput,
 };
 use lektor_core::{
     apply_all_auto_fixes, check_local, is_newer_version, supported_languages, LanguageCode,
@@ -213,9 +213,9 @@ async fn lektor_save_secret(
 ) -> Result<bool, String> {
     let parsed =
         SecretSlot::from_str_id(&slot).ok_or_else(|| "Unsupported secret slot.".to_owned())?;
-    let present = !value.trim().is_empty();
-    let val_owned = value;
-    tokio::task::spawn_blocking(move || save_secret(parsed, &val_owned))
+    let val_owned = zeroize::Zeroizing::new(value);
+    let present = !val_owned.trim().is_empty();
+    tokio::task::spawn_blocking(move || save_secret(parsed, val_owned.as_str()))
         .await
         .map_err(|_| "Secret vault task failed.".to_owned())??;
     if let Ok(mut guard) = state.secret_presence.lock() {
@@ -231,17 +231,35 @@ async fn lektor_fetch_gateway_providers(
     draft_url: Option<String>,
     draft_key: Option<String>,
 ) -> Result<Vec<GatewayProviderInfo>, String> {
+    let is_draft = draft_url.is_some() || draft_key.is_some();
+    let draft_key_zero = draft_key.map(zeroize::Zeroizing::new);
     let snapshot = state
         .settings
         .lock()
         .map_err(|_| "Settings lock poisoned.".to_owned())?
         .clone();
-    let list =
-        fetch_gateway_providers(&snapshot, draft_url.as_deref(), draft_key.as_deref()).await?;
-    if let Ok(mut guard) = state.gateway_providers.lock() {
-        guard.clone_from(&list);
+    let list = fetch_gateway_providers(
+        &snapshot,
+        draft_url.as_deref(),
+        draft_key_zero.as_deref().map(String::as_str),
+    )
+    .await?;
+    if !is_draft {
+        if let Ok(mut guard) = state.gateway_providers.lock() {
+            guard.clone_from(&list);
+        }
     }
     Ok(list)
+}
+
+fn fmt_model_label(name: &str, model: &str, fallback: &str) -> String {
+    let m = model.trim();
+    let chosen = if m.is_empty() { fallback } else { m };
+    if chosen.is_empty() {
+        name.to_owned()
+    } else {
+        format!("{name} ({chosen})")
+    }
 }
 
 #[tauri::command]
@@ -301,41 +319,35 @@ fn lektor_list_available_engines(state: State<'_, AppState>) -> Result<Vec<Engin
     if key_present(SecretSlot::Gemini) {
         list.push(EngineOption {
             id: "gemini".to_owned(),
-            label: format!("Gemini ({})", s.gemini_model.trim()),
+            label: fmt_model_label("Gemini", &s.gemini_model, "gemini-2.5-flash-lite"),
             translate_only: false,
         });
     }
     if key_present(SecretSlot::Claude) {
         list.push(EngineOption {
             id: "claude".to_owned(),
-            label: format!("Claude ({})", s.claude_model.trim()),
+            label: fmt_model_label("Claude", &s.claude_model, "claude-3-5-haiku-latest"),
             translate_only: false,
         });
     }
     if key_present(SecretSlot::OpenAI) {
         list.push(EngineOption {
             id: "openai".to_owned(),
-            label: format!("OpenAI ({})", s.openai_model.trim()),
+            label: fmt_model_label("OpenAI", &s.openai_model, "gpt-4o-mini"),
             translate_only: false,
         });
     }
     if key_present(SecretSlot::Mistral) {
         list.push(EngineOption {
             id: "mistral".to_owned(),
-            label: format!("Mistral ({})", s.mistral_model.trim()),
+            label: fmt_model_label("Mistral", &s.mistral_model, "mistral-small-latest"),
             translate_only: false,
         });
     }
     if !s.custom_base_url.trim().is_empty() {
-        let model = s.custom_model.trim();
-        let label = if model.is_empty() {
-            "Custom API".to_owned()
-        } else {
-            format!("Custom ({model})")
-        };
         list.push(EngineOption {
             id: "custom".to_owned(),
-            label,
+            label: fmt_model_label("Custom API", &s.custom_model, ""),
             translate_only: false,
         });
     }
@@ -352,8 +364,15 @@ fn lektor_list_available_engines(state: State<'_, AppState>) -> Result<Vec<Engin
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)]
 fn lektor_resize_window(app: AppHandle, height: f64) {
+    if !height.is_finite() {
+        return;
+    }
     if let Some(win) = app.get_webview_window("main") {
-        let clamped_h = height.clamp(270.0, 740.0);
+        let max_h = win.current_monitor().ok().flatten().map_or(740.0, |m| {
+            let logical_h = f64::from(m.size().height) / m.scale_factor();
+            (logical_h - 90.0).clamp(420.0, 740.0)
+        });
+        let clamped_h = height.clamp(270.0, max_h);
         let current_w = win
             .inner_size()
             .ok()
@@ -514,7 +533,8 @@ async fn lektor_test_provider(
     engine: String,
     draft_url: Option<String>,
     draft_key: Option<String>,
-) -> Result<String, String> {
+) -> Result<ProviderTestOutput, String> {
+    let draft_key_zero = draft_key.map(zeroize::Zeroizing::new);
     let snapshot = state
         .settings
         .lock()
@@ -524,7 +544,7 @@ async fn lektor_test_provider(
         &snapshot,
         &engine,
         draft_url.as_deref(),
-        draft_key.as_deref(),
+        draft_key_zero.as_deref().map(String::as_str),
     )
     .await
 }

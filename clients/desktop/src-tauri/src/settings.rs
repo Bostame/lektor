@@ -60,6 +60,8 @@ pub struct DesktopSettings {
     pub is_pinned: bool,
     pub onboarding_completed: bool,
     pub check_updates_auto: bool,
+    pub verified_statuses: HashMap<String, String>,
+    pub fetched_models: HashMap<String, Vec<String>>,
 }
 
 impl Default for DesktopSettings {
@@ -72,7 +74,7 @@ impl Default for DesktopSettings {
             local_model: String::new(),
             openai_base_url: "https://api.openai.com/v1".to_owned(),
             openai_model: "gpt-4o-mini".to_owned(),
-            gemini_base_url: "https://generativelanguage.googleapis.com/v1beta".to_owned(),
+            gemini_base_url: "https://generativelanguage.googleapis.com/v1beta/openai".to_owned(),
             gemini_model: "gemini-2.5-flash-lite".to_owned(),
             claude_base_url: "https://api.anthropic.com".to_owned(),
             claude_model: "claude-3-5-haiku-latest".to_owned(),
@@ -95,6 +97,8 @@ impl Default for DesktopSettings {
             is_pinned: true,
             onboarding_completed: false,
             check_updates_auto: true,
+            verified_statuses: HashMap::new(),
+            fetched_models: HashMap::new(),
         }
     }
 }
@@ -113,18 +117,59 @@ impl DesktopSettings {
         if !matches!(self.ui_language.as_str(), "auto" | "en" | "de") {
             "auto".clone_into(&mut self.ui_language);
         }
-        // Scrub legacy pre-populated local Ollama defaults when Local AI is not actively used
+        // Scrub legacy pre-populated local Ollama defaults ONLY on un-onboarded installs
         let uses_local = self.default_engine == "local"
             || self.routing.fix == "local"
             || self.routing.rewrite == "local"
             || self.routing.translate == "local";
-        if !uses_local
+        if !self.onboarding_completed
+            && !uses_local
             && self.local_base_url.trim() == "http://127.0.0.1:11434/v1"
             && self.local_model.trim() == "qwen2.5:7b-instruct"
         {
             self.local_base_url.clear();
             self.local_model.clear();
         }
+        // Strip accidentally pasted embedded URL credentials (user:pass@) before persisting
+        for url_field in [
+            &mut self.gateway_url,
+            &mut self.local_base_url,
+            &mut self.openai_base_url,
+            &mut self.gemini_base_url,
+            &mut self.claude_base_url,
+            &mut self.mistral_base_url,
+            &mut self.deepl_base_url,
+            &mut self.custom_base_url,
+        ] {
+            if url_field.contains('@') && url_field.contains("://") {
+                url_field.clear();
+            }
+        }
+        // Cap persisted verified status & fetched model caches defensively
+        self.verified_statuses.retain(|k, v| {
+            matches!(
+                k.as_str(),
+                "gateway"
+                    | "local"
+                    | "gemini"
+                    | "claude"
+                    | "openai"
+                    | "mistral"
+                    | "custom"
+                    | "deepl"
+            ) && !v.trim().is_empty()
+                && v.len() <= 120
+        });
+        self.fetched_models.retain(|k, list| {
+            let ok_key = matches!(
+                k.as_str(),
+                "local" | "gemini" | "claude" | "openai" | "mistral" | "custom"
+            );
+            if ok_key {
+                list.truncate(40);
+            }
+            ok_key && !list.is_empty()
+        });
         self
     }
 }

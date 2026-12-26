@@ -152,6 +152,8 @@ function updateCounter() {
 
 function updateEngineBadge() {
   const id = effectiveEngineId();
+  const dot = $("engineSwitcherBtn")?.querySelector(".status-dot");
+  if (dot) dot.classList.toggle("dot-offline", id === "offline");
   if (id === "offline") {
     setText("engineBadge", t("engine.offlineOnly", "Offline Only (0 ms)"));
     return;
@@ -165,10 +167,10 @@ function updateEngineBadge() {
     offline: t("engine.offlineOnly", "Offline Only (0 ms)"),
     local: `Local (${state.settings?.local_model || "Ollama"})`,
     gateway: "Self-Hosted Gateway",
-    gemini: `Gemini (${state.settings?.gemini_model || "flash"})`,
-    claude: `Claude (${state.settings?.claude_model || "haiku"})`,
+    gemini: `Gemini (${state.settings?.gemini_model || "gemini-2.5-flash-lite"})`,
+    claude: `Claude (${state.settings?.claude_model || "claude-3-5-haiku-latest"})`,
     openai: `OpenAI (${state.settings?.openai_model || "gpt-4o-mini"})`,
-    mistral: `Mistral (${state.settings?.mistral_model || "small"})`,
+    mistral: `Mistral (${state.settings?.mistral_model || "mistral-small-latest"})`,
     deepl: "DeepL API",
     custom: t("route.custom", "Custom API"),
   };
@@ -215,7 +217,9 @@ function renderEngineMenu() {
   menu.appendChild(autoSep);
 
   const items = state.availableEngines.filter(
-    (eng) => !eng.translate_only || state.pillar === "translate"
+    (eng) =>
+      (!eng.translate_only || state.pillar === "translate") &&
+      (eng.id !== "offline" || state.pillar === "fix")
   );
   items.forEach((eng) => {
     const btn = document.createElement("button");
@@ -249,6 +253,9 @@ function renderEngineMenu() {
       $("engineSwitcherBtn").setAttribute("aria-expanded", "false");
       updateEngineBadge();
       updatePillarUI();
+      if ($("draftInput")?.value.trim() && state.lastResult && !state.isLoading) {
+        runPrimaryAction();
+      }
     });
     menu.appendChild(btn);
   });
@@ -675,13 +682,13 @@ const ROUTE_PROVIDER_META = {
   },
   gemini: {
     label: "Gemini",
-    defaultUrl: "https://generativelanguage.googleapis.com/v1beta",
+    defaultUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
     defaultModel: "gemini-2.5-flash-lite",
     urlField: "gemini_base_url",
     modelField: "gemini_model",
     slot: "gemini",
     urlLabel: "Base URL",
-    urlPlaceholder: "https://generativelanguage.googleapis.com/v1beta",
+    urlPlaceholder: "https://generativelanguage.googleapis.com/v1beta/openai",
     modelPlaceholder: "gemini-2.5-flash-lite",
     keyLabel: "Gemini API Key",
     keyPlaceholderKey: "placeholder.apiKey",
@@ -761,19 +768,152 @@ function createResetIconSvg() {
   return svg;
 }
 
+function getPersistedStatus(route) {
+  const live = state.routeTestResults[route];
+  if (live?.text) return live;
+  const saved = state.draftSettings?.verified_statuses?.[route];
+  if (saved) return { text: saved.startsWith("●") ? saved : `● ${saved}`, kind: "ok" };
+  if (route === "gateway" && state.gatewayProviders.length > 0) {
+    return { text: formatConnectedProviders(state.gatewayProviders.length), kind: "ok" };
+  }
+  return null;
+}
+
+function recordVerifiedStatus(route, message, models = null) {
+  const cleanMsg = String(message || "").trim();
+  const formatted = cleanMsg.startsWith("●") ? cleanMsg : `● ${cleanMsg}`;
+  state.routeTestResults[route] = { text: formatted, kind: "ok" };
+  if (state.draftSettings) {
+    if (!state.draftSettings.verified_statuses) state.draftSettings.verified_statuses = {};
+    state.draftSettings.verified_statuses[route] = cleanMsg.replace(/^●\s*/, "");
+    if (Array.isArray(models) && models.length > 0) {
+      if (!state.draftSettings.fetched_models) state.draftSettings.fetched_models = {};
+      state.draftSettings.fetched_models[route] = models;
+    }
+  }
+}
+
+function clearVerifiedStatus(route) {
+  delete state.routeTestResults[route];
+  if (state.draftSettings?.verified_statuses) {
+    delete state.draftSettings.verified_statuses[route];
+  }
+}
+
+function countConnectedProviders(s) {
+  const cfg = s || state.draftSettings || state.settings;
+  if (!cfg) return 0;
+  let total = 0;
+  const gwUrl = (cfg.gateway_url || "").trim();
+  const gwActive =
+    gwUrl &&
+    (state.gatewayProviders.length > 0 ||
+      Boolean(state.hasKeys.gateway) ||
+      Boolean((state.pendingRouteKeys.gateway || "").trim()) ||
+      Boolean(cfg.verified_statuses?.gateway));
+  if (gwActive) {
+    total += Math.max(state.gatewayProviders.length, 1);
+  }
+  if ((cfg.local_base_url || "").trim() && (cfg.local_model || "").trim()) {
+    total += 1;
+  }
+  for (const keySlot of ["gemini", "claude", "openai", "mistral", "deepl"]) {
+    if (
+      Boolean(state.hasKeys[keySlot]) ||
+      Boolean((state.pendingRouteKeys[keySlot] || "").trim()) ||
+      Boolean(cfg.verified_statuses?.[keySlot])
+    ) {
+      total += 1;
+    }
+  }
+  if ((cfg.custom_base_url || "").trim()) {
+    total += 1;
+  }
+  return total;
+}
+
+function refreshDefaultEngineStatusBadge() {
+  const engine = $("engineSelect")?.value || state.draftSettings?.default_engine || "offline";
+  const live = state.routeTestResults[engine];
+  if (live?.kind === "err") {
+    setStatus("testStatusLabel", live.text, "err");
+    return;
+  }
+  const totalConnected = countConnectedProviders(state.draftSettings);
+  if (totalConnected > 1) {
+    setStatus("testStatusLabel", formatConnectedProviders(totalConnected), "ok");
+    return;
+  }
+  const persisted = getPersistedStatus(engine);
+  if (persisted?.text) {
+    setStatus("testStatusLabel", persisted.text, persisted.kind);
+    return;
+  }
+  if (totalConnected === 1) {
+    setStatus("testStatusLabel", formatConnectedProviders(1), "ok");
+    return;
+  }
+  setStatus("testStatusLabel", "");
+}
+
+function populateCloudModelsSelect(engine) {
+  const row = $("cloudModelsRow");
+  const sel = $("cloudModelSelect");
+  if (!row || !sel) return;
+  const models = state.draftSettings?.fetched_models?.[engine] || [];
+  sel.replaceChildren();
+  if (!models.length) {
+    row.classList.add("hidden");
+    return;
+  }
+  models.forEach((m) => {
+    const opt = document.createElement("option");
+    opt.value = m;
+    opt.textContent = m;
+    sel.appendChild(opt);
+  });
+  const current = $("cloudModel")?.value.trim();
+  if (current && models.includes(current)) {
+    sel.value = current;
+  } else if (!current && models.length > 0) {
+    sel.value = models[0];
+    $("cloudModel").value = models[0];
+    const mf = ROUTE_PROVIDER_META[engine]?.modelField;
+    if (state.draftSettings && mf) state.draftSettings[mf] = models[0];
+  }
+  row.classList.remove("hidden");
+}
+
 function updateEngineFieldVisibility(engine) {
+  const isOffline = engine === "offline";
   const isLocal = engine === "local";
   toggleHidden("localFields", !isLocal);
   toggleHidden("detectLocalBtn", !isLocal);
+  toggleHidden("testEngineBtn", isOffline);
+  toggleHidden("resetEngineBtn", isOffline);
   $("engineSelectRow")?.classList.toggle("single-col", !isLocal);
   toggleHidden("gatewayFields", engine !== "gateway");
   const isCloud = ["gemini", "claude", "openai", "mistral", "custom"].includes(engine);
   toggleHidden("cloudFields", !isCloud);
-  if (engine === "gateway" && state.gatewayProviders.length > 0) {
-    setStatus("testStatusLabel", formatConnectedProviders(state.gatewayProviders.length), "ok");
-  } else {
-    setStatus("testStatusLabel", "");
+
+  if (state.draftSettings && isLocal) {
+    const localModels = state.draftSettings.fetched_models?.local || [];
+    const sel = $("localModelSelect");
+    if (sel) {
+      sel.replaceChildren();
+      localModels.forEach((m) => {
+        const opt = document.createElement("option");
+        opt.value = m;
+        opt.textContent = m;
+        sel.appendChild(opt);
+      });
+      if ($("localModel").value && localModels.includes($("localModel").value)) {
+        sel.value = $("localModel").value;
+      }
+      toggleHidden("localModelsRow", localModels.length === 0);
+    }
   }
+
   if (state.draftSettings && isCloud) {
     const meta = ROUTE_PROVIDER_META[engine];
     $("cloudBaseUrl").value = state.draftSettings[meta.urlField] || meta.defaultUrl || "";
@@ -791,7 +931,9 @@ function updateEngineFieldVisibility(engine) {
       hasCloud ? t("settings.keyStored", "● Encrypted in Credential Vault") : t("settings.noKeySaved", "No key saved")
     );
     toggleHidden("clearCloudKeyBtn", !hasCloud);
+    populateCloudModelsSelect(engine);
   }
+  refreshDefaultEngineStatusBadge();
   renderRoutedCredentials();
 }
 
@@ -817,10 +959,12 @@ function renderProtectedTerms(terms) {
         (item) => item !== term
       );
       renderProtectedTerms(state.draftSettings.protected_terms);
+      scheduleWindowResize();
     });
     chip.append(lbl, rm);
     wrap.appendChild(chip);
   });
+  scheduleWindowResize();
 }
 
 function populateGatewayProviderSelect(selectedId) {
@@ -834,6 +978,7 @@ function populateGatewayProviderSelect(selectedId) {
 
   if (!state.gatewayProviders.length) {
     row.classList.add("hidden");
+    scheduleWindowResize();
     return;
   }
   const seen = new Set();
@@ -847,6 +992,7 @@ function populateGatewayProviderSelect(selectedId) {
   });
   sel.value = selectedId || "";
   row.classList.remove("hidden");
+  scheduleWindowResize();
 }
 
 let saveFeedbackTimer = null;
@@ -902,6 +1048,7 @@ function renderRoutedCredentials() {
   wrap.replaceChildren();
   if (!routes.length) {
     wrap.classList.add("hidden");
+    scheduleWindowResize();
     return;
   }
 
@@ -931,8 +1078,22 @@ function renderRoutedCredentials() {
       hint.textContent = t("route.usesDefaultAbove", "· Uses Default Engine above");
       left.append(title, hint);
       row.appendChild(left);
+      const inheritStatus = getPersistedStatus(route);
+      if (inheritStatus?.text) {
+        const st = document.createElement("span");
+        st.className = `muted status-ellipsis${inheritStatus.kind === "ok" ? " status-ok" : inheritStatus.kind === "err" ? " status-err" : ""}`;
+        st.textContent = inheritStatus.text;
+        row.appendChild(st);
+      }
       wrap.appendChild(row);
       return;
+    }
+
+    // Seed official default URL into draftSettings when a route is actively chosen (prevents P0 blank-URL save)
+    if (!state.draftSettings[meta.urlField] && meta.defaultUrl) {
+      state.draftSettings[meta.urlField] = meta.defaultUrl;
+      if (route === "gateway") $("gatewayUrl").value = meta.defaultUrl;
+      if (route === "local") $("localBaseUrl").value = meta.defaultUrl;
     }
 
     const card = document.createElement("div");
@@ -948,8 +1109,8 @@ function renderRoutedCredentials() {
     const actions = document.createElement("div");
     actions.className = "settings-header-actions";
     const statusSpan = document.createElement("span");
-    statusSpan.className = "muted";
-    const prevStatus = state.routeTestResults[route];
+    statusSpan.className = "muted status-ellipsis";
+    const prevStatus = getPersistedStatus(route);
     if (prevStatus?.text) {
       statusSpan.textContent = prevStatus.text;
       statusSpan.classList.toggle("status-ok", prevStatus.kind === "ok");
@@ -983,11 +1144,12 @@ function renderRoutedCredentials() {
       inp.value = state.draftSettings[meta.urlField] || meta.defaultUrl || "";
       inp.addEventListener("input", () => {
         state.draftSettings[meta.urlField] = inp.value.trim();
-        delete state.routeTestResults[route];
+        clearVerifiedStatus(route);
         statusSpan.textContent = "";
         statusSpan.classList.remove("status-ok", "status-err");
         if (route === "gateway") $("gatewayUrl").value = inp.value;
         if (route === "local") $("localBaseUrl").value = inp.value;
+        refreshDefaultEngineStatusBadge();
       });
       return inp;
     };
@@ -1001,8 +1163,32 @@ function renderRoutedCredentials() {
       inp.addEventListener("input", () => {
         state.draftSettings[meta.modelField] = inp.value.trim();
         if (route === "local") $("localModel").value = inp.value;
+        refreshDefaultEngineStatusBadge();
       });
       return inp;
+    };
+
+    const buildLiveModelPicker = (targetInput) => {
+      const models = state.draftSettings.fetched_models?.[route] || [];
+      if (!models.length || !meta.modelField) return null;
+      const sel = document.createElement("select");
+      sel.className = "select-input";
+      models.forEach((m) => {
+        const opt = document.createElement("option");
+        opt.value = m;
+        opt.textContent = m;
+        sel.appendChild(opt);
+      });
+      if (targetInput.value && models.includes(targetInput.value)) {
+        sel.value = targetInput.value;
+      }
+      sel.addEventListener("change", () => {
+        if (!sel.value) return;
+        targetInput.value = sel.value;
+        state.draftSettings[meta.modelField] = sel.value;
+        if (route === "local") $("localModel").value = sel.value;
+      });
+      return makeLabeledSubField(t("settings.liveModels", "Live Models"), sel);
     };
 
     const buildKeyInput = () => {
@@ -1017,10 +1203,11 @@ function renderRoutedCredentials() {
       inp.value = state.pendingRouteKeys[route] || "";
       inp.addEventListener("input", () => {
         state.pendingRouteKeys[route] = inp.value;
-        delete state.routeTestResults[route];
+        clearVerifiedStatus(route);
         statusSpan.textContent = "";
         statusSpan.classList.remove("status-ok", "status-err");
         if (route === "gateway") $("gatewayKey").value = inp.value;
+        refreshDefaultEngineStatusBadge();
       });
       return inp;
     };
@@ -1045,6 +1232,8 @@ function renderRoutedCredentials() {
         makeLabeledSubField("Model", modelInput)
       );
       card.appendChild(grid);
+      const picker = buildLiveModelPicker(modelInput);
+      if (picker) card.appendChild(picker);
     } else {
       const grid = document.createElement("div");
       grid.className = "field-grid";
@@ -1055,6 +1244,8 @@ function renderRoutedCredentials() {
         makeLabeledSubField("Model", modelInput)
       );
       card.appendChild(grid);
+      const picker = buildLiveModelPicker(modelInput);
+      if (picker) card.appendChild(picker);
       keyInput = buildKeyInput();
       card.appendChild(makeLabeledSubField(meta.keyLabel, keyInput));
     }
@@ -1073,19 +1264,27 @@ function renderRoutedCredentials() {
       clearBtn.className = `quiet-link${hasSaved ? "" : " hidden"}`;
       clearBtn.textContent = t("btn.clearKey", "Clear key");
       clearBtn.addEventListener("click", async () => {
-        state.hasKeys[meta.slot] = await invoke("lektor_save_secret", {
-          slot: meta.slot,
-          value: "",
-        });
-        delete state.pendingRouteKeys[route];
-        delete state.routeTestResults[route];
-        if (route === "gateway") {
-          $("gatewayKey").value = "";
-          $("gatewayKey").placeholder = t("placeholder.gatewayKey", "Paste LEKTOR_API_KEY…");
-          setText("gatewayKeyStatus", t("settings.noKeySaved", "No key saved"));
-          toggleHidden("clearGatewayKeyBtn", true);
+        try {
+          state.hasKeys[meta.slot] = await invoke("lektor_save_secret", {
+            slot: meta.slot,
+            value: "",
+          });
+          delete state.pendingRouteKeys[route];
+          clearVerifiedStatus(route);
+          if (route === "gateway") {
+            $("gatewayKey").value = "";
+            $("gatewayKey").placeholder = t("placeholder.gatewayKey", "Paste LEKTOR_API_KEY…");
+            setText("gatewayKeyStatus", t("settings.noKeySaved", "No key saved"));
+            toggleHidden("clearGatewayKeyBtn", true);
+          }
+          state.availableEngines = await invoke("lektor_list_available_engines");
+          updateEngineBadge();
+          refreshDefaultEngineStatusBadge();
+          renderRoutedCredentials();
+        } catch (err) {
+          statusSpan.textContent = String(err);
+          statusSpan.classList.add("status-err");
         }
-        renderRoutedCredentials();
       });
       keyRow.append(keyStatus, clearBtn);
       card.appendChild(keyRow);
@@ -1098,21 +1297,33 @@ function renderRoutedCredentials() {
       statusSpan.textContent = t("btn.testing", "Testing…");
       statusSpan.classList.remove("status-ok", "status-err");
       try {
-        const msg = await invoke("lektor_test_provider", { engine: route, draftUrl, draftKey });
-        const okText = `● ${msg}`;
-        state.routeTestResults[route] = { text: okText, kind: "ok" };
-        statusSpan.textContent = okText;
-        statusSpan.classList.add("status-ok");
+        const res = await invoke("lektor_test_provider", { engine: route, draftUrl, draftKey });
+        const msg = typeof res === "string" ? res : res?.message || "Connected";
+        const models = Array.isArray(res?.models) ? res.models : [];
+        if (models.length > 0 && meta.modelField && !state.draftSettings[meta.modelField]) {
+          state.draftSettings[meta.modelField] = models[0];
+          if (modelInput) modelInput.value = models[0];
+          if (route === "local") $("localModel").value = models[0];
+        }
         if (route === "gateway") {
           try {
-            state.gatewayProviders = await invoke("lektor_fetch_gateway_providers", {
-              draftUrl,
-              draftKey,
-            });
+            const list = await invoke("lektor_fetch_gateway_providers", { draftUrl, draftKey });
+            state.gatewayProviders = list || [];
             populateGatewayProviderSelect(state.draftSettings.gateway_provider || "");
             syncRoutingGatewayOptions();
-            state.availableEngines = await invoke("lektor_list_available_engines");
-          } catch {}
+            recordVerifiedStatus("gateway", formatConnectedProviders(state.gatewayProviders.length));
+          } catch {
+            recordVerifiedStatus("gateway", msg);
+          }
+        } else {
+          recordVerifiedStatus(route, msg, models);
+        }
+        const okText = getPersistedStatus(route)?.text || `● ${msg}`;
+        statusSpan.textContent = okText;
+        statusSpan.classList.add("status-ok");
+        refreshDefaultEngineStatusBadge();
+        if (models.length > 0) {
+          renderRoutedCredentials();
         }
         testBtn.classList.add("flash-ok");
         setTimeout(() => testBtn.classList.remove("flash-ok"), 1400);
@@ -1127,17 +1338,19 @@ function renderRoutedCredentials() {
     });
 
     resetBtn.addEventListener("click", () => {
-      state.draftSettings[meta.urlField] = meta.defaultUrl || "";
-      if (meta.modelField) state.draftSettings[meta.modelField] = meta.defaultModel || "";
+      state.draftSettings[meta.urlField] = route === "local" || route === "gateway" ? "" : (meta.defaultUrl || "");
+      if (meta.modelField) state.draftSettings[meta.modelField] = route === "local" ? "" : (meta.defaultModel || "");
+      if (state.draftSettings.fetched_models) delete state.draftSettings.fetched_models[route];
       delete state.pendingRouteKeys[route];
-      delete state.routeTestResults[route];
+      clearVerifiedStatus(route);
       if (route === "gateway") {
-        $("gatewayUrl").value = state.draftSettings.gateway_url;
+        $("gatewayUrl").value = "";
         $("gatewayKey").value = "";
       } else if (route === "local") {
-        $("localBaseUrl").value = state.draftSettings.local_base_url;
-        $("localModel").value = state.draftSettings.local_model;
+        $("localBaseUrl").value = "";
+        $("localModel").value = "";
       }
+      refreshDefaultEngineStatusBadge();
       renderRoutedCredentials();
     });
 
@@ -1385,10 +1598,33 @@ function syncRoutingGatewayOptions() {
   });
 }
 
-function openSettings() {
-  state.draftSettings = structuredClone(state.settings);
+function discardSettingsDraft() {
   state.pendingRouteKeys = {};
   state.routeTestResults = {};
+  const gwKeyEl = $("gatewayKey");
+  const cloudKeyEl = $("cloudKey");
+  if (gwKeyEl) gwKeyEl.value = "";
+  if (cloudKeyEl) cloudKeyEl.value = "";
+  if (state.settings?.theme) applyTheme(state.settings.theme);
+}
+
+function pruneAbandonedPendingKeys() {
+  const active = new Set(collectActiveRoutedProviders());
+  const defaultEng = $("engineSelect")?.value;
+  if (defaultEng) active.add(defaultEng);
+  Object.keys(state.pendingRouteKeys).forEach((k) => {
+    if (!active.has(k)) delete state.pendingRouteKeys[k];
+  });
+}
+
+function openSettings() {
+  state.draftSettings = structuredClone(state.settings);
+  if (!state.draftSettings.verified_statuses) state.draftSettings.verified_statuses = {};
+  if (!state.draftSettings.fetched_models) state.draftSettings.fetched_models = {};
+  state.pendingRouteKeys = {};
+  state.routeTestResults = {};
+  const details = $("routingDetails");
+  if (details) details.open = false;
   $("engineSelect").value = state.draftSettings.default_engine;
   $("localBaseUrl").value = state.draftSettings.local_base_url;
   $("localModel").value = state.draftSettings.local_model;
@@ -1409,7 +1645,6 @@ function openSettings() {
   $("secondaryLangSelect").value = state.draftSettings.secondary_language;
   $("liveAiToggle").checked = Boolean(state.draftSettings.live_ai_enabled);
   $("rememberToneToggle").checked = state.draftSettings.remember_tone !== false;
-  toggleHidden("localModelsRow", true);
   populateGatewayProviderSelect(state.draftSettings.gateway_provider);
 
   const hasGw = Boolean(state.hasKeys.gateway);
@@ -1438,19 +1673,16 @@ function openSettings() {
   if (scroller) scroller.scrollTop = 0;
   showView("settingsView");
 
-  // Auto-refresh Gateway providers in background if URL is configured so Connected badge never vanishes
-  if (state.draftSettings.default_engine === "gateway" && state.draftSettings.gateway_url && !state.gatewayProviders.length) {
+  // Auto-refresh Gateway providers in background whenever a Gateway URL is configured
+  if (state.draftSettings.gateway_url && !state.gatewayProviders.length) {
     invoke("lektor_fetch_gateway_providers", { draftUrl: null, draftKey: null })
       .then((list) => {
         state.gatewayProviders = list || [];
         populateGatewayProviderSelect(state.draftSettings.gateway_provider);
         syncRoutingGatewayOptions();
-        if (state.activeView === "settingsView" && $("engineSelect").value === "gateway" && state.gatewayProviders.length > 0) {
-          setStatus(
-            "testStatusLabel",
-            formatConnectedProviders(state.gatewayProviders.length),
-            "ok"
-          );
+        if (state.activeView === "settingsView") {
+          refreshDefaultEngineStatusBadge();
+          renderRoutedCredentials();
         }
       })
       .catch(() => {});
@@ -1459,16 +1691,24 @@ function openSettings() {
 
 async function saveSettingsForm({ closeAfter = true } = {}) {
   showError("");
-  setStatus("testStatusLabel", "");
   try {
     const s = state.draftSettings;
     s.default_engine = $("engineSelect").value;
-    s.local_base_url = $("localBaseUrl").value.trim();
-    s.local_model = $("localModel").value.trim();
-    s.gateway_url = $("gatewayUrl").value.trim();
-    s.gateway_provider = $("gatewayProviderSelect").value;
+    if (s.default_engine === "local") {
+      s.local_base_url = $("localBaseUrl").value.trim();
+      s.local_model = $("localModel").value.trim();
+    }
+    if (s.default_engine === "gateway") {
+      s.gateway_url = $("gatewayUrl").value.trim();
+      s.gateway_provider = $("gatewayProviderSelect").value;
+    }
     const keepSpecificGatewayRoute = (prev, nextVal) =>
-      nextVal === "gateway" && typeof prev === "string" && prev.startsWith("gateway:") ? prev : nextVal;
+      state.gatewayProviders.length === 0 &&
+      nextVal === "gateway" &&
+      typeof prev === "string" &&
+      prev.startsWith("gateway:")
+        ? prev
+        : nextVal;
     s.routing.fix = keepSpecificGatewayRoute(s.routing.fix, $("routeFix").value);
     s.routing.rewrite = keepSpecificGatewayRoute(s.routing.rewrite, $("routeRewrite").value);
     s.routing.translate = keepSpecificGatewayRoute(s.routing.translate, $("routeTranslate").value);
@@ -1486,7 +1726,7 @@ async function saveSettingsForm({ closeAfter = true } = {}) {
       const cloudUrl = $("cloudBaseUrl").value.trim();
       const cloudModel = $("cloudModel").value.trim();
       if (meta?.urlField) s[meta.urlField] = cloudUrl;
-      if (meta?.modelField && cloudModel) s[meta.modelField] = cloudModel;
+      if (meta?.modelField) s[meta.modelField] = cloudModel || meta.defaultModel || "";
       const cloudKey = $("cloudKey").value.trim();
       if (cloudKey) state.pendingRouteKeys[s.default_engine] = cloudKey;
     }
@@ -1538,13 +1778,6 @@ async function saveSettingsForm({ closeAfter = true } = {}) {
       showSaveFeedback(true);
     } else {
       populateGatewayProviderSelect(state.draftSettings.gateway_provider);
-      if (state.settings.default_engine === "gateway" && state.gatewayProviders.length > 0) {
-        setStatus(
-          "testStatusLabel",
-          formatConnectedProviders(state.gatewayProviders.length),
-          "ok"
-        );
-      }
       $("gatewayKey").placeholder = state.hasKeys.gateway
         ? "••••••••••••••••••••••••••••"
         : t("placeholder.gatewayKey", "Paste LEKTOR_API_KEY…");
@@ -1556,6 +1789,7 @@ async function saveSettingsForm({ closeAfter = true } = {}) {
       );
       toggleHidden("clearGatewayKeyBtn", !state.hasKeys.gateway);
       updateEngineFieldVisibility(state.draftSettings.default_engine);
+      refreshDefaultEngineStatusBadge();
       renderRoutedCredentials();
       const saveBtn = $("saveSettingsBtn");
       if (saveBtn) {
@@ -1644,7 +1878,7 @@ function wireEvents() {
         return;
       }
       if (state.activeView === "shortcutsView" || state.activeView === "settingsView") {
-        if (state.activeView === "settingsView") applyTheme(state.settings.theme);
+        if (state.activeView === "settingsView") discardSettingsDraft();
         showView("hudView");
       } else if (state.activeView === "hudView") {
         window.__TAURI__?.window?.getCurrentWindow?.().hide();
@@ -1655,7 +1889,7 @@ function wireEvents() {
     if (mod && keyLower === ",") {
       ev.preventDefault();
       if (state.activeView === "settingsView") {
-        applyTheme(state.settings.theme);
+        discardSettingsDraft();
         showView("hudView");
       } else if (state.activeView !== "onboardingView") {
         openSettings();
@@ -1722,7 +1956,7 @@ function wireEvents() {
 
   function returnHomeFromModal() {
     if (state.activeView === "settingsView") {
-      applyTheme(state.settings.theme);
+      discardSettingsDraft();
     }
     if (state.activeView === "settingsView" || state.activeView === "shortcutsView") {
       showView("hudView");
@@ -1938,44 +2172,86 @@ function wireEvents() {
   });
   $("saveSettingsBtn").addEventListener("click", () => saveSettingsForm({ closeAfter: false }));
   $("cancelSettingsBtn").addEventListener("click", () => {
-    state.pendingRouteKeys = {};
-    state.routeTestResults = {};
-    applyTheme(state.settings.theme);
+    discardSettingsDraft();
     showView("hudView");
   });
   $("cloudBaseUrl").addEventListener("input", () => {
     const eng = $("engineSelect").value;
     const field = ROUTE_PROVIDER_META[eng]?.urlField;
     if (state.draftSettings && field) state.draftSettings[field] = $("cloudBaseUrl").value.trim();
+    clearVerifiedStatus(eng);
+    refreshDefaultEngineStatusBadge();
   });
   $("cloudModel").addEventListener("input", () => {
     const eng = $("engineSelect").value;
     const field = ROUTE_PROVIDER_META[eng]?.modelField;
     if (state.draftSettings && field) state.draftSettings[field] = $("cloudModel").value.trim();
   });
+  $("cloudModelSelect").addEventListener("change", (ev) => {
+    const eng = $("engineSelect").value;
+    const field = ROUTE_PROVIDER_META[eng]?.modelField;
+    if (ev.target.value) {
+      $("cloudModel").value = ev.target.value;
+      if (state.draftSettings && field) state.draftSettings[field] = ev.target.value;
+    }
+  });
   $("cloudKey").addEventListener("input", () => {
     const eng = $("engineSelect").value;
     if (ROUTE_PROVIDER_META[eng]?.slot) state.pendingRouteKeys[eng] = $("cloudKey").value;
+    clearVerifiedStatus(eng);
+    refreshDefaultEngineStatusBadge();
   });
   $("gatewayUrl").addEventListener("input", () => {
     if (state.draftSettings) state.draftSettings.gateway_url = $("gatewayUrl").value.trim();
+    clearVerifiedStatus("gateway");
+    refreshDefaultEngineStatusBadge();
   });
   $("gatewayKey").addEventListener("input", () => {
     state.pendingRouteKeys.gateway = $("gatewayKey").value;
+    clearVerifiedStatus("gateway");
+    refreshDefaultEngineStatusBadge();
   });
   $("localBaseUrl").addEventListener("input", () => {
     if (state.draftSettings) state.draftSettings.local_base_url = $("localBaseUrl").value.trim();
+    clearVerifiedStatus("local");
+    refreshDefaultEngineStatusBadge();
   });
   $("localModel").addEventListener("input", () => {
     if (state.draftSettings) state.draftSettings.local_model = $("localModel").value.trim();
+    refreshDefaultEngineStatusBadge();
   });
   $("engineSelect").addEventListener("change", (e) => {
     updateEngineFieldVisibility(e.target.value);
+    pruneAbandonedPendingKeys();
+    scheduleWindowResize();
+  });
+  $("resetEngineBtn").addEventListener("click", () => {
+    const eng = $("engineSelect").value;
+    const meta = ROUTE_PROVIDER_META[eng];
+    if (!meta || !state.draftSettings) return;
+    state.draftSettings[meta.urlField] = eng === "local" || eng === "gateway" ? "" : (meta.defaultUrl || "");
+    if (meta.modelField) state.draftSettings[meta.modelField] = eng === "local" ? "" : (meta.defaultModel || "");
+    if (state.draftSettings.fetched_models) delete state.draftSettings.fetched_models[eng];
+    delete state.pendingRouteKeys[eng];
+    clearVerifiedStatus(eng);
+    if (eng === "gateway") {
+      state.draftSettings.gateway_provider = "";
+      $("gatewayUrl").value = "";
+      $("gatewayKey").value = "";
+      populateGatewayProviderSelect("");
+    } else if (eng === "local") {
+      $("localBaseUrl").value = "";
+      $("localModel").value = "";
+      toggleHidden("localModelsRow", true);
+    }
+    updateEngineFieldVisibility(eng);
     scheduleWindowResize();
   });
   ["routeFix", "routeRewrite", "routeTranslate"].forEach((id) => {
     $(id).addEventListener("change", () => {
+      pruneAbandonedPendingKeys();
       updateRoutingBadges();
+      refreshDefaultEngineStatusBadge();
       scheduleWindowResize();
     });
   });
@@ -1986,29 +2262,52 @@ function wireEvents() {
     $("routeFix").value = "default";
     $("routeRewrite").value = "default";
     $("routeTranslate").value = "default";
+    pruneAbandonedPendingKeys();
     updateRoutingBadges();
+    refreshDefaultEngineStatusBadge();
     scheduleWindowResize();
   });
   $("localModelSelect").addEventListener("change", (ev) => {
-    if (ev.target.value) $("localModel").value = ev.target.value;
+    if (ev.target.value) {
+      $("localModel").value = ev.target.value;
+      if (state.draftSettings) state.draftSettings.local_model = ev.target.value;
+    }
   });
   $("clearGatewayKeyBtn").addEventListener("click", async () => {
-    state.hasKeys.gateway = await invoke("lektor_save_secret", { slot: "gateway", value: "" });
-    $("gatewayKey").value = "";
-    $("gatewayKey").placeholder = t("placeholder.gatewayKey", "Paste LEKTOR_API_KEY…");
-    setText("gatewayKeyStatus", t("settings.noKeySaved", "No key saved"));
-    toggleHidden("clearGatewayKeyBtn", true);
+    try {
+      state.hasKeys.gateway = await invoke("lektor_save_secret", { slot: "gateway", value: "" });
+      delete state.pendingRouteKeys.gateway;
+      clearVerifiedStatus("gateway");
+      $("gatewayKey").value = "";
+      $("gatewayKey").placeholder = t("placeholder.gatewayKey", "Paste LEKTOR_API_KEY…");
+      setText("gatewayKeyStatus", t("settings.noKeySaved", "No key saved"));
+      toggleHidden("clearGatewayKeyBtn", true);
+      state.availableEngines = await invoke("lektor_list_available_engines");
+      updateEngineBadge();
+      refreshDefaultEngineStatusBadge();
+      renderRoutedCredentials();
+    } catch (err) {
+      setStatus("testStatusLabel", String(err), "err");
+    }
   });
   $("clearCloudKeyBtn").addEventListener("click", async () => {
     const engine = $("engineSelect").value;
     if (!["gemini", "claude", "openai", "mistral", "custom"].includes(engine)) return;
-    state.hasKeys[engine] = await invoke("lektor_save_secret", { slot: engine, value: "" });
-    delete state.pendingRouteKeys[engine];
-    $("cloudKey").value = "";
-    $("cloudKey").placeholder = t("placeholder.apiKey", "Paste API key…");
-    setText("cloudKeyStatus", t("settings.noKeySaved", "No key saved"));
-    toggleHidden("clearCloudKeyBtn", true);
-    renderRoutedCredentials();
+    try {
+      state.hasKeys[engine] = await invoke("lektor_save_secret", { slot: engine, value: "" });
+      delete state.pendingRouteKeys[engine];
+      clearVerifiedStatus(engine);
+      $("cloudKey").value = "";
+      $("cloudKey").placeholder = t("placeholder.apiKey", "Paste API key…");
+      setText("cloudKeyStatus", t("settings.noKeySaved", "No key saved"));
+      toggleHidden("clearCloudKeyBtn", true);
+      state.availableEngines = await invoke("lektor_list_available_engines");
+      updateEngineBadge();
+      refreshDefaultEngineStatusBadge();
+      renderRoutedCredentials();
+    } catch (err) {
+      setStatus("testStatusLabel", String(err), "err");
+    }
   });
   $("primaryLangSelect").addEventListener("change", updateLangPairSubtitle);
   $("secondaryLangSelect").addEventListener("change", updateLangPairSubtitle);
@@ -2038,31 +2337,51 @@ function wireEvents() {
     btn.disabled = true;
     setStatus("testStatusLabel", t("btn.testing", "Testing…"));
     try {
-      const msg = await invoke("lektor_test_provider", { engine, draftUrl, draftKey });
+      const res = await invoke("lektor_test_provider", { engine, draftUrl, draftKey });
+      const msg = typeof res === "string" ? res : res?.message || "Connected";
+      const models = Array.isArray(res?.models) ? res.models : [];
       if (engine === "gateway") {
         try {
-          state.gatewayProviders = await invoke("lektor_fetch_gateway_providers", {
-            draftUrl,
-            draftKey,
-          });
-          populateGatewayProviderSelect($("gatewayProviderSelect").value);
+          const list = await invoke("lektor_fetch_gateway_providers", { draftUrl, draftKey });
+          state.gatewayProviders = list || [];
+          populateGatewayProviderSelect(state.draftSettings?.gateway_provider || "");
           syncRoutingGatewayOptions();
-          state.availableEngines = await invoke("lektor_list_available_engines");
-          setStatus(
-            "testStatusLabel",
-            formatConnectedProviders(state.gatewayProviders.length),
-            "ok"
-          );
+          recordVerifiedStatus("gateway", formatConnectedProviders(state.gatewayProviders.length));
         } catch {
-          setStatus("testStatusLabel", `● ${msg}`, "ok");
+          recordVerifiedStatus("gateway", msg);
         }
       } else {
-        setStatus("testStatusLabel", `● ${msg}`, "ok");
+        recordVerifiedStatus(engine, msg, models);
+        if (engine === "local" && models.length > 0) {
+          const sel = $("localModelSelect");
+          if (sel) {
+            sel.replaceChildren();
+            models.forEach((m) => {
+              const opt = document.createElement("option");
+              opt.value = m;
+              opt.textContent = m;
+              sel.appendChild(opt);
+            });
+            if (!$("localModel").value.trim()) {
+              $("localModel").value = models[0];
+              if (state.draftSettings) state.draftSettings.local_model = models[0];
+            }
+            if (models.includes($("localModel").value)) sel.value = $("localModel").value;
+            toggleHidden("localModelsRow", false);
+          }
+        } else if (["gemini", "claude", "openai", "mistral", "custom"].includes(engine)) {
+          populateCloudModelsSelect(engine);
+        }
       }
+      refreshDefaultEngineStatusBadge();
+      renderRoutedCredentials();
+      scheduleWindowResize();
       btn.classList.add("flash-ok");
       setTimeout(() => btn.classList.remove("flash-ok"), 1400);
     } catch (err) {
-      setStatus("testStatusLabel", String(err), "err");
+      const errText = String(err);
+      state.routeTestResults[engine] = { text: errText, kind: "err" };
+      setStatus("testStatusLabel", errText, "err");
     } finally {
       btn.disabled = false;
     }
@@ -2262,6 +2581,7 @@ function wireEvents() {
       if (k) {
         state.hasKeys.gateway = await invoke("lektor_save_secret", { slot: "gateway", value: k });
       }
+      $("onboardGatewayKey").value = "";
     }
     state.settings = await invoke("lektor_save_settings", { nextSettings: next });
     if (state.settings.gateway_url) {
@@ -2329,6 +2649,91 @@ function wireEvents() {
 async function bootstrap() {
   wireEvents();
   try {
+    // Register event listeners BEFORE initial IPC awaits so startup `lektor:secrets_ready` is never missed
+    const listen = window.__TAURI__?.event?.listen;
+    if (typeof listen === "function") {
+      listen("lektor:summon", (ev) => {
+        const payload = ev?.payload;
+        const target = typeof payload === "string" ? payload : String(payload?.pillar || "fix");
+        const autoRun = Boolean(payload && typeof payload === "object" && payload.auto_run);
+        const clip =
+          payload && typeof payload === "object" && typeof payload.clipboard_text === "string"
+            ? payload.clipboard_text.trim()
+            : "";
+
+        if (state.activeView === "settingsView") discardSettingsDraft();
+        showView("hudView");
+        showError("");
+        if (["fix", "rewrite", "translate"].includes(target)) {
+          state.pillar = target;
+          updatePillarUI();
+        }
+        const draftEl = $("draftInput");
+        if (clip && (!draftEl.value.trim() || clip !== state.lastSummonClipboard)) {
+          resetInFlightRequest();
+          draftEl.value = clip;
+          state.lastSummonClipboard = clip;
+          state.lastResult = null;
+          state.undoStack = [];
+          renderResult();
+          updateCounter();
+          updatePillarUI();
+        }
+        draftEl.focus();
+        scheduleLocalScan();
+        if (autoRun && draftEl.value.trim()) {
+          runPrimaryAction();
+        }
+      });
+      listen("lektor:secrets_ready", async () => {
+        try {
+          const [snap, engines] = await Promise.all([
+            invoke("lektor_get_settings"),
+            invoke("lektor_list_available_engines"),
+          ]);
+          state.hasKeys = snap.has_keys || {};
+          state.availableEngines = engines || [];
+          updateEngineBadge();
+          if (state.activeView === "onboardingView") {
+            $("onboardGatewayKey").placeholder = state.hasKeys.gateway
+              ? "••••••••••••••••••••••••••••"
+              : t("placeholder.gatewayKey", "Paste LEKTOR_API_KEY…");
+            $("onboardGatewayKeyStatus").textContent = state.hasKeys.gateway
+              ? t("settings.keyStored", "● Encrypted in Credential Vault")
+              : "";
+            toggleHidden("onboardGatewayKeyRow", !state.hasKeys.gateway);
+          } else if (state.activeView === "settingsView") {
+            const hasGw = Boolean(state.hasKeys.gateway);
+            $("gatewayKey").placeholder = hasGw
+              ? "••••••••••••••••••••••••••••"
+              : t("placeholder.gatewayKey", "Paste LEKTOR_API_KEY…");
+            setText(
+              "gatewayKeyStatus",
+              hasGw ? t("settings.keyStored", "● Encrypted in Credential Vault") : t("settings.noKeySaved", "No key saved")
+            );
+            toggleHidden("clearGatewayKeyBtn", !hasGw);
+            updateEngineFieldVisibility($("engineSelect").value);
+            refreshDefaultEngineStatusBadge();
+            renderRoutedCredentials();
+          }
+        } catch {}
+      });
+      listen("lektor:stream_delta", (ev) => {
+        const payload = ev?.payload;
+        if (payload && typeof payload === "object") {
+          if (payload.request_id !== state.activeRequestId) return;
+          const chunk = String(payload.chunk || "");
+          if (chunk) {
+            state.streamingText += chunk;
+            renderStreamingPreview();
+          }
+        } else if (typeof payload === "string" && payload) {
+          state.streamingText += payload;
+          renderStreamingPreview();
+        }
+      });
+    }
+
     const [platform, languages, snap, engines] = await Promise.all([
       invoke("lektor_platform_info"),
       invoke("lektor_list_languages"),
@@ -2376,89 +2781,14 @@ async function bootstrap() {
           state.gatewayProviders = list || [];
           state.availableEngines = await invoke("lektor_list_available_engines");
           updateEngineBadge();
-          if (state.activeView === "settingsView" && $("engineSelect").value === "gateway") {
+          if (state.activeView === "settingsView") {
             populateGatewayProviderSelect(state.draftSettings?.gateway_provider || "");
             syncRoutingGatewayOptions();
-            if (state.gatewayProviders.length > 0) {
-              setStatus(
-                "testStatusLabel",
-                formatConnectedProviders(state.gatewayProviders.length),
-                "ok"
-              );
-            }
+            refreshDefaultEngineStatusBadge();
+            renderRoutedCredentials();
           }
         })
         .catch(() => {});
-    }
-
-    const listen = window.__TAURI__?.event?.listen;
-    if (typeof listen === "function") {
-      listen("lektor:summon", (ev) => {
-        const payload = ev?.payload;
-        const target = typeof payload === "string" ? payload : String(payload?.pillar || "fix");
-        const autoRun = Boolean(payload && typeof payload === "object" && payload.auto_run);
-        const clip =
-          payload && typeof payload === "object" && typeof payload.clipboard_text === "string"
-            ? payload.clipboard_text.trim()
-            : "";
-
-        showView("hudView");
-        showError("");
-        if (["fix", "rewrite", "translate"].includes(target)) {
-          state.pillar = target;
-          updatePillarUI();
-        }
-        const draftEl = $("draftInput");
-        if (clip && (!draftEl.value.trim() || clip !== state.lastSummonClipboard)) {
-          resetInFlightRequest();
-          draftEl.value = clip;
-          state.lastSummonClipboard = clip;
-          state.lastResult = null;
-          state.undoStack = [];
-          renderResult();
-          updateCounter();
-          updatePillarUI();
-        }
-        draftEl.focus();
-        scheduleLocalScan();
-        if (autoRun && draftEl.value.trim()) {
-          runPrimaryAction();
-        }
-      });
-      listen("lektor:secrets_ready", async () => {
-        try {
-          const [snap, engines] = await Promise.all([
-            invoke("lektor_get_settings"),
-            invoke("lektor_list_available_engines"),
-          ]);
-          state.hasKeys = snap.has_keys || {};
-          state.availableEngines = engines || [];
-          updateEngineBadge();
-          if (state.activeView === "onboardingView") {
-            $("onboardGatewayKey").placeholder = state.hasKeys.gateway
-              ? "••••••••••••••••••••••••••••"
-              : t("placeholder.gatewayKey", "Paste LEKTOR_API_KEY…");
-            $("onboardGatewayKeyStatus").textContent = state.hasKeys.gateway
-              ? t("settings.keyStored", "● Encrypted in Credential Vault")
-              : "";
-            toggleHidden("onboardGatewayKeyRow", !state.hasKeys.gateway);
-          }
-        } catch {}
-      });
-      listen("lektor:stream_delta", (ev) => {
-        const payload = ev?.payload;
-        if (payload && typeof payload === "object") {
-          if (payload.request_id !== state.activeRequestId) return;
-          const chunk = String(payload.chunk || "");
-          if (chunk) {
-            state.streamingText += chunk;
-            renderStreamingPreview();
-          }
-        } else if (typeof payload === "string" && payload) {
-          state.streamingText += payload;
-          renderStreamingPreview();
-        }
-      });
     }
 
     if (!state.settings.onboarding_completed) {

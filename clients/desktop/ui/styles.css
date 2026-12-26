@@ -5,6 +5,7 @@ html[data-theme="dark"] {
   --lk-bg: #14161a;
   --lk-menu-bg: #1b1f27;
   --lk-card: rgba(255, 255, 255, 0.045);
+  --lk-subcard: rgba(255, 255, 255, 0.025);
   --lk-elevated: rgba(255, 255, 255, 0.09);
   --lk-input: rgba(255, 255, 255, 0.05);
   --lk-border: rgba(255, 255, 255, 0.09);
@@ -27,6 +28,7 @@ html[data-theme="light"] {
   --lk-bg: #f4f3ef;
   --lk-menu-bg: #ffffff;
   --lk-card: rgba(15, 23, 42, 0.036);
+  --lk-subcard: rgba(15, 23, 42, 0.026);
   --lk-elevated: #ffffff;
   --lk-input: #ffffff;
   --lk-border: rgba(15, 23, 42, 0.1);
@@ -261,8 +263,12 @@ body::-webkit-scrollbar {
 
 .pillar.active {
   background: var(--lk-elevated);
-  color: var(--lk-accent-ink);
+  color: var(--lk-text);
   border-color: var(--lk-border);
+}
+
+.pillar.active .ico {
+  color: var(--lk-accent-ink);
 }
 
 .substrip {
@@ -760,6 +766,19 @@ button:focus-visible,
   height: 6px;
   border-radius: 50%;
   background: var(--lk-accent-ink);
+  flex-shrink: 0;
+}
+
+.status-dot.dot-offline {
+  background: var(--lk-muted);
+  opacity: 0.6;
+}
+
+.status-ellipsis {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .popover-menu {
@@ -768,7 +787,7 @@ button:focus-visible,
   right: 0;
   min-width: 210px;
   z-index: 40;
-  background: var(--lk-bg);
+  background: var(--lk-menu-bg);
   border: 1px solid var(--lk-border-strong);
   border-radius: 8px;
   padding: 4px;
@@ -1009,7 +1028,7 @@ kbd {
 
 .route-subcard,
 .deepl-subcard {
-  background: var(--lk-input);
+  background: var(--lk-subcard);
   border: 1px solid var(--lk-border);
   border-radius: 8px;
   padding: 10px;
@@ -1026,7 +1045,7 @@ kbd {
   padding: 7px 10px;
   border-radius: 8px;
   border: 1px solid var(--lk-border);
-  background: var(--lk-input);
+  background: var(--lk-subcard);
 }
 
 .route-inherit-left {
@@ -1118,7 +1137,7 @@ kbd {
 }
 
 .onboard-inline-setup {
-  background: var(--lk-input);
+  background: var(--lk-subcard);
   border: 1px solid var(--lk-border);
   border-radius: 8px;
   padding: 10px;
