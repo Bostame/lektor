@@ -224,10 +224,16 @@ struct OnboardingView: View {
             if state.defaultEngineChoice == .ollama {
                 VStack(alignment: .leading, spacing: 7) {
                     HStack {
-                        Text("Local AI")
+                        Text(state.t("onboarding.engineLocalTitle"))
                             .font(.system(size: 11.5, weight: .semibold))
                             .foregroundColor(.primary)
                         Spacer()
+                        if !state.localAIStatusText.isEmpty {
+                            Text(state.localAIStatusText)
+                                .font(.system(size: 10.5, weight: .medium))
+                                .foregroundColor(state.discoveredLocalServers.isEmpty ? LektorTheme.spelling : LektorTheme.suggestion)
+                                .lineLimit(1)
+                        }
                         Button(state.isDetectingLocalAI ? state.t("btn.scanning") : state.t("btn.detectLocal")) {
                             state.detectLocalAI(autoApply: true)
                         }
@@ -253,7 +259,7 @@ struct OnboardingView: View {
             } else if state.defaultEngineChoice == .gateway {
                 VStack(alignment: .leading, spacing: 7) {
                     HStack {
-                        Text("Self-Hosted Gateway")
+                        Text(state.t("onboarding.engineGatewayTitle"))
                             .font(.system(size: 11.5, weight: .semibold))
                             .foregroundColor(.primary)
                         Spacer()
@@ -261,6 +267,12 @@ struct OnboardingView: View {
                             Text("● \(msg)")
                                 .font(.system(size: 10.5, weight: .medium))
                                 .foregroundColor(LektorTheme.suggestion)
+                                .lineLimit(1)
+                        } else if case .failed(let msg) = state.gatewayTestStatus {
+                            Text(msg)
+                                .font(.system(size: 10.5, weight: .medium))
+                                .foregroundColor(LektorTheme.spelling)
+                                .lineLimit(1)
                         }
                         Button(state.gatewayTestStatus == .testing ? state.t("btn.testing") : state.t("btn.test")) {
                             Task { await state.refreshProviders(userInitiated: true) }
@@ -284,6 +296,9 @@ struct OnboardingView: View {
                             Spacer()
                             Button(state.t("btn.clearKey")) {
                                 state.apiKey = ""
+                                state.providers = []
+                                state.gatewayTestStatus = .idle
+                                state.flushSecretsNow()
                             }
                             .buttonStyle(.plain)
                             .font(.system(size: 10.5, weight: .medium))

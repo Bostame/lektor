@@ -247,6 +247,20 @@ async def chat_completions(
             async def _virtual_stream() -> AsyncIterator[str]:
                 yield _format_chunk_sse(completion_id, req.model, delta_role="assistant")
                 async for raw_sse in rewriter.rewrite_stream(rw_req):
+                    if raw_sse.startswith("event: error\n"):
+                        err_detail = "Upstream AI provider error."
+                        for line in raw_sse.splitlines():
+                            if line.startswith("data: "):
+                                try:
+                                    err_detail = str(
+                                        json.loads(line[6:]).get("detail", err_detail)
+                                    )
+                                except ValueError:
+                                    pass
+                        err_obj = {"error": {"message": err_detail, "type": "upstream_error"}}
+                        yield f"data: {json.dumps(err_obj)}\n\n"
+                        yield "data: [DONE]\n\n"
+                        return
                     if not raw_sse.startswith("event: delta\n"):
                         continue
                     for line in raw_sse.splitlines():
@@ -313,9 +327,12 @@ async def chat_completions(
                 async for delta in active.stream_complete(system_prompt, user_text, temperature):
                     if delta:
                         yield _format_chunk_sse(completion_id, req.model, delta_content=delta)
-            except UpstreamLLMError:
+            except UpstreamLLMError as exc:
                 if fallback_provider is None:
-                    raise
+                    err_obj = {"error": {"message": exc.detail, "type": "upstream_error"}}
+                    yield f"data: {json.dumps(err_obj)}\n\n"
+                    yield "data: [DONE]\n\n"
+                    return
                 logger.warning(
                     "openai_compat_stream_fallback",
                     extra={

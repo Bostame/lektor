@@ -47,6 +47,28 @@ struct SummonPayload {
     clipboard_text: Option<String>,
 }
 
+#[derive(Debug, Clone, Serialize)]
+struct StreamDeltaPayload<'a> {
+    request_id: u64,
+    chunk: &'a str,
+}
+
+fn is_wayland_session() -> bool {
+    std::env::var("XDG_SESSION_TYPE").is_ok_and(|v| v.eq_ignore_ascii_case("wayland"))
+        || std::env::var("WAYLAND_DISPLAY").is_ok_and(|v| !v.trim().is_empty())
+}
+
+fn can_send_synthetic_keys() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        !is_wayland_session() && std::env::var("DISPLAY").is_ok_and(|v| !v.trim().is_empty())
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        !is_wayland_session()
+    }
+}
+
 fn now_epoch_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -89,6 +111,7 @@ pub struct PlatformInfo {
     pub os: &'static str,
     pub is_wayland: bool,
     pub version: &'static str,
+    pub shortcut_prefix: &'static str,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -100,12 +123,16 @@ pub struct UpdateCheckOutput {
 
 #[tauri::command]
 fn lektor_platform_info() -> PlatformInfo {
-    let is_wayland =
-        std::env::var("XDG_SESSION_TYPE").is_ok_and(|v| v.eq_ignore_ascii_case("wayland"));
+    let shortcut_prefix = if cfg!(target_os = "linux") {
+        "Alt+Shift"
+    } else {
+        "Ctrl+Alt"
+    };
     PlatformInfo {
         os: std::env::consts::OS,
-        is_wayland,
+        is_wayland: is_wayland_session(),
         version: env!("CARGO_PKG_VERSION"),
+        shortcut_prefix,
     }
 }
 
@@ -312,9 +339,12 @@ fn lektor_resize_window(app: AppHandle, height: f64) {
 #[allow(clippy::needless_pass_by_value)]
 fn lektor_set_pinned(app: AppHandle, state: State<'_, AppState>, pinned: bool) -> bool {
     state.is_pinned.store(pinned, Ordering::Relaxed);
-    if let Ok(mut guard) = state.settings.lock() {
+    let snapshot = state.settings.lock().ok().map(|mut guard| {
         guard.is_pinned = pinned;
-        let _ = save_settings(&state.config_path, &guard);
+        guard.clone()
+    });
+    if let Some(cfg) = snapshot {
+        let _ = save_settings(&state.config_path, &cfg);
     }
     if let Some(win) = app.get_webview_window("main") {
         let _ = win.set_always_on_top(pinned);
@@ -366,14 +396,14 @@ fn lektor_open_external_url(url: &str) -> Result<(), String> {
         return Err("URL is not in the Lektor allowlist.".to_owned());
     }
     #[cfg(target_os = "windows")]
-    let status = std::process::Command::new("cmd")
+    let spawned = std::process::Command::new("cmd")
         .args(["/C", "start", "", trimmed])
-        .status();
+        .spawn();
     #[cfg(target_os = "macos")]
-    let status = std::process::Command::new("open").arg(trimmed).status();
+    let spawned = std::process::Command::new("open").arg(trimmed).spawn();
     #[cfg(target_os = "linux")]
-    let status = std::process::Command::new("xdg-open").arg(trimmed).status();
-    status
+    let spawned = std::process::Command::new("xdg-open").arg(trimmed).spawn();
+    spawned
         .map(|_| ())
         .map_err(|_| "Could not open link in default browser.".to_owned())
 }
@@ -390,9 +420,7 @@ fn lektor_apply_result(app: AppHandle, text: &str) -> Result<(), String> {
     }
     // On Windows and Linux X11, paste directly back into the previously focused app.
     // On Wayland, compositors block synthetic input so users paste with Ctrl+V.
-    let is_wayland =
-        std::env::var("XDG_SESSION_TYPE").is_ok_and(|v| v.eq_ignore_ascii_case("wayland"));
-    if !is_wayland {
+    if can_send_synthetic_keys() {
         std::thread::spawn(|| {
             std::thread::sleep(std::time::Duration::from_millis(90));
             send_shortcut_combo('v');
@@ -407,6 +435,7 @@ async fn lektor_rewrite(
     app: AppHandle,
     state: State<'_, AppState>,
     input: RewriteInput,
+    request_id: Option<u64>,
 ) -> Result<RewriteOutput, String> {
     let snapshot = state
         .settings
@@ -414,9 +443,16 @@ async fn lektor_rewrite(
         .map_err(|_| "Settings lock poisoned.".to_owned())?
         .clone();
     let app_for_stream = app.clone();
+    let req_id = request_id.unwrap_or(0);
     run_rewrite_streaming(&snapshot, &input, move |chunk| {
         if let Some(win) = app_for_stream.get_webview_window("main") {
-            let _ = win.emit("lektor:stream_delta", chunk);
+            let _ = win.emit(
+                "lektor:stream_delta",
+                StreamDeltaPayload {
+                    request_id: req_id,
+                    chunk,
+                },
+            );
         }
     })
     .await
@@ -516,9 +552,7 @@ fn summon_main_window(
         return;
     }
 
-    let is_wayland =
-        std::env::var("XDG_SESSION_TYPE").is_ok_and(|v| v.eq_ignore_ascii_case("wayland"));
-    let should_capture = capture_selection && !focused && !is_wayland;
+    let should_capture = capture_selection && !focused && can_send_synthetic_keys();
 
     if should_capture {
         let app_clone = app.clone();
@@ -564,6 +598,7 @@ fn setup_tray_and_shortcuts(app: &tauri::App) -> Result<(), tauri::Error> {
         let _ = TrayIconBuilder::new()
             .icon(icon)
             .menu(&menu)
+            .show_menu_on_left_click(false)
             .tooltip("Lektor — Private Writing Assistant")
             .on_tray_icon_event(|tray, event| {
                 if let TrayIconEvent::Click {
@@ -586,11 +621,22 @@ fn setup_tray_and_shortcuts(app: &tauri::App) -> Result<(), tauri::Error> {
     #[cfg(desktop)]
     {
         use tauri_plugin_global_shortcut::{GlobalShortcutExt as _, ShortcutState};
-        for (shortcut, pillar, auto_run) in [
-            ("Ctrl+Alt+L", None, false),
-            ("Ctrl+Alt+R", Some("rewrite"), true),
-            ("Ctrl+Alt+T", Some("translate"), true),
-        ] {
+        // Linux GNOME/Ubuntu reserves Ctrl+Alt+L (Lock Screen) and Ctrl+Alt+T (Terminal),
+        // so use non-colliding Alt+Shift+L/R/T on Linux (matching Lektor's Browser Extension).
+        let bindings: [(&str, Option<&'static str>, bool); 3] = if cfg!(target_os = "linux") {
+            [
+                ("Alt+Shift+L", None, false),
+                ("Alt+Shift+R", Some("rewrite"), true),
+                ("Alt+Shift+T", Some("translate"), true),
+            ]
+        } else {
+            [
+                ("Ctrl+Alt+L", None, false),
+                ("Ctrl+Alt+R", Some("rewrite"), true),
+                ("Ctrl+Alt+T", Some("translate"), true),
+            ]
+        };
+        for (shortcut, pillar, auto_run) in bindings {
             let handle = app.handle().clone();
             let _ = app
                 .global_shortcut()

@@ -512,7 +512,7 @@ struct SettingsView: View {
                                 .foregroundColor(.secondary)
                             }
                             Spacer()
-                            if !state.appProfiles.isEmpty {
+                            if state.rememberPerAppTone && !state.appProfiles.isEmpty {
                                 resetIconButton(helpText: "Forget all remembered app preferences") {
                                     state.clearAppProfiles()
                                 }
@@ -524,7 +524,7 @@ struct SettingsView: View {
                                 .tint(LektorTheme.accent)
                         }
 
-                        if !state.appProfiles.isEmpty {
+                        if state.rememberPerAppTone && !state.appProfiles.isEmpty {
                             FlowWrapLayout(horizontalSpacing: 5, verticalSpacing: 5) {
                                 ForEach(state.appProfiles.keys.sorted(), id: \.self) { bundleId in
                                     if let prof = state.appProfiles[bundleId] {

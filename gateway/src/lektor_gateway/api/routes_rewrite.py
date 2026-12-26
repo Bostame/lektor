@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import PlainTextResponse, StreamingResponse
 
-from lektor_gateway.api.deps import get_provider_registry, get_rewrite_service, verify_api_key
+from lektor_gateway.api.deps import get_rewrite_service, verify_api_key
 from lektor_gateway.domain.models import (
     FormalityLevel,
     LanguageCode,
@@ -15,7 +15,6 @@ from lektor_gateway.domain.models import (
     RewriteResponse,
 )
 from lektor_gateway.domain.prompts import LANGUAGE_META, list_mode_info
-from lektor_gateway.services.llm_client import ProviderRegistry
 from lektor_gateway.services.rewriter import RewriteService
 
 router = APIRouter(prefix="/v1", tags=["rewrite"], dependencies=[Depends(verify_api_key)])
@@ -46,24 +45,10 @@ async def get_languages() -> list[LanguageInfo]:
 
 @router.get("/providers", response_model=list[ProviderInfo])
 async def get_providers(
-    registry: Annotated[ProviderRegistry, Depends(get_provider_registry)],
     service: Annotated[RewriteService, Depends(get_rewrite_service)],
 ) -> list[ProviderInfo]:
     """List configured AI providers (self-hosted, gemini, openai, claude, mistral, deepl)."""
-    items = registry.list_info()
-    deepl_secret = service._settings.deepl_api_key
-    deepl_key = deepl_secret.get_secret_value().strip() if deepl_secret else ""
-    if deepl_key and not any(p.id == "deepl" for p in items):
-        items.append(
-            ProviderInfo(
-                id="deepl",
-                label="DeepL API",
-                model="deepl-free" if deepl_key.endswith(":fx") else "deepl-pro",
-                is_default=False,
-                translate_only=True,
-            )
-        )
-    return items
+    return service.list_providers()
 
 
 @router.post("/rewrite", response_model=RewriteResponse)

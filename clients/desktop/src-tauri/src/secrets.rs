@@ -85,9 +85,13 @@ pub fn save_secret(slot: SecretSlot, value: &str) -> Result<(), String> {
             Err(_) => Err("Failed to clear credential from OS vault.".to_owned()),
         }
     } else {
-        entry.set_password(trimmed).map_err(|_| {
-            "Failed to save credential to OS vault (ensure your system keyring is unlocked)."
-                .to_owned()
+        entry.set_password(trimmed).map_err(|err| match err {
+            keyring::Error::NoStorageAccess(_) => {
+                "OS credential vault is unavailable or locked (on Linux, ensure gnome-keyring or kwallet is running and unlocked)."
+                    .to_owned()
+            }
+            _ => "Failed to save credential to OS vault (ensure your system keyring is unlocked)."
+                .to_owned(),
         })
     }
 }
@@ -99,6 +103,10 @@ pub fn read_secret(slot: SecretSlot) -> Result<Option<Zeroizing<String>>, String
     match entry.get_password() {
         Ok(secret) if !secret.trim().is_empty() => Ok(Some(Zeroizing::new(secret))),
         Ok(_) | Err(keyring::Error::NoEntry) => Ok(None),
+        Err(keyring::Error::NoStorageAccess(_)) => Err(
+            "OS credential vault is locked or unavailable (on Linux, ensure gnome-keyring or kwallet is running)."
+                .to_owned(),
+        ),
         Err(_) => Err("Failed to access OS credential vault.".to_owned()),
     }
 }

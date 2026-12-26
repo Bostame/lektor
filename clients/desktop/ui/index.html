@@ -157,9 +157,9 @@
           </div>
         </div>
         <div class="card">
-          <div class="shortcut-row"><span data-i18n="shortcut.summonFix">Fix / Toggle Lektor</span><kbd>Ctrl+Alt+L</kbd></div>
-          <div class="shortcut-row"><span data-i18n="shortcut.rewrite">Rewrite (6 styles + Ask Lektor)</span><kbd>Ctrl+Alt+R</kbd></div>
-          <div class="shortcut-row"><span data-i18n="shortcut.translate">Translate (11 languages)</span><kbd>Ctrl+Alt+T</kbd></div>
+          <div class="shortcut-row"><span data-i18n="shortcut.summonFix">Fix / Toggle Lektor</span><kbd data-global-key="L">Ctrl+Alt+L</kbd></div>
+          <div class="shortcut-row"><span data-i18n="shortcut.rewrite">Rewrite (6 styles + Ask Lektor)</span><kbd data-global-key="R">Ctrl+Alt+R</kbd></div>
+          <div class="shortcut-row"><span data-i18n="shortcut.translate">Translate (11 languages)</span><kbd data-global-key="T">Ctrl+Alt+T</kbd></div>
           <div class="shortcut-row"><span data-i18n="shortcut.switchPillars">Switch Fix · Rewrite · Translate</span><kbd>Ctrl+1 / 2 / 3</kbd></div>
           <div class="shortcut-row"><span data-i18n="shortcut.runAi">Run AI Rewrite / Translate</span><kbd>Ctrl+Enter</kbd></div>
           <div class="shortcut-row"><span data-i18n="shortcut.applyResult">Apply to app (Copy &amp; Paste)</span><kbd>Ctrl+Shift+Enter</kbd></div>
@@ -241,6 +241,10 @@
             </div>
           </div>
           <div id="cloudFields" class="stack hidden">
+            <label id="customBaseUrlRow" class="small-field hidden">
+              <span>Base URL</span>
+              <input id="customBaseUrl" class="text-input" type="url" placeholder="https://api.example.com/v1" />
+            </label>
             <div class="field-grid">
               <label class="small-field">
                 <span>Model</span>
@@ -508,9 +512,9 @@
               <p class="muted" data-i18n="onboarding.readySub">Zero telemetry. Keys stay encrypted in your OS Credential Vault.</p>
             </div>
             <div class="card">
-              <div class="shortcut-row"><span data-i18n="shortcut.summonFix">Fix / Toggle Lektor</span><kbd>Ctrl+Alt+L</kbd></div>
-              <div class="shortcut-row"><span data-i18n="shortcut.rewrite">Rewrite (6 styles + Ask Lektor)</span><kbd>Ctrl+Alt+R</kbd></div>
-              <div class="shortcut-row"><span data-i18n="shortcut.translate">Translate (11 languages)</span><kbd>Ctrl+Alt+T</kbd></div>
+              <div class="shortcut-row"><span data-i18n="shortcut.summonFix">Fix / Toggle Lektor</span><kbd data-global-key="L">Ctrl+Alt+L</kbd></div>
+              <div class="shortcut-row"><span data-i18n="shortcut.rewrite">Rewrite (6 styles + Ask Lektor)</span><kbd data-global-key="R">Ctrl+Alt+R</kbd></div>
+              <div class="shortcut-row"><span data-i18n="shortcut.translate">Translate (11 languages)</span><kbd data-global-key="T">Ctrl+Alt+T</kbd></div>
               <div class="shortcut-row"><span data-i18n="shortcut.runAi">Run AI Rewrite / Translate</span><kbd>Ctrl+Enter</kbd></div>
               <div class="shortcut-row"><span data-i18n="shortcut.applyResult">Apply to app (Copy &amp; Paste)</span><kbd>Ctrl+Shift+Enter</kbd></div>
               <div class="shortcut-row">

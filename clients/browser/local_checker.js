@@ -54,7 +54,7 @@
       hints.push({
         start: m.index,
         end: m.index + m[0].length,
-        original: "␣␣",
+        original: m[0],
         suggestion: " ",
         kind: "format",
         reason: "Extra spaces",
@@ -67,7 +67,7 @@
       hints.push({
         start: m.index,
         end: m.index + m[0].length,
-        original: "␣ before punct",
+        original: m[0],
         suggestion: "",
         kind: "format",
         reason: "Extra space before punctuation",

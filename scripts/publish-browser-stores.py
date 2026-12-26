@@ -49,7 +49,14 @@ def _http_json(
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             raw = resp.read()
             resp_headers = {k.lower(): v for k, v in resp.headers.items()}
-            payload = json.loads(raw.decode("utf-8")) if raw else {}
+            text = raw.decode("utf-8", errors="replace").strip()
+            if text:
+                try:
+                    payload = json.loads(text)
+                except json.JSONDecodeError:
+                    payload = {}
+            else:
+                payload = {}
             return resp.status, resp_headers, payload
     except urllib.error.HTTPError as exc:
         body = exc.read().decode("utf-8", errors="replace")[:500]
@@ -151,8 +158,8 @@ def publish_chrome(zip_path: Path) -> str:
             upload_state = status_resp.get("lastAsyncUploadState", "")
             if upload_state != "IN_PROGRESS":
                 break
-    if upload_state and upload_state != "SUCCEEDED":
-        raise RuntimeError(f"Chrome Web Store upload ended with state: {upload_state}")
+    if upload_state != "SUCCEEDED":
+        raise RuntimeError(f"Chrome Web Store upload ended with state: {upload_state or 'UNKNOWN'}")
 
     # 4. Submit item for review/publish
     publish_url = f"https://chromewebstore.googleapis.com/v2/publishers/{pub_enc}/items/{item_enc}:publish"

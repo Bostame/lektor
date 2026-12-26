@@ -125,7 +125,7 @@
   "onboarding.welcomeTitle": "Welcome to Lektor",
   "onboarding.permTitle": "Global Shortcuts",
   "onboarding.readyTitle": "You're ready to write",
-  "tooltip.explain": "Explain why Lektor made each change (⌘E)",
+  "tooltip.explain": "Explain why Lektor made each change",
   "tooltip.swapPair": "Swap primary and secondary language",
   "tooltip.pin": "Auto-hides when clicking away — click to pin window on top",
   "tooltip.unpin": "Pinned on top — click to auto-hide when clicking another app",

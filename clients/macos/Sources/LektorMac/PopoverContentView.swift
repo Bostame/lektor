@@ -319,7 +319,9 @@ struct PopoverContentView: View {
         let isReady: Bool = {
             switch effRoute {
             case .offline: return false
-            case .gateway: return !state.providers.isEmpty || state.gatewayTestStatus != .idle
+            case .gateway:
+                if case .ok = state.gatewayTestStatus { return true }
+                return !state.providers.isEmpty
             case .deepl: return !state.deeplAPIKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             case .ollama, .custom: return !state.baseURL(for: effRoute).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             default: return !state.apiKey(for: effRoute).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -683,7 +685,7 @@ struct PopoverContentView: View {
                     Image(systemName: state.explainChanges ? "lightbulb.fill" : "lightbulb")
                         .font(.system(size: 10.5))
                     if state.explainChanges {
-                        Text("Why")
+                        Text(state.t("btn.why"))
                             .font(.system(size: 11, weight: .semibold))
                     }
                 }
@@ -1102,7 +1104,7 @@ struct PopoverContentView: View {
                     }
                     .buttonStyle(LektorActionButtonStyle(variant: .primary, compact: true))
                 }
-                Button("Open Settings") {
+                Button(state.t("btn.openSettings")) {
                     state.beginEditingSettings()
                 }
                 .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
@@ -1228,9 +1230,7 @@ struct PopoverContentView: View {
                     .help(isFallback ? "Automatically fell back from \(result.fallbackFrom ?? "primary")" : result.model)
 
                 Button {
-                    withAnimation(.easeOut(duration: 0.16)) {
-                        state.archiveAndClearLastResult()
-                    }
+                    state.archiveAndClearLastResult()
                 } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 10, weight: .semibold))

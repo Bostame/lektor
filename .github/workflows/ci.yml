@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 2
+          fetch-depth: 0
       - id: filter
         name: Check if macOS or Desktop client files changed
         run: |
@@ -34,7 +34,6 @@ jobs:
             exit 0
           fi
           if [ "${{ github.event_name }}" = "pull_request" ]; then
-            git fetch --no-tags --depth=1 origin "${{ github.base_ref }}"
             CHANGED=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")
           else
             CHANGED=$(git diff --name-only HEAD~1 HEAD 2>/dev/null || echo "clients/macos/ clients/desktop/")

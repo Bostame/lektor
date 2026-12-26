@@ -24,6 +24,8 @@ const state = {
   diffMode: "diff",
   isPinned: true,
   isLoading: false,
+  activeRequestId: 0,
+  updateAvailableUrl: "",
   lastSummonClipboard: "",
   settings: null,
   hasKeys: {},
@@ -31,7 +33,7 @@ const state = {
   availableEngines: [],
   gatewayProviders: [],
   engineOverride: { fix: null, rewrite: null, translate: null },
-  platform: { os: "linux", is_wayland: false, version: "0.7.6" },
+  platform: { os: "linux", is_wayland: false, version: "0.7.6", shortcut_prefix: "Alt+Shift" },
   lastResult: null,
   streamingText: "",
   lastLocalHints: [],
@@ -519,6 +521,7 @@ async function runPrimaryAction() {
   if (state.pillar === "fix" && engine === "offline") {
     try {
       const out = await invoke("lektor_check_local", { text, language: state.language });
+      if (state.lastResult) state.undoStack.push(state.lastResult);
       state.lastResult = {
         rewritten_text: out.fixed_text,
         diff: [],
@@ -534,10 +537,15 @@ async function runPrimaryAction() {
     return;
   }
 
+  const reqId = ++state.activeRequestId;
   const cta = $("primaryActionBtn");
   const prevLabel = cta.textContent;
   state.isLoading = true;
   cta.disabled = true;
+  ["applyResultBtn", "copyResultBtn", "useAsInputBtn"].forEach((id) => {
+    const b = $(id);
+    if (b) b.disabled = true;
+  });
   state.streamingText = "";
   renderStreamingPreview();
   try {
@@ -551,21 +559,30 @@ async function runPrimaryAction() {
         instruction: state.pillar === "rewrite" ? $("instructionInput").value.trim() : "",
         engine_override: state.engineOverride[state.pillar],
       },
+      requestId: reqId,
     });
+    if (reqId !== state.activeRequestId) return;
     if (state.lastResult) state.undoStack.push(state.lastResult);
     state.lastResult = out;
     state.diffMode = state.pillar === "translate" ? "clean" : "diff";
     renderResult();
   } catch (err) {
+    if (reqId !== state.activeRequestId) return;
     $("resultMeta").classList.remove("streaming-pill");
     if (!state.lastResult) $("resultSection").classList.add("hidden");
     else renderResult();
     showError(err);
   } finally {
-    state.isLoading = false;
-    cta.disabled = false;
-    cta.textContent = prevLabel;
-    updatePillarUI();
+    if (reqId === state.activeRequestId) {
+      state.isLoading = false;
+      cta.disabled = false;
+      cta.textContent = prevLabel;
+      ["applyResultBtn", "copyResultBtn", "useAsInputBtn"].forEach((id) => {
+        const b = $(id);
+        if (b) b.disabled = false;
+      });
+      updatePillarUI();
+    }
   }
 }
 
@@ -594,16 +611,16 @@ function updateEngineFieldVisibility(engine) {
   $("engineSelectRow")?.classList.toggle("single-col", !isLocal);
   toggleHidden("gatewayFields", engine !== "gateway");
   toggleHidden("cloudFields", !["gemini", "claude", "openai", "mistral", "custom"].includes(engine));
+  toggleHidden("customBaseUrlRow", engine !== "custom");
   if (engine === "gateway" && state.gatewayProviders.length > 0) {
-    setStatus(
-      "testStatusLabel",
-      `● Connected · ${state.gatewayProviders.length} provider${state.gatewayProviders.length === 1 ? "" : "s"}`,
-      "ok"
-    );
+    setStatus("testStatusLabel", formatConnectedProviders(state.gatewayProviders.length), "ok");
   } else {
     setStatus("testStatusLabel", "");
   }
   if (state.draftSettings) {
+    if (engine === "custom") {
+      $("customBaseUrl").value = state.draftSettings.custom_base_url || "";
+    }
     const modelMap = {
       gemini: state.draftSettings.gemini_model,
       claude: state.draftSettings.claude_model,
@@ -1036,6 +1053,9 @@ async function saveSettingsForm({ closeAfter = true } = {}) {
       $("deeplKey").value = "";
     }
     const cloudModel = $("cloudModel").value.trim();
+    if (s.default_engine === "custom") {
+      s.custom_base_url = $("customBaseUrl").value.trim();
+    }
     if (cloudModel) {
       if (s.default_engine === "gemini") s.gemini_model = cloudModel;
       else if (s.default_engine === "claude") s.claude_model = cloudModel;
@@ -1357,6 +1377,8 @@ function wireEvents() {
   $("draftInput").addEventListener("input", () => {
     updateCounter();
     if (!$("draftInput").value.trim()) {
+      state.activeRequestId += 1;
+      state.isLoading = false;
       state.lastResult = null;
       state.streamingText = "";
       state.undoStack = [];
@@ -1389,6 +1411,8 @@ function wireEvents() {
   });
 
   $("clearBtn").addEventListener("click", () => {
+    state.activeRequestId += 1;
+    state.isLoading = false;
     $("draftInput").value = "";
     state.lastResult = null;
     state.streamingText = "";
@@ -1427,13 +1451,21 @@ function wireEvents() {
   });
 
   $("dismissResultBtn").addEventListener("click", () => {
+    state.activeRequestId += 1;
+    state.isLoading = false;
     state.lastResult = null;
+    state.streamingText = "";
+    state.undoStack = [];
     renderResult();
   });
 
   $("applyResultBtn").addEventListener("click", async () => {
-    if (!state.lastResult) return;
-    await invoke("lektor_apply_result", { text: state.lastResult.rewritten_text });
+    if (!state.lastResult || state.isLoading) return;
+    try {
+      await invoke("lektor_apply_result", { text: state.lastResult.rewritten_text });
+    } catch (err) {
+      showError(err);
+    }
   });
 
   $("copyResultBtn").addEventListener("click", async () => {
@@ -1565,6 +1597,9 @@ function wireEvents() {
       draftUrl = $("localBaseUrl").value.trim() || null;
     } else if (["gemini", "claude", "openai", "mistral", "custom"].includes(engine)) {
       draftKey = $("cloudKey").value.trim() || null;
+      if (engine === "custom") {
+        draftUrl = $("customBaseUrl").value.trim() || null;
+      }
     }
     btn.disabled = true;
     setStatus("testStatusLabel", t("btn.testing", "Testing…"));
@@ -1664,13 +1699,25 @@ function wireEvents() {
 
   $("checkUpdatesBtn").addEventListener("click", async () => {
     const btn = $("checkUpdatesBtn");
+    if (state.updateAvailableUrl) {
+      invoke("lektor_open_external_url", { url: state.updateAvailableUrl }).catch(() => {});
+      return;
+    }
     btn.textContent = t("btn.checking", "Checking…");
     try {
       const info = await invoke("lektor_check_updates");
-      btn.textContent = info.update_available
-        ? t("btn.updateVersion", "Update v{version}").replace("{version}", info.release.version)
-        : t("btn.upToDate", "Up to date");
+      if (info.update_available && info.release?.version) {
+        state.updateAvailableUrl = "https://github.com/Bostame/lektor/releases/latest";
+        btn.textContent = t("btn.updateVersion", "Update v{version}").replace(
+          "{version}",
+          info.release.version
+        );
+      } else {
+        state.updateAvailableUrl = "";
+        btn.textContent = t("btn.upToDate", "Up to date");
+      }
     } catch {
+      state.updateAvailableUrl = "";
       btn.textContent = t("btn.retryUpdate", "Retry update");
     }
   });
@@ -1858,17 +1905,24 @@ async function bootstrap() {
       if (state.settings.last_language) state.language = state.settings.last_language;
     }
     state.availableEngines = engines || [];
-    syncPinButton();
 
     setText("versionLabel", `v${platform.version}`);
+    const prefix = platform.shortcut_prefix || (platform.os === "linux" ? "Alt+Shift" : "Ctrl+Alt");
+    document.querySelectorAll("[data-global-key]").forEach((el) => {
+      el.textContent = `${prefix}+${el.dataset.globalKey}`;
+    });
     populateLanguageSelects();
     applyTheme(state.settings.theme);
     await loadAndApplyLocale(state.settings.ui_language);
+    syncPinButton();
     setText(
       "onboardPlatformNote",
       platform.is_wayland
         ? t("onboarding.waylandNote", "Wayland active: copy text first, then summon Lektor")
-        : t("onboarding.shortcutsReady", "Select text in any app and press Ctrl+Alt+L / R / T")
+        : t("onboarding.shortcutsReady", "Select text in any app and press Ctrl+Alt+L / R / T").replace(
+            /(Ctrl\+Alt|Strg\+Alt)/g,
+            prefix
+          )
     );
     updateLanguagePairButtons();
     syncControlSelections();
@@ -1916,8 +1970,11 @@ async function bootstrap() {
         if (clip && (!draftEl.value.trim() || clip !== state.lastSummonClipboard)) {
           draftEl.value = clip;
           state.lastSummonClipboard = clip;
+          state.activeRequestId += 1;
+          state.isLoading = false;
           state.lastResult = null;
           state.streamingText = "";
+          state.undoStack = [];
           renderResult();
           updateCounter();
         }
@@ -1928,9 +1985,16 @@ async function bootstrap() {
         }
       });
       listen("lektor:stream_delta", (ev) => {
-        const chunk = String(ev?.payload || "");
-        if (chunk) {
-          state.streamingText += chunk;
+        const payload = ev?.payload;
+        if (payload && typeof payload === "object") {
+          if (payload.request_id !== state.activeRequestId) return;
+          const chunk = String(payload.chunk || "");
+          if (chunk) {
+            state.streamingText += chunk;
+            renderStreamingPreview();
+          }
+        } else if (typeof payload === "string" && payload) {
+          state.streamingText += payload;
           renderStreamingPreview();
         }
       });

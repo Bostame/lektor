@@ -95,9 +95,9 @@
     svg.appendChild(defs);
 
     const shapes = [
-      ["path", { d: "M16 3.5L23 15.2L19.4 23.8H12.6L9 15.2L16 3.5Z", fill: "#F8FAFC" }],
-      ["path", { d: "M16 3.5V14.2", stroke: "#14161A", "stroke-width": "1.7", "stroke-linecap": "round" }],
-      ["circle", { cx: "16", cy: "15.2", r: "1.8", fill: "#14161A" }],
+      ["path", { d: "M16 3.5L23 15.2L19.4 23.8H12.6L9 15.2L16 3.5Z", fill: "currentColor" }],
+      ["path", { d: "M16 3.5V14.2", stroke: "var(--lk-nib-cut, #14161A)", "stroke-width": "1.7", "stroke-linecap": "round" }],
+      ["circle", { cx: "16", cy: "15.2", r: "1.8", fill: "var(--lk-nib-cut, #14161A)" }],
       ["rect", { x: "7.5", y: "26.3", width: "17", height: "2.4", rx: "1.2", fill: `url(#${gid})` }],
     ];
     for (const [tag, attrs] of shapes) {
@@ -342,6 +342,7 @@
     popoverAnchor = null;
     activeTarget = null;
     uiExplain = false;
+    uiCustomInstruction = "";
     engineMenuOpen = false;
     lastAIParams = null;
   }
@@ -1224,10 +1225,7 @@
       const text = sel.toString();
       if (text.trim()) {
         const container = range.commonAncestorContainer;
-        const editable =
-          container.nodeType === Node.ELEMENT_NODE
-            ? container.closest("[contenteditable='true']")
-            : container.parentElement?.closest("[contenteditable='true']");
+        const editable = resolveEditableRoot(container);
         return {
           kind: editable ? "contenteditable" : "readonly",
           range,
@@ -1356,10 +1354,18 @@
           --lk-spelling: #f87171;
           --lk-grammar: #fbbf24;
           --lk-format: #38bdf8;
+          --lk-nib-cut: #14161a;
+          --lk-hover: rgba(255, 255, 255, 0.095);
+          --lk-hover-border: rgba(255, 255, 255, 0.18);
+          --lk-active-pill: rgba(255, 255, 255, 0.14);
+          --lk-del-fg: #fca5a5;
+          --lk-ins-fg: #6ee7b7;
+          --lk-err-fg: #fca5a5;
         }
         ${
           isHudLightMode()
             ? `:host {
+          color-scheme: light;
           --lk-panel: rgba(247, 247, 245, 0.975);
           --lk-surface-quiet: rgba(15, 23, 42, 0.045);
           --lk-surface-elevated: #ffffff;
@@ -1374,6 +1380,13 @@
           --lk-spelling: #b91c1c;
           --lk-grammar: #b45309;
           --lk-format: #0369a1;
+          --lk-nib-cut: #f7f7f5;
+          --lk-hover: rgba(15, 23, 42, 0.065);
+          --lk-hover-border: rgba(15, 23, 42, 0.20);
+          --lk-active-pill: #ffffff;
+          --lk-del-fg: #b91c1c;
+          --lk-ins-fg: #047857;
+          --lk-err-fg: #b91c1c;
         }
         .card { box-shadow: 0 18px 44px rgba(15, 23, 42, 0.16), 0 1px 2px rgba(15, 23, 42, 0.06); }
         .explain-card { color: #1f2937; }
@@ -1470,8 +1483,8 @@
           transition: background 0.14s ease, border-color 0.14s ease;
         }
         .meta-btn:hover {
-          background: rgba(255, 255, 255, 0.095);
-          border-color: rgba(255, 255, 255, 0.18);
+          background: var(--lk-hover);
+          border-color: var(--lk-hover-border);
         }
         .meta-dot {
           width: 5.5px;
@@ -1778,7 +1791,7 @@
           background: rgba(255, 255, 255, 0.30);
         }
         .del {
-          color: #fca5a5;
+          color: var(--lk-del-fg);
           background: rgba(248, 113, 113, 0.13);
           text-decoration: line-through;
           padding: 0 3px;
@@ -1786,7 +1799,7 @@
           margin-right: 3px;
         }
         .ins {
-          color: #6ee7b7;
+          color: var(--lk-ins-fg);
           background: rgba(52, 211, 153, 0.13);
           font-weight: 560;
           padding: 0 3px;
@@ -1795,7 +1808,7 @@
         .err {
           background: rgba(248, 113, 113, 0.10);
           border: 1px solid rgba(248, 113, 113, 0.24);
-          color: #fca5a5;
+          color: var(--lk-err-fg);
           border-radius: 8px;
           padding: 9px 11px;
           font-size: 12.5px;
@@ -1830,13 +1843,13 @@
         }
         .btn-primary:hover { filter: brightness(1.08); }
         .btn-secondary {
-          background: rgba(255, 255, 255, 0.08);
+          background: var(--lk-surface-quiet);
           border-color: var(--lk-border-control);
           color: var(--lk-text);
         }
         .btn-secondary:hover {
-          background: rgba(255, 255, 255, 0.12);
-          border-color: rgba(255, 255, 255, 0.18);
+          background: var(--lk-hover);
+          border-color: var(--lk-hover-border);
         }
         .seg {
           display: inline-flex;
@@ -1861,7 +1874,7 @@
           transition: background 0.14s ease, color 0.14s ease;
         }
         .seg-btn:hover { color: var(--lk-text); }
-        .seg-btn.active { background: rgba(255, 255, 255, 0.14); color: var(--lk-text); font-weight: 600; }
+        .seg-btn.active { background: var(--lk-active-pill); color: var(--lk-text); font-weight: 600; }
         .pillar svg, .btn svg {
           width: 12.5px;
           height: 12.5px;
@@ -1965,7 +1978,7 @@
           ["path", { d: "M6 13.4h4M6.6 11.4h2.8" }],
         ]
       ),
-      uiExplain ? "Why" : null
+      uiExplain ? uiT("btn.why") : null
     );
     const closeBtn = dom(
       "button",
@@ -2407,7 +2420,7 @@
       });
       instInput.addEventListener("keydown", (e) => {
         e.stopPropagation();
-        if (e.key === "Enter") {
+        if (e.key === "Enter" && !e.isComposing) {
           e.preventDefault();
           uiCustomInstruction = instInput.value;
           runAIRewriteForActiveTarget(uiRewriteStyle || "rephrase", uiTranslateLang);
@@ -3208,10 +3221,15 @@
     const baseHints = filterProtectedHints(
       window.__lektorLocal ? window.__lektorLocal.checkLocalText(text, activeLang) : []
     );
-    const cachedDeep = filterProtectedHints(cachedDeepCheck.text === text ? cachedDeepCheck.hints : []);
+    const cachedDeep = filterProtectedHints(
+      cachedDeepCheck.text === text && cachedDeepCheck.lang === activeLang ? cachedDeepCheck.hints : []
+    );
     const merged = mergeDeepHints(baseHints, cachedDeep);
     const cachedEngine =
-      cachedDeepCheck.text === text && cachedDeepCheck.engine && cachedDeepCheck.engine !== "none"
+      cachedDeepCheck.text === text &&
+      cachedDeepCheck.lang === activeLang &&
+      cachedDeepCheck.engine &&
+      cachedDeepCheck.engine !== "none"
         ? cachedDeepCheck.engine === "languagetool" ? "LanguageTool" : "Harper"
         : "";
 
@@ -3222,10 +3240,14 @@
     });
 
     // Asynchronously enrich with Gateway /v1/check (Harper / LanguageTool) if not cached yet
-    if (text.trim().length >= 8 && text.length <= 8000 && cachedDeepCheck.text !== text) {
+    if (
+      text.trim().length >= 8 &&
+      text.length <= 8000 &&
+      (cachedDeepCheck.text !== text || cachedDeepCheck.lang !== activeLang)
+    ) {
       try {
         chrome.runtime.sendMessage(
-          { type: "LEKTOR_DEEP_CHECK", text, language: "auto" },
+          { type: "LEKTOR_DEEP_CHECK", text, language: activeLang },
           (resp) => {
             if (chrome.runtime.lastError || !resp || !resp.ok || !resp.data) return;
             const data = resp.data;
@@ -3239,7 +3261,7 @@
                 kind: h.kind === "formatting" || h.rule === "Spaces" ? "format" : (h.kind || "grammar"),
                 reason: h.message || "",
               }));
-            cachedDeepCheck = { text, engine: data.engine || "none", hints: mapped };
+            cachedDeepCheck = { text, lang: activeLang, engine: data.engine || "none", hints: mapped };
             if (popoverHost && uiPillar === "fix" && activeTarget?.text === text && data.engine !== "none") {
               const engLabel = data.engine === "languagetool" ? "LanguageTool" : "Harper";
               const nextMerged = mergeDeepHints(baseHints, mapped);
@@ -3464,6 +3486,14 @@
     if (e.key === "Escape") {
       if (selectionBtnHost) removeSelectionButton();
       if (popoverHost) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (engineMenuOpen) {
+          engineMenuOpen = false;
+          const menuEl = popoverHost.shadowRoot?.getElementById("lektor-engine-menu");
+          if (menuEl) menuEl.classList.add("hidden");
+          return;
+        }
         removePopover();
         return;
       }

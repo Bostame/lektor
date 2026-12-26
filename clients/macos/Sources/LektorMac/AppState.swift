@@ -1430,6 +1430,10 @@ final class AppState: ObservableObject {
 
         let trimmed = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
+            activeRewriteTask?.cancel()
+            activeRewriteTask = nil
+            streamingText = ""
+            isLoading = false
             archiveAndClearLastResult()
             errorMessage = nil
             lastRewrittenInput = ""
@@ -1638,10 +1642,27 @@ final class AppState: ObservableObject {
 
     func removeAppProfile(bundleId: String) {
         appProfiles.removeValue(forKey: bundleId)
+        if sourceApp?.bundleIdentifier == bundleId {
+            selectedLanguage = .auto
+            selectedFormality = .auto
+            lastRewriteStyle = .rephrase
+        }
     }
 
     func clearAppProfiles() {
         appProfiles.removeAll()
+        selectedLanguage = .auto
+        selectedFormality = .auto
+        lastRewriteStyle = .rephrase
+    }
+
+    func isStoredSecret(_ candidate: String) -> Bool {
+        let trimmed = candidate.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return false }
+        if !apiKey.isEmpty && trimmed == apiKey { return true }
+        if !directAPIKey.isEmpty && trimmed == directAPIKey { return true }
+        if !deeplAPIKey.isEmpty && trimmed == deeplAPIKey { return true }
+        return providerKeys.values.contains { !$0.isEmpty && trimmed == $0 }
     }
 
     func ignoreWord(_ word: String) {
@@ -1685,8 +1706,8 @@ final class AppState: ObservableObject {
             errorMessage = "Clipboard is empty. Copy text first (⌘C) and try again."
             return
         }
-        if !apiKey.isEmpty && clip.trimmingCharacters(in: .whitespacesAndNewlines) == apiKey {
-            errorMessage = "Your clipboard still holds your Lektor API key. Copy some text you want to rewrite first (⌘C)!"
+        if isStoredSecret(clip) {
+            errorMessage = "Your clipboard still holds a Lektor API key. Copy some text you want to rewrite first (⌘C)!"
             return
         }
         debounceTask?.cancel()

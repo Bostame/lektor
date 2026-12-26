@@ -2,6 +2,8 @@
 
 from typing import Any
 
+from pydantic import ValidationError
+
 from lektor_gateway import __version__
 from lektor_gateway.core.errors import LektorError
 from lektor_gateway.domain.models import (
@@ -76,12 +78,14 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                 },
                 "instruction": {
                     "type": "string",
+                    "maxLength": 240,
                     "description": (
                         "Optional short editing instruction (e.g. 'turn into 3 bullets')."
                     ),
                 },
                 "protected_terms": {
                     "type": "array",
+                    "maxItems": 50,
                     "items": {"type": "string"},
                     "description": "Optional brand/technical terms to preserve verbatim.",
                 },
@@ -120,12 +124,17 @@ class LektorMCPServer:
     async def handle_message(self, message: dict[str, Any]) -> dict[str, Any] | None:
         """Process a single JSON-RPC 2.0 request. Returns None for notifications."""
         method = message.get("method")
-        msg_id = message.get("id")
-        params = message.get("params") or {}
-
-        # Notifications carry no 'id' and expect no response.
-        if msg_id is None:
+        # JSON-RPC 2.0: notifications omit 'id' entirely (distinct from explicit id: null).
+        if "id" not in message:
             return None
+        msg_id = message.get("id")
+        raw_params = message.get("params")
+        if raw_params is None:
+            params: dict[str, Any] = {}
+        elif isinstance(raw_params, dict):
+            params = raw_params
+        else:
+            return self._error(msg_id, -32602, "Invalid params: params must be an object.")
 
         try:
             if method == "initialize":
@@ -146,14 +155,31 @@ class LektorMCPServer:
 
             if method == "tools/call":
                 tool_name = params.get("name")
-                args = params.get("arguments") or {}
+                raw_args = params.get("arguments")
+                if raw_args is None:
+                    args: dict[str, Any] = {}
+                elif isinstance(raw_args, dict):
+                    args = raw_args
+                else:
+                    return self._error(
+                        msg_id, -32602, "Invalid params: arguments must be an object."
+                    )
                 return await self._call_tool(msg_id, tool_name, args)
 
             return self._error(msg_id, -32601, f"Method not found: {method}")
         except LektorError as exc:
             return self._error(msg_id, -32000, exc.detail)
-        except (KeyError, TypeError, ValueError) as exc:
-            return self._error(msg_id, -32602, f"Invalid params: {exc}")
+        except ValidationError as exc:
+            # Zero-PII (SEC-03): never echo raw user input_value in JSON-RPC error messages.
+            fields = ", ".join(
+                f"{'.'.join(str(p) for p in e.get('loc', ()))}: {e.get('msg', 'invalid')}"
+                for e in exc.errors()[:3]
+            )
+            return self._error(msg_id, -32602, f"Invalid params ({fields})")
+        except KeyError as exc:
+            return self._error(msg_id, -32602, f"Missing required parameter: {exc.args[0]}")
+        except (TypeError, ValueError):
+            return self._error(msg_id, -32602, "Invalid parameter value or type.")
         except Exception:
             return self._error(msg_id, -32000, "Internal server error")
 
@@ -165,7 +191,7 @@ class LektorMCPServer:
             return self._tool_result(msg_id, modes)
 
         if name == "lektor_list_providers":
-            providers = [p.model_dump(mode="json") for p in self._registry.list_info()]
+            providers = [p.model_dump(mode="json") for p in self._rewriter.list_providers()]
             return self._tool_result(msg_id, providers)
 
         if name == "lektor_list_languages":
@@ -186,7 +212,9 @@ class LektorMCPServer:
         if name == "lektor_rewrite":
             raw_pair = args.get("language_pair")
             parsed_pair: tuple[LanguageCode, LanguageCode] | None = None
-            if isinstance(raw_pair, list) and len(raw_pair) == 2:
+            if raw_pair is not None:
+                if not isinstance(raw_pair, list) or len(raw_pair) != 2:
+                    raise ValueError("language_pair must be a 2-element list")
                 parsed_pair = (LanguageCode(raw_pair[0]), LanguageCode(raw_pair[1]))
             req = RewriteRequest(
                 text=args["text"],

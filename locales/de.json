@@ -125,7 +125,7 @@
   "onboarding.welcomeTitle": "Willkommen bei Lektor",
   "onboarding.permTitle": "Globale Tastenkürzel",
   "onboarding.readyTitle": "Alles bereit zum Schreiben",
-  "tooltip.explain": "Erklären, warum Lektor Änderungen vorgenommen hat (⌘E)",
+  "tooltip.explain": "Erklären, warum Lektor Änderungen vorgenommen hat",
   "tooltip.swapPair": "Primär- und Sekundärsprache tauschen",
   "tooltip.pin": "Blendet beim Wegklicken aus — klicken zum Anpinnen",
   "tooltip.unpin": "Immer im Vordergrund — klicken zum automatischen Ausblenden",

@@ -803,7 +803,7 @@ function renderPauseUI() {
 
   if (quickPauseBtn && quickPauseLabel) {
     quickPauseBtn.classList.toggle("paused", isEffectivePaused);
-    quickPauseLabel.textContent = isEffectivePaused ? "Paused" : "Pause";
+    quickPauseLabel.textContent = isEffectivePaused ? popupT("btn.paused", "Paused") : popupT("btn.pause", "Pause");
     quickPauseBtn.title = currentPausedAll
       ? "Paused on all sites — click to resume"
       : isSitePaused
@@ -912,7 +912,10 @@ function persistProtectedTerms(message) {
 
 function renderProtectedTerms() {
   if (protectedTermsSub) {
-    protectedTermsSub.textContent = `Never flagged locally or altered/translated by AI (${currentProtectedTerms.length}/50)`;
+    protectedTermsSub.textContent = popupT(
+      "settings.protectedTermsCount",
+      "Never flagged locally or altered/translated by AI ({count}/50)"
+    ).replace("{count}", String(currentProtectedTerms.length));
   }
   clearTermsBtn?.classList.toggle("hidden", currentProtectedTerms.length === 0);
   if (!termsChipsRow) return;
@@ -1091,7 +1094,8 @@ function extractOriginPattern(rawUrl) {
     if (u.protocol !== "http:" && u.protocol !== "https:") return "";
     const baseOrigin = `${u.protocol}//${u.hostname}`;
     if (BUILTIN_HOST_ORIGINS.has(baseOrigin)) return "";
-    return `${u.origin}/*`;
+    // MV3 match patterns forbid ports (use hostname-only baseOrigin/*)
+    return `${baseOrigin}/*`;
   } catch {
     return "";
   }
@@ -1479,7 +1483,11 @@ document.addEventListener("click", (e) => {
 });
 
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") setPausePopoverOpen(false);
+  if (e.key === "Escape" && pausePopover && !pausePopover.classList.contains("hidden")) {
+    e.preventDefault();
+    e.stopPropagation();
+    setPausePopoverOpen(false);
+  }
 });
 
 pauseSiteToggle?.addEventListener("change", () => {
@@ -1522,6 +1530,15 @@ selectionQuickButton?.addEventListener("change", () => {
     setStatus(enabled ? "Selection button on" : "Selection button off");
   });
   notifyActiveTabSettings({ selectionQuickButton: enabled });
+});
+
+rememberPerSiteTone?.addEventListener("change", () => {
+  const enabled = Boolean(rememberPerSiteTone.checked);
+  chrome.storage.local.set({ rememberPerSiteTone: enabled }, () => {
+    if (chrome.runtime.lastError) return;
+    renderSiteProfiles();
+  });
+  notifyActiveTabSettings({ rememberPerSiteTone: enabled });
 });
 
 detectLocalBtn?.addEventListener("click", () => {
@@ -1672,7 +1689,7 @@ function renderUpdateUI(state, info = null) {
   checkUpdateBtn.classList.remove("has-update", "up-to-date");
   if (state === "available" && info) {
     availableReleaseInfo = info;
-    checkUpdateBtn.textContent = `Update v${info.version}`;
+    checkUpdateBtn.textContent = popupT("btn.updateVersion", "Update v{version}").replace("{version}", info.version);
     checkUpdateBtn.classList.add("has-update");
     checkUpdateBtn.title = `Open Lektor v${info.version} on GitHub Releases`;
     if (updateHeaderPill) {
@@ -1686,16 +1703,16 @@ function renderUpdateUI(state, info = null) {
   availableReleaseInfo = null;
   updateHeaderPill?.classList.add("hidden");
   if (state === "checking") {
-    checkUpdateBtn.textContent = "Checking…";
+    checkUpdateBtn.textContent = popupT("btn.checking", "Checking…");
   } else if (state === "up-to-date") {
-    checkUpdateBtn.textContent = "Up to date";
+    checkUpdateBtn.textContent = popupT("btn.upToDate", "Up to date");
     checkUpdateBtn.classList.add("up-to-date");
     checkUpdateBtn.title = "You are on the latest Lektor release (click to re-check)";
   } else if (state === "error") {
-    checkUpdateBtn.textContent = "Retry update";
+    checkUpdateBtn.textContent = popupT("btn.retryUpdate", "Retry update");
     checkUpdateBtn.title = "Could not reach GitHub Releases (click to retry)";
   } else {
-    checkUpdateBtn.textContent = "Check updates";
+    checkUpdateBtn.textContent = popupT("btn.checkUpdates", "Check updates");
     checkUpdateBtn.title = "Check GitHub Releases for a newer Lektor version (zero telemetry)";
   }
 }

@@ -315,6 +315,16 @@ body::-webkit-scrollbar {
   outline: none;
 }
 
+/* Opaque select surface prevents Linux WebKitGTK light-theme chrome bleed-through in Dark mode */
+.select-input {
+  background-color: var(--lk-menu-bg);
+}
+
+button:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
 .text-input:focus,
 .select-input:focus,
 .draft-area:focus {

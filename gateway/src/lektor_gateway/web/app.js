@@ -6,8 +6,8 @@
       const LAST_PREFS_KEY = "lektor_pwa_last_prefs";
       const LANG_PAIR_KEY = "lektor_pwa_lang_pair";
       const MAX_CHARS = 8000;
-      const VALID_LANGS = new Set(["auto", "en", "de", "fr", "es", "it", "nl", "pt", "pl", "sv", "tr"]);
       const CONCRETE_LANGS = new Set(["en", "de", "fr", "es", "it", "nl", "pt", "pl", "sv", "tr", "bn"]);
+      const VALID_LANGS = new Set(["auto", ...CONCRETE_LANGS]);
       const VALID_TONES = new Set(["auto", "formal", "informal"]);
       const VALID_STYLES = new Set(["rephrase", "improve_clarity", "concise", "professional", "casual", "academic"]);
       const STYLE_SHORT = {
@@ -260,7 +260,12 @@
         const keyDirty = $("apiKeyInput").value.trim() !== state.apiKey;
         const showSave = !state.connected || keyDirty;
         $("saveKeyBtn").classList.toggle("hidden", !showSave);
-        $("saveKeyBtn").textContent = state.connected && keyDirty ? "Update & Connect" : "Save & Connect";
+        const lang = typeof resolvePwaUiLang === "function" ? resolvePwaUiLang() : "en";
+        const dict = (typeof PWA_I18N !== "undefined" && (PWA_I18N[lang] || PWA_I18N.en)) || {};
+        $("saveKeyBtn").textContent =
+          state.connected && keyDirty
+            ? (lang === "de" ? "Aktualisieren & Verbinden" : "Update & Connect")
+            : (dict["btn.saveConnect"] || "Save & Connect");
       }
 
       function setSettingsOpen(open, errorMsg = "", userInitiated = false) {
@@ -552,10 +557,17 @@
           const terms = parseGlossary(localStorage.getItem(GLOSSARY_STORAGE_KEY) || "");
           if (terms.length) payload.protected_terms = terms;
 
+          if (state.abortController) {
+            try { state.abortController.abort(); } catch {}
+          }
+          const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+          state.abortController = controller;
+
           const resp = await fetch("/v1/rewrite/stream", {
             method: "POST",
             headers: headers(),
             body: JSON.stringify(payload),
+            signal: controller ? controller.signal : undefined,
           });
           if (resp.status === 401) {
             state.connected = false;
@@ -585,58 +597,69 @@
             let evType = "";
             let streamed = "";
             const card = $("resultCard");
-            const outEl = $("diffOut");
-            const metaEl = $("metaTag");
-            card.classList.remove("hidden");
-            metaEl.textContent = "● Streaming…";
-            outEl.textContent = "…";
+            const outEl = $("outputBox");
+            const metaEl = $("metaPill");
+            if (card) card.classList.remove("hidden");
+            const whyEl = $("whyBox");
+            if (whyEl) whyEl.classList.add("hidden");
+            if (metaEl) metaEl.textContent = "● Streaming…";
+            if (outEl) outEl.textContent = "…";
 
-            while (true) {
-              const { value, done } = await reader.read();
-              if (done) break;
-              buf += decoder.decode(value, { stream: true });
-              let nl;
-              while ((nl = buf.indexOf("\n")) !== -1) {
-                const line = buf.slice(0, nl).replace(/\r$/, "").trim();
-                buf = buf.slice(nl + 1);
-                if (!line) {
-                  evType = "";
-                  continue;
-                }
-                if (line.startsWith("event:")) {
-                  evType = line.slice(6).trim();
-                  continue;
-                }
-                if (!line.startsWith("data:")) continue;
-                const raw = line.slice(5).trim();
-                if (!raw) continue;
-                let parsed = null;
-                try { parsed = JSON.parse(raw); } catch { continue; }
-                if (evType === "done") {
-                  finalPayload = parsed;
-                } else if (evType === "error") {
-                  throw new Error(parsed.detail || "Gateway streaming error.");
-                } else if (parsed && typeof parsed.delta === "string") {
-                  streamed += parsed.delta;
-                  outEl.textContent = streamed;
+            try {
+              while (true) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                buf += decoder.decode(value, { stream: true });
+                let nl;
+                while ((nl = buf.indexOf("\n")) !== -1) {
+                  const line = buf.slice(0, nl).replace(/\r$/, "").trim();
+                  buf = buf.slice(nl + 1);
+                  if (!line) {
+                    evType = "";
+                    continue;
+                  }
+                  if (line.startsWith("event:")) {
+                    evType = line.slice(6).trim();
+                    continue;
+                  }
+                  if (!line.startsWith("data:")) continue;
+                  const raw = line.slice(5).trim();
+                  if (!raw) continue;
+                  let parsed = null;
+                  try { parsed = JSON.parse(raw); } catch { continue; }
+                  if (evType === "done") {
+                    finalPayload = parsed;
+                  } else if (evType === "error") {
+                    throw new Error(parsed.detail || "Gateway streaming error.");
+                  } else if (parsed && typeof parsed.delta === "string") {
+                    streamed += parsed.delta;
+                    if (outEl) outEl.textContent = streamed;
+                  }
                 }
               }
+            } finally {
+              await reader.cancel().catch(() => {});
             }
           }
+
+          if (controller && state.abortController !== controller) return;
 
           if (!finalPayload) {
             const fallback = await fetch("/v1/rewrite", {
               method: "POST",
               headers: headers(),
               body: JSON.stringify(payload),
+              signal: controller ? controller.signal : undefined,
             });
             if (!fallback.ok) throw new Error(`Gateway returned HTTP ${fallback.status}.`);
             finalPayload = await fallback.json();
           }
+          if (controller && state.abortController !== controller) return;
           state.lastResult = finalPayload;
           state.viewMode = activeMode() === "translate" ? "clean" : "diff";
           renderResult();
         } catch (err) {
+          if (err && err.name === "AbortError") return;
           showError(err.message || "Could not reach Lektor Gateway.");
         } finally {
           $("loadingBar").classList.add("hidden");
@@ -673,7 +696,7 @@
           (!state.lastResult.explanations || !state.lastResult.explanations.length) &&
           $("inputText").value.trim()
         ) {
-          runRewrite();
+          runAI();
         }
       });
       function persistGlossaryInput() {
