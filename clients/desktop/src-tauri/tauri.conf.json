@@ -40,6 +40,11 @@
     "homepage": "https://bostame.github.io/lektor/",
     "copyright": "Copyright © 2026 Md Bayazid Bostame (Apache-2.0)",
     "shortDescription": "Private, local-first, open-source multilingual writing assistant",
-    "category": "Productivity"
+    "category": "Productivity",
+    "windows": {
+      "nsis": {
+        "installerHooks": "./nsis/hooks.nsh"
+      }
+    }
   }
 }

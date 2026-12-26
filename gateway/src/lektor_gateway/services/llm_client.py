@@ -4,6 +4,7 @@ import logging
 import re
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
+from typing import Any
 
 import httpx
 
@@ -91,6 +92,20 @@ class OpenAICompatibleProvider(LLMProvider):
                 "Content-Type": "application/json",
             },
         )
+        self._resolved_effort: str | None = None
+        self._effort_probed: bool = False
+
+    def _effort_candidates(self) -> list[str | None]:
+        if self._effort_probed:
+            return [self._resolved_effort]
+        m = self._model.lower()
+        if self._provider_id == "gemini":
+            if "flash-lite" in m:
+                return ["none", "minimal", None]
+            return ["none", "minimal", "low", None]
+        if self._provider_id == "openai" and m.startswith(("o1", "o3", "o4", "gpt-5", "gpt-6")):
+            return ["minimal", "low", None]
+        return [None]
 
     @property
     def provider_id(self) -> str:
@@ -105,7 +120,7 @@ class OpenAICompatibleProvider(LLMProvider):
         return self._model
 
     async def complete(self, system_prompt: str, user_text: str, temperature: float) -> str:
-        payload = {
+        payload: dict[str, Any] = {
             "model": self._model,
             "temperature": temperature,
             "messages": [
@@ -115,40 +130,57 @@ class OpenAICompatibleProvider(LLMProvider):
         }
 
         last_exc: Exception | None = None
-        for attempt in range(self._max_retries + 1):
-            try:
-                resp = await self._client.post("/chat/completions", json=payload)
-                resp.raise_for_status()
-                data = resp.json()
-                content = data["choices"][0]["message"]["content"]
-                if not isinstance(content, str):
-                    raise UpstreamLLMError("Upstream LLM returned non-text content.")
-                return content.strip()
-            except (httpx.TimeoutException, httpx.TransportError, httpx.HTTPStatusError) as exc:
-                last_exc = exc
-                if self._fail_fast_on_connect and isinstance(
-                    exc, (httpx.ConnectTimeout, httpx.ConnectError)
-                ):
-                    break
-                is_retryable = isinstance(
-                    exc, (httpx.TimeoutException, httpx.TransportError)
-                ) or (isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code >= 500)
-                if not is_retryable or attempt >= self._max_retries:
-                    break
-                backoff = 0.25 * (2**attempt)
-                logger.warning(
-                    "llm_retry",
-                    extra={
-                        "extra_fields": {
-                            "provider": self._provider_id,
-                            "attempt": attempt + 1,
-                            "backoff_sec": backoff,
-                        }
-                    },
-                )
-                await asyncio.sleep(backoff)
-            except (KeyError, IndexError, ValueError) as exc:
-                raise UpstreamLLMError("Malformed response from upstream LLM.") from exc
+        for effort in self._effort_candidates():
+            if effort is not None:
+                payload["reasoning_effort"] = effort
+            else:
+                payload.pop("reasoning_effort", None)
+            rejected_effort = False
+            for attempt in range(self._max_retries + 1):
+                try:
+                    resp = await self._client.post("/chat/completions", json=payload)
+                    if resp.status_code == 400 and effort is not None:
+                        rejected_effort = True
+                        break
+                    resp.raise_for_status()
+                    self._resolved_effort = effort
+                    self._effort_probed = True
+                    data = resp.json()
+                    content = data["choices"][0]["message"]["content"]
+                    if not isinstance(content, str):
+                        raise UpstreamLLMError("Upstream LLM returned non-text content.")
+                    return content.strip()
+                except (httpx.TimeoutException, httpx.TransportError, httpx.HTTPStatusError) as exc:
+                    last_exc = exc
+                    if self._fail_fast_on_connect and isinstance(
+                        exc, (httpx.ConnectTimeout, httpx.ConnectError)
+                    ):
+                        break
+                    is_retryable = isinstance(
+                        exc, (httpx.TimeoutException, httpx.TransportError)
+                    ) or (
+                        isinstance(exc, httpx.HTTPStatusError)
+                        and exc.response.status_code >= 500
+                    )
+                    if not is_retryable or attempt >= self._max_retries:
+                        break
+                    backoff = 0.25 * (2**attempt)
+                    logger.warning(
+                        "llm_retry",
+                        extra={
+                            "extra_fields": {
+                                "provider": self._provider_id,
+                                "attempt": attempt + 1,
+                                "backoff_sec": backoff,
+                            }
+                        },
+                    )
+                    await asyncio.sleep(backoff)
+                except (KeyError, IndexError, ValueError) as exc:
+                    raise UpstreamLLMError("Malformed response from upstream LLM.") from exc
+            if rejected_effort:
+                continue
+            break
 
         logger.error(
             "llm_request_failed",
@@ -165,7 +197,7 @@ class OpenAICompatibleProvider(LLMProvider):
         self, system_prompt: str, user_text: str, temperature: float
     ) -> AsyncIterator[str]:
         """Stream token deltas via OpenAI-compatible Server-Sent Events."""
-        payload = {
+        payload: dict[str, Any] = {
             "model": self._model,
             "temperature": temperature,
             "stream": True,
@@ -175,21 +207,31 @@ class OpenAICompatibleProvider(LLMProvider):
             ],
         }
         try:
-            async with self._client.stream("POST", "/chat/completions", json=payload) as resp:
-                resp.raise_for_status()
-                async for line in resp.aiter_lines():
-                    if not line.startswith("data:"):
+            for effort in self._effort_candidates():
+                if effort is not None:
+                    payload["reasoning_effort"] = effort
+                else:
+                    payload.pop("reasoning_effort", None)
+                async with self._client.stream("POST", "/chat/completions", json=payload) as resp:
+                    if resp.status_code == 400 and effort is not None:
                         continue
-                    raw = line[5:].strip()
-                    if not raw or raw == "[DONE]":
-                        break
-                    try:
-                        chunk = json.loads(raw)
-                        delta = chunk["choices"][0]["delta"].get("content")
-                        if isinstance(delta, str) and delta:
-                            yield delta
-                    except (KeyError, IndexError, ValueError):
-                        continue
+                    resp.raise_for_status()
+                    self._resolved_effort = effort
+                    self._effort_probed = True
+                    async for line in resp.aiter_lines():
+                        if not line.startswith("data:"):
+                            continue
+                        raw = line[5:].strip()
+                        if not raw or raw == "[DONE]":
+                            break
+                        try:
+                            chunk = json.loads(raw)
+                            delta = chunk["choices"][0]["delta"].get("content")
+                            if isinstance(delta, str) and delta:
+                                yield delta
+                        except (KeyError, IndexError, ValueError):
+                            continue
+                    return
         except (httpx.TimeoutException, httpx.TransportError, httpx.HTTPStatusError) as exc:
             logger.error(
                 "llm_stream_failed",

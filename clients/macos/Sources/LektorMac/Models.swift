@@ -80,7 +80,7 @@ enum DirectProviderPreset: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .ollama: return "qwen2.5:7b-instruct"
         case .custom: return "local-model"
-        case .gemini: return "gemini-flash-latest"
+        case .gemini: return "gemini-flash-lite-latest"
         case .claude: return "claude-3-5-haiku-latest"
         case .openai: return "gpt-4o-mini"
         case .mistral: return "mistral-small-latest"

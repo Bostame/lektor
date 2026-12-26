@@ -39,7 +39,7 @@ const DEFAULTS = {
 const PRESET_DEFAULTS = {
   ollama: { baseUrl: "http://127.0.0.1:11434/v1", model: "qwen2.5:7b-instruct" },
   custom: { baseUrl: "http://127.0.0.1:1234/v1", model: "local-model" },
-  gemini: { baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-3.5-flash-lite" },
+  gemini: { baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-flash-lite-latest" },
   claude: { baseUrl: "https://api.anthropic.com", model: "claude-3-5-haiku-latest" },
   openai: { baseUrl: "https://api.openai.com/v1", model: "gpt-4o-mini" },
   mistral: { baseUrl: "https://api.mistral.ai/v1", model: "mistral-small-latest" },

@@ -172,7 +172,7 @@ function updateEngineBadge() {
     offline: t("engine.offlineOnly", "Offline Only (0 ms)"),
     local: `Local (${state.settings?.local_model || "Ollama"})`,
     gateway: "Self-Hosted Gateway",
-    gemini: `Gemini (${state.settings?.gemini_model || "gemini-flash-latest"})`,
+    gemini: `Gemini (${state.settings?.gemini_model || "gemini-flash-lite-latest"})`,
     claude: `Claude (${state.settings?.claude_model || "claude-3-5-haiku-latest"})`,
     openai: `OpenAI (${state.settings?.openai_model || "gpt-4o-mini"})`,
     mistral: `Mistral (${state.settings?.mistral_model || "mistral-small-latest"})`,
@@ -688,13 +688,13 @@ const ROUTE_PROVIDER_META = {
   gemini: {
     label: "Gemini",
     defaultUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
-    defaultModel: "gemini-flash-latest",
+    defaultModel: "gemini-flash-lite-latest",
     urlField: "gemini_base_url",
     modelField: "gemini_model",
     slot: "gemini",
     urlLabel: "Base URL",
     urlPlaceholder: "https://generativelanguage.googleapis.com/v1beta/openai",
-    modelPlaceholder: "gemini-flash-latest",
+    modelPlaceholder: "gemini-flash-lite-latest",
     keyLabel: "Gemini API Key",
     keyPlaceholderKey: "placeholder.apiKey",
     keyPlaceholderFallback: "Paste Gemini API key…",
@@ -1317,7 +1317,11 @@ function renderRoutedCredentials() {
         const msg = models.length > 0 ? formatConnectedModels(models.length) : rawMsg;
         if (models.length > 0 && meta.modelField) {
           const curModel = (state.draftSettings[meta.modelField] || "").trim();
-          if (!curModel || !models.includes(curModel)) {
+          const shouldPromoteFlashLite =
+            route === "gemini" &&
+            curModel === "gemini-flash-latest" &&
+            models[0] === "gemini-flash-lite-latest";
+          if (!curModel || !models.includes(curModel) || shouldPromoteFlashLite) {
             state.draftSettings[meta.modelField] = models[0];
             if (modelInput) modelInput.value = models[0];
             if (route === "local") $("localModel").value = models[0];
@@ -2374,7 +2378,11 @@ function wireEvents() {
         const mf = ROUTE_PROVIDER_META[engine]?.modelField;
         if (models.length > 0 && mf && state.draftSettings) {
           const cur = (state.draftSettings[mf] || "").trim();
-          if (!cur || !models.includes(cur)) {
+          const shouldPromoteFlashLite =
+            engine === "gemini" &&
+            cur === "gemini-flash-latest" &&
+            models[0] === "gemini-flash-lite-latest";
+          if (!cur || !models.includes(cur) || shouldPromoteFlashLite) {
             state.draftSettings[mf] = models[0];
             if (engine === "local") $("localModel").value = models[0];
             else $("cloudModel").value = models[0];

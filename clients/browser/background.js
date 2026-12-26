@@ -53,7 +53,7 @@ const DIRECT_PRESETS = {
   },
   gemini: {
     baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
-    model: "gemini-flash-latest",
+    model: "gemini-flash-lite-latest",
   },
   claude: {
     baseUrl: "https://api.anthropic.com",
@@ -629,9 +629,12 @@ async function callDirectRewrite(
     const isLocal = cfg.directPreset === "ollama" || isOllama;
     const label = isLocal ? "Local Model" : cfg.directPreset;
     const lowerModel = String(model || "").toLowerCase();
-    const useLowEffort =
-      cfg.directPreset === "gemini" ||
-      (cfg.directPreset === "openai" && /^(?:o[134]|gpt-[56])/.test(lowerModel));
+    const effortCandidates =
+      cfg.directPreset === "gemini"
+        ? (lowerModel.includes("flash-lite") ? ["none", "minimal", null] : ["none", "minimal", "low", null])
+        : cfg.directPreset === "openai" && /^(?:o[134]|gpt-[56])/.test(lowerModel)
+          ? ["minimal", "low", null]
+          : [null];
     const reqBody = {
       model,
       temperature: mode === "fix_grammar" ? 0.1 : 0.25,
@@ -641,24 +644,31 @@ async function callDirectRewrite(
       ],
     };
     if (isOllama) reqBody.keep_alive = "15m";
-    if (useLowEffort) reqBody.reasoning_effort = "low";
 
-    const sendOnce = () =>
-      fetch(`${baseUrl}/chat/completions`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(reqBody),
-      });
+    const cacheKey = `${baseUrl}|${model}`;
+    const probeList =
+      globalThis.__lektorEffortCache?.has(cacheKey)
+        ? [globalThis.__lektorEffortCache.get(cacheKey)]
+        : effortCandidates;
+    if (!globalThis.__lektorEffortCache) globalThis.__lektorEffortCache = new Map();
 
     let resp;
     try {
-      resp = await sendOnce();
-      if (resp.status === 400 && useLowEffort) {
-        delete reqBody.reasoning_effort;
-        resp = await sendOnce();
+      for (const effort of probeList) {
+        if (effort) reqBody.reasoning_effort = effort;
+        else delete reqBody.reasoning_effort;
+        resp = await fetch(`${baseUrl}/chat/completions`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(reqBody),
+        });
+        if (resp.status === 400 && effort) continue;
+        if (globalThis.__lektorEffortCache.size >= 128) globalThis.__lektorEffortCache.clear();
+        globalThis.__lektorEffortCache.set(cacheKey, effort);
+        break;
       }
     } catch (err) {
       throw new Error(formatNetworkError(err, label));

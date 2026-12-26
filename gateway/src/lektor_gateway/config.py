@@ -55,7 +55,7 @@ class Settings(BaseSettings):
     # 2. Google Gemini API (OpenAI-compatible endpoint)
     gemini_api_key: SecretStr | None = None
     gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai"
-    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_model: str = "gemini-flash-lite-latest"
 
     # 3. OpenAI / Codex API
     openai_api_key: SecretStr | None = None

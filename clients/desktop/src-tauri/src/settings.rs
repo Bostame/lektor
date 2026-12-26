@@ -75,7 +75,7 @@ impl Default for DesktopSettings {
             openai_base_url: "https://api.openai.com/v1".to_owned(),
             openai_model: "gpt-4o-mini".to_owned(),
             gemini_base_url: "https://generativelanguage.googleapis.com/v1beta/openai".to_owned(),
-            gemini_model: "gemini-flash-latest".to_owned(),
+            gemini_model: "gemini-flash-lite-latest".to_owned(),
             claude_base_url: "https://api.anthropic.com".to_owned(),
             claude_model: "claude-3-5-haiku-latest".to_owned(),
             mistral_base_url: "https://api.mistral.ai/v1".to_owned(),
@@ -117,12 +117,12 @@ impl DesktopSettings {
         if !matches!(self.ui_language.as_str(), "auto" | "en" | "de") {
             "auto".clone_into(&mut self.ui_language);
         }
-        // Auto-migrate retired Gemini 2.5 defaults to Google's active evergreen flash alias
+        // Auto-migrate retired Gemini 2.5 defaults to Google's active ultra-fast Flash-Lite alias
         if matches!(
             self.gemini_model.trim(),
             "gemini-2.5-flash" | "gemini-2.5-flash-lite" | "gemini-2.0-flash" | "gemini-1.5-flash"
         ) {
-            "gemini-flash-latest".clone_into(&mut self.gemini_model);
+            "gemini-flash-lite-latest".clone_into(&mut self.gemini_model);
         }
         // Scrub legacy pre-populated local Ollama defaults ONLY on un-onboarded installs
         let uses_local = self.default_engine == "local"
