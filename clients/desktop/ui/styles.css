@@ -1000,6 +1000,14 @@ kbd {
   margin-left: auto;
 }
 
+.route-creds-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.route-subcard,
 .deepl-subcard {
   background: var(--lk-input);
   border: 1px solid var(--lk-border);
@@ -1008,7 +1016,24 @@ kbd {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-top: 4px;
+}
+
+.route-inherit-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--lk-border);
+  background: var(--lk-input);
+}
+
+.route-inherit-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
 }
 
 .subcard-title {

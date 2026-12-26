@@ -289,7 +289,11 @@ where
             format!("OpenAI ({})", settings.openai_model.trim()),
         ),
         "mistral" => (
-            "https://api.mistral.ai/v1",
+            if settings.mistral_base_url.trim().is_empty() {
+                "https://api.mistral.ai/v1"
+            } else {
+                settings.mistral_base_url.trim()
+            },
             settings.mistral_model.trim(),
             Some(SecretSlot::Mistral),
             format!("Mistral ({})", settings.mistral_model.trim()),
@@ -524,8 +528,13 @@ async fn call_gemini(
     {
         return Err("Invalid Gemini model identifier.".to_owned());
     }
-    let endpoint =
-        format!("https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent");
+    let raw_base = settings.gemini_base_url.trim().trim_end_matches('/');
+    let base = if raw_base.is_empty() {
+        "https://generativelanguage.googleapis.com/v1beta"
+    } else {
+        raw_base.strip_suffix("/openai").unwrap_or(raw_base)
+    };
+    let endpoint = format!("{base}/models/{model}:generateContent");
     validate_endpoint_url(&endpoint, true)?;
 
     let system_prompt = build_direct_system_prompt(
@@ -602,11 +611,21 @@ async fn call_claude(
     pair: (LanguageCode, LanguageCode),
     terms: &[String],
 ) -> Result<RewriteOutput, String> {
-    let key = read_secret(SecretSlot::Claude)?
+    let key = read_secret_async(SecretSlot::Claude)
+        .await?
         .ok_or_else(|| "Add your Anthropic Claude API key in Settings.".to_owned())?;
     let model = settings.claude_model.trim();
-    let endpoint = "https://api.anthropic.com/v1/messages";
-    validate_endpoint_url(endpoint, true)?;
+    let raw_base = settings.claude_base_url.trim().trim_end_matches('/');
+    let endpoint = if raw_base.is_empty() {
+        "https://api.anthropic.com/v1/messages".to_owned()
+    } else if raw_base.ends_with("/messages") {
+        raw_base.to_owned()
+    } else if raw_base.ends_with("/v1") {
+        format!("{raw_base}/messages")
+    } else {
+        format!("{raw_base}/v1/messages")
+    };
+    validate_endpoint_url(&endpoint, true)?;
 
     let system_prompt = build_direct_system_prompt(
         input.mode,
@@ -689,17 +708,27 @@ pub async fn test_provider_connection(
         "gateway" => test_gateway(&client, settings, clean_url, clean_key).await,
         "deepl" => test_deepl(&client, settings, clean_url, clean_key).await,
         "gemini" => {
+            let raw = clean_url
+                .unwrap_or(settings.gemini_base_url.trim())
+                .trim_end_matches('/');
+            let base = if raw.is_empty() {
+                "https://generativelanguage.googleapis.com/v1beta"
+            } else {
+                raw.strip_suffix("/openai").unwrap_or(raw)
+            };
+            let endpoint = format!("{base}/models");
+            validate_endpoint_url(&endpoint, true)?;
             test_header_probe(
                 &client,
                 SecretSlot::Gemini,
                 clean_key,
-                "https://generativelanguage.googleapis.com/v1beta/models",
+                &endpoint,
                 "x-goog-api-key",
                 "Gemini API",
             )
             .await
         }
-        "claude" => test_claude(&client, clean_key).await,
+        "claude" => test_claude(&client, settings, clean_url, clean_key).await,
         "local" | "openai" | "mistral" | "custom" => {
             test_openai_compat(&client, settings, engine, clean_url, clean_key).await
         }
@@ -807,13 +836,29 @@ async fn test_header_probe(
     Ok(format!("Connected to {label}"))
 }
 
-async fn test_claude(client: &Client, draft_key: Option<&str>) -> Result<String, String> {
-    let stored = read_secret(SecretSlot::Claude)?;
+async fn test_claude(
+    client: &Client,
+    settings: &DesktopSettings,
+    draft_url: Option<&str>,
+    draft_key: Option<&str>,
+) -> Result<String, String> {
+    let stored = read_secret_async(SecretSlot::Claude).await?;
     let key = draft_key
         .or(stored.as_deref().map(String::as_str))
         .ok_or_else(|| "Enter or save an Anthropic API key first.".to_owned())?;
+    let raw = draft_url
+        .unwrap_or(settings.claude_base_url.trim())
+        .trim_end_matches('/');
+    let endpoint = if raw.is_empty() {
+        "https://api.anthropic.com/v1/models".to_owned()
+    } else if raw.ends_with("/v1") {
+        format!("{raw}/models")
+    } else {
+        format!("{raw}/v1/models")
+    };
+    validate_endpoint_url(&endpoint, true)?;
     let resp = client
-        .get("https://api.anthropic.com/v1/models")
+        .get(&endpoint)
         .header("x-api-key", key)
         .header("anthropic-version", "2023-06-01")
         .send()
@@ -835,10 +880,15 @@ async fn test_openai_compat(
     draft_url: Option<&str>,
     draft_key: Option<&str>,
 ) -> Result<String, String> {
+    let mistral_base = if settings.mistral_base_url.trim().is_empty() {
+        "https://api.mistral.ai/v1"
+    } else {
+        settings.mistral_base_url.trim()
+    };
     let (default_base, slot) = match engine {
         "local" => (settings.local_base_url.trim(), None),
         "openai" => (settings.openai_base_url.trim(), Some(SecretSlot::OpenAI)),
-        "mistral" => ("https://api.mistral.ai/v1", Some(SecretSlot::Mistral)),
+        "mistral" => (mistral_base, Some(SecretSlot::Mistral)),
         _ => (settings.custom_base_url.trim(), Some(SecretSlot::Custom)),
     };
     let base = draft_url.unwrap_or(default_base).trim_end_matches('/');
@@ -1452,7 +1502,11 @@ async fn call_openai_compat(
             format!("OpenAI ({})", settings.openai_model.trim()),
         ),
         "mistral" => (
-            "https://api.mistral.ai/v1",
+            if settings.mistral_base_url.trim().is_empty() {
+                "https://api.mistral.ai/v1"
+            } else {
+                settings.mistral_base_url.trim()
+            },
             settings.mistral_model.trim(),
             Some(SecretSlot::Mistral),
             format!("Mistral ({})", settings.mistral_model.trim()),

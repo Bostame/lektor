@@ -242,20 +242,20 @@
             </div>
           </div>
           <div id="cloudFields" class="stack hidden">
-            <label id="customBaseUrlRow" class="small-field hidden">
-              <span>Base URL</span>
-              <input id="customBaseUrl" class="text-input" type="url" placeholder="https://api.example.com/v1" />
-            </label>
             <div class="field-grid">
+              <label class="small-field">
+                <span>Base URL</span>
+                <input id="cloudBaseUrl" class="text-input" type="url" placeholder="https://api.example.com/v1" />
+              </label>
               <label class="small-field">
                 <span>Model</span>
                 <input id="cloudModel" class="text-input" type="text" placeholder="Model ID" />
               </label>
-              <label class="small-field">
-                <span>API Key</span>
-                <input id="cloudKey" class="text-input" type="password" autocomplete="off" placeholder="Paste API key…" />
-              </label>
             </div>
+            <label class="small-field">
+              <span id="cloudKeyLabel">API Key</span>
+              <input id="cloudKey" class="text-input" type="password" autocomplete="off" placeholder="Paste API key…" />
+            </label>
             <div class="key-status-row">
               <span id="cloudKeyStatus" class="muted"></span>
               <button id="clearCloudKeyBtn" class="quiet-link hidden" data-i18n="btn.clearKey" type="button">Clear key</button>
@@ -314,29 +314,7 @@
                 </select>
               </label>
             </div>
-            <div id="deeplRouteFields" class="deepl-subcard hidden">
-              <div class="card-head">
-                <span class="subcard-title">DeepL API</span>
-                <div class="settings-header-actions">
-                  <span id="deeplTestStatus" class="muted"></span>
-                  <button id="testDeeplBtn" class="glass-btn mini-btn" data-i18n="btn.test" type="button">Test</button>
-                </div>
-              </div>
-              <div class="field-grid">
-                <label class="small-field">
-                  <span>Endpoint (optional)</span>
-                  <input id="deeplBaseUrl" class="text-input" type="url" placeholder="Auto (:fx / Pro)" />
-                </label>
-                <label class="small-field">
-                  <span>API Key (:fx or Pro)</span>
-                  <input id="deeplKey" class="text-input" type="password" autocomplete="off" placeholder="Paste DeepL API key…" />
-                </label>
-              </div>
-              <div class="key-status-row">
-                <span id="deeplKeyStatus" class="muted"></span>
-                <button id="clearDeeplKeyBtn" class="quiet-link hidden" data-i18n="btn.clearKey" type="button">Clear key</button>
-              </div>
-            </div>
+            <div id="routedCredentialsWrap" class="route-creds-wrap hidden"></div>
           </details>
         </div>
 

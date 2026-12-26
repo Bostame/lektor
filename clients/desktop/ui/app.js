@@ -39,6 +39,8 @@ const state = {
   lastLocalHints: [],
   undoStack: [],
   draftSettings: null,
+  pendingRouteKeys: {},
+  routeTestResults: {},
   onboardChoice: "offline",
   onboardStep: 0,
   activeView: "hudView",
@@ -631,43 +633,166 @@ function populateLanguageSelects() {
   });
 }
 
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+const ROUTE_PROVIDER_META = {
+  gateway: {
+    label: "Self-Hosted Gateway",
+    defaultUrl: "http://127.0.0.1:8090",
+    defaultModel: "",
+    urlField: "gateway_url",
+    modelField: null,
+    slot: "gateway",
+    urlLabel: "Gateway URL",
+    urlPlaceholder: "https://your-gateway.example.com",
+    keyLabel: "Bearer API Key",
+    keyPlaceholderKey: "placeholder.gatewayKey",
+    keyPlaceholderFallback: "Paste LEKTOR_API_KEY…",
+  },
+  local: {
+    label: "Local AI",
+    defaultUrl: "http://127.0.0.1:11434/v1",
+    defaultModel: "qwen2.5:7b-instruct",
+    urlField: "local_base_url",
+    modelField: "local_model",
+    slot: null,
+    urlLabel: "Base URL",
+    urlPlaceholder: "http://127.0.0.1:11434/v1",
+    modelPlaceholder: "qwen2.5:7b-instruct",
+  },
+  deepl: {
+    label: "DeepL API",
+    defaultUrl: "",
+    defaultModel: "",
+    urlField: "deepl_base_url",
+    modelField: null,
+    slot: "deepl",
+    urlLabel: "Endpoint (optional)",
+    urlPlaceholder: "Auto (Free :fx / Pro)",
+    keyLabel: "API Key (Free :fx or Pro)",
+    keyPlaceholderKey: "placeholder.deeplKey",
+    keyPlaceholderFallback: "Paste DeepL API key…",
+  },
+  gemini: {
+    label: "Gemini",
+    defaultUrl: "https://generativelanguage.googleapis.com/v1beta",
+    defaultModel: "gemini-2.5-flash-lite",
+    urlField: "gemini_base_url",
+    modelField: "gemini_model",
+    slot: "gemini",
+    urlLabel: "Base URL",
+    urlPlaceholder: "https://generativelanguage.googleapis.com/v1beta",
+    modelPlaceholder: "gemini-2.5-flash-lite",
+    keyLabel: "Gemini API Key",
+    keyPlaceholderKey: "placeholder.apiKey",
+    keyPlaceholderFallback: "Paste Gemini API key…",
+  },
+  claude: {
+    label: "Claude",
+    defaultUrl: "https://api.anthropic.com",
+    defaultModel: "claude-3-5-haiku-latest",
+    urlField: "claude_base_url",
+    modelField: "claude_model",
+    slot: "claude",
+    urlLabel: "Base URL",
+    urlPlaceholder: "https://api.anthropic.com",
+    modelPlaceholder: "claude-3-5-haiku-latest",
+    keyLabel: "Claude API Key",
+    keyPlaceholderKey: "placeholder.apiKey",
+    keyPlaceholderFallback: "Paste Claude API key…",
+  },
+  openai: {
+    label: "OpenAI",
+    defaultUrl: "https://api.openai.com/v1",
+    defaultModel: "gpt-4o-mini",
+    urlField: "openai_base_url",
+    modelField: "openai_model",
+    slot: "openai",
+    urlLabel: "Base URL",
+    urlPlaceholder: "https://api.openai.com/v1",
+    modelPlaceholder: "gpt-4o-mini",
+    keyLabel: "OpenAI API Key",
+    keyPlaceholderKey: "placeholder.apiKey",
+    keyPlaceholderFallback: "Paste OpenAI API key…",
+  },
+  mistral: {
+    label: "Mistral",
+    defaultUrl: "https://api.mistral.ai/v1",
+    defaultModel: "mistral-small-latest",
+    urlField: "mistral_base_url",
+    modelField: "mistral_model",
+    slot: "mistral",
+    urlLabel: "Base URL",
+    urlPlaceholder: "https://api.mistral.ai/v1",
+    modelPlaceholder: "mistral-small-latest",
+    keyLabel: "Mistral API Key",
+    keyPlaceholderKey: "placeholder.apiKey",
+    keyPlaceholderFallback: "Paste Mistral API key…",
+  },
+  custom: {
+    label: "Custom API",
+    defaultUrl: "",
+    defaultModel: "",
+    urlField: "custom_base_url",
+    modelField: "custom_model",
+    slot: "custom",
+    urlLabel: "Base URL",
+    urlPlaceholder: "https://api.example.com/v1",
+    modelPlaceholder: "Model ID",
+    keyLabel: "API Key (optional)",
+    keyPlaceholderKey: "placeholder.apiKey",
+    keyPlaceholderFallback: "Optional Bearer key…",
+  },
+};
+
+function createResetIconSvg() {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("class", "ico ico-xs");
+  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "1.5");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS(SVG_NS, "path");
+  path.setAttribute("d", "M3.5 8a4.5 4.5 0 1 0 1.2-3.1L3 6.5M3 3.5v3h3");
+  path.setAttribute("stroke-linecap", "round");
+  path.setAttribute("stroke-linejoin", "round");
+  svg.appendChild(path);
+  return svg;
+}
+
 function updateEngineFieldVisibility(engine) {
   const isLocal = engine === "local";
   toggleHidden("localFields", !isLocal);
   toggleHidden("detectLocalBtn", !isLocal);
   $("engineSelectRow")?.classList.toggle("single-col", !isLocal);
   toggleHidden("gatewayFields", engine !== "gateway");
-  toggleHidden("cloudFields", !["gemini", "claude", "openai", "mistral", "custom"].includes(engine));
-  toggleHidden("customBaseUrlRow", engine !== "custom");
+  const isCloud = ["gemini", "claude", "openai", "mistral", "custom"].includes(engine);
+  toggleHidden("cloudFields", !isCloud);
   if (engine === "gateway" && state.gatewayProviders.length > 0) {
     setStatus("testStatusLabel", formatConnectedProviders(state.gatewayProviders.length), "ok");
   } else {
     setStatus("testStatusLabel", "");
   }
-  if (state.draftSettings) {
-    if (engine === "custom") {
-      $("customBaseUrl").value = state.draftSettings.custom_base_url || "";
-    }
-    const modelMap = {
-      gemini: state.draftSettings.gemini_model,
-      claude: state.draftSettings.claude_model,
-      openai: state.draftSettings.openai_model,
-      mistral: state.draftSettings.mistral_model,
-      custom: state.draftSettings.custom_model,
-    };
-    if (engine in modelMap) {
-      $("cloudModel").value = modelMap[engine] || "";
-      const hasCloud = Boolean(state.hasKeys[engine]);
-      $("cloudKey").placeholder = hasCloud
-        ? "••••••••••••••••••••••••••••"
-        : t("placeholder.apiKey", "Paste API key…");
-      setText(
-        "cloudKeyStatus",
-        hasCloud ? t("settings.keyStored", "● Encrypted in Credential Vault") : t("settings.noKeySaved", "No key saved")
-      );
-      toggleHidden("clearCloudKeyBtn", !hasCloud);
-    }
+  if (state.draftSettings && isCloud) {
+    const meta = ROUTE_PROVIDER_META[engine];
+    $("cloudBaseUrl").value = state.draftSettings[meta.urlField] || meta.defaultUrl || "";
+    $("cloudBaseUrl").placeholder = meta.urlPlaceholder || "https://api.example.com/v1";
+    $("cloudModel").value = state.draftSettings[meta.modelField] || "";
+    $("cloudModel").placeholder = meta.modelPlaceholder || "Model ID";
+    setText("cloudKeyLabel", meta.keyLabel || "API Key");
+    $("cloudKey").value = state.pendingRouteKeys[engine] || "";
+    const hasCloud = Boolean(state.hasKeys[engine]);
+    $("cloudKey").placeholder = hasCloud
+      ? "••••••••••••••••••••••••••••"
+      : t(meta.keyPlaceholderKey || "placeholder.apiKey", meta.keyPlaceholderFallback || "Paste API key…");
+    setText(
+      "cloudKeyStatus",
+      hasCloud ? t("settings.keyStored", "● Encrypted in Credential Vault") : t("settings.noKeySaved", "No key saved")
+    );
+    toggleHidden("clearCloudKeyBtn", !hasCloud);
   }
+  renderRoutedCredentials();
 }
 
 function renderProtectedTerms(terms) {
@@ -741,6 +866,288 @@ function showSaveFeedback(ok) {
   }, 1600);
 }
 
+function collectActiveRoutedProviders() {
+  const seen = new Set();
+  const out = [];
+  ["routeFix", "routeRewrite", "routeTranslate"].forEach((id) => {
+    const raw = $(id)?.value || "default";
+    const normalized = raw.startsWith("gateway:") ? "gateway" : raw;
+    if (
+      normalized === "default" ||
+      normalized === "offline" ||
+      !(normalized in ROUTE_PROVIDER_META) ||
+      seen.has(normalized)
+    ) {
+      return;
+    }
+    seen.add(normalized);
+    out.push(normalized);
+  });
+  return out;
+}
+
+function makeLabeledSubField(labelText, inputEl) {
+  const label = document.createElement("label");
+  label.className = "small-field";
+  const span = document.createElement("span");
+  span.textContent = labelText;
+  label.append(span, inputEl);
+  return label;
+}
+
+function renderRoutedCredentials() {
+  const wrap = $("routedCredentialsWrap");
+  if (!wrap || !state.draftSettings) return;
+  const routes = collectActiveRoutedProviders();
+  wrap.replaceChildren();
+  if (!routes.length) {
+    wrap.classList.add("hidden");
+    return;
+  }
+
+  const defaultEng = $("engineSelect")?.value || state.draftSettings.default_engine;
+
+  routes.forEach((route) => {
+    const meta = ROUTE_PROVIDER_META[route];
+    const displayName =
+      route === "local"
+        ? t("onboarding.optLocalTitle", meta.label)
+        : route === "gateway"
+          ? t("route.gateway", meta.label)
+          : route === "custom"
+            ? t("route.custom", meta.label)
+            : meta.label;
+
+    if (route === defaultEng) {
+      const row = document.createElement("div");
+      row.className = "route-inherit-row";
+      const left = document.createElement("div");
+      left.className = "route-inherit-left";
+      const title = document.createElement("span");
+      title.className = "subcard-title";
+      title.textContent = displayName;
+      const hint = document.createElement("span");
+      hint.className = "muted";
+      hint.textContent = t("route.usesDefaultAbove", "· Uses Default Engine above");
+      left.append(title, hint);
+      row.appendChild(left);
+      wrap.appendChild(row);
+      return;
+    }
+
+    const card = document.createElement("div");
+    card.className = "route-subcard";
+
+    // Header: Provider Title + Status + [Test] + [↺]
+    const head = document.createElement("div");
+    head.className = "card-head";
+    const title = document.createElement("span");
+    title.className = "subcard-title";
+    title.textContent = displayName;
+
+    const actions = document.createElement("div");
+    actions.className = "settings-header-actions";
+    const statusSpan = document.createElement("span");
+    statusSpan.className = "muted";
+    const prevStatus = state.routeTestResults[route];
+    if (prevStatus?.text) {
+      statusSpan.textContent = prevStatus.text;
+      statusSpan.classList.toggle("status-ok", prevStatus.kind === "ok");
+      statusSpan.classList.toggle("status-err", prevStatus.kind === "err");
+    }
+
+    const testBtn = document.createElement("button");
+    testBtn.type = "button";
+    testBtn.className = "glass-btn mini-btn";
+    testBtn.textContent = t("btn.test", "Test");
+
+    const resetBtn = document.createElement("button");
+    resetBtn.type = "button";
+    resetBtn.className = "icon-btn icon-btn-sm";
+    resetBtn.title = t("route.resetFields", "Reset {name} fields to defaults").replace("{name}", displayName);
+    resetBtn.appendChild(createResetIconSvg());
+
+    actions.append(statusSpan, testBtn, resetBtn);
+    head.append(title, actions);
+    card.appendChild(head);
+
+    let urlInput = null;
+    let modelInput = null;
+    let keyInput = null;
+
+    const buildUrlInput = () => {
+      const inp = document.createElement("input");
+      inp.type = "url";
+      inp.className = "text-input";
+      inp.placeholder = meta.urlPlaceholder || meta.defaultUrl || "https://…";
+      inp.value = state.draftSettings[meta.urlField] || meta.defaultUrl || "";
+      inp.addEventListener("input", () => {
+        state.draftSettings[meta.urlField] = inp.value.trim();
+        delete state.routeTestResults[route];
+        statusSpan.textContent = "";
+        statusSpan.classList.remove("status-ok", "status-err");
+        if (route === "gateway") $("gatewayUrl").value = inp.value;
+        if (route === "local") $("localBaseUrl").value = inp.value;
+      });
+      return inp;
+    };
+
+    const buildModelInput = () => {
+      const inp = document.createElement("input");
+      inp.type = "text";
+      inp.className = "text-input";
+      inp.placeholder = meta.modelPlaceholder || "Model ID";
+      inp.value = state.draftSettings[meta.modelField] || "";
+      inp.addEventListener("input", () => {
+        state.draftSettings[meta.modelField] = inp.value.trim();
+        if (route === "local") $("localModel").value = inp.value;
+      });
+      return inp;
+    };
+
+    const buildKeyInput = () => {
+      const inp = document.createElement("input");
+      inp.type = "password";
+      inp.autocomplete = "off";
+      inp.className = "text-input";
+      const hasSaved = Boolean(meta.slot && state.hasKeys[meta.slot]);
+      inp.placeholder = hasSaved
+        ? "••••••••••••••••••••••••••••"
+        : t(meta.keyPlaceholderKey || "placeholder.apiKey", meta.keyPlaceholderFallback || "Paste API key…");
+      inp.value = state.pendingRouteKeys[route] || "";
+      inp.addEventListener("input", () => {
+        state.pendingRouteKeys[route] = inp.value;
+        delete state.routeTestResults[route];
+        statusSpan.textContent = "";
+        statusSpan.classList.remove("status-ok", "status-err");
+        if (route === "gateway") $("gatewayKey").value = inp.value;
+      });
+      return inp;
+    };
+
+    if (route === "gateway" || route === "deepl") {
+      const grid = document.createElement("div");
+      grid.className = "field-grid";
+      urlInput = buildUrlInput();
+      keyInput = buildKeyInput();
+      grid.append(
+        makeLabeledSubField(meta.urlLabel, urlInput),
+        makeLabeledSubField(meta.keyLabel, keyInput)
+      );
+      card.appendChild(grid);
+    } else if (route === "local") {
+      const grid = document.createElement("div");
+      grid.className = "field-grid";
+      urlInput = buildUrlInput();
+      modelInput = buildModelInput();
+      grid.append(
+        makeLabeledSubField(meta.urlLabel, urlInput),
+        makeLabeledSubField("Model", modelInput)
+      );
+      card.appendChild(grid);
+    } else {
+      const grid = document.createElement("div");
+      grid.className = "field-grid";
+      urlInput = buildUrlInput();
+      modelInput = buildModelInput();
+      grid.append(
+        makeLabeledSubField(meta.urlLabel, urlInput),
+        makeLabeledSubField("Model", modelInput)
+      );
+      card.appendChild(grid);
+      keyInput = buildKeyInput();
+      card.appendChild(makeLabeledSubField(meta.keyLabel, keyInput));
+    }
+
+    if (meta.slot) {
+      const keyRow = document.createElement("div");
+      keyRow.className = "key-status-row";
+      const keyStatus = document.createElement("span");
+      keyStatus.className = "muted";
+      const hasSaved = Boolean(state.hasKeys[meta.slot]);
+      keyStatus.textContent = hasSaved
+        ? t("settings.keyStored", "● Encrypted in Credential Vault")
+        : t("settings.noKeySaved", "No key saved");
+      const clearBtn = document.createElement("button");
+      clearBtn.type = "button";
+      clearBtn.className = `quiet-link${hasSaved ? "" : " hidden"}`;
+      clearBtn.textContent = t("btn.clearKey", "Clear key");
+      clearBtn.addEventListener("click", async () => {
+        state.hasKeys[meta.slot] = await invoke("lektor_save_secret", {
+          slot: meta.slot,
+          value: "",
+        });
+        delete state.pendingRouteKeys[route];
+        delete state.routeTestResults[route];
+        if (route === "gateway") {
+          $("gatewayKey").value = "";
+          $("gatewayKey").placeholder = t("placeholder.gatewayKey", "Paste LEKTOR_API_KEY…");
+          setText("gatewayKeyStatus", t("settings.noKeySaved", "No key saved"));
+          toggleHidden("clearGatewayKeyBtn", true);
+        }
+        renderRoutedCredentials();
+      });
+      keyRow.append(keyStatus, clearBtn);
+      card.appendChild(keyRow);
+    }
+
+    testBtn.addEventListener("click", async () => {
+      const draftUrl = urlInput ? urlInput.value.trim() || null : null;
+      const draftKey = keyInput ? keyInput.value.trim() || null : null;
+      testBtn.disabled = true;
+      statusSpan.textContent = t("btn.testing", "Testing…");
+      statusSpan.classList.remove("status-ok", "status-err");
+      try {
+        const msg = await invoke("lektor_test_provider", { engine: route, draftUrl, draftKey });
+        const okText = `● ${msg}`;
+        state.routeTestResults[route] = { text: okText, kind: "ok" };
+        statusSpan.textContent = okText;
+        statusSpan.classList.add("status-ok");
+        if (route === "gateway") {
+          try {
+            state.gatewayProviders = await invoke("lektor_fetch_gateway_providers", {
+              draftUrl,
+              draftKey,
+            });
+            populateGatewayProviderSelect(state.draftSettings.gateway_provider || "");
+            syncRoutingGatewayOptions();
+            state.availableEngines = await invoke("lektor_list_available_engines");
+          } catch {}
+        }
+        testBtn.classList.add("flash-ok");
+        setTimeout(() => testBtn.classList.remove("flash-ok"), 1400);
+      } catch (err) {
+        const errText = String(err);
+        state.routeTestResults[route] = { text: errText, kind: "err" };
+        statusSpan.textContent = errText;
+        statusSpan.classList.add("status-err");
+      } finally {
+        testBtn.disabled = false;
+      }
+    });
+
+    resetBtn.addEventListener("click", () => {
+      state.draftSettings[meta.urlField] = meta.defaultUrl || "";
+      if (meta.modelField) state.draftSettings[meta.modelField] = meta.defaultModel || "";
+      delete state.pendingRouteKeys[route];
+      delete state.routeTestResults[route];
+      if (route === "gateway") {
+        $("gatewayUrl").value = state.draftSettings.gateway_url;
+        $("gatewayKey").value = "";
+      } else if (route === "local") {
+        $("localBaseUrl").value = state.draftSettings.local_base_url;
+        $("localModel").value = state.draftSettings.local_model;
+      }
+      renderRoutedCredentials();
+    });
+
+    wrap.appendChild(card);
+  });
+
+  wrap.classList.remove("hidden");
+  scheduleWindowResize();
+}
+
 function updateRoutingBadges() {
   const rFix = $("routeFix").value;
   const rRew = $("routeRewrite").value;
@@ -749,7 +1156,7 @@ function updateRoutingBadges() {
   toggleHidden("routingCustomBadge", !hasCustom);
   toggleHidden("routingOptionalLabel", hasCustom);
   toggleHidden("resetRoutingBtn", !hasCustom);
-  toggleHidden("deeplRouteFields", rTr !== "deepl");
+  renderRoutedCredentials();
 }
 
 function updateLangPairSubtitle() {
@@ -980,14 +1387,14 @@ function syncRoutingGatewayOptions() {
 
 function openSettings() {
   state.draftSettings = structuredClone(state.settings);
+  state.pendingRouteKeys = {};
+  state.routeTestResults = {};
   $("engineSelect").value = state.draftSettings.default_engine;
   $("localBaseUrl").value = state.draftSettings.local_base_url;
   $("localModel").value = state.draftSettings.local_model;
   $("gatewayUrl").value = state.draftSettings.gateway_url;
   $("gatewayKey").value = "";
   $("cloudKey").value = "";
-  $("deeplBaseUrl").value = state.draftSettings.deepl_base_url;
-  $("deeplKey").value = "";
   syncRoutingGatewayOptions();
   const routeSelectVal = (selId, v) => {
     const sel = $(selId);
@@ -1003,7 +1410,6 @@ function openSettings() {
   $("liveAiToggle").checked = Boolean(state.draftSettings.live_ai_enabled);
   $("rememberToneToggle").checked = state.draftSettings.remember_tone !== false;
   toggleHidden("localModelsRow", true);
-  setStatus("deeplTestStatus", "");
   populateGatewayProviderSelect(state.draftSettings.gateway_provider);
 
   const hasGw = Boolean(state.hasKeys.gateway);
@@ -1015,16 +1421,6 @@ function openSettings() {
     hasGw ? t("settings.keyStored", "● Encrypted in Credential Vault") : t("settings.noKeySaved", "No key saved")
   );
   toggleHidden("clearGatewayKeyBtn", !hasGw);
-
-  const hasDl = Boolean(state.hasKeys.deepl);
-  $("deeplKey").placeholder = hasDl
-    ? "••••••••••••••••••••••••••••"
-    : t("placeholder.deeplKey", "Paste DeepL API key…");
-  setText(
-    "deeplKeyStatus",
-    hasDl ? t("settings.keyStored", "● Encrypted in Credential Vault") : t("settings.noKeySaved", "No key saved")
-  );
-  toggleHidden("clearDeeplKeyBtn", !hasDl);
 
   document.querySelectorAll("#uiLangSeg .seg").forEach((b) => {
     b.classList.toggle("active", b.dataset.uilang === state.draftSettings.ui_language);
@@ -1071,7 +1467,6 @@ async function saveSettingsForm({ closeAfter = true } = {}) {
     s.local_model = $("localModel").value.trim();
     s.gateway_url = $("gatewayUrl").value.trim();
     s.gateway_provider = $("gatewayProviderSelect").value;
-    s.deepl_base_url = $("deeplBaseUrl").value.trim();
     const keepSpecificGatewayRoute = (prev, nextVal) =>
       nextVal === "gateway" && typeof prev === "string" && prev.startsWith("gateway:") ? prev : nextVal;
     s.routing.fix = keepSpecificGatewayRoute(s.routing.fix, $("routeFix").value);
@@ -1086,41 +1481,32 @@ async function saveSettingsForm({ closeAfter = true } = {}) {
     s.last_language = state.language;
     s.is_pinned = state.isPinned;
 
+    if (["gemini", "claude", "openai", "mistral", "custom"].includes(s.default_engine)) {
+      const meta = ROUTE_PROVIDER_META[s.default_engine];
+      const cloudUrl = $("cloudBaseUrl").value.trim();
+      const cloudModel = $("cloudModel").value.trim();
+      if (meta?.urlField) s[meta.urlField] = cloudUrl;
+      if (meta?.modelField && cloudModel) s[meta.modelField] = cloudModel;
+      const cloudKey = $("cloudKey").value.trim();
+      if (cloudKey) state.pendingRouteKeys[s.default_engine] = cloudKey;
+    }
+
     const gwKey = $("gatewayKey").value.trim();
-    if (gwKey) {
-      state.hasKeys.gateway = await invoke("lektor_save_secret", {
-        slot: "gateway",
-        value: gwKey,
-      });
-      $("gatewayKey").value = "";
+    if (gwKey) state.pendingRouteKeys.gateway = gwKey;
+
+    for (const [routeKey, rawVal] of Object.entries(state.pendingRouteKeys)) {
+      const slot = ROUTE_PROVIDER_META[routeKey]?.slot;
+      const trimmedVal = String(rawVal || "").trim();
+      if (slot && trimmedVal) {
+        state.hasKeys[slot] = await invoke("lektor_save_secret", {
+          slot,
+          value: trimmedVal,
+        });
+      }
     }
-    const deeplKey = $("deeplKey").value.trim();
-    if (deeplKey) {
-      state.hasKeys.deepl = await invoke("lektor_save_secret", {
-        slot: "deepl",
-        value: deeplKey,
-      });
-      $("deeplKey").value = "";
-    }
-    const cloudModel = $("cloudModel").value.trim();
-    if (s.default_engine === "custom") {
-      s.custom_base_url = $("customBaseUrl").value.trim();
-    }
-    if (cloudModel) {
-      if (s.default_engine === "gemini") s.gemini_model = cloudModel;
-      else if (s.default_engine === "claude") s.claude_model = cloudModel;
-      else if (s.default_engine === "openai") s.openai_model = cloudModel;
-      else if (s.default_engine === "mistral") s.mistral_model = cloudModel;
-      else if (s.default_engine === "custom") s.custom_model = cloudModel;
-    }
-    const cloudKey = $("cloudKey").value.trim();
-    if (cloudKey && ["gemini", "claude", "openai", "mistral", "custom"].includes(s.default_engine)) {
-      state.hasKeys[s.default_engine] = await invoke("lektor_save_secret", {
-        slot: s.default_engine,
-        value: cloudKey,
-      });
-      $("cloudKey").value = "";
-    }
+    state.pendingRouteKeys = {};
+    $("gatewayKey").value = "";
+    $("cloudKey").value = "";
 
     state.settings = await invoke("lektor_save_settings", { nextSettings: s });
     state.draftSettings = structuredClone(state.settings);
@@ -1169,16 +1555,8 @@ async function saveSettingsForm({ closeAfter = true } = {}) {
           : t("settings.noKeySaved", "No key saved")
       );
       toggleHidden("clearGatewayKeyBtn", !state.hasKeys.gateway);
-      $("deeplKey").placeholder = state.hasKeys.deepl
-        ? "••••••••••••••••••••••••••••"
-        : t("placeholder.deeplKey", "Paste DeepL API key…");
-      setText(
-        "deeplKeyStatus",
-        state.hasKeys.deepl
-          ? t("settings.keyStored", "● Encrypted in Credential Vault")
-          : t("settings.noKeySaved", "No key saved")
-      );
-      toggleHidden("clearDeeplKeyBtn", !state.hasKeys.deepl);
+      updateEngineFieldVisibility(state.draftSettings.default_engine);
+      renderRoutedCredentials();
       const saveBtn = $("saveSettingsBtn");
       if (saveBtn) {
         saveBtn.textContent = `✓ ${t("btn.saved", "Saved")}`;
@@ -1560,8 +1938,36 @@ function wireEvents() {
   });
   $("saveSettingsBtn").addEventListener("click", () => saveSettingsForm({ closeAfter: false }));
   $("cancelSettingsBtn").addEventListener("click", () => {
+    state.pendingRouteKeys = {};
+    state.routeTestResults = {};
     applyTheme(state.settings.theme);
     showView("hudView");
+  });
+  $("cloudBaseUrl").addEventListener("input", () => {
+    const eng = $("engineSelect").value;
+    const field = ROUTE_PROVIDER_META[eng]?.urlField;
+    if (state.draftSettings && field) state.draftSettings[field] = $("cloudBaseUrl").value.trim();
+  });
+  $("cloudModel").addEventListener("input", () => {
+    const eng = $("engineSelect").value;
+    const field = ROUTE_PROVIDER_META[eng]?.modelField;
+    if (state.draftSettings && field) state.draftSettings[field] = $("cloudModel").value.trim();
+  });
+  $("cloudKey").addEventListener("input", () => {
+    const eng = $("engineSelect").value;
+    if (ROUTE_PROVIDER_META[eng]?.slot) state.pendingRouteKeys[eng] = $("cloudKey").value;
+  });
+  $("gatewayUrl").addEventListener("input", () => {
+    if (state.draftSettings) state.draftSettings.gateway_url = $("gatewayUrl").value.trim();
+  });
+  $("gatewayKey").addEventListener("input", () => {
+    state.pendingRouteKeys.gateway = $("gatewayKey").value;
+  });
+  $("localBaseUrl").addEventListener("input", () => {
+    if (state.draftSettings) state.draftSettings.local_base_url = $("localBaseUrl").value.trim();
+  });
+  $("localModel").addEventListener("input", () => {
+    if (state.draftSettings) state.draftSettings.local_model = $("localModel").value.trim();
   });
   $("engineSelect").addEventListener("change", (e) => {
     updateEngineFieldVisibility(e.target.value);
@@ -1597,34 +2003,12 @@ function wireEvents() {
     const engine = $("engineSelect").value;
     if (!["gemini", "claude", "openai", "mistral", "custom"].includes(engine)) return;
     state.hasKeys[engine] = await invoke("lektor_save_secret", { slot: engine, value: "" });
+    delete state.pendingRouteKeys[engine];
     $("cloudKey").value = "";
     $("cloudKey").placeholder = t("placeholder.apiKey", "Paste API key…");
     setText("cloudKeyStatus", t("settings.noKeySaved", "No key saved"));
     toggleHidden("clearCloudKeyBtn", true);
-  });
-  $("clearDeeplKeyBtn").addEventListener("click", async () => {
-    state.hasKeys.deepl = await invoke("lektor_save_secret", { slot: "deepl", value: "" });
-    $("deeplKey").value = "";
-    $("deeplKey").placeholder = t("placeholder.deeplKey", "Paste DeepL API key…");
-    setText("deeplKeyStatus", t("settings.noKeySaved", "No key saved"));
-    toggleHidden("clearDeeplKeyBtn", true);
-  });
-  $("testDeeplBtn").addEventListener("click", async () => {
-    const btn = $("testDeeplBtn");
-    const draftKey = $("deeplKey").value.trim() || null;
-    const draftUrl = $("deeplBaseUrl").value.trim() || null;
-    btn.disabled = true;
-    setStatus("deeplTestStatus", t("btn.testing", "Testing…"));
-    try {
-      const msg = await invoke("lektor_test_provider", { engine: "deepl", draftUrl, draftKey });
-      setStatus("deeplTestStatus", `● ${msg}`, "ok");
-      btn.classList.add("flash-ok");
-      setTimeout(() => btn.classList.remove("flash-ok"), 1400);
-    } catch (err) {
-      setStatus("deeplTestStatus", String(err), "err");
-    } finally {
-      btn.disabled = false;
-    }
+    renderRoutedCredentials();
   });
   $("primaryLangSelect").addEventListener("change", updateLangPairSubtitle);
   $("secondaryLangSelect").addEventListener("change", updateLangPairSubtitle);
@@ -1648,10 +2032,8 @@ function wireEvents() {
     } else if (engine === "local") {
       draftUrl = $("localBaseUrl").value.trim() || null;
     } else if (["gemini", "claude", "openai", "mistral", "custom"].includes(engine)) {
+      draftUrl = $("cloudBaseUrl").value.trim() || null;
       draftKey = $("cloudKey").value.trim() || null;
-      if (engine === "custom") {
-        draftUrl = $("customBaseUrl").value.trim() || null;
-      }
     }
     btn.disabled = true;
     setStatus("testStatusLabel", t("btn.testing", "Testing…"));

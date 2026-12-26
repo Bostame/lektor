@@ -189,5 +189,7 @@
   "route.offlineOnly": "Nur Offline",
   "route.gateway": "Self-Hosted Gateway",
   "route.gatewayAuto": "Gateway (Standard)",
-  "route.custom": "Benutzerdefinierte API"
+  "route.custom": "Benutzerdefinierte API",
+  "route.usesDefaultAbove": "· Verwendet Standard-Engine oben",
+  "route.resetFields": "{name}-Felder zurücksetzen"
 }

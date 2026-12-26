@@ -37,6 +37,8 @@
       "icons/icon.ico"
     ],
     "publisher": "Md Bayazid Bostame",
+    "homepage": "https://bostame.github.io/lektor/",
+    "copyright": "Copyright © 2026 Md Bayazid Bostame (Apache-2.0)",
     "shortDescription": "Private, local-first, open-source multilingual writing assistant",
     "category": "Productivity"
   }
