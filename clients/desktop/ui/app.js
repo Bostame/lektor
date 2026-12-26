@@ -509,6 +509,19 @@ function renderResult() {
   resizeWindowImmediate();
 }
 
+function resetInFlightRequest() {
+  state.activeRequestId += 1;
+  state.isLoading = false;
+  state.streamingText = "";
+  const cta = $("primaryActionBtn");
+  if (cta) cta.disabled = false;
+  ["applyResultBtn", "copyResultBtn", "useAsInputBtn"].forEach((id) => {
+    const b = $(id);
+    if (b) b.disabled = false;
+  });
+  $("resultMeta")?.classList.remove("streaming-pill");
+}
+
 async function runPrimaryAction() {
   showError("");
   const text = $("draftInput").value;
@@ -1245,8 +1258,9 @@ function wireEvents() {
 
     if (mod && ev.key === "Enter") {
       ev.preventDefault();
+      if (state.isLoading) return;
       if (ev.shiftKey && state.lastResult) {
-        invoke("lektor_apply_result", { text: state.lastResult.rewritten_text });
+        invoke("lektor_apply_result", { text: state.lastResult.rewritten_text }).catch(showError);
       } else {
         runPrimaryAction();
       }
@@ -1282,9 +1296,13 @@ function wireEvents() {
   });
 
   $("pinBtn").addEventListener("click", async () => {
-    state.isPinned = await invoke("lektor_set_pinned", { pinned: !state.isPinned });
-    if (state.settings) state.settings.is_pinned = state.isPinned;
-    syncPinButton();
+    try {
+      state.isPinned = await invoke("lektor_set_pinned", { pinned: !state.isPinned });
+      if (state.settings) state.settings.is_pinned = state.isPinned;
+      syncPinButton();
+    } catch (err) {
+      showError(err);
+    }
   });
 
   function returnHomeFromModal() {
@@ -1377,14 +1395,13 @@ function wireEvents() {
   $("draftInput").addEventListener("input", () => {
     updateCounter();
     if (!$("draftInput").value.trim()) {
-      state.activeRequestId += 1;
-      state.isLoading = false;
+      resetInFlightRequest();
       state.lastResult = null;
-      state.streamingText = "";
       state.undoStack = [];
       renderResult();
       renderLocalHints([]);
       showError("");
+      updatePillarUI();
       return;
     }
     scheduleLocalScan();
@@ -1411,16 +1428,15 @@ function wireEvents() {
   });
 
   $("clearBtn").addEventListener("click", () => {
-    state.activeRequestId += 1;
-    state.isLoading = false;
+    resetInFlightRequest();
     $("draftInput").value = "";
     state.lastResult = null;
-    state.streamingText = "";
     state.undoStack = [];
     updateCounter();
     renderResult();
     renderLocalHints([]);
     showError("");
+    updatePillarUI();
   });
 
   $("pasteBtn").addEventListener("click", async () => {
@@ -1451,12 +1467,11 @@ function wireEvents() {
   });
 
   $("dismissResultBtn").addEventListener("click", () => {
-    state.activeRequestId += 1;
-    state.isLoading = false;
+    resetInFlightRequest();
     state.lastResult = null;
-    state.streamingText = "";
     state.undoStack = [];
     renderResult();
+    updatePillarUI();
   });
 
   $("applyResultBtn").addEventListener("click", async () => {
@@ -1695,6 +1710,12 @@ function wireEvents() {
     state.draftSettings.protected_terms.push(val);
     $("termInput").value = "";
     renderProtectedTerms(state.draftSettings.protected_terms);
+  });
+  $("termInput").addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" && !ev.isComposing) {
+      ev.preventDefault();
+      $("addTermBtn").click();
+    }
   });
 
   $("checkUpdatesBtn").addEventListener("click", async () => {
@@ -1968,21 +1989,40 @@ async function bootstrap() {
         }
         const draftEl = $("draftInput");
         if (clip && (!draftEl.value.trim() || clip !== state.lastSummonClipboard)) {
+          resetInFlightRequest();
           draftEl.value = clip;
           state.lastSummonClipboard = clip;
-          state.activeRequestId += 1;
-          state.isLoading = false;
           state.lastResult = null;
-          state.streamingText = "";
           state.undoStack = [];
           renderResult();
           updateCounter();
+          updatePillarUI();
         }
         draftEl.focus();
         scheduleLocalScan();
         if (autoRun && draftEl.value.trim()) {
           runPrimaryAction();
         }
+      });
+      listen("lektor:secrets_ready", async () => {
+        try {
+          const [snap, engines] = await Promise.all([
+            invoke("lektor_get_settings"),
+            invoke("lektor_list_available_engines"),
+          ]);
+          state.hasKeys = snap.has_keys || {};
+          state.availableEngines = engines || [];
+          updateEngineBadge();
+          if (state.activeView === "onboardingView") {
+            $("onboardGatewayKey").placeholder = state.hasKeys.gateway
+              ? "••••••••••••••••••••••••••••"
+              : t("placeholder.gatewayKey", "Paste LEKTOR_API_KEY…");
+            $("onboardGatewayKeyStatus").textContent = state.hasKeys.gateway
+              ? t("settings.keyStored", "● Encrypted in Credential Vault")
+              : "";
+            toggleHidden("onboardGatewayKeyRow", !state.hasKeys.gateway);
+          }
+        } catch {}
       });
       listen("lektor:stream_delta", (ev) => {
         const payload = ev?.payload;

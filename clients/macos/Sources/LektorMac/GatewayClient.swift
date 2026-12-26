@@ -1363,8 +1363,9 @@ final class GatewayClient {
     private func validate(resp: URLResponse, data: Data) throws {
         guard let http = resp as? HTTPURLResponse else { return }
         guard (200..<300).contains(http.statusCode) else {
-            let body = String(data: data, encoding: .utf8) ?? "Unknown error"
-            throw GatewayError.httpError(http.statusCode, body)
+            let extracted = Self.extractAPIErrorMessage(from: data)
+            let detail = extracted.isEmpty ? "HTTP \(http.statusCode)" : Self.sanitizeErrorDetail(extracted)
+            throw GatewayError.httpError(http.statusCode, detail)
         }
     }
 }

@@ -299,6 +299,9 @@
           if (resp.profile.formality) uiTranslateTone = resp.profile.formality;
           if (resp.profile.rewriteStyle) uiRewriteStyle = resp.profile.rewriteStyle;
         }
+        if (uiTranslateLang !== "auto" && !uiLanguagePair.includes(uiTranslateLang)) {
+          uiTranslateLang = "auto";
+        }
       });
     } catch {
       // Ignore invalidated extension context
@@ -416,6 +419,7 @@
       document.documentElement.appendChild(selectionBtnHost);
     }
 
+    const lightSel = isHudLightMode();
     const selStyle = styleNode(`
       * { box-sizing: border-box; }
       @keyframes selIn {
@@ -430,11 +434,13 @@
         height: ${size}px;
         padding: 0;
         border-radius: 7px;
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        background: rgba(20, 22, 26, 0.95);
+        color: ${lightSel ? "#14161a" : "#f8fafc"};
+        --lk-nib-cut: ${lightSel ? "#f7f7f5" : "#14161a"};
+        border: 1px solid ${lightSel ? "rgba(15, 23, 42, 0.16)" : "rgba(255, 255, 255, 0.14)"};
+        background: ${lightSel ? "rgba(247, 247, 245, 0.96)" : "rgba(20, 22, 26, 0.95)"};
         backdrop-filter: blur(14px);
         -webkit-backdrop-filter: blur(14px);
-        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        box-shadow: ${lightSel ? "0 6px 18px rgba(15, 23, 42, 0.16)" : "0 6px 18px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.06)"};
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -445,8 +451,8 @@
         transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
       }
       .sel-btn:hover {
-        background: rgba(28, 31, 37, 0.98);
-        border-color: rgba(45, 212, 191, 0.45);
+        background: ${lightSel ? "#ffffff" : "rgba(28, 31, 37, 0.98)"};
+        border-color: rgba(13, 148, 136, 0.55);
         transform: translateY(-1px);
       }
       .sel-btn:focus-visible {
@@ -1355,6 +1361,10 @@
           --lk-grammar: #fbbf24;
           --lk-format: #38bdf8;
           --lk-nib-cut: #14161a;
+          --lk-menu-bg: #1b1f27;
+          --lk-explain-fg: #d1d5db;
+          --lk-card-shadow: 0 22px 54px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+          --lk-menu-shadow: 0 12px 28px rgba(0, 0, 0, 0.56);
           --lk-hover: rgba(255, 255, 255, 0.095);
           --lk-hover-border: rgba(255, 255, 255, 0.18);
           --lk-active-pill: rgba(255, 255, 255, 0.14);
@@ -1381,16 +1391,17 @@
           --lk-grammar: #b45309;
           --lk-format: #0369a1;
           --lk-nib-cut: #f7f7f5;
+          --lk-menu-bg: #ffffff;
+          --lk-explain-fg: #1f2937;
+          --lk-card-shadow: 0 18px 44px rgba(15, 23, 42, 0.16), 0 1px 2px rgba(15, 23, 42, 0.06);
+          --lk-menu-shadow: 0 12px 30px rgba(15, 23, 42, 0.14);
           --lk-hover: rgba(15, 23, 42, 0.065);
           --lk-hover-border: rgba(15, 23, 42, 0.20);
           --lk-active-pill: #ffffff;
           --lk-del-fg: #b91c1c;
           --lk-ins-fg: #047857;
           --lk-err-fg: #b91c1c;
-        }
-        .card { box-shadow: 0 18px 44px rgba(15, 23, 42, 0.16), 0 1px 2px rgba(15, 23, 42, 0.06); }
-        .explain-card { color: #1f2937; }
-        .engine-menu { background: #ffffff; box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14); }`
+        }`
             : ""
         }
         @keyframes lektorPopIn {
@@ -1418,7 +1429,7 @@
           color: var(--lk-text);
           border: 1px solid var(--lk-border-control);
           border-radius: 14px;
-          box-shadow: 0 22px 54px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+          box-shadow: var(--lk-card-shadow);
           font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
           font-size: 13.5px;
           line-height: 1.5;
@@ -1501,18 +1512,19 @@
           right: 0;
           min-width: 195px;
           max-width: 250px;
-          background: #1b1f27;
+          background: var(--lk-menu-bg);
           backdrop-filter: blur(18px);
           -webkit-backdrop-filter: blur(18px);
           border: 1px solid var(--lk-border-control);
           border-radius: 9px;
           padding: 4px;
-          box-shadow: 0 12px 28px rgba(0, 0, 0, 0.56);
+          box-shadow: var(--lk-menu-shadow);
           z-index: 30;
           display: flex;
           flex-direction: column;
           gap: 2px;
         }
+        .engine-menu.hidden { display: none !important; }
         .engine-opt {
           border: none;
           background: transparent;
@@ -1530,7 +1542,7 @@
           gap: 8px;
           white-space: nowrap;
         }
-        .engine-opt:hover { background: rgba(255, 255, 255, 0.09); }
+        .engine-opt:hover { background: var(--lk-hover); }
         .engine-opt.active { color: var(--lk-accent-ink); font-weight: 600; }
         .meta.fallback {
           color: var(--lk-grammar);
@@ -1585,7 +1597,7 @@
           transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, padding 0.14s ease;
         }
         .why-btn svg { width: 11.5px; height: 11.5px; flex-shrink: 0; }
-        .why-btn:hover { background: rgba(255, 255, 255, 0.085); color: var(--lk-text); }
+        .why-btn:hover { background: var(--lk-hover); color: var(--lk-text); }
         .why-btn.active {
           padding: 0 8.5px;
           background: rgba(13, 148, 136, 0.16);
@@ -1601,7 +1613,7 @@
           margin-bottom: 10px;
           font-size: 12px;
           line-height: 1.5;
-          color: #d1d5db;
+          color: var(--lk-explain-fg);
           white-space: pre-wrap;
         }
         .explain-head {
@@ -1635,7 +1647,7 @@
           cursor: pointer;
           transition: all 0.15s ease;
         }
-        .pillar:hover { color: var(--lk-text); background: rgba(255, 255, 255, 0.045); }
+        .pillar:hover { color: var(--lk-text); background: var(--lk-hover); }
         .pillar.active {
           color: var(--lk-text);
           background: var(--lk-surface-elevated);
@@ -1655,7 +1667,7 @@
           grid-template-columns: repeat(6, 1fr);
           gap: 3px;
           padding: 2.5px;
-          background: rgba(255, 255, 255, 0.04);
+          background: var(--lk-surface-quiet);
           border-radius: 8px;
         }
         .sub-btn {
@@ -1673,8 +1685,8 @@
         .sub-btn.active {
           color: var(--lk-text);
           font-weight: 600;
-          background: rgba(255, 255, 255, 0.12);
-          border-color: rgba(255, 255, 255, 0.14);
+          background: var(--lk-active-pill);
+          border-color: var(--lk-border-control);
         }
         .inst-wrap {
           display: flex;
@@ -1755,7 +1767,7 @@
         .mini-pill.active {
           color: var(--lk-text);
           font-weight: 600;
-          background: rgba(255, 255, 255, 0.14);
+          background: var(--lk-active-pill);
         }
         .shimmer {
           height: 3.5px;
@@ -2425,6 +2437,12 @@
           uiCustomInstruction = instInput.value;
           runAIRewriteForActiveTarget(uiRewriteStyle || "rephrase", uiTranslateLang);
         } else if (e.key === "Escape") {
+          if (engineMenuOpen) {
+            engineMenuOpen = false;
+            const menuEl = popoverHost?.shadowRoot?.getElementById("lektor-engine-menu");
+            if (menuEl) menuEl.classList.add("hidden");
+            return;
+          }
           removePopover();
         }
       });
@@ -2556,15 +2574,16 @@
       clearTimeout(deepCheckTimer);
       deepCheckTimer = null;
     }
+    const activeLang = uiTranslateLang || "auto";
     if (!text || text.trim().length < 8 || text.length > 8000) return;
-    if (cachedDeepCheck.text === text) return;
+    if (cachedDeepCheck.text === text && cachedDeepCheck.lang === activeLang) return;
 
     deepCheckTimer = setTimeout(() => {
       deepCheckTimer = null;
       if (focusedEditable !== el || getElementText(el) !== text) return;
       try {
         chrome.runtime.sendMessage(
-          { type: "LEKTOR_DEEP_CHECK", text, language: "auto" },
+          { type: "LEKTOR_DEEP_CHECK", text, language: activeLang },
           (resp) => {
             if (chrome.runtime.lastError || !resp || !resp.ok || !resp.data) return;
             const data = resp.data;
@@ -2580,6 +2599,7 @@
               }));
             cachedDeepCheck = {
               text,
+              lang: activeLang,
               engine: data.engine || "none",
               hints: mapped,
             };
@@ -2614,6 +2634,7 @@
       return;
     }
     clearBadgeTimers();
+    removeUnderlines();
     badgeShowingConfirmation = true;
     badgePillWidth = 76;
     if (!badgeHost) {
@@ -2747,6 +2768,7 @@
       );
     });
 
+    const lightBadge = isHudLightMode();
     const badgeStyle = styleNode(`
         * { box-sizing: border-box; }
         .badge-wrap {
@@ -2760,21 +2782,22 @@
           display: inline-flex;
           align-items: center;
           gap: 6px;
-          background: rgba(20, 22, 26, 0.955);
+          background: ${lightBadge ? "rgba(247, 247, 245, 0.97)" : "rgba(20, 22, 26, 0.955)"};
           backdrop-filter: blur(14px);
           -webkit-backdrop-filter: blur(14px);
-          color: #f4f5f7;
-          border: 1px solid rgba(255,255,255,0.16);
+          color: ${lightBadge ? "#14161a" : "#f4f5f7"};
+          --lk-nib-cut: ${lightBadge ? "#f7f7f5" : "#14161a"};
+          border: 1px solid ${lightBadge ? "rgba(15, 23, 42, 0.16)" : "rgba(255,255,255,0.16)"};
           border-radius: 8px;
           padding: 3.5px 8px 3.5px 9px;
           font-size: 11.5px;
           font-weight: 600;
-          box-shadow: 0 4px 14px rgba(0,0,0,0.38);
+          box-shadow: ${lightBadge ? "0 4px 14px rgba(15, 23, 42, 0.14)" : "0 4px 14px rgba(0,0,0,0.38)"};
         }
         .fix {
           background: transparent;
           border: none;
-          color: #34d399;
+          color: ${lightBadge ? "#047857" : "#34d399"};
           font-weight: 600;
           font-size: 11.5px;
           cursor: pointer;
@@ -2784,6 +2807,8 @@
         .ai {
           background: transparent;
           border: none;
+          color: ${lightBadge ? "#14161a" : "#f8fafc"};
+          --lk-nib-cut: ${lightBadge ? "#f7f7f5" : "#14161a"};
           display: inline-flex;
           align-items: center;
           justify-content: center;
@@ -3589,7 +3614,30 @@
           uiTranslateLang = "auto";
         }
       }
-      if (changes.pausedAll || changes.pausedSites || changes.inlineUnderlines || changes.protectedTerms) {
+      if (
+        changes.connectionMode ||
+        changes.directPreset ||
+        changes.directModel ||
+        changes.provider ||
+        changes.gatewayUrl ||
+        changes.gatewayProviders ||
+        changes.fixRoute ||
+        changes.rewriteRoute ||
+        changes.translateRoute ||
+        changes.routeModels ||
+        changes.providerKeys ||
+        changes.deeplApiKey
+      ) {
+        loadSiteContext();
+      }
+      if (
+        changes.pausedAll ||
+        changes.pausedSites ||
+        changes.inlineUnderlines ||
+        changes.protectedTerms ||
+        changes.themeMode ||
+        changes.uiLanguage
+      ) {
         if (isCheckingPaused()) {
           removeBadge();
           removeSelectionButton();

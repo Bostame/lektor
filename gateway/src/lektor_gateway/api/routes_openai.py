@@ -23,7 +23,7 @@ from lektor_gateway.domain.models import (
     RewriteMode,
     RewriteRequest,
 )
-from lektor_gateway.services.llm_client import ProviderRegistry
+from lektor_gateway.services.llm_client import ProviderRegistry, canonical_provider_id
 from lektor_gateway.services.rewriter import RewriteService
 
 logger = logging.getLogger("lektor.openai_compat")
@@ -243,6 +243,7 @@ async def chat_completions(
             explain=False,
         )
         if req.stream:
+            rewriter.validate_stream_request(rw_req)
 
             async def _virtual_stream() -> AsyncIterator[str]:
                 yield _format_chunk_sse(completion_id, req.model, delta_role="assistant")
@@ -313,7 +314,7 @@ async def chat_completions(
 
     fallback_provider = None
     if allow_fallback and settings.fallback_provider:
-        fb_key = settings.fallback_provider.strip().lower()
+        fb_key = canonical_provider_id(settings.fallback_provider.strip().lower())
         has_fb = any(info.id.lower() == fb_key for info in registry.list_info())
         if fb_key != provider.provider_id.lower() and has_fb:
             fallback_provider = registry.get(fb_key)
@@ -323,12 +324,14 @@ async def chat_completions(
         async def _passthrough_stream() -> AsyncIterator[str]:
             yield _format_chunk_sse(completion_id, req.model, delta_role="assistant")
             active = provider
+            emitted = False
             try:
                 async for delta in active.stream_complete(system_prompt, user_text, temperature):
                     if delta:
+                        emitted = True
                         yield _format_chunk_sse(completion_id, req.model, delta_content=delta)
             except UpstreamLLMError as exc:
-                if fallback_provider is None:
+                if emitted or fallback_provider is None:
                     err_obj = {"error": {"message": exc.detail, "type": "upstream_error"}}
                     yield f"data: {json.dumps(err_obj)}\n\n"
                     yield "data: [DONE]\n\n"
@@ -342,11 +345,19 @@ async def chat_completions(
                         }
                     },
                 )
-                async for delta in fallback_provider.stream_complete(
-                    system_prompt, user_text, temperature
-                ):
-                    if delta:
-                        yield _format_chunk_sse(completion_id, req.model, delta_content=delta)
+                try:
+                    async for delta in fallback_provider.stream_complete(
+                        system_prompt, user_text, temperature
+                    ):
+                        if delta:
+                            yield _format_chunk_sse(
+                                completion_id, req.model, delta_content=delta
+                            )
+                except UpstreamLLMError as fb_exc:
+                    err_obj = {"error": {"message": fb_exc.detail, "type": "upstream_error"}}
+                    yield f"data: {json.dumps(err_obj)}\n\n"
+                    yield "data: [DONE]\n\n"
+                    return
             yield _format_chunk_sse(completion_id, req.model, finish_reason="stop")
             yield "data: [DONE]\n\n"
 

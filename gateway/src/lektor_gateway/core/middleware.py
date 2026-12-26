@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 from fastapi import Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.requests import ClientDisconnect
 from starlette.responses import JSONResponse
 
 from lektor_gateway.core.logging import request_id_ctx
@@ -104,32 +105,33 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
                         "request_id": req_id,
                     },
                 )
-            if (
-                not raw_len
-                and request.method in {"POST", "PUT", "PATCH"}
-                and request.headers.get("transfer-encoding", "").lower().find("chunked") != -1
+            if request.method in {"POST", "PUT", "PATCH"} and (
+                not raw_len or not raw_len.isdigit()
             ):
                 total = 0
                 chunks: list[bytes] = []
-                async for chunk in request.stream():
-                    total += len(chunk)
-                    if total > self.max_request_body_bytes:
-                        return JSONResponse(
-                            status_code=413,
-                            media_type="application/problem+json",
-                            headers={"X-Request-ID": req_id},
-                            content={
-                                "type": "urn:lektor:error:payload-too-large",
-                                "title": "Payload Too Large",
-                                "status": 413,
-                                "detail": (
-                                    f"Request body exceeds maximum allowed size of "
-                                    f"{self.max_request_body_bytes} bytes."
-                                ),
-                                "request_id": req_id,
-                            },
-                        )
-                    chunks.append(chunk)
+                try:
+                    async for chunk in request.stream():
+                        total += len(chunk)
+                        if total > self.max_request_body_bytes:
+                            return JSONResponse(
+                                status_code=413,
+                                media_type="application/problem+json",
+                                headers={"X-Request-ID": req_id},
+                                content={
+                                    "type": "urn:lektor:error:payload-too-large",
+                                    "title": "Payload Too Large",
+                                    "status": 413,
+                                    "detail": (
+                                        f"Request body exceeds maximum allowed size of "
+                                        f"{self.max_request_body_bytes} bytes."
+                                    ),
+                                    "request_id": req_id,
+                                },
+                            )
+                        chunks.append(chunk)
+                except ClientDisconnect:
+                    return Response(status_code=499, headers={"X-Request-ID": req_id})
                 request._body = b"".join(chunks)
 
             # Rate-limit authenticated AI & MCP endpoints (skip CORS OPTIONS, health probes & /app)

@@ -232,6 +232,26 @@
         $("settingsError").classList.remove("hidden");
       }
 
+      function pwaT(key, fallback) {
+        const pref = $("uiLangSelect")?.value || localStorage.getItem("lektor_pwa_ui_lang") || "auto";
+        const loc = typeof resolvePwaLocale === "function" ? resolvePwaLocale(pref) : "en";
+        const dict = (typeof PWA_I18N !== "undefined" && (PWA_I18N[loc] || PWA_I18N.en)) || {};
+        return dict[key] || fallback || key;
+      }
+
+      function cancelInFlightAI() {
+        if (state.autoTimer) {
+          clearTimeout(state.autoTimer);
+          state.autoTimer = null;
+        }
+        if (state.abortController) {
+          try { state.abortController.abort(); } catch {}
+          state.abortController = null;
+        }
+        const bar = $("loadingBar");
+        if (bar) bar.classList.add("hidden");
+      }
+
       function syncSettingsView() {
         const locked = !state.connected;
         const showingSettings = locked || state.showSettings;
@@ -242,11 +262,13 @@
         const btn = $("settingsBtn");
         btn.classList.toggle("hidden", locked);
         btn.innerHTML = showingSettings ? ICON_DONE : ICON_GEAR;
-        btn.title = showingSettings ? "Done" : "Settings";
+        btn.title = showingSettings ? pwaT("btn.done", "Done") : pwaT("settings.title", "Settings");
 
         const pill = $("connStatusPill");
         pill.classList.toggle("connected", state.connected);
-        $("connStatusText").textContent = state.connected ? "Connected" : "Not connected";
+        $("connStatusText").textContent = state.connected
+          ? pwaT("status.connected", "Connected")
+          : pwaT("status.notConnected", "Not connected");
         $("disconnectBtn").classList.toggle("hidden", !state.connected && !state.apiKey);
         $("providerSection").classList.toggle("hidden", !state.connected);
         const topWrap = $("topbarProviderWrap");
@@ -260,12 +282,10 @@
         const keyDirty = $("apiKeyInput").value.trim() !== state.apiKey;
         const showSave = !state.connected || keyDirty;
         $("saveKeyBtn").classList.toggle("hidden", !showSave);
-        const lang = typeof resolvePwaUiLang === "function" ? resolvePwaUiLang() : "en";
-        const dict = (typeof PWA_I18N !== "undefined" && (PWA_I18N[lang] || PWA_I18N.en)) || {};
         $("saveKeyBtn").textContent =
           state.connected && keyDirty
-            ? (lang === "de" ? "Aktualisieren & Verbinden" : "Update & Connect")
-            : (dict["btn.saveConnect"] || "Save & Connect");
+            ? pwaT("btn.updateConnect", "Update & Connect")
+            : pwaT("btn.saveConnect", "Save & Connect");
       }
 
       function setSettingsOpen(open, errorMsg = "", userInitiated = false) {
@@ -590,19 +610,19 @@
           }
 
           let finalPayload = null;
+          let streamed = "";
           if (resp.body && typeof resp.body.getReader === "function") {
             const reader = resp.body.getReader();
             const decoder = new TextDecoder("utf-8");
             let buf = "";
             let evType = "";
-            let streamed = "";
             const card = $("resultCard");
             const outEl = $("outputBox");
             const metaEl = $("metaPill");
             if (card) card.classList.remove("hidden");
             const whyEl = $("whyBox");
             if (whyEl) whyEl.classList.add("hidden");
-            if (metaEl) metaEl.textContent = "● Streaming…";
+            if (metaEl) metaEl.textContent = pwaT("status.streaming", "● Streaming…");
             if (outEl) outEl.textContent = "…";
 
             try {
@@ -644,15 +664,22 @@
 
           if (controller && state.abortController !== controller) return;
 
-          if (!finalPayload) {
+          if (!finalPayload && !streamed) {
             const fallback = await fetch("/v1/rewrite", {
               method: "POST",
               headers: headers(),
               body: JSON.stringify(payload),
               signal: controller ? controller.signal : undefined,
             });
+            if (fallback.status === 401) {
+              state.connected = false;
+              setSettingsOpen(true, "Gateway rejected your API key. Enter LEKTOR_API_KEY and tap Save & Connect.");
+              return;
+            }
             if (!fallback.ok) throw new Error(`Gateway returned HTTP ${fallback.status}.`);
             finalPayload = await fallback.json();
+          } else if (!finalPayload && streamed) {
+            throw new Error("Stream ended before completion. Please try again.");
           }
           if (controller && state.abortController !== controller) return;
           state.lastResult = finalPayload;
@@ -660,10 +687,14 @@
           renderResult();
         } catch (err) {
           if (err && err.name === "AbortError") return;
+          renderResult();
           showError(err.message || "Could not reach Lektor Gateway.");
         } finally {
-          $("loadingBar").classList.add("hidden");
-          syncUI();
+          if (!controller || state.abortController === controller) {
+            state.abortController = null;
+            $("loadingBar").classList.add("hidden");
+            syncUI();
+          }
         }
       }
 
@@ -690,6 +721,9 @@
       $("whyBtn").addEventListener("click", () => {
         state.explain = !state.explain;
         syncUI();
+        if (!state.explain && $("whyBox")) {
+          $("whyBox").classList.add("hidden");
+        }
         if (
           state.explain &&
           state.lastResult &&
@@ -871,6 +905,7 @@
       });
       $("instructionRunBtn").addEventListener("click", runAI);
       $("disconnectBtn").addEventListener("click", () => {
+        cancelInFlightAI();
         state.apiKey = "";
         state.connected = false;
         state.lastResult = null;
@@ -910,6 +945,7 @@
         } catch { showError("Clipboard paste blocked by browser — tap inside the box and Paste."); }
       });
       $("clearBtn").addEventListener("click", () => {
+        cancelInFlightAI();
         $("inputText").value = "";
         state.lastResult = null;
         renderResult();
@@ -919,6 +955,7 @@
       $("diffTab").addEventListener("click", () => { state.viewMode = "diff"; renderResult(); });
       $("cleanTab").addEventListener("click", () => { state.viewMode = "clean"; renderResult(); });
       $("dismissResultBtn").addEventListener("click", () => {
+        cancelInFlightAI();
         state.lastResult = null;
         renderResult();
         onInputChanged();
@@ -927,8 +964,12 @@
         if (!state.lastResult) return;
         try {
           await navigator.clipboard.writeText(state.lastResult.rewritten_text);
-          $("copyBtn").textContent = "Copied";
-          setTimeout(() => { $("copyBtn").textContent = "Copy Result"; }, 1200);
+          if (state.copyTimer) clearTimeout(state.copyTimer);
+          $("copyBtn").textContent = pwaT("btn.copied", "Copied");
+          state.copyTimer = setTimeout(() => {
+            $("copyBtn").textContent = pwaT("btn.copyResult", "Copy Result");
+            state.copyTimer = null;
+          }, 1200);
         } catch {
           showError("Clipboard copy blocked by browser — select the result text and copy manually.");
         }
@@ -1048,7 +1089,13 @@
           "settings.theme": "Theme",
           "settings.protectedTerms": "Protected Terms (comma-separated)",
           "btn.saveConnect": "Save & Connect",
+          "btn.updateConnect": "Update & Connect",
           "btn.disconnect": "Disconnect",
+          "btn.done": "Done",
+          "btn.copied": "Copied",
+          "status.connected": "Connected",
+          "status.notConnected": "Not connected",
+          "status.streaming": "● Streaming…",
           "placeholder.ask": 'Optional instruction (e.g. "turn into 3 bullets")…',
           "placeholder.input": "Paste or type text to proofread, rewrite, or translate…",
         },
@@ -1083,7 +1130,13 @@
           "settings.theme": "Design",
           "settings.protectedTerms": "Geschützte Begriffe (kommagetrennt)",
           "btn.saveConnect": "Speichern & Verbinden",
+          "btn.updateConnect": "Aktualisieren & Verbinden",
           "btn.disconnect": "Trennen",
+          "btn.done": "Fertig",
+          "btn.copied": "Kopiert",
+          "status.connected": "Verbunden",
+          "status.notConnected": "Nicht verbunden",
+          "status.streaming": "● Übertragung…",
           "placeholder.ask": "Optionale Anweisung (z. B. ‚3 Stichpunkte‘)…",
           "placeholder.input": "Text eingeben oder einfügen zum Prüfen, Umformulieren oder Übersetzen…",
         },
@@ -1150,6 +1203,9 @@
           if ($("uiLangSelect")) $("uiLangSelect").value = next;
           applyPwaI18n(next);
           syncPwaPrefSegs(next, $("themeModeSelect")?.value || "auto");
+          syncUI();
+          syncSettingsView();
+          renderResult();
         });
       });
 

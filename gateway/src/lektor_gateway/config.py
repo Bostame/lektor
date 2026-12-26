@@ -81,7 +81,7 @@ class Settings(BaseSettings):
     rate_limit_rpm: int = Field(default=60, ge=1, le=10000)
     trust_proxy: bool = Field(
         default=False,
-        description="Trust leftmost X-Forwarded-For IP for rate limiting behind Caddy/Nginx.",
+        description="Trust X-Real-IP / rightmost X-Forwarded-For IP behind Caddy/Nginx.",
     )
 
     # Optional OpenAI-compatible general chat passthrough on POST /v1/chat/completions

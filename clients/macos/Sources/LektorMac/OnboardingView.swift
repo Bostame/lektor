@@ -89,9 +89,7 @@ struct OnboardingView: View {
             HStack(spacing: 8) {
                 if state.onboardingStep > 0 {
                     Button(state.t("onboarding.back")) {
-                        withAnimation(.easeInOut(duration: 0.22)) {
-                            state.goToOnboardingStep(state.onboardingStep - 1)
-                        }
+                        state.goToOnboardingStep(state.onboardingStep - 1)
                     }
                     .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
                 }
@@ -109,9 +107,7 @@ struct OnboardingView: View {
                         return false
                     }()
                     Button(state.t("onboarding.continue")) {
-                        withAnimation(.easeInOut(duration: 0.22)) {
-                            state.goToOnboardingStep(state.onboardingStep + 1)
-                        }
+                        state.goToOnboardingStep(state.onboardingStep + 1)
                     }
                     .buttonStyle(LektorActionButtonStyle(variant: .primary, compact: true))
                     .disabled(step0Blocked)
@@ -231,7 +227,11 @@ struct OnboardingView: View {
                         if !state.localAIStatusText.isEmpty {
                             Text(state.localAIStatusText)
                                 .font(.system(size: 10.5, weight: .medium))
-                                .foregroundColor(state.discoveredLocalServers.isEmpty ? LektorTheme.spelling : LektorTheme.suggestion)
+                                .foregroundColor(
+                                    state.isDetectingLocalAI
+                                        ? .secondary
+                                        : (state.discoveredLocalServers.isEmpty ? LektorTheme.spelling : LektorTheme.suggestion)
+                                )
                                 .lineLimit(1)
                         }
                         Button(state.isDetectingLocalAI ? state.t("btn.scanning") : state.t("btn.detectLocal")) {
@@ -296,6 +296,7 @@ struct OnboardingView: View {
                             Spacer()
                             Button(state.t("btn.clearKey")) {
                                 state.apiKey = ""
+                                state.selectedProvider = ""
                                 state.providers = []
                                 state.gatewayTestStatus = .idle
                                 state.flushSecretsNow()

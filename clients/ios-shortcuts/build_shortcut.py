@@ -338,7 +338,7 @@ def build_shortcut_dict() -> dict:
                                     "WFSerializationType": "WFTextTokenString",
                                 },
                                 "WFValue": {
-                                    "Value": {"string": "text/plain"},
+                                    "Value": {"string": "text/plain; charset=utf-8"},
                                     "WFSerializationType": "WFTextTokenString",
                                 },
                             },
@@ -669,7 +669,7 @@ def main() -> None:
         unsigned_path = Path(tmpdir) / "Lektor-unsigned.shortcut"
         with unsigned_path.open("wb") as f:
             plistlib.dump(shortcut_data, f, fmt=plistlib.FMT_BINARY)
-        subprocess.run(  # noqa: S603
+        subprocess.run(
             [
                 "/usr/bin/shortcuts",
                 "sign",

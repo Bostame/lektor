@@ -38,12 +38,12 @@ jobs:
           else
             CHANGED=$(git diff --name-only HEAD~1 HEAD 2>/dev/null || echo "clients/macos/ clients/desktop/")
           fi
-          if echo "$CHANGED" | grep -qE '^(clients/macos/)'; then
+          if echo "$CHANGED" | grep -qE '^(clients/macos/|\.github/workflows/ci\.yml)'; then
             echo "macos=true" >> "$GITHUB_OUTPUT"
           else
             echo "macos=false" >> "$GITHUB_OUTPUT"
           fi
-          if echo "$CHANGED" | grep -qE '^(clients/desktop/)'; then
+          if echo "$CHANGED" | grep -qE '^(clients/desktop/|locales/|\.github/workflows/ci\.yml)'; then
             echo "desktop=true" >> "$GITHUB_OUTPUT"
           else
             echo "desktop=false" >> "$GITHUB_OUTPUT"
@@ -115,7 +115,7 @@ jobs:
       - name: Install Tauri Linux system libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libsecret-1-dev rpm desktop-file-utils libxml2-utils
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libsecret-1-dev rpm desktop-file-utils libxml2-utils
       - name: Validate Flathub metadata (.metainfo.xml & .desktop)
         run: |
           xmllint --noout clients/desktop/packaging/flathub/io.github.bostame.lektor.metainfo.xml

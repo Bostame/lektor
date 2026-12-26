@@ -85,9 +85,10 @@ fn needs_an(word: &str) -> bool {
     {
         return true;
     }
-    // Consonant-sound vowel prefixes ("a university", "a user", "a European", "a one-time")
+    // Consonant-sound vowel prefixes ("a university", "a user", "a European", "a one-time", "a utility")
     if [
-        "uni", "use", "usu", "eur", "one", "once", "ubiq", "utop", "ukrain",
+        "uni", "use", "usu", "eur", "one", "once", "ubiq", "utop", "ukrain", "util", "ukulele",
+        "eul", "eup",
     ]
     .iter()
     .any(|p| lower.starts_with(p))
@@ -121,7 +122,9 @@ pub fn check_local(
 
     let mut hints = Vec::new();
     collect_formatting_and_repeat_hints(text, &protected_lower, &mut hints);
-    collect_duden_hints(text, &mut hints);
+    if language != LanguageCode::En {
+        collect_duden_hints(text, &protected_lower, &mut hints);
+    }
     let mut deep_hints = Vec::new();
     if !is_german && matches!(language, LanguageCode::Auto | LanguageCode::En) {
         collect_english_hints(text, &protected_lower, &mut hints);
@@ -136,34 +139,35 @@ fn harper_dict() -> &'static Arc<FstDictionary> {
     DICT.get_or_init(FstDictionary::curated)
 }
 
-fn char_to_byte_offset(text: &str, char_idx: usize) -> Option<usize> {
-    if char_idx == 0 {
-        return Some(0);
-    }
-    text.char_indices()
-        .nth(char_idx)
-        .map(|(byte_idx, _)| byte_idx)
-        .or_else(|| {
-            if char_idx == text.chars().count() {
-                Some(text.len())
-            } else {
-                None
-            }
-        })
+fn harper_linter() -> &'static std::sync::Mutex<LintGroup> {
+    static LINTER: OnceLock<std::sync::Mutex<LintGroup>> = OnceLock::new();
+    LINTER.get_or_init(|| {
+        std::sync::Mutex::new(LintGroup::new_curated(
+            Arc::clone(harper_dict()),
+            Dialect::American,
+        ))
+    })
 }
 
 fn collect_harper_en_hints(text: &str, protected_lower: &HashSet<String>) -> Vec<LocalHint> {
     let dict = harper_dict();
     let doc = Document::new_plain_english(text, dict.as_ref());
-    let mut linter = LintGroup::new_curated(Arc::clone(dict), Dialect::American);
-    let lints = linter.lint(&doc);
+    let lints = {
+        let Ok(mut linter) = harper_linter().lock() else {
+            return Vec::new();
+        };
+        linter.lint(&doc)
+    };
+
+    let mut char_offsets: Vec<usize> = text.char_indices().map(|(b, _)| b).collect();
+    char_offsets.push(text.len());
 
     let mut out = Vec::new();
     for lint in lints {
-        let Some(start) = char_to_byte_offset(text, lint.span.start) else {
+        let Some(&start) = char_offsets.get(lint.span.start) else {
             continue;
         };
-        let Some(end) = char_to_byte_offset(text, lint.span.end) else {
+        let Some(&end) = char_offsets.get(lint.span.end) else {
             continue;
         };
         if start >= end || end > text.len() {
@@ -245,7 +249,7 @@ fn collect_formatting_and_repeat_hints(
     if let Some(re) = repeated_word_re() {
         for caps in re.captures_iter(text) {
             if let (Some(full), Some(w1), Some(w2)) = (caps.get(0), caps.get(1), caps.get(2)) {
-                if w1.as_str().eq_ignore_ascii_case(w2.as_str())
+                if w1.as_str().to_lowercase() == w2.as_str().to_lowercase()
                     && !is_protected_span(w1.as_str(), protected_lower)
                 {
                     hints.push(LocalHint {
@@ -264,9 +268,12 @@ fn collect_formatting_and_repeat_hints(
     }
 }
 
-fn collect_duden_hints(text: &str, hints: &mut Vec<LocalHint>) {
+fn collect_duden_hints(text: &str, protected_lower: &HashSet<String>, hints: &mut Vec<LocalHint>) {
     if let Some(re) = duden_abbr_re() {
         for m in re.find_iter(text) {
+            if is_protected_span(m.as_str(), protected_lower) {
+                continue;
+            }
             let suggestion = match m.as_str() {
                 "z.B." => "z. B.",
                 "d.h." => "d. h.",

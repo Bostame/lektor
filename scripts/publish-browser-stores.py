@@ -88,6 +88,7 @@ def _amo_jwt(issuer: str, secret: str) -> str:
 
 def _build_multipart(fields: dict[str, str], file_field: str, filename: str, file_bytes: bytes) -> tuple[str, bytes]:
     boundary = f"----LektorBoundary{secrets.token_hex(12)}"
+    safe_filename = filename.replace("\r", "").replace("\n", "").replace('"', "_")
     parts: list[bytes] = []
     for key, value in fields.items():
         parts.append(
@@ -97,7 +98,7 @@ def _build_multipart(fields: dict[str, str], file_field: str, filename: str, fil
         )
     parts.append(
         f"--{boundary}\r\n"
-        f'Content-Disposition: form-data; name="{file_field}"; filename="{filename}"\r\n'
+        f'Content-Disposition: form-data; name="{file_field}"; filename="{safe_filename}"\r\n'
         f"Content-Type: application/zip\r\n\r\n".encode()
         + file_bytes
         + b"\r\n"
@@ -252,7 +253,7 @@ def publish_edge(zip_path: Path, version: str) -> str:
         data=zip_path.read_bytes(),
         timeout=120,
     )
-    op_id = resp_headers.get("location", "").rstrip("/").split("/")[-1]
+    op_id = resp_headers.get("location", "").strip().split("?", 1)[0].rstrip("/").split("/")[-1]
     if not op_id:
         raise RuntimeError("Edge Add-ons upload did not return an operation ID in Location header")
 

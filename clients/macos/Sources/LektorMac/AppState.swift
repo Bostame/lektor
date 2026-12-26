@@ -1659,10 +1659,11 @@ final class AppState: ObservableObject {
     func isStoredSecret(_ candidate: String) -> Bool {
         let trimmed = candidate.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return false }
-        if !apiKey.isEmpty && trimmed == apiKey { return true }
-        if !directAPIKey.isEmpty && trimmed == directAPIKey { return true }
-        if !deeplAPIKey.isEmpty && trimmed == deeplAPIKey { return true }
-        return providerKeys.values.contains { !$0.isEmpty && trimmed == $0 }
+        let keys = [apiKey, directAPIKey, deeplAPIKey] + Array(providerKeys.values)
+        return keys.contains { raw in
+            let k = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            return !k.isEmpty && trimmed == k
+        }
     }
 
     func ignoreWord(_ word: String) {
@@ -2052,7 +2053,12 @@ final class AppState: ObservableObject {
                     return
                 }
                 clearVerified(for: "deepl")
-                errorMessage = "DeepL translation failed (\(error.localizedDescription)). Check your DeepL API key."
+                errorMessage = ErrorPresenter.describe(
+                    error,
+                    connectionMode: .direct,
+                    directPreset: .custom,
+                    providerOverride: "DeepL API"
+                )
             }
             return
         }

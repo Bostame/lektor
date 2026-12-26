@@ -29,6 +29,8 @@ struct PopoverContentView: View {
                     }
                 } else if state.showShortcutGuide {
                     ShortcutGuideView(
+                        isGerman: state.uiLanguage == .de
+                            || (state.uiLanguage == .auto && (Locale.preferredLanguages.first?.lowercased().hasPrefix("de") ?? false)),
                         onOpenWelcomeGuide: {
                             state.showShortcutGuide = false
                             state.onboardingStep = 0
@@ -216,6 +218,7 @@ struct PopoverContentView: View {
 
                 let isSettingsOpen = state.showSettings || state.showOnboarding
                 let settingsIcon: String = {
+                    if state.settingsSaveFeedback == .failed { return "xmark.circle.fill" }
                     if isSettingsOpen { return "checkmark.circle" }
                     switch state.settingsSaveFeedback {
                     case .saved: return "checkmark.circle.fill"
@@ -224,6 +227,7 @@ struct PopoverContentView: View {
                     }
                 }()
                 let settingsTint: Color? = {
+                    if state.settingsSaveFeedback == .failed { return LektorTheme.spelling }
                     if isSettingsOpen { return nil }
                     switch state.settingsSaveFeedback {
                     case .saved: return LektorTheme.suggestion
@@ -232,6 +236,9 @@ struct PopoverContentView: View {
                     }
                 }()
                 let settingsHelpText: String = {
+                    if state.settingsSaveFeedback == .failed {
+                        return state.errorMessage ?? "Settings could not be saved — check URL"
+                    }
                     if isSettingsOpen { return state.t("tooltip.saveDone") }
                     switch state.settingsSaveFeedback {
                     case .saved: return "Settings saved"
@@ -320,6 +327,7 @@ struct PopoverContentView: View {
             switch effRoute {
             case .offline: return false
             case .gateway:
+                if case .failed = state.gatewayTestStatus { return false }
                 if case .ok = state.gatewayTestStatus { return true }
                 return !state.providers.isEmpty
             case .deepl: return !state.deeplAPIKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -548,9 +556,7 @@ struct PopoverContentView: View {
                 let isSelected = state.selectedLanguage == lang
                 let label = lang.shortCode
                 Button {
-                    withAnimation(.spring(response: 0.22, dampingFraction: 0.86)) {
-                        state.selectedLanguage = lang
-                    }
+                    state.selectedLanguage = lang
                 } label: {
                     HStack(spacing: 4) {
                         if lang == .auto {
@@ -595,9 +601,7 @@ struct PopoverContentView: View {
             ForEach(items, id: \.0) { formality, title in
                 let isSelected = state.selectedFormality == formality
                 Button {
-                    withAnimation(.spring(response: 0.22, dampingFraction: 0.86)) {
-                        state.selectedFormality = formality
-                    }
+                    state.selectedFormality = formality
                 } label: {
                     HStack(spacing: 4) {
                         if formality == .auto {
@@ -785,7 +789,7 @@ struct PopoverContentView: View {
                     onDismissPanel?()
                     _ = state.applyToSourceApp(text: targetText)
                 },
-                onSubmit: { Task { await state.runRewrite() } },
+                onSubmit: { state.triggerImmediateAI() },
                 onSelectModeIndex: { idx in
                     let tabs = PrimaryTab.allCases
                     guard idx >= 0, idx < tabs.count else { return }
@@ -871,9 +875,9 @@ struct PopoverContentView: View {
 
                 if !state.inputText.isEmpty {
                     Button(state.t("btn.clear")) {
+                        state.archiveAndClearLastResult()
                         state.inputText = ""
                         state.localHints = []
-                        state.lastResult = nil
                         state.errorMessage = nil
                     }
                     .buttonStyle(.borderless)
@@ -899,7 +903,7 @@ struct PopoverContentView: View {
                 }
 
                 Button {
-                    Task { await state.runRewrite() }
+                    state.triggerImmediateAI()
                 } label: {
                     if state.selectedMode == .translate {
                         Label(state.t("btn.translate"), systemImage: "arrow.left.arrow.right")
@@ -1137,7 +1141,16 @@ struct PopoverContentView: View {
                 Text(state.t("result.streaming"))
                     .font(.headline)
                 Spacer()
-                Text(state.connectionMode == .direct ? state.directPreset.shortLabel : activeProviderLabel)
+                let streamRoute = state.effectiveRoute(for: state.activePrimaryTab)
+                let streamLabel: String = {
+                    switch streamRoute {
+                    case .gateway: return activeProviderLabel
+                    case .deepl: return "DeepL API"
+                    case .ollama: return DirectProviderPreset.localRuntimeLabel(for: state.baseURL(for: .ollama))
+                    default: return streamRoute.directPreset?.shortLabel ?? streamRoute.label
+                    }
+                }()
+                Text(streamLabel)
                     .font(.caption2.weight(.medium))
                     .foregroundColor(.secondary)
                     .padding(.horizontal, 7)

@@ -320,9 +320,19 @@ body::-webkit-scrollbar {
   background-color: var(--lk-menu-bg);
 }
 
-button:disabled {
+button:disabled,
+input:disabled,
+select:disabled {
   opacity: 0.48;
   cursor: not-allowed;
+}
+
+button:focus-visible,
+.text-input:focus-visible,
+.select-input:focus-visible,
+.draft-area:focus-visible {
+  outline: 2px solid var(--lk-accent-ink);
+  outline-offset: 1px;
 }
 
 .text-input:focus,

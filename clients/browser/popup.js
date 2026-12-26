@@ -803,7 +803,7 @@ function renderPauseUI() {
 
   if (quickPauseBtn && quickPauseLabel) {
     quickPauseBtn.classList.toggle("paused", isEffectivePaused);
-    quickPauseLabel.textContent = isEffectivePaused ? popupT("btn.paused", "Paused") : popupT("btn.pause", "Pause");
+    quickPauseLabel.textContent = isEffectivePaused ? popupT("btn.paused") : popupT("btn.pause");
     quickPauseBtn.title = currentPausedAll
       ? "Paused on all sites — click to resume"
       : isSitePaused
@@ -912,10 +912,9 @@ function persistProtectedTerms(message) {
 
 function renderProtectedTerms() {
   if (protectedTermsSub) {
-    protectedTermsSub.textContent = popupT(
-      "settings.protectedTermsCount",
-      "Never flagged locally or altered/translated by AI ({count}/50)"
-    ).replace("{count}", String(currentProtectedTerms.length));
+    protectedTermsSub.textContent = popupT("settings.protectedTermsCount", {
+      count: currentProtectedTerms.length,
+    });
   }
   clearTermsBtn?.classList.toggle("hidden", currentProtectedTerms.length === 0);
   if (!termsChipsRow) return;
@@ -1615,7 +1614,7 @@ resetSitesBtn?.addEventListener("click", () => {
 
 addTermBtn?.addEventListener("click", addProtectedTermsFromInput);
 protectedTermsInput?.addEventListener("keydown", (e) => {
-  if (e.key === "Enter") {
+  if (e.key === "Enter" && !e.isComposing) {
     e.preventDefault();
     addProtectedTermsFromInput();
   }
@@ -1689,7 +1688,7 @@ function renderUpdateUI(state, info = null) {
   checkUpdateBtn.classList.remove("has-update", "up-to-date");
   if (state === "available" && info) {
     availableReleaseInfo = info;
-    checkUpdateBtn.textContent = popupT("btn.updateVersion", "Update v{version}").replace("{version}", info.version);
+    checkUpdateBtn.textContent = popupT("btn.updateVersion", { version: info.version });
     checkUpdateBtn.classList.add("has-update");
     checkUpdateBtn.title = `Open Lektor v${info.version} on GitHub Releases`;
     if (updateHeaderPill) {
@@ -1703,16 +1702,16 @@ function renderUpdateUI(state, info = null) {
   availableReleaseInfo = null;
   updateHeaderPill?.classList.add("hidden");
   if (state === "checking") {
-    checkUpdateBtn.textContent = popupT("btn.checking", "Checking…");
+    checkUpdateBtn.textContent = popupT("btn.checking");
   } else if (state === "up-to-date") {
-    checkUpdateBtn.textContent = popupT("btn.upToDate", "Up to date");
+    checkUpdateBtn.textContent = popupT("btn.upToDate");
     checkUpdateBtn.classList.add("up-to-date");
     checkUpdateBtn.title = "You are on the latest Lektor release (click to re-check)";
   } else if (state === "error") {
-    checkUpdateBtn.textContent = popupT("btn.retryUpdate", "Retry update");
+    checkUpdateBtn.textContent = popupT("btn.retryUpdate");
     checkUpdateBtn.title = "Could not reach GitHub Releases (click to retry)";
   } else {
-    checkUpdateBtn.textContent = popupT("btn.checkUpdates", "Check updates");
+    checkUpdateBtn.textContent = popupT("btn.checkUpdatesShort");
     checkUpdateBtn.title = "Check GitHub Releases for a newer Lektor version (zero telemetry)";
   }
 }
@@ -1846,6 +1845,8 @@ const POPUP_I18N = {
     "btn.saveSettings": "Save Settings",
     "btn.test": "Test",
     "btn.checkUpdatesShort": "Check updates",
+    "btn.updateVersion": "Update v{version}",
+    "btn.retryUpdate": "Retry update",
     "btn.upToDate": "Up to date",
     "btn.checking": "Checking…",
     "btn.pause": "Pause",
@@ -1885,6 +1886,8 @@ const POPUP_I18N = {
     "btn.saveSettings": "Speichern",
     "btn.test": "Testen",
     "btn.checkUpdatesShort": "Updates prüfen",
+    "btn.updateVersion": "Update v{version}",
+    "btn.retryUpdate": "Erneut prüfen",
     "btn.upToDate": "Aktuell",
     "btn.checking": "Prüft…",
     "btn.pause": "Pause",
@@ -1903,7 +1906,7 @@ let activePopupLocale = "en";
 function popupT(key, params = null) {
   const dict = POPUP_I18N[activePopupLocale] || POPUP_I18N.en;
   let str = dict[key] || POPUP_I18N.en[key] || key;
-  if (params) {
+  if (params && typeof params === "object") {
     for (const [k, v] of Object.entries(params)) {
       str = str.replaceAll(`{${k}}`, String(v));
     }

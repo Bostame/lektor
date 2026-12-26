@@ -37,6 +37,8 @@ struct AppState {
     config_path: PathBuf,
     is_pinned: AtomicBool,
     is_modal_open: AtomicBool,
+    has_tray: AtomicBool,
+    shortcuts_registered: AtomicBool,
     last_summon_ms: AtomicU64,
 }
 
@@ -112,6 +114,7 @@ pub struct PlatformInfo {
     pub is_wayland: bool,
     pub version: &'static str,
     pub shortcut_prefix: &'static str,
+    pub shortcuts_registered: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -122,7 +125,8 @@ pub struct UpdateCheckOutput {
 }
 
 #[tauri::command]
-fn lektor_platform_info() -> PlatformInfo {
+#[allow(clippy::needless_pass_by_value)]
+fn lektor_platform_info(state: State<'_, AppState>) -> PlatformInfo {
     let shortcut_prefix = if cfg!(target_os = "linux") {
         "Alt+Shift"
     } else {
@@ -133,6 +137,7 @@ fn lektor_platform_info() -> PlatformInfo {
         is_wayland: is_wayland_session(),
         version: env!("CARGO_PKG_VERSION"),
         shortcut_prefix,
+        shortcuts_registered: state.shortcuts_registered.load(Ordering::Relaxed),
     }
 }
 
@@ -181,11 +186,16 @@ fn lektor_get_settings(state: State<'_, AppState>) -> Result<SettingsSnapshot, S
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)]
 fn lektor_save_settings(
+    app: AppHandle,
     state: State<'_, AppState>,
     next_settings: DesktopSettings,
 ) -> Result<DesktopSettings, String> {
     let clean = next_settings.sanitized();
     save_settings(&state.config_path, &clean)?;
+    state.is_pinned.store(clean.is_pinned, Ordering::Relaxed);
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.set_always_on_top(clean.is_pinned);
+    }
     let mut guard = state
         .settings
         .lock()
@@ -196,11 +206,18 @@ fn lektor_save_settings(
 
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)]
-fn lektor_save_secret(state: State<'_, AppState>, slot: &str, value: &str) -> Result<bool, String> {
+async fn lektor_save_secret(
+    state: State<'_, AppState>,
+    slot: String,
+    value: String,
+) -> Result<bool, String> {
     let parsed =
-        SecretSlot::from_str_id(slot).ok_or_else(|| "Unsupported secret slot.".to_owned())?;
-    save_secret(parsed, value)?;
-    let present = !value.trim().is_empty() && has_secret(parsed);
+        SecretSlot::from_str_id(&slot).ok_or_else(|| "Unsupported secret slot.".to_owned())?;
+    let present = !value.trim().is_empty();
+    let val_owned = value;
+    tokio::task::spawn_blocking(move || save_secret(parsed, &val_owned))
+        .await
+        .map_err(|_| "Secret vault task failed.".to_owned())??;
     if let Ok(mut guard) = state.secret_presence.lock() {
         guard.insert(parsed.id().to_owned(), present);
     }
@@ -310,9 +327,15 @@ fn lektor_list_available_engines(state: State<'_, AppState>) -> Result<Vec<Engin
         });
     }
     if !s.custom_base_url.trim().is_empty() {
+        let model = s.custom_model.trim();
+        let label = if model.is_empty() {
+            "Custom API".to_owned()
+        } else {
+            format!("Custom ({model})")
+        };
         list.push(EngineOption {
             id: "custom".to_owned(),
-            label: format!("Custom ({})", s.custom_model.trim()),
+            label,
             translate_only: false,
         });
     }
@@ -330,8 +353,15 @@ fn lektor_list_available_engines(state: State<'_, AppState>) -> Result<Vec<Engin
 #[allow(clippy::needless_pass_by_value)]
 fn lektor_resize_window(app: AppHandle, height: f64) {
     if let Some(win) = app.get_webview_window("main") {
-        let clamped_h = height.clamp(300.0, 740.0);
-        let _ = win.set_size(tauri::LogicalSize::new(588.0, clamped_h));
+        let clamped_h = height.clamp(340.0, 740.0);
+        let current_w = win
+            .inner_size()
+            .ok()
+            .zip(win.scale_factor().ok())
+            .map_or(588.0, |(sz, scale)| {
+                (f64::from(sz.width) / scale).clamp(520.0, 960.0)
+            });
+        let _ = win.set_size(tauri::LogicalSize::new(current_w, clamped_h));
     }
 }
 
@@ -396,9 +426,13 @@ fn lektor_open_external_url(url: &str) -> Result<(), String> {
         return Err("URL is not in the Lektor allowlist.".to_owned());
     }
     #[cfg(target_os = "windows")]
-    let spawned = std::process::Command::new("cmd")
-        .args(["/C", "start", "", trimmed])
-        .spawn();
+    let spawned = {
+        use std::os::windows::process::CommandExt as _;
+        std::process::Command::new("cmd")
+            .args(["/C", "start", "", trimmed])
+            .creation_flags(0x0800_0000)
+            .spawn()
+    };
     #[cfg(target_os = "macos")]
     let spawned = std::process::Command::new("open").arg(trimmed).spawn();
     #[cfg(target_os = "linux")]
@@ -514,9 +548,11 @@ fn send_shortcut_combo(ch: char) {
     let Ok(mut enigo) = Enigo::new(&Settings::default()) else {
         return;
     };
-    // Ensure modifiers from Ctrl+Alt+L/R/T (including German AltGr) are released before Ctrl+C / Ctrl+V
+    // Release all global-hotkey modifiers (Windows Ctrl+Alt / Linux Alt+Shift / AltGr) first
+    let _ = enigo.key(Key::Shift, Direction::Release);
     let _ = enigo.key(Key::Alt, Direction::Release);
     let _ = enigo.key(Key::Control, Direction::Release);
+    let _ = enigo.key(Key::Meta, Direction::Release);
     std::thread::sleep(std::time::Duration::from_millis(25));
     let _ = enigo.key(Key::Control, Direction::Press);
     let _ = enigo.key(Key::Unicode(ch), Direction::Click);
@@ -556,19 +592,31 @@ fn summon_main_window(
 
     if should_capture {
         let app_clone = app.clone();
+        let before_clip = read_clipboard_snapshot(app);
         std::thread::spawn(move || {
-            // Brief pause lets user's Ctrl+Alt+L/R/T keystroke settle before synthetic Ctrl+C
+            // Brief pause lets user's Ctrl+Alt / Alt+Shift keystroke settle before synthetic Ctrl+C
             std::thread::sleep(std::time::Duration::from_millis(75));
             send_shortcut_combo('c');
             std::thread::sleep(std::time::Duration::from_millis(95));
-            present_and_emit_summon(&app_clone, pillar, auto_run);
+            let after_clip = read_clipboard_snapshot(&app_clone);
+            let captured = match (before_clip, after_clip) {
+                (Some(prev), Some(next)) if prev == next => Some(next),
+                (_, next) => next,
+            };
+            present_and_emit_summon(&app_clone, pillar, auto_run, captured);
         });
     } else {
-        present_and_emit_summon(app, pillar, auto_run);
+        let clip = read_clipboard_snapshot(app);
+        present_and_emit_summon(app, pillar, auto_run, clip);
     }
 }
 
-fn present_and_emit_summon(app: &AppHandle, pillar: Option<&'static str>, auto_run: bool) {
+fn present_and_emit_summon(
+    app: &AppHandle,
+    pillar: Option<&'static str>,
+    auto_run: bool,
+    clipboard_text: Option<String>,
+) {
     if let Some(win) = app.get_webview_window("main") {
         let state = app.state::<AppState>();
         state
@@ -577,7 +625,6 @@ fn present_and_emit_summon(app: &AppHandle, pillar: Option<&'static str>, auto_r
         let _ = win.unminimize();
         let _ = win.show();
         let _ = win.set_focus();
-        let clipboard_text = read_clipboard_snapshot(app);
         let _ = win.emit(
             "lektor:summon",
             SummonPayload {
@@ -589,13 +636,14 @@ fn present_and_emit_summon(app: &AppHandle, pillar: Option<&'static str>, auto_r
     }
 }
 
-fn setup_tray_and_shortcuts(app: &tauri::App) -> Result<(), tauri::Error> {
+fn setup_tray_and_shortcuts(app: &tauri::App) -> Result<(bool, bool), tauri::Error> {
     let open_item = MenuItem::with_id(app, "open", "Open Lektor", true, None::<&str>)?;
     let quit_item = MenuItem::with_id(app, "quit", "Quit Lektor", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open_item, &quit_item])?;
 
+    let mut tray_ok = false;
     if let Some(icon) = app.default_window_icon().cloned() {
-        let _ = TrayIconBuilder::new()
+        tray_ok = TrayIconBuilder::new()
             .icon(icon)
             .menu(&menu)
             .show_menu_on_left_click(false)
@@ -615,11 +663,12 @@ fn setup_tray_and_shortcuts(app: &tauri::App) -> Result<(), tauri::Error> {
                 "quit" => app_handle.exit(0),
                 _ => {}
             })
-            .build(app);
+            .build(app)
+            .is_ok();
     }
 
     #[cfg(desktop)]
-    {
+    let shortcuts_ok = {
         use tauri_plugin_global_shortcut::{GlobalShortcutExt as _, ShortcutState};
         // Linux GNOME/Ubuntu reserves Ctrl+Alt+L (Lock Screen) and Ctrl+Alt+T (Terminal),
         // so use non-colliding Alt+Shift+L/R/T on Linux (matching Lektor's Browser Extension).
@@ -636,21 +685,30 @@ fn setup_tray_and_shortcuts(app: &tauri::App) -> Result<(), tauri::Error> {
                 ("Ctrl+Alt+T", Some("translate"), true),
             ]
         };
+        let mut ok_count = 0usize;
         for (shortcut, pillar, auto_run) in bindings {
             let handle = app.handle().clone();
-            let _ = app
+            if app
                 .global_shortcut()
                 .on_shortcut(shortcut, move |_, _, ev| {
                     if ev.state == ShortcutState::Pressed {
                         summon_main_window(&handle, pillar, auto_run, true);
                     }
-                });
+                })
+                .is_ok()
+            {
+                ok_count += 1;
+            }
         }
-    }
-    Ok(())
+        ok_count > 0
+    };
+    #[cfg(not(desktop))]
+    let shortcuts_ok = false;
+    Ok((tray_ok, shortcuts_ok))
 }
 
 /// Boots the hardened Tauri v2 desktop runtime.
+#[allow(clippy::too_many_lines)]
 pub fn run() -> Result<(), tauri::Error> {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -666,22 +724,49 @@ pub fn run() -> Result<(), tauri::Error> {
             let config_path = config_dir.join("settings.json");
             let loaded = load_settings(&config_path);
             let initial_pinned = loaded.is_pinned;
-            let mut initial_secrets = HashMap::new();
-            for slot in SecretSlot::all() {
-                initial_secrets.insert(slot.id().to_owned(), has_secret(slot));
-            }
 
             app.manage(AppState {
                 settings: Mutex::new(loaded),
                 gateway_providers: Mutex::new(Vec::new()),
-                secret_presence: Mutex::new(initial_secrets),
+                secret_presence: Mutex::new(HashMap::new()),
                 config_path,
                 is_pinned: AtomicBool::new(initial_pinned),
                 is_modal_open: AtomicBool::new(false),
-                last_summon_ms: AtomicU64::new(0),
+                has_tray: AtomicBool::new(false),
+                shortcuts_registered: AtomicBool::new(false),
+                last_summon_ms: AtomicU64::new(now_epoch_ms()),
             });
 
-            setup_tray_and_shortcuts(app)?;
+            let (tray_ok, shortcuts_ok) = setup_tray_and_shortcuts(app)?;
+            {
+                let state = app.state::<AppState>();
+                state.has_tray.store(tray_ok, Ordering::Relaxed);
+                state
+                    .shortcuts_registered
+                    .store(shortcuts_ok, Ordering::Relaxed);
+            }
+
+            // Populate OS keyring presence off the GUI thread so Linux Secret Service
+            // never blocks window startup.
+            let handle_for_secrets = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                let map = tokio::task::spawn_blocking(|| {
+                    let mut m = HashMap::new();
+                    for slot in SecretSlot::all() {
+                        m.insert(slot.id().to_owned(), has_secret(slot));
+                    }
+                    m
+                })
+                .await
+                .unwrap_or_default();
+                let state = handle_for_secrets.state::<AppState>();
+                if let Ok(mut guard) = state.secret_presence.lock() {
+                    *guard = map;
+                }
+                if let Some(win) = handle_for_secrets.get_webview_window("main") {
+                    let _ = win.emit("lektor:secrets_ready", ());
+                }
+            });
 
             if let Some(win) = app.get_webview_window("main") {
                 let _ = win.set_always_on_top(initial_pinned);
@@ -693,8 +778,11 @@ pub fn run() -> Result<(), tauri::Error> {
         })
         .on_window_event(|window, event| match event {
             tauri::WindowEvent::CloseRequested { api, .. } => {
-                api.prevent_close();
-                let _ = window.hide();
+                let state = window.state::<AppState>();
+                if state.has_tray.load(Ordering::Relaxed) {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
             }
             tauri::WindowEvent::Focused(false) => {
                 let state = window.state::<AppState>();

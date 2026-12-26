@@ -227,15 +227,20 @@ class RewriteService:
             return False, None
         if req.mode != RewriteMode.TRANSLATE:
             raise LektorError(
-                "DeepL API only supports translation mode (mode=translate).",
+                detail="DeepL API only supports translation mode (mode=translate).",
                 status_code=400,
                 error_type="urn:lektor:error:invalid-provider-mode",
                 title="Invalid Provider For Mode",
             )
+        p1, p2 = normalize_language_pair(req.language_pair)
         target = resolve_translation_target(req.text, req.language, req.language_pair)
         if target == LanguageCode.AUTO:
-            _, target = normalize_language_pair(req.language_pair)
-        if not LANGUAGE_META[target].deepl_target and not req.provider:
+            target = p2
+        pair_unsupported = not LANGUAGE_META[target].deepl_target or (
+            req.language == LanguageCode.AUTO
+            and (not LANGUAGE_META[p1].deepl_target or not LANGUAGE_META[p2].deepl_target)
+        )
+        if pair_unsupported and not req.provider:
             return False, "deepl"
         return True, None
 
@@ -245,7 +250,18 @@ class RewriteService:
             raise InputTooLongError(self._settings.max_input_chars)
         resolved_id = self._resolve_provider_id(req)
         use_deepl, _ = self._resolve_deepl_or_fallback(req, resolved_id)
-        if not use_deepl:
+        if use_deepl:
+            secret = self._settings.deepl_api_key
+            if not secret or not secret.get_secret_value().strip():
+                raise UpstreamLLMError("DeepL API key is not configured on this gateway.")
+            target = resolve_translation_target(req.text, req.language, req.language_pair)
+            if target == LanguageCode.AUTO:
+                _, target = normalize_language_pair(req.language_pair)
+            if not LANGUAGE_META[target].deepl_target:
+                raise UpstreamLLMError(
+                    f"DeepL API does not support {LANGUAGE_META[target].name} yet."
+                )
+        else:
             self._registry.get(None if resolved_id == "deepl" else resolved_id)
 
     async def rewrite(self, req: RewriteRequest) -> RewriteResponse:
@@ -409,7 +425,6 @@ class RewriteService:
         )
         start = time.perf_counter()
         chunks: list[str] = []
-        fallback_from: str | None = None
 
         try:
             async for delta in provider.stream_complete(

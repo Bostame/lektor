@@ -15,7 +15,7 @@ from lektor_gateway.api.routes_rewrite import router as rewrite_router
 from lektor_gateway.api.routes_web import router as web_router
 from lektor_gateway.config import Settings, get_settings
 from lektor_gateway.core.errors import LektorError, lektor_error_handler
-from lektor_gateway.core.logging import configure_logging
+from lektor_gateway.core.logging import configure_logging, request_id_ctx
 from lektor_gateway.core.middleware import RequestContextMiddleware
 from lektor_gateway.mcp.http_router import router as mcp_router
 from lektor_gateway.mcp.server import LektorMCPServer
@@ -106,6 +106,7 @@ def create_app(
                 "title": "Validation Error",
                 "status": 422,
                 "detail": "Request payload failed validation.",
+                "request_id": request_id_ctx.get(),
                 "errors": sanitized,
             },
         )

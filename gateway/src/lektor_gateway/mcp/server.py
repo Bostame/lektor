@@ -128,6 +128,8 @@ class LektorMCPServer:
         if "id" not in message:
             return None
         msg_id = message.get("id")
+        if not isinstance(method, str) or not method:
+            return self._error(msg_id, -32600, "Invalid Request: method must be a string.")
         raw_params = message.get("params")
         if raw_params is None:
             params: dict[str, Any] = {}

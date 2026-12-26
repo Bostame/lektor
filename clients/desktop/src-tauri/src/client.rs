@@ -64,6 +64,9 @@ pub struct DiscoveredLocalRuntime {
 static SHARED_HTTP_CLIENT: OnceLock<Client> = OnceLock::new();
 static LOCAL_PROBE_CLIENT: OnceLock<Client> = OnceLock::new();
 
+const USER_AGENT: &str = concat!("Lektor-Desktop/", env!("CARGO_PKG_VERSION"));
+const MAX_SSE_BYTES: usize = 256 * 1024;
+
 fn build_http_client(timeout_secs: u64) -> Result<Client, String> {
     if timeout_secs <= 3 {
         if let Some(cached) = LOCAL_PROBE_CLIENT.get() {
@@ -73,7 +76,7 @@ fn build_http_client(timeout_secs: u64) -> Result<Client, String> {
             .timeout(Duration::from_secs(2))
             .connect_timeout(Duration::from_secs(2))
             .pool_idle_timeout(Duration::from_secs(30))
-            .user_agent("Lektor-Desktop/0.7.6")
+            .user_agent(USER_AGENT)
             .build()
             .map_err(|_| "Failed to initialize local HTTP client.".to_owned())?;
         let _ = LOCAL_PROBE_CLIENT.set(client.clone());
@@ -89,11 +92,17 @@ fn build_http_client(timeout_secs: u64) -> Result<Client, String> {
         .pool_idle_timeout(Duration::from_secs(90))
         .pool_max_idle_per_host(6)
         .tcp_nodelay(true)
-        .user_agent("Lektor-Desktop/0.7.6")
+        .user_agent(USER_AGENT)
         .build()
         .map_err(|_| "Failed to initialize TLS HTTP client.".to_owned())?;
     let _ = SHARED_HTTP_CLIENT.set(client.clone());
     Ok(client)
+}
+
+async fn read_secret_async(slot: SecretSlot) -> Result<Option<zeroize::Zeroizing<String>>, String> {
+    tokio::task::spawn_blocking(move || read_secret(slot))
+        .await
+        .map_err(|_| "Secret vault task failed.".to_owned())?
 }
 
 /// Zero-PII network error summary (never logs URLs with secrets or user drafts).
@@ -348,6 +357,11 @@ where
     let mut accumulated = String::new();
     while let Some(chunk_res) = stream.next().await {
         let chunk = chunk_res.map_err(|_| "Stream interrupted.".to_owned())?;
+        if raw_buf.len().saturating_add(chunk.len()) > MAX_SSE_BYTES
+            || accumulated.len() > MAX_SSE_BYTES
+        {
+            return Err("Stream response exceeded safety size limit.".to_owned());
+        }
         raw_buf.extend_from_slice(&chunk);
         drain_sse_deltas(&mut raw_buf, &mut accumulated, on_delta);
     }
@@ -499,9 +513,17 @@ async fn call_gemini(
     pair: (LanguageCode, LanguageCode),
     terms: &[String],
 ) -> Result<RewriteOutput, String> {
-    let key = read_secret(SecretSlot::Gemini)?
+    let key = read_secret_async(SecretSlot::Gemini)
+        .await?
         .ok_or_else(|| "Add your Gemini API key in Settings.".to_owned())?;
     let model = settings.gemini_model.trim();
+    if model.is_empty()
+        || model
+            .chars()
+            .any(|c| matches!(c, '/' | '?' | '#' | '\\') || c.is_whitespace())
+    {
+        return Err("Invalid Gemini model identifier.".to_owned());
+    }
     let endpoint =
         format!("https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent");
     validate_endpoint_url(&endpoint, true)?;
@@ -701,7 +723,7 @@ async fn test_gateway(
     let stored = read_secret(SecretSlot::Gateway)?;
     let effective_key = draft_key.or(stored.as_deref().map(String::as_str));
     validate_endpoint_url(&endpoint, effective_key.is_some())?;
-    let mut req = client.get(&endpoint);
+    let mut req = client.get(&endpoint).timeout(Duration::from_secs(10));
     if let Some(key) = effective_key {
         req = req.header("Authorization", format!("Bearer {key}"));
     }
@@ -830,7 +852,7 @@ async fn test_openai_compat(
     };
     let effective_key = draft_key.or(stored.as_deref().map(String::as_str));
     validate_endpoint_url(&endpoint, effective_key.is_some())?;
-    let mut req = client.get(&endpoint);
+    let mut req = client.get(&endpoint).timeout(Duration::from_secs(10));
     if let Some(key) = effective_key {
         req = req.header("Authorization", format!("Bearer {key}"));
     }
@@ -944,6 +966,11 @@ where
 
     while let Some(chunk_res) = stream.next().await {
         let chunk = chunk_res.map_err(|_| "Gateway stream interrupted.".to_owned())?;
+        if raw_buf.len().saturating_add(chunk.len()) > MAX_SSE_BYTES
+            || accumulated.len() > MAX_SSE_BYTES
+        {
+            return Err("Gateway stream exceeded safety size limit.".to_owned());
+        }
         raw_buf.extend_from_slice(&chunk);
         drain_gateway_sse(
             &mut raw_buf,
@@ -1171,7 +1198,7 @@ pub async fn fetch_gateway_providers(
     validate_endpoint_url(&endpoint, effective_key.is_some())?;
 
     let client = build_http_client(10)?;
-    let mut req = client.get(&endpoint);
+    let mut req = client.get(&endpoint).timeout(Duration::from_secs(10));
     if let Some(key) = effective_key {
         req = req.header("Authorization", format!("Bearer {key}"));
     }
@@ -1193,14 +1220,17 @@ async fn call_deepl(
     pair: (LanguageCode, LanguageCode),
     terms: &[String],
 ) -> Result<RewriteOutput, String> {
-    let key = read_secret(SecretSlot::DeepL)?
+    let key = read_secret_async(SecretSlot::DeepL)
+        .await?
         .ok_or_else(|| "Add your DeepL API key in Settings → Per-Action Routing.".to_owned())?;
     let custom_base = settings.deepl_base_url.trim().trim_end_matches('/');
     let endpoint = if !custom_base.is_empty() {
         if custom_base.ends_with("/translate") {
             custom_base.to_owned()
-        } else {
+        } else if custom_base.ends_with("/v2") {
             format!("{custom_base}/translate")
+        } else {
+            format!("{custom_base}/v2/translate")
         }
     } else if key.ends_with(":fx") {
         "https://api-free.deepl.com/v2/translate".to_owned()
@@ -1326,6 +1356,8 @@ async fn send_deepl_once(
         translated = translated
             .replace("<keep>", "")
             .replace("</keep>", "")
+            .replace("&quot;", "\"")
+            .replace("&apos;", "'")
             .replace("&lt;", "<")
             .replace("&gt;", ">")
             .replace("&amp;", "&");
@@ -1334,6 +1366,22 @@ async fn send_deepl_once(
         translated,
         first.detected_source_language.to_ascii_lowercase(),
     ))
+}
+
+fn is_word_boundary_match(haystack: &str, pos: usize, needle: &str) -> bool {
+    let starts_alnum = needle.chars().next().is_some_and(char::is_alphanumeric);
+    let ends_alnum = needle.chars().last().is_some_and(char::is_alphanumeric);
+    let before_ok = !starts_alnum
+        || haystack[..pos]
+            .chars()
+            .next_back()
+            .is_none_or(|c| !c.is_alphanumeric());
+    let after_ok = !ends_alnum
+        || haystack[pos + needle.len()..]
+            .chars()
+            .next()
+            .is_none_or(|c| !c.is_alphanumeric());
+    before_ok && after_ok
 }
 
 fn wrap_deepl_protected_terms(text: &str, terms: &[String]) -> (String, bool) {
@@ -1359,7 +1407,10 @@ fn wrap_deepl_protected_terms(text: &str, terms: &[String]) -> (String, bool) {
     let mut matched = false;
     while pos < escaped.len() {
         let rest = &escaped[pos..];
-        if let Some(found) = ordered.iter().find(|t| rest.starts_with(t.as_str())) {
+        if let Some(found) = ordered
+            .iter()
+            .find(|t| rest.starts_with(t.as_str()) && is_word_boundary_match(&escaped, pos, t))
+        {
             out.push_str("<keep>");
             out.push_str(found);
             out.push_str("</keep>");
