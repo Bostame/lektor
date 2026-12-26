@@ -54,6 +54,19 @@ function setText(id, text) {
   if (el) el.textContent = text;
 }
 
+function formatConnectedProviders(count) {
+  if (count === 1) return t("status.connectedProviderOne", "● Connected · 1 provider");
+  return t("status.connectedProviders", "● Connected · {n} providers").replace("{n}", String(count));
+}
+
+function formatLocalModels(name, count) {
+  const tpl =
+    count === 1
+      ? t("status.localModelOne", "● {name} · 1 model")
+      : t("status.localModels", "● {name} · {n} models");
+  return tpl.replace("{name}", name).replace("{n}", String(count));
+}
+
 function setStatus(id, text, kind = "") {
   const el = $(id);
   if (!el) return;
@@ -164,7 +177,7 @@ function renderEngineMenu() {
   autoBtn.className = `menu-item${isAutoSelected ? " active" : ""}`;
   autoBtn.setAttribute("role", "menuitem");
   const autoName = document.createElement("span");
-  autoName.textContent = "Auto (Default)";
+  autoName.textContent = t("engine.autoDefault", "Auto (Default)");
   autoBtn.appendChild(autoName);
   if (isAutoSelected) {
     const mark = document.createElement("span");
@@ -233,7 +246,7 @@ function renderEngineMenu() {
   cfgBtn.type = "button";
   cfgBtn.className = "menu-item";
   cfgBtn.setAttribute("role", "menuitem");
-  cfgBtn.textContent = "Configure Engines…";
+  cfgBtn.textContent = t("engine.configure", "Configure Engines…");
   cfgBtn.addEventListener("click", () => {
     menu.classList.add("hidden");
     $("engineSwitcherBtn").setAttribute("aria-expanded", "false");
@@ -333,7 +346,10 @@ function updateCapabilityNotice() {
       (l) => targetLangs.includes(l.code_str) && !l.deepl_target
     );
     if (unsupported) {
-      notice.textContent = `DeepL API does not support ${unsupported.name} yet — switch Translate to an AI engine in Settings.`;
+      notice.textContent = t(
+        "notice.deeplUnsupported",
+        "DeepL API does not support {lang} yet — switch Translate to an AI engine in Settings."
+      ).replace("{lang}", unsupported.name);
       notice.classList.remove("hidden");
       return;
     }
@@ -405,7 +421,7 @@ function scheduleLiveAi() {
 function renderStreamingPreview() {
   const sec = $("resultSection");
   const meta = $("resultMeta");
-  meta.textContent = "● Streaming…";
+  meta.textContent = t("status.streaming", "● Streaming…");
   meta.classList.add("streaming-pill");
   if (state.pillar === "translate") {
     const p = (state.settings?.primary_language || "en").toUpperCase();
@@ -495,7 +511,7 @@ async function runPrimaryAction() {
   showError("");
   const text = $("draftInput").value;
   if (!text.trim()) {
-    showError("Enter or paste text first.");
+    showError(t("err.enterTextFirst", "Enter or paste text first."));
     return;
   }
 
@@ -598,7 +614,9 @@ function updateEngineFieldVisibility(engine) {
     if (engine in modelMap) {
       $("cloudModel").value = modelMap[engine] || "";
       const hasCloud = Boolean(state.hasKeys[engine]);
-      $("cloudKey").placeholder = hasCloud ? "••••••••••••••••••••••••••••" : "Paste API key…";
+      $("cloudKey").placeholder = hasCloud
+        ? "••••••••••••••••••••••••••••"
+        : t("placeholder.apiKey", "Paste API key…");
       setText(
         "cloudKeyStatus",
         hasCloud ? t("settings.keyStored", "● Encrypted in Credential Vault") : t("settings.noKeySaved", "No key saved")
@@ -642,7 +660,7 @@ function populateGatewayProviderSelect(selectedId) {
   sel.replaceChildren();
   const autoOpt = document.createElement("option");
   autoOpt.value = "";
-  autoOpt.textContent = "Auto (Server Default)";
+  autoOpt.textContent = t("engine.serverDefault", "Auto (Server Default)");
   sel.appendChild(autoOpt);
 
   if (!state.gatewayProviders.length) {
@@ -821,9 +839,9 @@ function openOnboarding() {
   $("onboardGatewayKey").value = "";
   $("onboardGatewayKey").placeholder = state.hasKeys.gateway
     ? "••••••••••••••••••••••••••••"
-    : "Paste LEKTOR_API_KEY…";
+    : t("placeholder.gatewayKey", "Paste LEKTOR_API_KEY…");
   $("onboardGatewayKeyStatus").textContent = state.hasKeys.gateway
-    ? `● ${t("settings.savedVault", "Encrypted in Credential Vault")}`
+    ? t("settings.keyStored", "● Encrypted in Credential Vault")
     : "";
   toggleHidden("onboardGatewayKeyRow", !state.hasKeys.gateway);
   setStatus("onboardLocalStatus", "");
@@ -836,7 +854,7 @@ function openOnboarding() {
     .then((found) => {
       const pill = $("onboardLocalPill");
       if (Array.isArray(found) && found.length > 0) {
-        pill.textContent = `${found[0].name} detected`;
+        pill.textContent = t("status.detected", "{name} detected").replace("{name}", found[0].name);
         pill.classList.remove("hidden");
         if (!$("onboardLocalUrl").value) $("onboardLocalUrl").value = found[0].base_url;
         if (!$("onboardLocalModel").value && found[0].recommended_model) {
@@ -888,7 +906,9 @@ function openSettings() {
   populateGatewayProviderSelect(state.draftSettings.gateway_provider);
 
   const hasGw = Boolean(state.hasKeys.gateway);
-  $("gatewayKey").placeholder = hasGw ? "••••••••••••••••••••••••••••" : "Paste LEKTOR_API_KEY…";
+  $("gatewayKey").placeholder = hasGw
+    ? "••••••••••••••••••••••••••••"
+    : t("placeholder.gatewayKey", "Paste LEKTOR_API_KEY…");
   setText(
     "gatewayKeyStatus",
     hasGw ? t("settings.keyStored", "● Encrypted in Credential Vault") : t("settings.noKeySaved", "No key saved")
@@ -896,7 +916,9 @@ function openSettings() {
   toggleHidden("clearGatewayKeyBtn", !hasGw);
 
   const hasDl = Boolean(state.hasKeys.deepl);
-  $("deeplKey").placeholder = hasDl ? "••••••••••••••••••••••••••••" : "Paste DeepL API key…";
+  $("deeplKey").placeholder = hasDl
+    ? "••••••••••••••••••••••••••••"
+    : t("placeholder.deeplKey", "Paste DeepL API key…");
   setText(
     "deeplKeyStatus",
     hasDl ? t("settings.keyStored", "● Encrypted in Credential Vault") : t("settings.noKeySaved", "No key saved")
@@ -926,7 +948,7 @@ function openSettings() {
         if (state.activeView === "settingsView" && $("engineSelect").value === "gateway" && state.gatewayProviders.length > 0) {
           setStatus(
             "testStatusLabel",
-            `● Connected · ${state.gatewayProviders.length} provider${state.gatewayProviders.length === 1 ? "" : "s"}`,
+            formatConnectedProviders(state.gatewayProviders.length),
             "ok"
           );
         }
@@ -1021,11 +1043,13 @@ async function saveSettingsForm({ closeAfter = true } = {}) {
       if (state.settings.default_engine === "gateway" && state.gatewayProviders.length > 0) {
         setStatus(
           "testStatusLabel",
-          `● Connected · ${state.gatewayProviders.length} provider${state.gatewayProviders.length === 1 ? "" : "s"}`,
+          formatConnectedProviders(state.gatewayProviders.length),
           "ok"
         );
       }
-      $("gatewayKey").placeholder = state.hasKeys.gateway ? "••••••••••••••••••••••••••••" : "Paste LEKTOR_API_KEY…";
+      $("gatewayKey").placeholder = state.hasKeys.gateway
+        ? "••••••••••••••••••••••••••••"
+        : t("placeholder.gatewayKey", "Paste LEKTOR_API_KEY…");
       setText(
         "gatewayKeyStatus",
         state.hasKeys.gateway
@@ -1033,7 +1057,9 @@ async function saveSettingsForm({ closeAfter = true } = {}) {
           : t("settings.noKeySaved", "No key saved")
       );
       toggleHidden("clearGatewayKeyBtn", !state.hasKeys.gateway);
-      $("deeplKey").placeholder = state.hasKeys.deepl ? "••••••••••••••••••••••••••••" : "Paste DeepL API key…";
+      $("deeplKey").placeholder = state.hasKeys.deepl
+        ? "••••••••••••••••••••••••••••"
+        : t("placeholder.deeplKey", "Paste DeepL API key…");
       setText(
         "deeplKeyStatus",
         state.hasKeys.deepl
@@ -1325,7 +1351,7 @@ function wireEvents() {
         scheduleLocalScan();
       }
     } catch {
-      showError("Clipboard is empty — press Ctrl+V inside the box.");
+      showError(t("err.clipboardEmpty", "Clipboard is empty — press Ctrl+V inside the box."));
     }
   });
 
@@ -1422,7 +1448,7 @@ function wireEvents() {
   $("clearGatewayKeyBtn").addEventListener("click", async () => {
     state.hasKeys.gateway = await invoke("lektor_save_secret", { slot: "gateway", value: "" });
     $("gatewayKey").value = "";
-    $("gatewayKey").placeholder = "Paste LEKTOR_API_KEY…";
+    $("gatewayKey").placeholder = t("placeholder.gatewayKey", "Paste LEKTOR_API_KEY…");
     setText("gatewayKeyStatus", t("settings.noKeySaved", "No key saved"));
     toggleHidden("clearGatewayKeyBtn", true);
   });
@@ -1431,14 +1457,14 @@ function wireEvents() {
     if (!["gemini", "claude", "openai", "mistral", "custom"].includes(engine)) return;
     state.hasKeys[engine] = await invoke("lektor_save_secret", { slot: engine, value: "" });
     $("cloudKey").value = "";
-    $("cloudKey").placeholder = "Paste API key…";
+    $("cloudKey").placeholder = t("placeholder.apiKey", "Paste API key…");
     setText("cloudKeyStatus", t("settings.noKeySaved", "No key saved"));
     toggleHidden("clearCloudKeyBtn", true);
   });
   $("clearDeeplKeyBtn").addEventListener("click", async () => {
     state.hasKeys.deepl = await invoke("lektor_save_secret", { slot: "deepl", value: "" });
     $("deeplKey").value = "";
-    $("deeplKey").placeholder = "Paste DeepL API key…";
+    $("deeplKey").placeholder = t("placeholder.deeplKey", "Paste DeepL API key…");
     setText("deeplKeyStatus", t("settings.noKeySaved", "No key saved"));
     toggleHidden("clearDeeplKeyBtn", true);
   });
@@ -1497,7 +1523,7 @@ function wireEvents() {
           state.availableEngines = await invoke("lektor_list_available_engines");
           setStatus(
             "testStatusLabel",
-            `● Connected · ${state.gatewayProviders.length} provider${state.gatewayProviders.length === 1 ? "" : "s"}`,
+            formatConnectedProviders(state.gatewayProviders.length),
             "ok"
           );
         } catch {
@@ -1546,11 +1572,7 @@ function wireEvents() {
       if (first.recommended_model) sel.value = first.recommended_model;
       toggleHidden("localModelsRow", first.models.length === 0);
 
-      setStatus(
-        "testStatusLabel",
-        `● ${first.name} · ${first.models.length} model${first.models.length === 1 ? "" : "s"}`,
-        "ok"
-      );
+      setStatus("testStatusLabel", formatLocalModels(first.name, first.models.length), "ok");
       scheduleWindowResize();
     } catch (err) {
       setStatus("testStatusLabel", String(err), "err");
@@ -1617,7 +1639,7 @@ function wireEvents() {
       const first = found[0];
       $("onboardLocalUrl").value = first.base_url;
       if (first.recommended_model) $("onboardLocalModel").value = first.recommended_model;
-      setStatus("onboardLocalStatus", `● ${first.name} · ${first.models.length} model${first.models.length === 1 ? "" : "s"}`, "ok");
+      setStatus("onboardLocalStatus", formatLocalModels(first.name, first.models.length), "ok");
     } catch (err) {
       setStatus("onboardLocalStatus", String(err), "err");
     } finally {
@@ -1630,7 +1652,7 @@ function wireEvents() {
       await invoke("lektor_save_secret", { slot: "gateway", value: "" });
       state.hasKeys.gateway = false;
       $("onboardGatewayKey").value = "";
-      $("onboardGatewayKey").placeholder = "Paste LEKTOR_API_KEY…";
+      $("onboardGatewayKey").placeholder = t("placeholder.gatewayKey", "Paste LEKTOR_API_KEY…");
       $("onboardGatewayKeyStatus").textContent = "";
       toggleHidden("onboardGatewayKeyRow", true);
       toggleHidden("onboardGatewayModelRow", true);
@@ -1655,7 +1677,7 @@ function wireEvents() {
       sel.replaceChildren();
       const autoOpt = document.createElement("option");
       autoOpt.value = "";
-      autoOpt.textContent = "Auto (Server Default)";
+      autoOpt.textContent = t("engine.serverDefault", "Auto (Server Default)");
       sel.appendChild(autoOpt);
       state.gatewayProviders.forEach((p) => {
         const opt = document.createElement("option");
@@ -1666,7 +1688,7 @@ function wireEvents() {
       toggleHidden("onboardGatewayModelRow", state.gatewayProviders.length === 0);
       setStatus(
         "onboardGatewayStatus",
-        `● Connected · ${state.gatewayProviders.length} provider${state.gatewayProviders.length === 1 ? "" : "s"}`,
+        formatConnectedProviders(state.gatewayProviders.length),
         "ok"
       );
       resizeWindowImmediate();
@@ -1807,7 +1829,7 @@ async function bootstrap() {
             if (state.gatewayProviders.length > 0) {
               setStatus(
                 "testStatusLabel",
-                `● Connected · ${state.gatewayProviders.length} provider${state.gatewayProviders.length === 1 ? "" : "s"}`,
+                formatConnectedProviders(state.gatewayProviders.length),
                 "ok"
               );
             }

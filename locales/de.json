@@ -165,5 +165,21 @@
   "tooltip.home": "Zurück zur Hauptansicht",
   "settings.rememberToneDesktopSub": "Merkt sich zuletzt gewählten Stil, Ton und Sprache",
   "hint.applyDesktop": "Strg+⇧+↵ Anwenden · Strg+↵ KI",
-  "hint.applyWayland": "Strg+⇧+↵ Kopieren · Strg+V Einfügen"
+  "hint.applyWayland": "Strg+⇧+↵ Kopieren · Strg+V Einfügen",
+  "err.enterTextFirst": "Bitte zuerst Text eingeben oder einfügen.",
+  "err.clipboardEmpty": "Zwischenablage ist leer — drücke Strg+V im Textfeld.",
+  "notice.deeplUnsupported": "DeepL API unterstützt {lang} noch nicht — wechsle Übersetzen in den Einstellungen auf eine KI-Engine.",
+  "engine.autoDefault": "Auto (Standard)",
+  "engine.serverDefault": "Auto (Server-Standard)",
+  "engine.configure": "Engines konfigurieren…",
+  "status.streaming": "● Übertragung…",
+  "status.detected": "{name} erkannt",
+  "status.connectedProviderOne": "● Verbunden · 1 Anbieter",
+  "status.connectedProviders": "● Verbunden · {n} Anbieter",
+  "status.localModelOne": "● {name} · 1 Modell",
+  "status.localModels": "● {name} · {n} Modelle",
+  "placeholder.apiKey": "API-Schlüssel einfügen…",
+  "placeholder.gatewayKey": "LEKTOR_API_KEY einfügen…",
+  "placeholder.deeplKey": "DeepL-API-Schlüssel einfügen…",
+  "tooltip.resetTone": "Gespeicherten Ton & Sprache zurücksetzen"
 }

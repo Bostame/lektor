@@ -165,5 +165,21 @@
   "tooltip.home": "Back to Lektor HUD",
   "settings.rememberToneDesktopSub": "Auto-recalls your last Rewrite style, tone, and language",
   "hint.applyDesktop": "Ctrl+Shift+↵ Apply · Ctrl+↵ AI",
-  "hint.applyWayland": "Ctrl+Shift+↵ Copy · Ctrl+V Paste"
+  "hint.applyWayland": "Ctrl+Shift+↵ Copy · Ctrl+V Paste",
+  "err.enterTextFirst": "Enter or paste text first.",
+  "err.clipboardEmpty": "Clipboard is empty — press Ctrl+V inside the box.",
+  "notice.deeplUnsupported": "DeepL API does not support {lang} yet — switch Translate to an AI engine in Settings.",
+  "engine.autoDefault": "Auto (Default)",
+  "engine.serverDefault": "Auto (Server Default)",
+  "engine.configure": "Configure Engines…",
+  "status.streaming": "● Streaming…",
+  "status.detected": "{name} detected",
+  "status.connectedProviderOne": "● Connected · 1 provider",
+  "status.connectedProviders": "● Connected · {n} providers",
+  "status.localModelOne": "● {name} · 1 model",
+  "status.localModels": "● {name} · {n} models",
+  "placeholder.apiKey": "Paste API key…",
+  "placeholder.gatewayKey": "Paste LEKTOR_API_KEY…",
+  "placeholder.deeplKey": "Paste DeepL API key…",
+  "tooltip.resetTone": "Reset remembered tone & language"
 }
