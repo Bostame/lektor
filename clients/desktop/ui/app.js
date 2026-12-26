@@ -705,40 +705,56 @@ function renderRememberedToneChip() {
   if (!wrap) return;
   wrap.replaceChildren();
   const enabled = $("rememberToneToggle")?.checked;
-  if (!enabled) {
+  const hasCustom =
+    state.tone !== "rephrase" || state.formality !== "auto" || state.language !== "auto";
+  if (!enabled || !hasCustom) {
     wrap.classList.add("hidden");
     return;
   }
-  const toneLabel =
-    state.tone === "professional"
-      ? t("style.formal", "Formal")
-      : state.tone === "improve_clarity"
-        ? t("style.clarity", "Clarity")
-        : t(`style.${state.tone}`, state.tone);
-  const formLabel =
-    state.formality === "formal"
-      ? t("tone.formal", "Formal")
-      : state.formality === "informal"
-        ? t("tone.casual", "Casual")
-        : t("tone.auto", "Auto");
-  const langLabel = state.language === "auto" ? t("lang.auto", "Auto") : state.language.toUpperCase();
+  const parts = [];
+  if (state.tone !== "rephrase") {
+    parts.push(
+      state.tone === "professional"
+        ? t("style.formal", "Formal")
+        : state.tone === "improve_clarity"
+          ? t("style.clarity", "Clarity")
+          : t(`style.${state.tone}`, state.tone)
+    );
+  }
+  if (state.formality !== "auto") {
+    parts.push(
+      state.formality === "formal" ? t("tone.formal", "Formal") : t("tone.casual", "Casual")
+    );
+  }
+  if (state.language !== "auto") {
+    parts.push(state.language.toUpperCase());
+  }
 
   const chip = document.createElement("span");
   chip.className = "chip";
   const lbl = document.createElement("span");
-  lbl.textContent = `${toneLabel} · ${formLabel} · ${langLabel}`;
+  lbl.textContent = parts.join(" · ");
   const rm = document.createElement("button");
   rm.type = "button";
   rm.className = "chip-remove";
-  rm.title = "Reset remembered tone & language";
+  rm.title = t("tooltip.resetTone", "Reset remembered tone & language");
   rm.textContent = "✕";
   rm.addEventListener("click", () => {
     state.tone = "rephrase";
     state.formality = "auto";
     state.language = "auto";
+    if (state.settings) {
+      const next = structuredClone(state.settings);
+      next.last_tone = "rephrase";
+      next.last_formality = "auto";
+      next.last_language = "auto";
+      state.settings = next;
+      invoke("lektor_save_settings", { nextSettings: next }).catch(() => {});
+    }
     syncControlSelections();
     updatePillarUI();
     renderRememberedToneChip();
+    resizeWindowImmediate();
   });
   chip.append(lbl, rm);
   wrap.appendChild(chip);
