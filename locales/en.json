@@ -181,5 +181,10 @@
   "placeholder.apiKey": "Paste API key…",
   "placeholder.gatewayKey": "Paste LEKTOR_API_KEY…",
   "placeholder.deeplKey": "Paste DeepL API key…",
-  "tooltip.resetTone": "Reset remembered tone & language"
+  "tooltip.resetTone": "Reset remembered tone & language",
+  "tooltip.applyResult": "Paste directly back into your active app (Ctrl+Shift+Enter)",
+  "tooltip.resetRouting": "Reset routing to Default",
+  "route.default": "Default",
+  "route.offlineOnly": "Offline Only",
+  "route.gateway": "Gateway"
 }

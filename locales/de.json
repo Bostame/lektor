@@ -181,5 +181,10 @@
   "placeholder.apiKey": "API-Schlüssel einfügen…",
   "placeholder.gatewayKey": "LEKTOR_API_KEY einfügen…",
   "placeholder.deeplKey": "DeepL-API-Schlüssel einfügen…",
-  "tooltip.resetTone": "Gespeicherten Ton & Sprache zurücksetzen"
+  "tooltip.resetTone": "Gespeicherten Ton & Sprache zurücksetzen",
+  "tooltip.applyResult": "Direkt in deine aktive App einfügen (Strg+Umschalt+Enter)",
+  "tooltip.resetRouting": "Routing auf Standard zurücksetzen",
+  "route.default": "Standard",
+  "route.offlineOnly": "Nur Offline",
+  "route.gateway": "Gateway"
 }

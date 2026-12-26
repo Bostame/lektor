@@ -23,20 +23,20 @@
             <div id="engineMenu" class="popover-menu hidden" role="menu"></div>
           </div>
           <span id="topbarSep" class="topbar-sep" aria-hidden="true"></span>
-          <button id="homeBtn" class="icon-btn hidden" type="button" title="Back to Lektor HUD">
+          <button id="homeBtn" class="icon-btn hidden" type="button" title="Back to Lektor HUD" data-i18n-title="tooltip.home">
             <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2.5 7.5 8 3l5.5 4.5M4 6.8v6.2h3v-3.5h2V13h3V6.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
           <button id="pinBtn" class="icon-btn active-accent" type="button" aria-pressed="true" title="Pinned on top">
             <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5.5 2.5h5l-.8 4.2 1.8 1.8v1H4.5v-1l1.8-1.8-.8-4.2ZM8 9.5v4" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
-          <button id="shortcutsBtn" class="icon-btn" type="button" title="Keyboard Shortcuts">
+          <button id="shortcutsBtn" class="icon-btn" type="button" title="Keyboard Shortcuts" data-i18n-title="tooltip.shortcuts">
             <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M6.4 6.3a1.7 1.7 0 0 1 3.2.7c0 1.1-1.6 1.3-1.6 2.3M8 11.7h.01" stroke-linecap="round"/></svg>
           </button>
-          <button id="settingsBtn" class="icon-btn" type="button" title="Settings">
+          <button id="settingsBtn" class="icon-btn" type="button" title="Settings" data-i18n-title="tooltip.settings">
             <svg id="settingsGearIcon" class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
             <svg id="settingsCheckIcon" class="ico hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>
           </button>
-          <button id="quitBtn" class="icon-btn icon-btn-close" type="button" title="Quit Lektor">
+          <button id="quitBtn" class="icon-btn icon-btn-close" type="button" title="Quit Lektor" data-i18n-title="tooltip.quit">
             <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 2.2v5.3M5 3.8a5 5 0 1 0 6 0" stroke-linecap="round"/></svg>
           </button>
         </div>
@@ -88,12 +88,12 @@
           </div>
           <div class="controls-spacer"></div>
           <div class="dropdown-anchor">
-            <button id="presetsBtn" class="glass-btn mini-btn icon-only-btn" type="button" title="Saved Styles" aria-haspopup="menu" aria-expanded="false">
+            <button id="presetsBtn" class="glass-btn mini-btn icon-only-btn" type="button" title="Saved Styles" data-i18n-title="tooltip.savedStyles" aria-haspopup="menu" aria-expanded="false">
               <svg class="ico ico-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 2.5h8v11l-4-2.8-4 2.8v-11Z" stroke-linejoin="round"/></svg>
             </button>
             <div id="presetsMenu" class="popover-menu hidden" role="menu"></div>
           </div>
-          <button id="explainBtn" class="glass-btn mini-btn" type="button" aria-pressed="false" title="Explain why Lektor made each change">
+          <button id="explainBtn" class="glass-btn mini-btn" type="button" aria-pressed="false" title="Explain why Lektor made each change" data-i18n-title="tooltip.explain">
             <svg class="ico ico-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 12h4M6.5 13.8h3M8 2.2a4 4 0 0 0-2.3 7.2c.4.3.7.8.8 1.4h3c.1-.6.4-1.1.8-1.4A4 4 0 0 0 8 2.2Z" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <span id="explainLabel" class="hidden" data-i18n="btn.why">Why</span>
           </button>
@@ -133,7 +133,7 @@
           <ul id="explainList" class="explain-list hidden"></ul>
           <div class="result-footer">
             <div class="left-meta">
-              <button id="applyResultBtn" class="glass-btn apply-btn" type="button" title="Paste directly back into your active app (Ctrl+Shift+Enter)">
+              <button id="applyResultBtn" class="glass-btn apply-btn" type="button" title="Paste directly back into your active app (Ctrl+Shift+Enter)" data-i18n-title="tooltip.applyResult">
                 <span class="apply-glyph" aria-hidden="true">↵</span>
                 <span data-i18n="btn.apply">Apply</span>
               </button>
@@ -188,9 +188,9 @@
           </div>
           <div id="engineSelectRow" class="engine-select-row single-col">
             <select id="engineSelect" class="select-input" aria-label="Default Engine">
-              <option value="offline">Offline Only (0 ms + Harper)</option>
-              <option value="local">Local AI</option>
-              <option value="gateway">Self-Hosted Gateway</option>
+              <option value="offline" data-i18n="onboarding.optOfflineTitle">Offline Only (0 ms + Harper)</option>
+              <option value="local" data-i18n="onboarding.optLocalTitle">Local AI</option>
+              <option value="gateway" data-i18n="onboarding.optGatewayTitle">Self-Hosted Gateway</option>
               <option value="gemini">Google Gemini API</option>
               <option value="claude">Anthropic Claude API</option>
               <option value="openai">OpenAI API</option>
@@ -262,7 +262,7 @@
               <span data-i18n="settings.perActionRouting">Per-Action Routing</span>
               <span id="routingCustomBadge" class="accent-badge hidden" data-i18n="settings.custom">Custom</span>
               <span id="routingOptionalLabel" class="muted" data-i18n="settings.optional">Optional</span>
-              <button id="resetRoutingBtn" class="icon-btn icon-btn-sm routing-reset hidden" type="button" title="Reset routing to Default">
+              <button id="resetRoutingBtn" class="icon-btn icon-btn-sm routing-reset hidden" type="button" title="Reset routing to Default" data-i18n-title="tooltip.resetRouting">
                 <svg class="ico ico-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3.5 8a4.5 4.5 0 1 0 1.2-3.1L3 6.5M3 3.5v3h3" stroke-linecap="round" stroke-linejoin="round"/></svg>
               </button>
             </summary>
@@ -270,10 +270,10 @@
               <label class="small-field">
                 <span data-i18n="tab.fix">Fix</span>
                 <select id="routeFix" class="select-input">
-                  <option value="default">Default</option>
-                  <option value="offline">Offline Only</option>
-                  <option value="local">Local AI</option>
-                  <option value="gateway">Gateway</option>
+                  <option value="default" data-i18n="route.default">Default</option>
+                  <option value="offline" data-i18n="route.offlineOnly">Offline Only</option>
+                  <option value="local" data-i18n="onboarding.optLocalTitle">Local AI</option>
+                  <option value="gateway" data-i18n="route.gateway">Gateway</option>
                   <option value="gemini">Gemini</option>
                   <option value="claude">Claude</option>
                   <option value="openai">OpenAI</option>
@@ -283,9 +283,9 @@
               <label class="small-field">
                 <span data-i18n="tab.rewrite">Rewrite</span>
                 <select id="routeRewrite" class="select-input">
-                  <option value="default">Default</option>
-                  <option value="local">Local AI</option>
-                  <option value="gateway">Gateway</option>
+                  <option value="default" data-i18n="route.default">Default</option>
+                  <option value="local" data-i18n="onboarding.optLocalTitle">Local AI</option>
+                  <option value="gateway" data-i18n="route.gateway">Gateway</option>
                   <option value="gemini">Gemini</option>
                   <option value="claude">Claude</option>
                   <option value="openai">OpenAI</option>
@@ -295,10 +295,10 @@
               <label class="small-field">
                 <span data-i18n="tab.translate">Translate</span>
                 <select id="routeTranslate" class="select-input">
-                  <option value="default">Default</option>
+                  <option value="default" data-i18n="route.default">Default</option>
                   <option value="deepl">DeepL API</option>
-                  <option value="local">Local AI</option>
-                  <option value="gateway">Gateway</option>
+                  <option value="local" data-i18n="onboarding.optLocalTitle">Local AI</option>
+                  <option value="gateway" data-i18n="route.gateway">Gateway</option>
                   <option value="gemini">Gemini</option>
                   <option value="claude">Claude</option>
                   <option value="openai">OpenAI</option>
@@ -342,7 +342,7 @@
           </div>
           <div class="lang-pair-row">
             <select id="primaryLangSelect" class="select-input" aria-label="Primary language"></select>
-            <button id="swapLangPairBtn" class="icon-btn" type="button" title="Swap primary and secondary language">
+            <button id="swapLangPairBtn" class="icon-btn" type="button" title="Swap primary and secondary language" data-i18n-title="tooltip.swapPair">
               <svg class="ico ico-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 5.2h9M9 2.8l2.6 2.4L9 7.6M13.5 10.8h-9M7 8.4l-2.6 2.4L7 13.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </button>
             <select id="secondaryLangSelect" class="select-input" aria-label="Secondary language"></select>

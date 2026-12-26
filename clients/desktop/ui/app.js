@@ -883,6 +883,37 @@ function renderOnboardingStep() {
   resizeWindowImmediate();
 }
 
+function syncRoutingGatewayOptions() {
+  const specs = [
+    { id: "routeFix", allowTranslateOnly: false },
+    { id: "routeRewrite", allowTranslateOnly: false },
+    { id: "routeTranslate", allowTranslateOnly: true },
+  ];
+  specs.forEach(({ id, allowTranslateOnly }) => {
+    const sel = $(id);
+    if (!sel) return;
+    const prev = sel.value;
+    sel.querySelectorAll('option[data-gw-route="1"]').forEach((opt) => opt.remove());
+    const gwOpt = sel.querySelector('option[value="gateway"]');
+    state.gatewayProviders
+      .filter((p) => allowTranslateOnly || !p.translate_only)
+      .forEach((p) => {
+        const opt = document.createElement("option");
+        opt.value = `gateway:${p.id}`;
+        opt.dataset.gwRoute = "1";
+        opt.textContent = formatGatewayProviderLabel(p);
+        if (gwOpt && gwOpt.nextSibling) {
+          sel.insertBefore(opt, gwOpt.nextSibling);
+        } else {
+          sel.appendChild(opt);
+        }
+      });
+    if (prev && Array.from(sel.options).some((o) => o.value === prev)) {
+      sel.value = prev;
+    }
+  });
+}
+
 function openSettings() {
   state.draftSettings = structuredClone(state.settings);
   $("engineSelect").value = state.draftSettings.default_engine;
@@ -893,10 +924,16 @@ function openSettings() {
   $("cloudKey").value = "";
   $("deeplBaseUrl").value = state.draftSettings.deepl_base_url;
   $("deeplKey").value = "";
-  const routeSelectVal = (v) => (v && v.startsWith("gateway:") ? "gateway" : v || "default");
-  $("routeFix").value = routeSelectVal(state.draftSettings.routing.fix);
-  $("routeRewrite").value = routeSelectVal(state.draftSettings.routing.rewrite);
-  $("routeTranslate").value = routeSelectVal(state.draftSettings.routing.translate);
+  syncRoutingGatewayOptions();
+  const routeSelectVal = (selId, v) => {
+    const sel = $(selId);
+    if (v && sel && Array.from(sel.options).some((o) => o.value === v)) return v;
+    if (v && v.startsWith("gateway:")) return "gateway";
+    return v || "default";
+  };
+  $("routeFix").value = routeSelectVal("routeFix", state.draftSettings.routing.fix);
+  $("routeRewrite").value = routeSelectVal("routeRewrite", state.draftSettings.routing.rewrite);
+  $("routeTranslate").value = routeSelectVal("routeTranslate", state.draftSettings.routing.translate);
   $("primaryLangSelect").value = state.draftSettings.primary_language;
   $("secondaryLangSelect").value = state.draftSettings.secondary_language;
   $("liveAiToggle").checked = Boolean(state.draftSettings.live_ai_enabled);
@@ -1033,6 +1070,11 @@ async function saveSettingsForm({ closeAfter = true } = {}) {
     state.engineOverride = { fix: null, rewrite: null, translate: null };
     applyTheme(state.settings.theme);
     await loadAndApplyLocale(state.settings.ui_language);
+    syncRoutingGatewayOptions();
+    syncPinButton();
+    updateLangPairSubtitle();
+    renderRememberedToneChip();
+    renderProtectedTerms(state.draftSettings.protected_terms);
     updateLanguagePairButtons();
     updatePillarUI();
     if (closeAfter) {
@@ -1095,6 +1137,12 @@ async function loadAndApplyLocale(uiLang) {
         el.textContent = state.locale[key];
       }
     });
+    document.querySelectorAll("[data-i18n-title]").forEach((el) => {
+      const key = el.getAttribute("data-i18n-title");
+      if (key && state.locale[key]) {
+        el.title = state.locale[key];
+      }
+    });
     if (state.locale["placeholder.input"]) {
       $("draftInput").placeholder = state.locale["placeholder.input"];
     }
@@ -1138,6 +1186,15 @@ function wireEvents() {
     }
 
     if (ev.key === "Escape") {
+      const engineMenuOpen = !$("engineMenu").classList.contains("hidden");
+      const presetsMenuOpen = !$("presetsMenu").classList.contains("hidden");
+      if (engineMenuOpen || presetsMenuOpen) {
+        $("engineMenu").classList.add("hidden");
+        $("presetsMenu").classList.add("hidden");
+        $("engineSwitcherBtn").setAttribute("aria-expanded", "false");
+        $("presetsBtn").setAttribute("aria-expanded", "false");
+        return;
+      }
       if (state.activeView === "shortcutsView" || state.activeView === "settingsView") {
         if (state.activeView === "settingsView") applyTheme(state.settings.theme);
         showView("hudView");
