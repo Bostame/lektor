@@ -20,7 +20,7 @@
 
 | Crate | License | Role |
 | --- | --- | --- |
-| `tauri` / `tauri-plugin-clipboard-manager` / `tauri-plugin-global-shortcut` | Apache-2.0 OR MIT | Native desktop window, tray, clipboard & global shortcuts |
+| `tauri` / `tauri-plugin-clipboard-manager` / `tauri-plugin-global-shortcut` / `tauri-plugin-single-instance` | Apache-2.0 OR MIT | Native desktop window, tray, clipboard, global shortcuts & single-instance lock |
 | `harper-core` (`v3.2`) | Apache-2.0 | Embedded offline English grammar engine (`0–4 ms`) |
 | `reqwest` + `rustls` | Apache-2.0 OR MIT | TLS-hardened HTTP/SSE client using OS native root certificates |
 | `keyring` | Apache-2.0 OR MIT | OS Credential Vault integration (Windows Credential Manager / Linux Secret Service) |

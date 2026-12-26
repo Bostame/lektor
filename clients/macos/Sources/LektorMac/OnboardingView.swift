@@ -276,6 +276,20 @@ struct OnboardingView: View {
                             .textFieldStyle(.roundedBorder)
                             .font(.system(size: 11.5))
                     }
+                    if !state.apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        HStack {
+                            Text("● \(state.t("settings.savedKeychain"))")
+                                .font(.system(size: 10.5))
+                                .foregroundColor(.secondary)
+                            Spacer()
+                            Button(state.t("btn.clearKey")) {
+                                state.apiKey = ""
+                            }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundColor(.secondary)
+                        }
+                    }
                     if !state.providers.isEmpty {
                         Picker("Model", selection: $state.selectedProvider) {
                             Text("Auto (Server Default)").tag("")

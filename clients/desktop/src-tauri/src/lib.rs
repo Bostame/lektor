@@ -478,9 +478,10 @@ fn send_shortcut_combo(ch: char) {
     let Ok(mut enigo) = Enigo::new(&Settings::default()) else {
         return;
     };
-    // Ensure Alt from Ctrl+Alt+L/R/T is released before issuing Ctrl+C / Ctrl+V
+    // Ensure modifiers from Ctrl+Alt+L/R/T (including German AltGr) are released before Ctrl+C / Ctrl+V
     let _ = enigo.key(Key::Alt, Direction::Release);
-    std::thread::sleep(std::time::Duration::from_millis(20));
+    let _ = enigo.key(Key::Control, Direction::Release);
+    std::thread::sleep(std::time::Duration::from_millis(25));
     let _ = enigo.key(Key::Control, Direction::Press);
     let _ = enigo.key(Key::Unicode(ch), Direction::Click);
     let _ = enigo.key(Key::Control, Direction::Release);
@@ -523,7 +524,7 @@ fn summon_main_window(
         let app_clone = app.clone();
         std::thread::spawn(move || {
             // Brief pause lets user's Ctrl+Alt+L/R/T keystroke settle before synthetic Ctrl+C
-            std::thread::sleep(std::time::Duration::from_millis(45));
+            std::thread::sleep(std::time::Duration::from_millis(75));
             send_shortcut_combo('c');
             std::thread::sleep(std::time::Duration::from_millis(95));
             present_and_emit_summon(&app_clone, pillar, auto_run);
@@ -606,6 +607,9 @@ fn setup_tray_and_shortcuts(app: &tauri::App) -> Result<(), tauri::Error> {
 /// Boots the hardened Tauri v2 desktop runtime.
 pub fn run() -> Result<(), tauri::Error> {
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            summon_main_window(app, None, false, false);
+        }))
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .setup(|app| {

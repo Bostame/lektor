@@ -806,6 +806,10 @@ function openOnboarding() {
   $("onboardGatewayKey").placeholder = state.hasKeys.gateway
     ? "••••••••••••••••••••••••••••"
     : "Paste LEKTOR_API_KEY…";
+  $("onboardGatewayKeyStatus").textContent = state.hasKeys.gateway
+    ? `● ${t("settings.savedVault", "Encrypted in Credential Vault")}`
+    : "";
+  toggleHidden("onboardGatewayKeyRow", !state.hasKeys.gateway);
   setStatus("onboardLocalStatus", "");
   setStatus("onboardGatewayStatus", "");
   toggleHidden("onboardGatewayModelRow", true);
@@ -1602,6 +1606,22 @@ function wireEvents() {
       setStatus("onboardLocalStatus", String(err), "err");
     } finally {
       btn.disabled = false;
+    }
+  });
+
+  $("onboardClearGatewayKeyBtn").addEventListener("click", async () => {
+    try {
+      await invoke("lektor_save_secret", { slot: "gateway", value: "" });
+      state.hasKeys.gateway = false;
+      $("onboardGatewayKey").value = "";
+      $("onboardGatewayKey").placeholder = "Paste LEKTOR_API_KEY…";
+      $("onboardGatewayKeyStatus").textContent = "";
+      toggleHidden("onboardGatewayKeyRow", true);
+      toggleHidden("onboardGatewayModelRow", true);
+      setStatus("onboardGatewayStatus", "");
+      resizeWindowImmediate();
+    } catch (err) {
+      setStatus("onboardGatewayStatus", String(err), "err");
     }
   });
 
