@@ -68,6 +68,21 @@ struct SettingsView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
             }
 
+            // Scrollable cards + footer start below the pinned Settings header
+            let maxCardsHeight = max(420, (NSScreen.main?.visibleFrame.height ?? 820) - 175)
+            if state.showPerActionRouting {
+                ScrollView(.vertical, showsIndicators: false) {
+                    settingsCardsBody
+                }
+                .frame(maxHeight: maxCardsHeight)
+            } else {
+                settingsCardsBody
+            }
+        }
+    }
+
+    private var settingsCardsBody: some View {
+        VStack(alignment: .leading, spacing: 11) {
             // Card 1: Unified Default Engine & Per-Action Routing
             settingsCard {
                 VStack(alignment: .leading, spacing: 10) {

@@ -153,12 +153,12 @@ enum ActionRoute: String, CaseIterable, Identifiable, Codable {
         case .offline: return "Offline Only"
         case .gateway: return "Self-Hosted Gateway"
         case .deepl: return "DeepL API"
-        case .ollama: return "Local Model"
+        case .ollama: return "Local AI"
         case .gemini: return "Gemini"
         case .claude: return "Claude"
         case .openai: return "OpenAI"
         case .mistral: return "Mistral"
-        case .custom: return "Custom"
+        case .custom: return "Custom API"
         }
     }
 

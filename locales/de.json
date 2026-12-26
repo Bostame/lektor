@@ -170,6 +170,7 @@
   "err.clipboardEmpty": "Zwischenablage ist leer — drücke Strg+V im Textfeld.",
   "notice.deeplUnsupported": "DeepL API unterstützt {lang} noch nicht — wechsle Übersetzen in den Einstellungen auf eine KI-Engine.",
   "engine.autoDefault": "Auto (Standard)",
+  "engine.offlineOnly": "Nur Offline (0 ms)",
   "engine.serverDefault": "Auto (Server-Standard)",
   "engine.configure": "Engines konfigurieren…",
   "status.streaming": "● Übertragung…",
@@ -186,5 +187,7 @@
   "tooltip.resetRouting": "Routing auf Standard zurücksetzen",
   "route.default": "Standard",
   "route.offlineOnly": "Nur Offline",
-  "route.gateway": "Gateway"
+  "route.gateway": "Self-Hosted Gateway",
+  "route.gatewayAuto": "Gateway (Standard)",
+  "route.custom": "Benutzerdefinierte API"
 }

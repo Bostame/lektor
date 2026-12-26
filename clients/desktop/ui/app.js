@@ -107,10 +107,12 @@ function showError(message) {
   if (!message) {
     banner.textContent = "";
     banner.classList.add("hidden");
+    scheduleWindowResize();
     return;
   }
   banner.textContent = String(message);
   banner.classList.remove("hidden");
+  scheduleWindowResize();
 }
 
 function applyTheme(themeChoice) {
@@ -148,13 +150,17 @@ function updateCounter() {
 
 function updateEngineBadge() {
   const id = effectiveEngineId();
+  if (id === "offline") {
+    setText("engineBadge", t("engine.offlineOnly", "Offline Only (0 ms)"));
+    return;
+  }
   const found = state.availableEngines.find((e) => e.id === id);
   if (found) {
     setText("engineBadge", found.label);
     return;
   }
   const map = {
-    offline: "Offline (0 ms)",
+    offline: t("engine.offlineOnly", "Offline Only (0 ms)"),
     local: `Local (${state.settings?.local_model || "Ollama"})`,
     gateway: "Self-Hosted Gateway",
     gemini: `Gemini (${state.settings?.gemini_model || "flash"})`,
@@ -162,7 +168,7 @@ function updateEngineBadge() {
     openai: `OpenAI (${state.settings?.openai_model || "gpt-4o-mini"})`,
     mistral: `Mistral (${state.settings?.mistral_model || "small"})`,
     deepl: "DeepL API",
-    custom: "Custom API",
+    custom: t("route.custom", "Custom API"),
   };
   setText("engineBadge", map[id] || id);
 }
@@ -202,6 +208,10 @@ function renderEngineMenu() {
   });
   menu.appendChild(autoBtn);
 
+  const autoSep = document.createElement("div");
+  autoSep.className = "menu-sep";
+  menu.appendChild(autoSep);
+
   const items = state.availableEngines.filter(
     (eng) => !eng.translate_only || state.pillar === "translate"
   );
@@ -213,7 +223,8 @@ function renderEngineMenu() {
     btn.setAttribute("role", "menuitem");
 
     const name = document.createElement("span");
-    name.textContent = eng.label;
+    name.textContent =
+      eng.id === "offline" ? t("engine.offlineOnly", "Offline Only (0 ms)") : eng.label;
     btn.appendChild(name);
 
     if (active) {
@@ -323,6 +334,7 @@ function updatePillarUI() {
   }
   updateEngineBadge();
   updateCapabilityNotice();
+  scheduleWindowResize();
 }
 
 function updateLanguagePairButtons() {
@@ -369,6 +381,7 @@ function renderLocalHints(hints) {
   if (state.pillar !== "fix" || hints.length === 0) {
     box.classList.add("hidden");
     fixBtn.classList.add("hidden");
+    scheduleWindowResize();
     return;
   }
   fixBtn.textContent = t("btn.fixAll", "Fix All ({count})").replace("{count}", String(fixable.length));
@@ -383,6 +396,7 @@ function renderLocalHints(hints) {
     box.appendChild(row);
   });
   box.classList.remove("hidden");
+  scheduleWindowResize();
 }
 
 let localScanTimer = null;
@@ -923,21 +937,41 @@ function syncRoutingGatewayOptions() {
     const sel = $(id);
     if (!sel) return;
     const prev = sel.value;
+
+    // Remove previous dynamic optgroup and provider options, restoring a clean flat gateway anchor
+    const existingGroup = sel.querySelector('optgroup[data-gw-group="1"]');
+    let anchorOpt = sel.querySelector('option[value="gateway"]');
+    if (existingGroup) {
+      if (anchorOpt && anchorOpt.parentElement === existingGroup) {
+        existingGroup.before(anchorOpt);
+      }
+      existingGroup.remove();
+    }
     sel.querySelectorAll('option[data-gw-route="1"]').forEach((opt) => opt.remove());
-    const gwOpt = sel.querySelector('option[value="gateway"]');
-    state.gatewayProviders
-      .filter((p) => allowTranslateOnly || !p.translate_only)
-      .forEach((p) => {
+    anchorOpt = sel.querySelector('option[value="gateway"]');
+    if (!anchorOpt) return;
+
+    const providers = state.gatewayProviders.filter(
+      (p) => allowTranslateOnly || !p.translate_only
+    );
+    if (providers.length > 0) {
+      const group = document.createElement("optgroup");
+      group.dataset.gwGroup = "1";
+      group.label = t("route.gateway", "Self-Hosted Gateway");
+      anchorOpt.textContent = t("route.gatewayAuto", "Gateway (Auto)");
+      anchorOpt.before(group);
+      group.appendChild(anchorOpt);
+      providers.forEach((p) => {
         const opt = document.createElement("option");
         opt.value = `gateway:${p.id}`;
         opt.dataset.gwRoute = "1";
         opt.textContent = formatGatewayProviderLabel(p);
-        if (gwOpt && gwOpt.nextSibling) {
-          sel.insertBefore(opt, gwOpt.nextSibling);
-        } else {
-          sel.appendChild(opt);
-        }
+        group.appendChild(opt);
       });
+    } else {
+      anchorOpt.textContent = t("route.gateway", "Self-Hosted Gateway");
+    }
+
     if (prev && Array.from(sel.options).some((o) => o.value === prev)) {
       sel.value = prev;
     }
@@ -1004,6 +1038,8 @@ function openSettings() {
   updateLangPairSubtitle();
   renderRememberedToneChip();
   renderProtectedTerms(state.draftSettings.protected_terms);
+  const scroller = $("settingsScroll");
+  if (scroller) scroller.scrollTop = 0;
   showView("settingsView");
 
   // Auto-refresh Gateway providers in background if URL is configured so Connected badge never vanishes
@@ -1012,6 +1048,7 @@ function openSettings() {
       .then((list) => {
         state.gatewayProviders = list || [];
         populateGatewayProviderSelect(state.draftSettings.gateway_provider);
+        syncRoutingGatewayOptions();
         if (state.activeView === "settingsView" && $("engineSelect").value === "gateway" && state.gatewayProviders.length > 0) {
           setStatus(
             "testStatusLabel",
@@ -1627,6 +1664,7 @@ function wireEvents() {
             draftKey,
           });
           populateGatewayProviderSelect($("gatewayProviderSelect").value);
+          syncRoutingGatewayOptions();
           state.availableEngines = await invoke("lektor_list_available_engines");
           setStatus(
             "testStatusLabel",
@@ -1958,6 +1996,7 @@ async function bootstrap() {
           updateEngineBadge();
           if (state.activeView === "settingsView" && $("engineSelect").value === "gateway") {
             populateGatewayProviderSelect(state.draftSettings?.gateway_provider || "");
+            syncRoutingGatewayOptions();
             if (state.gatewayProviders.length > 0) {
               setStatus(
                 "testStatusLabel",
@@ -2048,7 +2087,14 @@ async function bootstrap() {
 
     if (typeof ResizeObserver === "function") {
       const ro = new ResizeObserver(scheduleWindowResize);
-      ro.observe($("shell"));
+      ["draftInput", "resultSection", "localHintsBox", "errorBanner", "settingsScroll", "routingDetails"].forEach(
+        (id) => {
+          const el = $(id);
+          if (el) ro.observe(el);
+        }
+      );
+      const onboardCard = document.querySelector(".onboarding-card");
+      if (onboardCard) ro.observe(onboardCard);
     }
     scheduleWindowResize();
   } catch (err) {
@@ -2056,13 +2102,38 @@ async function bootstrap() {
   }
 }
 
+function measureStackHeight(container) {
+  if (!container) return 0;
+  const style = getComputedStyle(container);
+  const gap = parseFloat(style.rowGap || style.gap) || 0;
+  const padTop = parseFloat(style.paddingTop) || 0;
+  const padBot = parseFloat(style.paddingBottom) || 0;
+  let total = padTop + padBot;
+  let count = 0;
+  for (const child of container.children) {
+    if (child.classList.contains("hidden") || getComputedStyle(child).display === "none") continue;
+    total += child.id === "settingsScroll"
+      ? measureStackHeight(child)
+      : child.getBoundingClientRect().height;
+    count += 1;
+  }
+  if (count > 1) total += gap * (count - 1);
+  return total;
+}
+
 let resizeTimer = null;
 let lastWindowHeight = 0;
 function resizeWindowImmediate() {
   requestAnimationFrame(() => {
     const shell = $("shell");
-    if (!shell) return;
-    const desired = Math.ceil(shell.scrollHeight) + 4;
+    const activePanel = $(state.activeView);
+    if (!shell || !activePanel) return;
+    const topbar = shell.querySelector(".topbar");
+    const shellStyle = getComputedStyle(shell);
+    const shellGap = parseFloat(shellStyle.rowGap || shellStyle.gap) || 10;
+    const shellPadBot = parseFloat(shellStyle.paddingBottom) || 14;
+    const topbarH = topbar ? topbar.getBoundingClientRect().height : 46;
+    const desired = Math.ceil(topbarH + shellGap + measureStackHeight(activePanel) + shellPadBot) + 2;
     if (Math.abs(desired - lastWindowHeight) <= 2) return;
     lastWindowHeight = desired;
     invoke("lektor_resize_window", { height: desired }).catch(() => {});

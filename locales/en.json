@@ -170,6 +170,7 @@
   "err.clipboardEmpty": "Clipboard is empty — press Ctrl+V inside the box.",
   "notice.deeplUnsupported": "DeepL API does not support {lang} yet — switch Translate to an AI engine in Settings.",
   "engine.autoDefault": "Auto (Default)",
+  "engine.offlineOnly": "Offline Only (0 ms)",
   "engine.serverDefault": "Auto (Server Default)",
   "engine.configure": "Configure Engines…",
   "status.streaming": "● Streaming…",
@@ -186,5 +187,7 @@
   "tooltip.resetRouting": "Reset routing to Default",
   "route.default": "Default",
   "route.offlineOnly": "Offline Only",
-  "route.gateway": "Gateway"
+  "route.gateway": "Self-Hosted Gateway",
+  "route.gatewayAuto": "Gateway (Auto)",
+  "route.custom": "Custom API"
 }

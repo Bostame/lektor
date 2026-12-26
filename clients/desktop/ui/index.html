@@ -178,6 +178,7 @@
           </div>
         </div>
 
+        <div id="settingsScroll" class="settings-scroll">
         <div class="card">
           <div class="card-head">
             <span class="kicker" data-i18n="settings.defaultEngine">DEFAULT ENGINE</span>
@@ -277,12 +278,12 @@
                   <option value="default" data-i18n="route.default">Default</option>
                   <option value="offline" data-i18n="route.offlineOnly">Offline Only</option>
                   <option value="local" data-i18n="onboarding.optLocalTitle">Local AI</option>
-                  <option value="gateway" data-i18n="route.gateway">Gateway</option>
+                  <option value="gateway" data-i18n="route.gateway">Self-Hosted Gateway</option>
                   <option value="gemini">Gemini</option>
                   <option value="claude">Claude</option>
                   <option value="openai">OpenAI</option>
                   <option value="mistral">Mistral</option>
-                  <option value="custom">Custom</option>
+                  <option value="custom" data-i18n="route.custom">Custom API</option>
                 </select>
               </label>
               <label class="small-field">
@@ -290,12 +291,12 @@
                 <select id="routeRewrite" class="select-input">
                   <option value="default" data-i18n="route.default">Default</option>
                   <option value="local" data-i18n="onboarding.optLocalTitle">Local AI</option>
-                  <option value="gateway" data-i18n="route.gateway">Gateway</option>
+                  <option value="gateway" data-i18n="route.gateway">Self-Hosted Gateway</option>
                   <option value="gemini">Gemini</option>
                   <option value="claude">Claude</option>
                   <option value="openai">OpenAI</option>
                   <option value="mistral">Mistral</option>
-                  <option value="custom">Custom</option>
+                  <option value="custom" data-i18n="route.custom">Custom API</option>
                 </select>
               </label>
               <label class="small-field">
@@ -304,12 +305,12 @@
                   <option value="default" data-i18n="route.default">Default</option>
                   <option value="deepl">DeepL API</option>
                   <option value="local" data-i18n="onboarding.optLocalTitle">Local AI</option>
-                  <option value="gateway" data-i18n="route.gateway">Gateway</option>
+                  <option value="gateway" data-i18n="route.gateway">Self-Hosted Gateway</option>
                   <option value="gemini">Gemini</option>
                   <option value="claude">Claude</option>
                   <option value="openai">OpenAI</option>
                   <option value="mistral">Mistral</option>
-                  <option value="custom">Custom</option>
+                  <option value="custom" data-i18n="route.custom">Custom API</option>
                 </select>
               </label>
             </div>
@@ -425,6 +426,7 @@
             <span id="versionLabel" class="muted">v0.7.6</span>
           </div>
         </footer>
+        </div>
       </section>
 
       <section id="onboardingView" class="panel hidden" aria-label="Welcome to Lektor">

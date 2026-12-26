@@ -16,17 +16,8 @@ struct PopoverContentView: View {
                     OnboardingView(state: state)
                         .transition(.opacity)
                 } else if state.showSettings {
-                    let maxSettingsHeight = max(480, (NSScreen.main?.visibleFrame.height ?? 820) - 110)
-                    if state.showPerActionRouting {
-                        ScrollView(.vertical, showsIndicators: false) {
-                            SettingsView(state: state)
-                        }
-                        .frame(maxHeight: maxSettingsHeight)
+                    SettingsView(state: state)
                         .transition(.opacity)
-                    } else {
-                        SettingsView(state: state)
-                            .transition(.opacity)
-                    }
                 } else if state.showShortcutGuide {
                     ShortcutGuideView(
                         isGerman: state.uiLanguage == .de

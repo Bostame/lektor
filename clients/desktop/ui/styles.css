@@ -76,13 +76,14 @@ html,
 body {
   margin: 0;
   padding: 0;
+  height: 100%;
   background: var(--lk-bg);
   color: var(--lk-text);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
   font-size: 13px;
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+  overflow: hidden;
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
@@ -97,6 +98,9 @@ body::-webkit-scrollbar {
 }
 
 .shell {
+  height: 100vh;
+  max-height: 100vh;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   padding: 0 14px 14px;
@@ -104,8 +108,7 @@ body::-webkit-scrollbar {
 }
 
 .topbar {
-  position: sticky;
-  top: 0;
+  flex-shrink: 0;
   z-index: 30;
   background: var(--lk-bg);
   margin: 0 -14px;
@@ -186,9 +189,39 @@ body::-webkit-scrollbar {
 }
 
 .panel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
   gap: 9px;
+}
+
+#settingsView {
+  overflow: hidden;
+}
+
+#settingsView > .settings-header {
+  flex-shrink: 0;
+}
+
+.settings-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.settings-scroll::-webkit-scrollbar,
+.panel::-webkit-scrollbar {
+  display: none;
 }
 
 @keyframes lkFadeIn {
@@ -349,9 +382,15 @@ button:focus-visible,
   transform: scale(0.985);
 }
 
-.select-input option {
+.select-input option,
+.select-input optgroup {
   background-color: var(--lk-menu-bg);
   color: var(--lk-text);
+}
+
+.select-input optgroup {
+  color: var(--lk-muted);
+  font-weight: 600;
 }
 
 ::-webkit-scrollbar {

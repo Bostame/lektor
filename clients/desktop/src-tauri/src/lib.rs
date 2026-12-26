@@ -353,7 +353,7 @@ fn lektor_list_available_engines(state: State<'_, AppState>) -> Result<Vec<Engin
 #[allow(clippy::needless_pass_by_value)]
 fn lektor_resize_window(app: AppHandle, height: f64) {
     if let Some(win) = app.get_webview_window("main") {
-        let clamped_h = height.clamp(340.0, 740.0);
+        let clamped_h = height.clamp(270.0, 740.0);
         let current_w = win
             .inner_size()
             .ok()
