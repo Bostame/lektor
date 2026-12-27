@@ -118,16 +118,20 @@
         if (resetBtn) resetBtn.classList.toggle("hidden", !hasSaved);
       }
 
-      const styleLabels = {
-        fix_grammar: "AI Fix",
-        rephrase: "AI Rephrase",
-        improve_clarity: "AI Clarity",
-        concise: "AI Concise",
-        professional: "AI Formal",
-        casual: "AI Casual",
-        academic: "AI Academic",
-        translate: "Translate",
-      };
+      function pwaCtaLabel(mode) {
+        const keyMap = {
+          fix_grammar: ["cta.fix", "AI Fix"],
+          rephrase: ["cta.rephrase", "AI Rephrase"],
+          improve_clarity: ["cta.clarity", "AI Clarity"],
+          concise: ["cta.concise", "AI Concise"],
+          professional: ["cta.formal", "AI Formal"],
+          casual: ["cta.casual", "AI Casual"],
+          academic: ["cta.academic", "AI Academic"],
+          translate: ["tab.translate", "Translate"],
+        };
+        const pair = keyMap[mode];
+        return pair ? pwaT(pair[0], pair[1]) : pwaT("cta.rephrase", "AI Rephrase");
+      }
 
       function activeMode() {
         if (state.pillar === "fix") return "fix_grammar";
@@ -201,7 +205,7 @@
         const mode = activeMode();
         const runBtn = $("runBtn");
         runBtn.className = state.lastResult ? "btn" : "btn primary";
-        runBtn.innerHTML = `${mode === "translate" ? ICON_TRANSLATE : ICON_SPARKLES} ${styleLabels[mode] || "AI Fix"}`;
+        runBtn.innerHTML = `${mode === "translate" ? ICON_TRANSLATE : ICON_SPARKLES} ${escapeHtml(pwaCtaLabel(mode))}`;
 
         const text = $("inputText").value;
         const words = text.trim() ? text.trim().split(/\s+/).length : 0;
@@ -404,8 +408,8 @@
           return;
         }
         const engName = engine === "languagetool" ? "LanguageTool" : "Harper";
-        $("hintsTitle").textContent = `Instant Hints (Local + ${engName})`;
-        $("fixAllBtn").textContent = `Fix All (${state.hints.length})`;
+        $("hintsTitle").textContent = `${pwaT("hints.prefix", "Instant Hints")} (Local + ${engName})`;
+        $("fixAllBtn").textContent = `${pwaT("btn.fixAll", "Fix All")} (${state.hints.length})`;
         $("hintsRow").innerHTML = state.hints
           .map((h, i) => {
             const cls = h.kind === "spelling" ? "spelling" : (h.kind === "formatting" || h.rule === "Spaces") ? "format" : "";
@@ -1129,6 +1133,21 @@
           "status.connected": "Connected",
           "status.notConnected": "Not connected",
           "status.streaming": "● Streaming…",
+          "settings.localStorageNote": "Key is stored only in this browser's local storage.",
+          "btn.key": "Key",
+          "btn.fixAll": "Fix All",
+          "hints.prefix": "Instant Hints",
+          "hints.title": "Instant Hints (Local • 0 ms)",
+          "result.suggestedChanges": "Suggested Changes",
+          "result.noChanges": "Looks great — no changes needed",
+          "result.translation": "Translation",
+          "cta.fix": "AI Fix",
+          "cta.rephrase": "AI Rephrase",
+          "cta.clarity": "AI Clarity",
+          "cta.concise": "AI Concise",
+          "cta.formal": "AI Formal",
+          "cta.casual": "AI Casual",
+          "cta.academic": "AI Academic",
           "placeholder.ask": 'Optional instruction (e.g. "turn into 3 bullets")…',
           "placeholder.input": "Paste or type text to proofread, rewrite, or translate…",
         },
@@ -1170,6 +1189,21 @@
           "status.connected": "Verbunden",
           "status.notConnected": "Nicht verbunden",
           "status.streaming": "● Übertragung…",
+          "settings.localStorageNote": "Schlüssel wird nur im lokalen Speicher dieses Browsers abgelegt.",
+          "btn.key": "Schlüssel",
+          "btn.fixAll": "Alle",
+          "hints.prefix": "Sofort-Hinweise",
+          "hints.title": "Sofort-Hinweise (Lokal • 0 ms)",
+          "result.suggestedChanges": "Vorschlag",
+          "result.noChanges": "Sieht gut aus — keine Änderungen nötig",
+          "result.translation": "Übersetzung",
+          "cta.fix": "KI Prüfen",
+          "cta.rephrase": "KI Neu",
+          "cta.clarity": "KI Klarer",
+          "cta.concise": "KI Kürzer",
+          "cta.formal": "KI Formell",
+          "cta.casual": "KI Locker",
+          "cta.academic": "KI Akademisch",
           "placeholder.ask": "Optionale Anweisung (z. B. ‚3 Stichpunkte‘)…",
           "placeholder.input": "Text eingeben oder einfügen zum Prüfen, Umformulieren oder Übersetzen…",
         },
@@ -1190,6 +1224,8 @@
           const key = el.getAttribute("data-i18n-placeholder");
           if (key && dict[key]) el.setAttribute("placeholder", dict[key]);
         });
+        syncUI();
+        if (state.lastResult) renderResult();
       }
 
       const THEME_STORAGE_KEY = "lektor_pwa_theme";

@@ -1696,7 +1696,7 @@ function getExtensionVersion() {
   } catch {
     // ignore
   }
-  return "0.7.6";
+  return "0.8.0";
 }
 
 function renderUpdateUI(state, info = null) {
@@ -1870,6 +1870,14 @@ const POPUP_I18N = {
     "btn.checking": "Checking…",
     "btn.pause": "Pause",
     "btn.paused": "Paused",
+    "btn.detectLocal": "Detect Local",
+    "tab.fix": "Fix",
+    "tab.rewrite": "Rewrite",
+    "tab.translate": "Translate",
+    "settings.defaultEngine": "Default Engine",
+    "settings.perActionRouting": "Per-Action Routing",
+    "settings.custom": "Custom",
+    "settings.optional": "Optional",
     "settings.protectedTermsCount": "Never flagged locally or altered/translated by AI ({count}/50)",
   },
   de: {
@@ -1911,6 +1919,14 @@ const POPUP_I18N = {
     "btn.checking": "Prüft…",
     "btn.pause": "Pause",
     "btn.paused": "Pausiert",
+    "btn.detectLocal": "Lokal suchen",
+    "tab.fix": "Prüfen",
+    "tab.rewrite": "Umformulieren",
+    "tab.translate": "Übersetzen",
+    "settings.defaultEngine": "Standard-Engine",
+    "settings.perActionRouting": "Routing pro Aktion",
+    "settings.custom": "Angepasst",
+    "settings.optional": "Optional",
     "settings.protectedTermsCount": "Werden lokal nicht markiert und von der KI nicht verändert ({count}/50)",
   },
 };

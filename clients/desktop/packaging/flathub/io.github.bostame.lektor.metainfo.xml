@@ -54,7 +54,7 @@
   </keywords>
   <content_rating type="oars-1.1" />
   <releases>
-    <release version="0.8.0" date="2026-12-30">
+    <release version="0.8.0" date="2026-12-27">
       <description>
         <p>Initial native Linux and Windows desktop release powered by Rust, Tauri v2, and embedded Harper grammar checking.</p>
       </description>

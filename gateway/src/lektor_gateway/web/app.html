@@ -20,6 +20,7 @@
       --surface-solid: #ffffff;
       --surface-soft: rgba(15, 23, 42, 0.045);
       --surface-elevated: #ffffff;
+      --hover: rgba(15, 23, 42, 0.06);
       --border: rgba(15, 23, 42, 0.09);
       --border-strong: rgba(15, 23, 42, 0.14);
       --text: #14161a;
@@ -47,6 +48,7 @@
         --surface-solid: rgba(255, 255, 255, 0.045);
         --surface-soft: rgba(255, 255, 255, 0.045);
         --surface-elevated: rgba(255, 255, 255, 0.125);
+        --hover: rgba(255, 255, 255, 0.16);
         --border: rgba(255, 255, 255, 0.08);
         --border-strong: rgba(255, 255, 255, 0.12);
         --text: #f4f5f7;
@@ -73,6 +75,7 @@
       --surface-solid: rgba(255, 255, 255, 0.045);
       --surface-soft: rgba(255, 255, 255, 0.045);
       --surface-elevated: rgba(255, 255, 255, 0.125);
+      --hover: rgba(255, 255, 255, 0.16);
       --border: rgba(255, 255, 255, 0.08);
       --border-strong: rgba(255, 255, 255, 0.12);
       --text: #f4f5f7;
@@ -465,6 +468,10 @@
       flex-shrink: 0;
       transition: background 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
     }
+    .btn:hover:not(:disabled) {
+      background: var(--hover);
+      border-color: var(--border-strong);
+    }
     .btn.compact {
       height: 26px;
       padding: 0 10px;
@@ -477,7 +484,9 @@
       color: var(--text);
       font-weight: 600;
     }
-    .btn.primary:hover { filter: brightness(1.06); }
+    .btn.primary:hover:not(:disabled) { background: var(--hover); }
+    button:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 1px; }
+    select option { background: var(--bg); color: var(--text); }
     .btn.btn-ok {
       background: var(--green-bg);
       border-color: rgba(52, 211, 153, 0.42);
@@ -1085,7 +1094,7 @@
         </div>
 
         <div class="settings-footer">
-          <span class="tiny">Key is stored only in this browser's local storage.</span>
+          <span class="tiny" data-i18n="settings.localStorageNote">Key is stored only in this browser's local storage.</span>
           <span id="appVersionMeta" class="ver-footer hidden"></span>
         </div>
       </div>
@@ -1169,16 +1178,16 @@
       <div id="loadingBar" class="shimmer hidden"></div>
       <div id="errorBanner" class="banner hidden">
         <span id="errorText"></span>
-        <button id="openKeyFromErr" class="btn" type="button">Key</button>
+        <button id="openKeyFromErr" class="btn" type="button" data-i18n="btn.key">Key</button>
       </div>
 
       <div id="hintsBox" class="hints-box hidden">
         <div class="hints-head">
           <span class="hints-head-left">
             <svg class="ic-sm" style="color:var(--amber)" viewBox="0 0 16 16" fill="currentColor"><path d="M9.2 1.4L3.4 9.1h4.2l-.8 5.5 5.8-7.7H8.4l.8-5.5z"/></svg>
-            <span id="hintsTitle">Instant Hints (Local • 0 ms)</span>
+            <span id="hintsTitle" data-i18n="hints.title">Instant Hints (Local • 0 ms)</span>
           </span>
-          <button id="fixAllBtn" class="btn compact" type="button">Fix All</button>
+          <button id="fixAllBtn" class="btn compact" type="button" data-i18n="btn.fixAll">Fix All</button>
         </div>
         <div id="hintsRow" class="hints-row"></div>
       </div>
@@ -1197,7 +1206,7 @@
       <div id="whyBox" class="why-box hidden">
         <div class="why-head">
           <svg class="ic-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.7 11.4c0-1.1-.6-1.8-1.2-2.6a4.5 4.5 0 1 1 7 0c-.6.8-1.2 1.5-1.2 2.6"/><path d="M6 13.4h4M6.6 11.4h2.8"/></svg>
-          <span>Why</span>
+          <span data-i18n="btn.why">Why</span>
         </div>
         <ul id="whyList"></ul>
       </div>

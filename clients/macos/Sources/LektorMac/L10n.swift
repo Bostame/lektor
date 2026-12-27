@@ -175,6 +175,7 @@ enum L10n {
         "onboarding.browserExtensions": "Browser Extensions",
         "engine.autoDefault": "Auto (Default)",
         "engine.configure": "Configure Engines…",
+        "route.usesDefaultAbove": "· Uses Default Engine above",
     ]
 
     private static let de: [String: String] = [
@@ -308,6 +309,7 @@ enum L10n {
         "onboarding.browserExtensions": "Browser-Erweiterungen",
         "engine.autoDefault": "Auto (Standard)",
         "engine.configure": "Engines konfigurieren…",
+        "route.usesDefaultAbove": "· Verwendet Standard-Engine oben",
     ]
 
     static func t(_ key: String, locale: UILanguage, _ params: [String: String] = [:]) -> String {

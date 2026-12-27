@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Lektor — Local-first, open-source writing studio</title>
-  <meta name="description" content="A quiet, zero-telemetry writing assistant for English and German. Offline grammar in 0–4 ms paired with any AI model you choose — on macOS, Chrome, Firefox, iPhone, and MCP." />
+  <title>Lektor — Local-first, open-source writing studio for macOS, Windows, Linux &amp; Browsers</title>
+  <meta name="description" content="A quiet, zero-telemetry writing assistant across 11 languages. Offline grammar in 0–4 ms paired with any AI model you choose — native on macOS, Windows, Linux, Chrome, Firefox, Edge, iPhone/Android, and MCP." />
   <link rel="icon" type="image/svg+xml" href="./lektor-icon.svg" />
   <style>
     :root {
@@ -206,17 +206,157 @@
     }
     .btn:hover { transform: translateY(-1px); }
     .btn-primary {
-      background: var(--accent);
-      color: #ffffff;
-      border-color: rgba(255, 255, 255, 0.14);
-      box-shadow: 0 4px 14px rgba(13, 148, 136, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      background: var(--surface);
+      color: var(--ink);
+      border-color: color-mix(in srgb, var(--accent) 52%, var(--rule-strong));
+      box-shadow: 0 2px 10px color-mix(in srgb, var(--accent) 14%, transparent);
     }
-    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-primary:hover {
+      background: var(--surface-muted);
+      border-color: var(--accent);
+    }
+    .btn-primary svg { color: var(--accent-ink); flex-shrink: 0; }
     .btn-ghost {
       background: var(--surface);
       color: var(--ink);
     }
     .btn-ghost:hover { background: var(--surface-muted); border-color: var(--rule-strong); }
+
+    /* 3-Platform OS Download Hub */
+    .dl-shell {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: 14px;
+      padding: 22px 24px;
+      box-shadow: var(--shadow-card);
+    }
+    .dl-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .os-seg {
+      display: inline-flex;
+      gap: 3px;
+      padding: 3px;
+      border-radius: 8px;
+      background: var(--surface-muted);
+      border: 1px solid var(--rule);
+    }
+    .os-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 32px;
+      padding: 0 14px;
+      border-radius: 5px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink-secondary);
+      font-family: var(--sans);
+      font-size: 13.5px;
+      font-weight: 560;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+    .os-tab:hover { color: var(--ink); }
+    .os-tab.active {
+      background: var(--surface);
+      color: var(--ink);
+      border-color: var(--rule-strong);
+      font-weight: 620;
+    }
+    .os-tab.active svg { color: var(--accent-ink); }
+    .dl-ver-pill {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--ink-secondary);
+      padding: 4px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--rule);
+      background: var(--surface-muted);
+    }
+    .dl-ver-pill a { color: var(--accent-ink); text-decoration: none; font-weight: 600; }
+    .dl-ver-pill a:hover { text-decoration: underline; }
+    .os-panel { display: none; }
+    .os-panel.active { display: block; }
+    .dl-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .dl-meta {
+      font-size: 13px;
+      color: var(--ink-secondary);
+      margin: 0;
+      line-height: 1.55;
+    }
+    .dl-meta a { color: var(--accent-ink); text-decoration: none; font-weight: 560; }
+    .dl-meta a:hover { text-decoration: underline; }
+    .companion-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid var(--rule);
+    }
+    .comp-item {
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--surface-muted);
+      border: 1px solid var(--rule);
+    }
+    .comp-kicker {
+      display: block;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--accent-ink);
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+    .comp-item p {
+      margin: 0;
+      font-size: 12.5px;
+      color: var(--ink-secondary);
+      line-height: 1.48;
+    }
+    .comp-item a { color: var(--ink); text-decoration: none; font-weight: 580; }
+    .comp-item a:hover { color: var(--accent-ink); text-decoration: underline; }
+
+    /* Engineering & Security Trust Strip */
+    .trust-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+    .trust-card {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: 12px;
+      padding: 16px 17px;
+      box-shadow: var(--shadow-card);
+    }
+    .trust-card h3 {
+      margin: 0 0 5px;
+      font-size: 14px;
+      font-weight: 640;
+      letter-spacing: -0.01em;
+    }
+    .trust-card p {
+      margin: 0;
+      font-size: 12.5px;
+      color: var(--ink-secondary);
+      line-height: 1.5;
+    }
     .install-note {
       margin: 14px auto 0;
       font-size: 12.5px;
@@ -548,7 +688,7 @@
     /* Ecosystem & Shortcuts */
     .platform-grid {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 14px;
       margin-bottom: 22px;
     }
@@ -754,11 +894,11 @@
 
     @media (max-width: 920px) {
       .hero-pillars, .bench-grid { grid-template-columns: 1fr; }
-      .gallery-grid, .platform-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .gallery-grid, .platform-grid, .companion-strip, .trust-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 680px) {
       .nav-links a.hide-sm { display: none; }
-      .gallery-grid, .platform-grid { grid-template-columns: 1fr; }
+      .gallery-grid, .platform-grid, .companion-strip, .trust-strip { grid-template-columns: 1fr; }
       .model-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
   </style>
@@ -785,10 +925,11 @@
         <span>Lektor</span>
       </a>
       <nav class="nav-links">
+        <a href="#download">Download</a>
         <a href="#gallery" class="hide-sm">Showcase</a>
         <a href="#compare" class="hide-sm">Why Lektor</a>
         <a href="#ecosystem" class="hide-sm">Ecosystem</a>
-        <a href="#setup">Setup</a>
+        <a href="#setup" class="hide-sm">Setup</a>
         <a href="https://github.com/Bostame/lektor">GitHub</a>
         <button class="theme-btn" id="themeToggle" title="Toggle light / dark theme" aria-label="Toggle theme">◐</button>
       </nav>
@@ -796,45 +937,142 @@
   </header>
 
   <main class="container">
-    <!-- SECTION 1: FLAGSHIP HERO + INTERACTIVE PLAYGROUND -->
+    <!-- SECTION 1: FLAGSHIP HERO -->
     <section class="hero">
       <div class="hero-head">
-        <p class="eyebrow"><span class="eyebrow-dot"></span> Local-First · 11 Languages</p>
+        <p class="eyebrow"><span class="eyebrow-dot"></span> v0.8.0 · macOS · Windows · Linux · Browsers · Mobile · MCP</p>
         <h1>A quiet writing studio that belongs to you.</h1>
         <p class="lede">
-          Offline grammar and inline underlines in <strong>0–4 ms</strong>. When you want to
-          <strong>Rewrite</strong> or <strong>Translate</strong>, connect a local model on your
-          laptop, your own server, or your own API key — with zero telemetry.
+          Offline grammar and inline underlines in <strong>0–4 ms</strong> across macOS, Windows,
+          Linux, and Browsers. When you want to <strong>Rewrite</strong> or <strong>Translate</strong>,
+          connect a local model, your own server, or your own API key — with zero telemetry.
         </p>
 
         <div class="actions">
-          <a class="btn btn-primary" href="https://github.com/Bostame/lektor/releases/latest">Download v0.7.6</a>
+          <a class="btn btn-primary" id="heroDownloadBtn" href="#download">
+            <svg style="width:15px;height:15px" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.8 7.5 8 10.7l3.2-3.2M2.8 13h10.4"/></svg>
+            <span id="heroDownloadLabel">Download Lektor v0.8.0</span>
+          </a>
+          <a class="btn btn-ghost" href="#download">All Platforms &amp; Stores</a>
           <a class="btn btn-ghost" href="#setup">2-Minute Setup</a>
         </div>
         <p class="install-note">
-          macOS Universal via <code>brew install --cask lektor</code> or <code>.dmg</code> (first launch: Privacy &amp; Security → Open Anyway) · <a href="https://chromewebstore.google.com/detail/lektor/kiihcfacgomnimolaofkimicpfnnodjo">Chrome Web Store</a> &amp; <a href="https://addons.mozilla.org/en-US/firefox/addon/lektor/">Firefox Add-ons</a> · <a href="https://github.com/Bostame/lektor/releases/latest">iPhone Shortcut</a>
+          <strong>macOS</strong> (<code>.dmg</code> / Homebrew) · <strong>Windows</strong> (<code>.msi</code> / <code>.exe</code>) · <strong>Linux</strong> (<code>.AppImage</code> / <code>.deb</code> / <code>.rpm</code>) · <a href="https://chromewebstore.google.com/detail/lektor/kiihcfacgomnimolaofkimicpfnnodjo">Chrome Web Store</a>, <a href="https://addons.mozilla.org/en-US/firefox/addon/lektor/">Firefox Add-ons</a> &amp; Edge · <a href="https://github.com/Bostame/lektor/releases/download/v0.8.0/SHA256SUMS.txt">SHA-256 Verified</a>
         </p>
       </div>
 
-      <figure class="hero-visual" data-lightbox="./assets/00-hero-ecosystem.png" data-caption="Lektor across Chrome & Firefox (offline Harper WASM + Selection Quick Button), macOS Native HUD (Fix, Rewrite, Translate, word-level Diff & opt-in Why), and iPhone 1-Click Shortcut.">
-        <img src="./assets/00-hero-ecosystem.png" alt="Lektor writing studio across Chrome inline underlines, macOS 3-pillar HUD with word-level Diff and Why bullets, and iPhone 9-mode Shortcut" />
+      <figure class="hero-visual" data-lightbox="./assets/00-hero-ecosystem.png" data-caption="Unified Editorial Ink & Teal HUD across native macOS, Windows & Linux desktop apps, Chrome/Firefox/Edge inline underlines (Harper WASM), and iPhone Shortcuts / PWA.">
+        <img src="./assets/00-hero-ecosystem.png" alt="Lektor writing studio across browser inline underlines, native desktop 3-pillar HUD with word-level Diff and Why bullets, and iPhone 9-mode Shortcut" />
       </figure>
 
       <div class="hero-pillars">
         <div class="hero-pillar">
           <p class="hero-pillar-kicker">01 · Fix &amp; Rewrite</p>
           <h3>Pick your intent before spending a token.</h3>
-          <p>Offline grammar and Duden rules in 0–4 ms, plus 6 Rewrite styles and a 1-line custom instruction bar with word-level Diff / Clean.</p>
+          <p>Offline grammar via LektorCore + embedded <code>harper-core</code> / Harper WASM in 0–4 ms, plus 6 Rewrite styles, custom instructions, and a session-only HUD Engine Switcher.</p>
         </div>
         <div class="hero-pillar">
           <p class="hero-pillar-kicker">02 · Translate (11 Languages)</p>
           <h3>Explicit formal &amp; casual register.</h3>
-          <p>Configure any primary &amp; secondary pair across 11 languages with explicit formal/casual register control, DeepL routing, and a 50-term Glossary.</p>
+          <p>Configure any primary &amp; secondary pair across 11 languages (incl. Bengali <code>bn</code>) with explicit formal/casual register control, DeepL routing, and a 50-term Glossary.</p>
         </div>
         <div class="hero-pillar">
-          <p class="hero-pillar-kicker">03 · Zero-Lock-In Privacy</p>
-          <h3>Native macOS, Browsers, iPhone &amp; eM Client.</h3>
-          <p>Highlight text in any macOS app to hover-pick Fix, Rewrite, or Translate, connect eM Client via <code>/v1</code>, or stay offline with Keychain-encrypted keys.</p>
+          <p class="hero-pillar-kicker">03 · Native Everywhere</p>
+          <h3>macOS, Windows, Linux, Browsers &amp; Mobile.</h3>
+          <p>Pure Swift on macOS and memory-safe Rust + Tauri v2 (<code>#![forbid(unsafe_code)]</code>, zero <code>node_modules</code>) on Windows &amp; Linux (Wayland + X11), with OS Vault encryption.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 1.5: 3-PLATFORM DOWNLOAD HUB -->
+    <section id="download" class="block">
+      <p class="section-kicker">Download v0.8.0</p>
+      <h2>Native on every desktop. Ready in every browser.</h2>
+      <p class="section-intro">
+        One unified Editorial Ink &amp; Teal writing studio across macOS, Windows, and Linux — with embedded offline grammar, OS vault key storage, and verifiable SHA-256 checksums.
+      </p>
+
+      <div class="dl-shell">
+        <div class="dl-top">
+          <div class="os-seg" role="tablist" aria-label="Choose operating system">
+            <button class="os-tab active" data-os="macos" role="tab" aria-selected="true" type="button">
+              <svg style="width:14px;height:14px" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M11.7 8.4c0-1.6 1.3-2.4 1.4-2.5-.8-1.1-2-1.3-2.4-1.3-1-.1-2 .6-2.5.6-.5 0-1.3-.6-2.1-.6-1.1 0-2.1.6-2.7 1.6-1.2 2-.3 5 .8 6.6.5.8 1.2 1.7 2 1.6.8 0 1.1-.5 2.1-.5s1.2.5 2.1.5c.9 0 1.4-.8 2-1.6.6-.9.9-1.8.9-1.8-.1 0-1.6-.6-1.6-2.6zM10 3.4c.4-.5.7-1.3.6-2-.6 0-1.4.4-1.9 1-.4.5-.7 1.2-.6 2 .7.1 1.4-.4 1.9-1z"/></svg>
+              macOS
+            </button>
+            <button class="os-tab" data-os="windows" role="tab" aria-selected="false" type="button">
+              <svg style="width:13px;height:13px" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1.5 2.6 7.4 1.8v5.6H1.5V2.6zm6.7-.9L14.5.8v6.6H8.2V1.7zM1.5 8.2h5.9v5.6l-5.9-.8V8.2zm6.7 0h6.3v6.6l-6.3-.9V8.2z"/></svg>
+              Windows
+            </button>
+            <button class="os-tab" data-os="linux" role="tab" aria-selected="false" type="button">
+              <svg style="width:14px;height:14px" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.5" width="12" height="9.5" rx="1.6"/><path d="M5 6.2 7 7.8 5 9.4M8.4 9.4h2.6M4.5 14h7"/></svg>
+              Linux
+            </button>
+          </div>
+          <span class="dl-ver-pill">v0.8.0 · Apache 2.0 · <a href="https://github.com/Bostame/lektor/releases/download/v0.8.0/SHA256SUMS.txt">SHA256SUMS.txt</a></span>
+        </div>
+
+        <div class="os-panel active" id="os-macos">
+          <div class="dl-row">
+            <a class="btn btn-primary" href="https://github.com/Bostame/lektor/releases/download/v0.8.0/Lektor-macOS-Universal-v0.8.0.dmg">
+              <svg style="width:14px;height:14px" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.8 7.5 8 10.7l3.2-3.2M2.8 13h10.4"/></svg>
+              Download macOS Universal (.dmg)
+            </a>
+            <a class="btn btn-ghost" href="https://github.com/Bostame/lektor/releases/download/v0.8.0/Lektor-macOS-Universal-v0.8.0.zip">Universal .zip</a>
+          </div>
+          <div class="code-wrap" style="margin-bottom:12px;">
+            <button class="copy-btn" data-copy>Copy</button>
+            <pre><code>brew tap Bostame/lektor https://github.com/Bostame/lektor &amp;&amp; brew install --cask lektor
+brew install harper   # optional: deeper offline English grammar (0 AI tokens)</code></pre>
+          </div>
+          <p class="dl-meta">
+            macOS 13+ Apple Silicon &amp; Intel Universal · Pure SwiftUI/AppKit · Keychain encryption · CryptoKit SHA-256 1-click self-updater. First launch (ad-hoc signed): System Settings → Privacy &amp; Security → Open Anyway.
+          </p>
+        </div>
+
+        <div class="os-panel" id="os-windows">
+          <div class="dl-row">
+            <a class="btn btn-primary" href="https://github.com/Bostame/lektor/releases/download/v0.8.0/Lektor-Windows-x64-v0.8.0.msi">
+              <svg style="width:14px;height:14px" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.8 7.5 8 10.7l3.2-3.2M2.8 13h10.4"/></svg>
+              Download Windows x64 (.msi)
+            </a>
+            <a class="btn btn-ghost" href="https://github.com/Bostame/lektor/releases/download/v0.8.0/Lektor-Windows-x64-v0.8.0-setup.exe">Setup Installer (.exe)</a>
+          </div>
+          <p class="dl-meta">
+            Windows 10/11 (x64, WebView2) · Native Rust + Tauri v2 (<code>#![forbid(unsafe_code)]</code>, zero <code>node_modules</code>) · Embedded offline <code>harper-core</code> · Global <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>L/R/T</kbd> 1-step capture &amp; Apply paste · Windows Credential Manager vault (auto-cleaned on uninstall) · <a href="https://github.com/Bostame/lektor/blob/main/docs/CODE_SIGNING_POLICY.md">Code Signing Policy</a>.
+          </p>
+        </div>
+
+        <div class="os-panel" id="os-linux">
+          <div class="dl-row">
+            <a class="btn btn-primary" href="https://github.com/Bostame/lektor/releases/download/v0.8.0/Lektor-Linux-x86_64-v0.8.0.AppImage">
+              <svg style="width:14px;height:14px" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.8 7.5 8 10.7l3.2-3.2M2.8 13h10.4"/></svg>
+              Download AppImage (x86_64)
+            </a>
+            <a class="btn btn-ghost" href="https://github.com/Bostame/lektor/releases/download/v0.8.0/Lektor-Linux-x86_64-v0.8.0.deb">Ubuntu / Debian (.deb)</a>
+            <a class="btn btn-ghost" href="https://github.com/Bostame/lektor/releases/download/v0.8.0/Lektor-Linux-x86_64-v0.8.0.rpm">Fedora / RHEL (.rpm)</a>
+          </div>
+          <p class="dl-meta">
+            Wayland &amp; X11 (x86_64) · Native Rust + Tauri v2 with embedded <code>harper-core</code> · 1-click Ubuntu GNOME Wayland Shortcuts (<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>L/R/T</kbd>) &amp; CLI summon (<code>lektor-desktop --toggle</code>) · X11 global hotkeys · Linux Secret Service vault · Flathub manifest ready (<code>io.github.bostame.lektor</code>).
+          </p>
+        </div>
+
+        <div class="companion-strip">
+          <div class="comp-item">
+            <span class="comp-kicker">Browser Extension</span>
+            <p><a href="https://chromewebstore.google.com/detail/lektor/kiihcfacgomnimolaofkimicpfnnodjo">Chrome Web Store</a> · <a href="https://addons.mozilla.org/en-US/firefox/addon/lektor/">Firefox Add-ons</a> · <a href="https://github.com/Bostame/lektor/releases/tag/v0.8.0">Edge / MV3 Zip</a> (offline Harper WASM)</p>
+          </div>
+          <div class="comp-item">
+            <span class="comp-kicker">iPhone &amp; Android</span>
+            <p><a href="https://github.com/Bostame/lektor/releases/download/v0.8.0/Lektor-iOS-Shortcut-v0.8.0.shortcut">Lektor.shortcut</a> · <a href="https://github.com/Bostame/lektor/releases/download/v0.8.0/Lektor-Quick-Fix-iOS-Shortcut-v0.8.0.shortcut">Quick-Fix</a> · Built-in <code>/app</code> SSE PWA</p>
+          </div>
+          <div class="comp-item">
+            <span class="comp-kicker">AI Agents &amp; Mail</span>
+            <p>Self-contained <a href="#setup">MCP</a> (<code>/mcp</code> &amp; <code>stdio</code>) · OpenAI <code>/v1</code> for eM Client &amp; Raycast</p>
+          </div>
+          <div class="comp-item">
+            <span class="comp-kicker">Supply Chain</span>
+            <p><a href="https://github.com/Bostame/lektor/releases/download/v0.8.0/SHA256SUMS.txt">SHA256SUMS.txt</a> · <a href="https://github.com/Bostame/lektor/blob/main/PRIVACY.md">Zero Telemetry</a> · <a href="https://github.com/Bostame/lektor/blob/main/SECURITY.md">Security Policy</a></p>
+          </div>
         </div>
       </div>
     </section>
@@ -844,56 +1082,56 @@
       <p class="section-kicker">Visual Showcase</p>
       <h2>Every killer workflow, one unified interface.</h2>
       <p class="section-intro">
-        Click any screen to inspect full size. Same Editorial Ink &amp; Teal controls across macOS, browsers, and mobile.
+        Click any screen to inspect full size. Same Editorial Ink &amp; Teal controls across macOS, Windows, Linux, browsers, and mobile.
       </p>
       <div class="gallery-grid">
-        <figure class="shot-card" data-lightbox="./assets/01-inline-underlines.png" data-caption="Offline Harper WASM inline underlines, 1-click hover quick-fix card, and optional Selection Quick Button inside Gmail, GitHub, Slack & Notion.">
+        <figure class="shot-card" data-lightbox="./assets/01-inline-underlines.png" data-caption="Offline Harper WASM inline underlines, 1-click hover quick-fix card, and optional Selection Quick Button inside Gmail, GitHub, Slack & Notion on Chrome, Firefox & Edge.">
           <img src="./assets/01-inline-underlines.png" alt="Offline Harper WASM inline underlines and 1-click hover quick-fix card inside Gmail" loading="lazy" />
           <figcaption class="shot-meta">
             <h3>Offline inline underlines &amp; quick-fix</h3>
-            <p>Flat 2 px spelling and grammar bars via bundled Harper WASM (~4 ms) plus an optional 1-click pen button beside highlighted text.</p>
+            <p>Flat 2 px spelling and grammar bars via bundled Harper WASM (~4 ms) across Chrome, Firefox &amp; Edge plus a 1-click pen button beside highlighted text.</p>
           </figcaption>
         </figure>
-        <figure class="shot-card" data-lightbox="./assets/02-rewrite-hud.png" data-caption="3-pillar Rewrite HUD with 6 writing styles, 1-line custom instructions, and granular word-level diffs.">
+        <figure class="shot-card" data-lightbox="./assets/02-rewrite-hud.png" data-caption="3-pillar Rewrite HUD with 6 writing styles, 1-line custom instructions, session-only Engine Switcher, and granular word-level diffs across macOS, Windows, Linux & Browsers.">
           <img src="./assets/02-rewrite-hud.png" alt="Lektor 3-pillar Rewrite HUD with 6 styles, custom instruction, and word-level diff" loading="lazy" />
           <figcaption class="shot-meta">
-            <h3>Rewrite &amp; 1-line instructions</h3>
-            <p>Six styles plus an OWASP-guarded instruction bar with word-level Diff / Clean toggle and surgical in-place replacement.</p>
+            <h3>Rewrite, instructions &amp; Engine Switcher</h3>
+            <p>Six styles, an OWASP-guarded instruction bar, and a session-only HUD Engine Switcher — identical across macOS, Windows, Linux &amp; Browsers.</p>
           </figcaption>
         </figure>
-        <figure class="shot-card" data-lightbox="./assets/03-bilingual-translate.png" data-caption="Bilingual English ⇄ German translation with explicit Formal (Sie) and Casual (du) register control.">
+        <figure class="shot-card" data-lightbox="./assets/03-bilingual-translate.png" data-caption="Configurable 11-language translation (default EN ⇄ DE, incl. Bengali bn) with explicit Formal (Sie) and Casual (du) register control.">
           <img src="./assets/03-bilingual-translate.png" alt="Bilingual English to German translation with explicit Formal Sie and Casual du register control" loading="lazy" />
           <figcaption class="shot-meta">
-            <h3>German Sie / du &amp; same-language lock</h3>
-            <p>Explicit Formal (Sie) or Casual (du) register for German while Fix &amp; Rewrite stay strictly locked to your draft&rsquo;s language.</p>
+            <h3>Register control &amp; same-language lock</h3>
+            <p>Explicit Formal / Casual register across 11 languages (DE <em>Sie/du</em>, FR <em>vous/tu</em>, BN <em>আপনি/তুমি</em>) while Fix &amp; Rewrite strictly lock to your draft&rsquo;s language.</p>
           </figcaption>
         </figure>
-        <figure class="shot-card" data-lightbox="./assets/05-local-detect-deepl.png" data-caption="1-click Local AI auto-detect for Ollama, LM Studio, and Apple MLX plus Per-Action Routing with native DeepL Translate API.">
+        <figure class="shot-card" data-lightbox="./assets/05-local-detect-deepl.png" data-caption="1-click Local AI auto-detect for Ollama, LM Studio, and MLX plus Per-Action Routing with native DeepL Translate API across macOS, Windows, Linux & Browsers.">
           <img src="./assets/05-local-detect-deepl.png" alt="Lektor Settings with 1-click Local AI auto-detect and Per-Action Routing using Offline Fix, Ollama Rewrite, and DeepL Translate API" loading="lazy" />
           <figcaption class="shot-meta">
             <h3>Local AI scan &amp; per-action routing</h3>
-            <p>Discover Ollama, LM Studio, or MLX on 127.0.0.1 in one click — and route Fix, Rewrite, and Translate independently (incl. DeepL).</p>
+            <p>Discover Ollama, LM Studio, or MLX on 127.0.0.1 in one click across all desktop &amp; browser clients — and route Fix, Rewrite &amp; Translate independently.</p>
           </figcaption>
         </figure>
-        <figure class="shot-card" data-lightbox="./assets/06-macos-hud-why.png" data-caption="Native macOS frosted-glass HUD with opt-in Why explanations, protected glossary, and 1-click SHA-256 verified updates.">
-          <img src="./assets/06-macos-hud-why.png" alt="Native macOS Lektor HUD showing word-level grammar diff and opt-in Why explanation bullets" loading="lazy" />
+        <figure class="shot-card" data-lightbox="./assets/06-macos-hud-why.png" data-caption="Native Desktop HUD across macOS (SwiftUI), Windows & Linux (Rust + Tauri v2 with embedded harper-core), with live SSE streaming, opt-in Why bullets, and OS Vault storage.">
+          <img src="./assets/06-macos-hud-why.png" alt="Native Desktop Lektor HUD showing word-level grammar diff and opt-in Why explanation bullets" loading="lazy" />
           <figcaption class="shot-meta">
-            <h3>Native macOS HUD &amp; Why bullets</h3>
-            <p>Universal SwiftUI frosted HUD across Mail, Slack, and IDEs with opt-in Why bullets, Keychain storage, and SHA-256 self-updates.</p>
+            <h3>Native Desktop HUD &amp; Why bullets</h3>
+            <p>Same frosted HUD across macOS, Windows &amp; Linux with embedded offline Harper, live streaming, opt-in Why bullets, and OS Vault key storage.</p>
           </figcaption>
         </figure>
-        <figure class="shot-card" data-lightbox="./assets/07-mobile-ios-shortcut.png" data-caption="Zero-secret 1-click Apple Shortcuts (9-mode Lektor.shortcut + 1-tap Back Tap Lektor-Quick-Fix.shortcut) alongside the strict-CSP /app mobile PWA.">
+        <figure class="shot-card" data-lightbox="./assets/07-mobile-ios-shortcut.png" data-caption="Zero-secret 1-click Apple Shortcuts (9-mode Lektor.shortcut + 1-tap Back Tap Lektor-Quick-Fix.shortcut) alongside the strict-CSP /app mobile PWA with live SSE streaming.">
           <img src="./assets/07-mobile-ios-shortcut.png" alt="iPhone running Lektor 9-mode Apple Shortcut with Preview Before Copy and installable /app PWA" loading="lazy" />
           <figcaption class="shot-meta">
             <h3>iPhone 1-click Shortcuts &amp; /app PWA</h3>
-            <p>All 9 modes in <code>Lektor.shortcut</code> plus zero-menu 1-tap <code>Lektor-Quick-Fix.shortcut</code> for Back Tap — alongside an auth-locked PWA with iOS Share.</p>
+            <p>All 9 modes in <code>Lektor.shortcut</code> plus zero-menu 1-tap <code>Lektor-Quick-Fix.shortcut</code> for Back Tap — alongside a strict-CSP SSE PWA with iOS Share.</p>
           </figcaption>
         </figure>
-        <figure class="shot-card" data-lightbox="./assets/08-macos-selection-onboarding.png" data-caption="macOS floating Selection Quick Button (hover to expand Fix · Rewrite · Translate) beside highlighted text in Mail, eM Client & Notes alongside centered 3-step Welcome Onboarding.">
-          <img src="./assets/08-macos-selection-onboarding.png" alt="macOS floating Lektor Selection Quick Button beside highlighted text and centered 3-step Welcome Onboarding card" loading="lazy" />
+        <figure class="shot-card" data-lightbox="./assets/08-macos-selection-onboarding.png" data-caption="macOS floating Selection Quick Button & 3-step Onboarding alongside Windows/Linux 2-step validated Onboarding and global Ctrl+Alt+L/R/T hotkeys.">
+          <img src="./assets/08-macos-selection-onboarding.png" alt="macOS floating Lektor Selection Quick Button beside highlighted text and centered Welcome Onboarding card" loading="lazy" />
           <figcaption class="shot-meta">
-            <h3>macOS Selection Quick Button &amp; Onboarding</h3>
-            <p>Double-click or highlight text in Mail, eM Client, or Notes — hover the pen icon to pick <strong>Fix</strong>, <strong>Rewrite</strong>, or <strong>Translate</strong> in 1 click (zero keylogging).</p>
+            <h3>Selection Quick Button &amp; Onboarding</h3>
+            <p>Hover-pick <strong>Fix · Rewrite · Translate</strong> beside highlighted text on macOS, or summon Lektor globally on Windows &amp; Linux after a 2-step setup (zero keylogging).</p>
           </figcaption>
         </figure>
         <figure class="shot-card" data-lightbox="./assets/09-openai-emclient-mcp.png" data-caption="OpenAI-compatible Gateway API (/v1/models & /v1/chat/completions) and MCP server powering eM Client, Raycast, Obsidian & AI agents with auto failover.">
@@ -903,23 +1141,42 @@
             <p>Drop your Gateway <code>/v1</code> URL into eM Client, Raycast, or IDEs using virtual <code>lektor-*</code> models or opt-in <code>lektor-chat</code> with automatic failover.</p>
           </figcaption>
         </figure>
-        <figure class="shot-card" data-lightbox="./assets/10-multilingual-phone-light.png" data-caption="11 configurable writing languages (EN, DE, FR, ES, IT, NL, PT, PL, SV, TR, BN), Auto / Dark / Light themes, and thumb-centered iPhone /app PWA with native Share.">
+        <figure class="shot-card" data-lightbox="./assets/10-multilingual-phone-light.png" data-caption="11 configurable writing languages (EN, DE, FR, ES, IT, NL, PT, PL, SV, TR, BN), Auto / Dark / Light Editorial Ink & Teal themes, and thumb-centered iPhone /app PWA.">
           <img src="./assets/10-multilingual-phone-light.png" alt="Lektor Language and Appearance dropdown showing all 11 configurable languages alongside the dark-mode iPhone /app PWA with Share and Quick-Fix Shortcut" loading="lazy" />
           <figcaption class="shot-meta">
             <h3>11 languages, themes &amp; thumb-zone /app</h3>
-            <p>Pick any pair across 11 writing languages with dynamic engine hints, Auto / Dark / Light themes, and a thumb-centered mobile PWA with iOS Share.</p>
+            <p>Pick any pair across 11 languages (incl. Bengali <code>bn</code>) with Auto / Dark / Light Editorial Ink &amp; Teal parity across all 5 surfaces.</p>
           </figcaption>
         </figure>
       </div>
     </section>
 
-    <!-- SECTION 3: WHY LEKTOR — COMPARISON & VERIFIED BENCHMARKS -->
+    <!-- SECTION 3: WHY LEKTOR — TRUST STRIP, COMPARISON & VERIFIED BENCHMARKS -->
     <section id="compare" class="block">
       <p class="section-kicker">Why Lektor</p>
       <h2>Cloud-grade polish, zero cloud lock-in.</h2>
       <p class="section-intro">
-        Built for writers who want instant offline catches, predictable bilingual German/English output, and verifiable local speed.
+        Built for writers who want instant offline catches, predictable output across 11 configurable languages, and verifiable local speed.
       </p>
+
+      <div class="trust-strip">
+        <div class="trust-card">
+          <h3>Memory-Safe Native Core</h3>
+          <p>Windows &amp; Linux built in Rust + Tauri v2 with <code>#![forbid(unsafe_code)]</code> and zero <code>node_modules</code>; macOS in pure Swift.</p>
+        </div>
+        <div class="trust-card">
+          <h3>Embedded Offline Grammar</h3>
+          <p>0 ms EN/DE rules + embedded <code>harper-core</code> (Windows/Linux), <code>harper-cli</code> (macOS), and SHA-256 Harper WASM (Browsers).</p>
+        </div>
+        <div class="trust-card">
+          <h3>OS Vault &amp; Zero Logging</h3>
+          <p>Keys sealed in Apple Keychain, Windows Credential Manager, or Linux Secret Service with <code>zeroize</code> scrubbing; zero text logged.</p>
+        </div>
+        <div class="trust-card">
+          <h3>Verifiable Supply Chain</h3>
+          <p>Unified <code>SHA256SUMS.txt</code> per release, macOS CryptoKit SHA-256 self-updater, SignPath signing policy, and strict CSP.</p>
+        </div>
+      </div>
 
       <div class="compare-wrap">
         <table class="compare-table">
@@ -933,17 +1190,17 @@
           <tbody>
             <tr>
               <td>Offline Grammar</td>
-              <td class="compare-good">0 ms local rules + bundled Harper WASM (~4 ms)</td>
+              <td class="compare-good">0 ms local rules + embedded <code>harper-core</code> (Win/Linux) + Harper WASM (~4 ms, Browsers)</td>
               <td class="compare-muted">Cloud round-trip required</td>
             </tr>
             <tr>
               <td>Privacy &amp; Keys</td>
-              <td class="compare-good">Zero telemetry, zero text logging, single Keychain bundle</td>
+              <td class="compare-good">Zero telemetry, zero text logging, OS Keychain / Credential Manager / Secret Service + <code>zeroize</code></td>
               <td class="compare-muted">Cloud accounts &amp; telemetry</td>
             </tr>
             <tr>
-              <td>Per-Action Routing</td>
-              <td class="compare-good">Auto-detected Ollama / MLX + DeepL / Claude / Gemini per action</td>
+              <td>Routing &amp; Switcher</td>
+              <td class="compare-good">Session-only HUD Engine Switcher + Per-Action Routing (Ollama / MLX / DeepL / Claude / Gemini / Gateway)</td>
               <td class="compare-muted">Locked to one vendor model</td>
             </tr>
             <tr>
@@ -958,12 +1215,12 @@
             </tr>
             <tr>
               <td>Glossary &amp; Memory</td>
-              <td class="compare-good">50 Protected Terms + hostname-only tone memory</td>
+              <td class="compare-good">50 Protected Terms + local per-app / per-site tone memory</td>
               <td class="compare-muted">Synced to vendor cloud profile</td>
             </tr>
             <tr>
               <td>Cost &amp; License</td>
-              <td class="compare-good">Free forever (Apache 2.0) · SHA-256 verified self-updates</td>
+              <td class="compare-good">Free forever (Apache 2.0) · SHA-256 verified releases across macOS, Windows &amp; Linux</td>
               <td class="compare-muted">$12–$30/month subscriptions</td>
             </tr>
           </tbody>
@@ -981,7 +1238,7 @@
             <div class="bench-track"><div class="bench-fill instant"></div></div>
           </div>
           <div class="bench-row">
-            <div class="bench-label">Bundled Harper WASM<span class="bench-sub">Offline EN grammar inside Chrome &amp; Firefox</span></div>
+            <div class="bench-label">Embedded Harper (Native &amp; WASM)<span class="bench-sub">Offline EN grammar inside Win/Linux &amp; Chrome/Firefox/Edge</span></div>
             <div class="bench-val" style="color:var(--ins-fg);">~4 ms</div>
             <div class="bench-track"><div class="bench-fill harper"></div></div>
           </div>
@@ -1006,7 +1263,7 @@
             <div class="bench-track"><div class="bench-fill local"></div></div>
           </div>
           <div class="bench-row">
-            <div class="bench-label">Cloud gemini-3.5-flash-lite<span class="bench-sub">Via Gateway · streaming SSE median</span></div>
+            <div class="bench-label">Cloud gemini-flash-lite-latest<span class="bench-sub">Via Gateway or Direct · streaming SSE median</span></div>
             <div class="bench-val">839 ms</div>
             <div class="bench-track"><div class="bench-fill cloud"></div></div>
           </div>
@@ -1077,30 +1334,36 @@
 
       <div class="platform-grid">
         <div class="plat">
-          <span class="plat-status">Ready · Universal</span>
+          <span class="plat-status">Ready · Universal arm64/x86_64</span>
           <h3>macOS HUD App</h3>
-          <p>Native draggable HUD with 1-click Selection Quick Button, 3-step onboarding, Keychain encryption, and SHA-256 updates.</p>
+          <p>Native SwiftUI HUD with 1-click Selection Quick Button, 3-step onboarding, session Engine Switcher, Keychain encryption, and SHA-256 self-updates.</p>
         </div>
         <div class="plat">
-          <span class="plat-status">Live · Chrome &amp; Firefox Stores</span>
-          <h3>Chrome &amp; Firefox</h3>
-          <p>Pure-DOM MV3 extension with offline Harper WASM, inline underlines, Selection Quick Button, and per-site Pause — install from <a href="https://chromewebstore.google.com/detail/lektor/kiihcfacgomnimolaofkimicpfnnodjo" style="color:var(--accent-ink);text-decoration:none;font-weight:560;">Chrome Web Store</a> or <a href="https://addons.mozilla.org/en-US/firefox/addon/lektor/" style="color:var(--accent-ink);text-decoration:none;font-weight:560;">Firefox Add-ons</a>.</p>
+          <span class="plat-status">New in v0.8.0 · Rust + Tauri v2</span>
+          <h3>Windows Desktop</h3>
+          <p>Native <code>.msi</code> &amp; <code>.exe</code> with embedded <code>harper-core</code>, <code>Ctrl+Alt+L/R/T</code> 1-step capture &amp; Apply paste, Credential Manager vault, and zero <code>node_modules</code>.</p>
         </div>
         <div class="plat">
-          <span class="plat-status">Ready · Shortcut + PWA</span>
+          <span class="plat-status">New in v0.8.0 · Wayland &amp; X11</span>
+          <h3>Linux Desktop</h3>
+          <p><code>.AppImage</code>, <code>.deb</code>, <code>.rpm</code> &amp; Flathub packaging with embedded <code>harper-core</code>, 1-click Ubuntu GNOME Wayland shortcuts + CLI summon, and Secret Service vault.</p>
+        </div>
+        <div class="plat">
+          <span class="plat-status">Live · 3 Automated Stores</span>
+          <h3>Chrome, Firefox &amp; Edge</h3>
+          <p>Pure-DOM MV3 extension with bundled Harper WASM (~4 ms), inline underlines, Selection Quick Button, and per-site Pause — <a href="https://chromewebstore.google.com/detail/lektor/kiihcfacgomnimolaofkimicpfnnodjo" style="color:var(--accent-ink);text-decoration:none;font-weight:560;">Chrome</a> · <a href="https://addons.mozilla.org/en-US/firefox/addon/lektor/" style="color:var(--accent-ink);text-decoration:none;font-weight:560;">Firefox</a> · <a href="https://github.com/Bostame/lektor/releases/tag/v0.8.0" style="color:var(--accent-ink);text-decoration:none;font-weight:560;">Edge</a>.</p>
+        </div>
+        <div class="plat">
+          <span class="plat-status">Ready · Shortcut + SSE PWA</span>
           <h3>iPhone, iPad &amp; Android</h3>
-          <p>Zero-secret 1-click Apple Shortcuts (9-mode <code>Lektor.shortcut</code> + 1-tap <code>Lektor-Quick-Fix.shortcut</code>) plus a strict-CSP auth-locked <code>/app</code> Web App with native iOS Share.</p>
+          <p>Zero-secret Apple Shortcuts (9-mode <code>Lektor.shortcut</code> + 1-tap <code>Lektor-Quick-Fix.shortcut</code>) plus a strict-CSP auth-locked <code>/app</code> PWA with live SSE &amp; iOS Share.</p>
         </div>
         <div class="plat">
           <span class="plat-status">Ready · MCP + OpenAI API</span>
-          <h3>AI Agents &amp; Apps</h3>
-          <p>Self-contained MCP server (<code>/mcp</code> &amp; <code>stdio</code>) plus OpenAI-compatible <code>/v1/chat/completions</code> for eM Client, Raycast &amp; IDEs.</p>
+          <h3>AI Agents &amp; Mail Apps</h3>
+          <p>Self-contained MCP server (<code>/mcp</code> &amp; <code>stdio</code>, 4 tools) plus OpenAI-compatible <code>/v1/chat/completions</code> for eM Client, Raycast &amp; IDEs.</p>
         </div>
       </div>
-
-      <p class="roadmap-note">
-        <strong>Windows &amp; Linux:</strong> Browser Extension and <code>/app</code> PWA work today. A native Tauri v2 companion tray app (with embedded <code>harper-core</code>) is next on the <a href="https://github.com/Bostame/lektor/blob/main/ROADMAP.md" style="color:var(--accent-ink);text-decoration:none;font-weight:560;">roadmap (v0.8.0+)</a>.
-      </p>
 
       <table class="shortcut-table">
         <thead>
@@ -1119,12 +1382,22 @@
           <tr>
             <td><kbd>⌃⌥R</kbd> / <kbd>⌃⌥T</kbd></td>
             <td>Any macOS app</td>
-            <td>1-step capture &amp; run your last <strong>Rewrite</strong> style or <strong>Translate (EN ⇄ DE)</strong></td>
+            <td>1-step capture &amp; run your last <strong>Rewrite</strong> style or <strong>Translate</strong></td>
           </tr>
           <tr>
-            <td><kbd>⌘1</kbd> <kbd>⌘2</kbd> <kbd>⌘3</kbd> · <kbd>⇧⌘↩</kbd></td>
-            <td>Lektor.app</td>
-            <td>Switch Fix / Rewrite / Translate · Apply result back into Mail, Slack, Notes, or VS Code</td>
+            <td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>L</kbd> / <kbd>R</kbd> / <kbd>T</kbd></td>
+            <td>Windows &amp; Linux (X11)</td>
+            <td>1-step global capture &amp; summon Fix, Rewrite, or Translate; <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>↵</kbd> pastes back</td>
+          </tr>
+          <tr>
+            <td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> / <kbd>R</kbd> / <kbd>T</kbd></td>
+            <td>Linux (Wayland)</td>
+            <td>1-click Ubuntu GNOME Shortcuts in Settings, or bind <code>lektor-desktop --toggle</code> / <code>--summon rewrite</code></td>
+          </tr>
+          <tr>
+            <td><kbd>⌘1–3</kbd> / <kbd>Ctrl+1–3</kbd></td>
+            <td>Desktop HUDs</td>
+            <td>Switch Fix / Rewrite / Translate · <kbd>⌘↩</kbd> / <kbd>Ctrl+↵</kbd> Run AI · <kbd>⇧⌘↩</kbd> / <kbd>Ctrl+Shift+↵</kbd> Apply</td>
           </tr>
           <tr>
             <td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> or Pen Button</td>
@@ -1166,8 +1439,8 @@
           <pre><code># 1. Install Ollama &amp; pull a fast bilingual EN + DE model
 ollama pull qwen2.5:7b-instruct
 
-# 2. In Lektor.app or Browser Extension → Settings:
-#    Connection Mode: Direct AI  →  click "Detect Local"
+# 2. In Lektor (macOS, Windows, Linux) or Browser Extension → Settings:
+#    Default Engine: Local AI  →  click "Detect Local"
 #    Optional: route Translate to DeepL API under Per-Action Routing</code></pre>
         </div>
       </div>
@@ -1188,14 +1461,16 @@ docker compose -f docker-compose.yml -f deploy/caddy/docker-compose.self-hosted.
 
       <div class="deploy-panel" id="deploy-direct">
         <p style="color:var(--ink-secondary);margin:0;">
-          Install the Universal macOS app via Homebrew Cask or <code>.dmg</code>, connect Gemini, Claude, OpenAI, or Mistral in Keychain — or stay in <strong>Offline (0 ms + Harper)</strong> mode forever.
+          Install native Lektor on <strong>macOS</strong>, <strong>Windows</strong>, or <strong>Linux</strong>, connect Gemini, Claude, OpenAI, or Mistral in your OS Vault — or stay in <strong>Offline (0 ms + Harper)</strong> mode forever.
         </p>
         <div class="code-wrap">
           <button class="copy-btn" data-copy>Copy</button>
-          <pre><code># Install macOS Universal app via Homebrew Cask (+ optional offline Harper grammar)
+          <pre><code># macOS Universal via Homebrew Cask (+ optional offline Harper grammar)
 brew tap Bostame/lektor https://github.com/Bostame/lektor
-brew install --cask lektor
-brew install harper</code></pre>
+brew install --cask lektor &amp;&amp; brew install harper
+
+# Windows (x64): download Lektor-Windows-x64-v0.8.0.msi (harper-core embedded)
+# Linux (x86_64): download .AppImage, .deb, or .rpm (harper-core embedded)</code></pre>
         </div>
       </div>
 
@@ -1249,7 +1524,7 @@ https://github.com/Bostame/lektor/releases/latest
           <h3>Open source, free forever.</h3>
           <p>
             Lektor is Apache-2.0 licensed and zero-telemetry, with living blueprints, Architecture Decision Records,
-            and automated Python, JavaScript, and Universal Swift CI on every commit.
+            and automated Python, JavaScript, Rust (<code>#![forbid(unsafe_code)]</code>), Universal Swift CI, and 3-store browser publishing on every release.
           </p>
         </div>
         <div style="display:flex; gap:10px; flex-wrap:wrap;">
@@ -1336,6 +1611,42 @@ https://github.com/Bostame/lektor/releases/latest
       else if (e.key === "ArrowLeft") openLightbox(lbIndex - 1);
       else if (e.key === "ArrowRight") openLightbox(lbIndex + 1);
     });
+
+    // OS auto-detect for Hero CTA + 3-platform Download Switcher
+    const osTabs = document.querySelectorAll(".os-tab");
+    const osPanels = document.querySelectorAll(".os-panel");
+    function selectOsTab(os) {
+      osTabs.forEach((b) => {
+        const active = b.dataset.os === os;
+        b.classList.toggle("active", active);
+        b.setAttribute("aria-selected", active ? "true" : "false");
+      });
+      osPanels.forEach((p) => {
+        p.classList.toggle("active", p.id === "os-" + os);
+      });
+    }
+    osTabs.forEach((btn) => {
+      btn.addEventListener("click", () => selectOsTab(btn.dataset.os));
+    });
+    (() => {
+      const plat = String((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent || "").toLowerCase();
+      const heroBtn = document.getElementById("heroDownloadBtn");
+      const heroLbl = document.getElementById("heroDownloadLabel");
+      if (!heroBtn || !heroLbl) return;
+      if (plat.includes("win")) {
+        selectOsTab("windows");
+        heroBtn.href = "https://github.com/Bostame/lektor/releases/download/v0.8.0/Lektor-Windows-x64-v0.8.0.msi";
+        heroLbl.textContent = "Download for Windows (v0.8.0)";
+      } else if (plat.includes("linux") && !plat.includes("android")) {
+        selectOsTab("linux");
+        heroBtn.href = "#download";
+        heroLbl.textContent = "Download for Linux (v0.8.0)";
+      } else if (plat.includes("mac")) {
+        selectOsTab("macos");
+        heroBtn.href = "https://github.com/Bostame/lektor/releases/download/v0.8.0/Lektor-macOS-Universal-v0.8.0.dmg";
+        heroLbl.textContent = "Download for macOS (v0.8.0)";
+      }
+    })();
 
     // Deployment tabs
     document.querySelectorAll(".deploy-tab").forEach((btn) => {

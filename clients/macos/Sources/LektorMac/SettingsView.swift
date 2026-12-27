@@ -361,9 +361,9 @@ struct SettingsView: View {
 
                         if state.showPerActionRouting {
                             HStack(spacing: 8) {
-                                routeMenu(title: "Fix", selection: $state.fixRoute, options: ActionRoute.options(for: .fix))
-                                routeMenu(title: "Rewrite", selection: $state.rewriteRoute, options: ActionRoute.options(for: .rewrite))
-                                routeMenu(title: "Translate", selection: $state.translateRoute, options: ActionRoute.options(for: .translate))
+                                routeMenu(title: state.t("tab.fix"), selection: $state.fixRoute, options: ActionRoute.options(for: .fix))
+                                routeMenu(title: state.t("tab.rewrite"), selection: $state.rewriteRoute, options: ActionRoute.options(for: .rewrite))
+                                routeMenu(title: state.t("tab.translate"), selection: $state.translateRoute, options: ActionRoute.options(for: .translate))
                             }
                             ForEach(state.activeRoutedProviders) { route in
                                 routedProviderCredentialRow(for: route)
@@ -406,7 +406,7 @@ struct SettingsView: View {
                             } label: {
                                 Image(systemName: "arrow.left.arrow.right")
                                     .font(.system(size: 10.5, weight: .semibold))
-                                    .foregroundColor(LektorTheme.accent)
+                                    .foregroundColor(LektorTheme.accentInk)
                                     .frame(width: 28, height: 28)
                                     .background(LektorTheme.accent.opacity(0.14))
                                     .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
@@ -416,7 +416,7 @@ struct SettingsView: View {
                                     )
                             }
                             .buttonStyle(.plain)
-                            .help("Swap primary and secondary language")
+                            .help(state.t("tooltip.swapPair"))
 
                             languagePickerMenu(
                                 selection: $state.secondaryLanguage,
@@ -955,7 +955,7 @@ struct SettingsView: View {
     }
 
     private var appVersion: String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.7.6"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.8.0"
     }
 
     private func languagePickerMenu(
@@ -1106,7 +1106,7 @@ struct SettingsView: View {
                 Text(route.label)
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundColor(.primary)
-                Text("· Uses Default Engine above")
+                Text(state.t("route.usesDefaultAbove"))
                     .font(.system(size: 11))
                     .foregroundColor(.secondary)
                 Spacer()

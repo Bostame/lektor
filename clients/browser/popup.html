@@ -120,16 +120,16 @@
       padding: 4px 15px 8px;
       overflow-y: auto;
       scrollbar-width: thin;
-      scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+      scrollbar-color: var(--lk-border-control) transparent;
     }
     .scroll-body::-webkit-scrollbar { width: 5px; }
     .scroll-body::-webkit-scrollbar-track { background: transparent; }
     .scroll-body::-webkit-scrollbar-thumb {
-      background: rgba(255, 255, 255, 0.16);
+      background: var(--lk-border-control);
       border-radius: 999px;
     }
     .scroll-body::-webkit-scrollbar-thumb:hover {
-      background: rgba(255, 255, 255, 0.28);
+      background: var(--lk-muted);
     }
 
     .topbar {
@@ -204,7 +204,7 @@
     .pause-pill.paused:hover {
       background: rgba(251, 191, 36, 0.20);
     }
-    .pause-pill:focus-visible { border-color: rgba(255, 255, 255, 0.34); }
+    .pause-pill:focus-visible { outline: 2px solid var(--lk-accent-ink); outline-offset: 1px; }
 
     .tab-bar {
       display: grid;
@@ -618,7 +618,7 @@
       gap: 5px;
       transition: background 0.14s ease, border-color 0.14s ease;
     }
-    button:focus-visible { border-color: rgba(255, 255, 255, 0.34); }
+    button:focus-visible { outline: 2px solid var(--lk-accent-ink); outline-offset: 1px; }
     .btn-compact {
       height: 23px;
       padding: 0 8px;
@@ -1110,7 +1110,7 @@
     <section id="panelAi" class="stack hidden">
       <div class="settings-card">
         <div class="kicker-row">
-          <span class="kicker">Default Engine</span>
+          <span class="kicker" data-i18n="settings.defaultEngine">Default Engine</span>
           <span class="route-head-actions">
             <span id="defaultConnBadge" class="conn-badge"></span>
             <button id="testBtn" class="secondary btn-compact" type="button" data-i18n="btn.test" title="Test Default Engine connection (0 tokens)">Test</button>
@@ -1134,7 +1134,7 @@
             </select>
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
           </div>
-          <button id="detectLocalBtn" class="secondary btn-input" type="button" title="Auto-detect Ollama, LM Studio, or MLX on 127.0.0.1">Detect Local</button>
+          <button id="detectLocalBtn" class="secondary btn-input" type="button" data-i18n="btn.detectLocal" title="Auto-detect Ollama, LM Studio, or MLX on 127.0.0.1">Detect Local</button>
         </div>
 
         <div id="gatewayFields" class="stack hidden">
@@ -1188,19 +1188,19 @@
           <summary>
             <span class="routing-title">
               <svg class="routing-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg>
-              <span>Per-Action Routing</span>
-              <span id="routingCustomBadge" class="hidden" style="font-size:10px;font-weight:600;padding:1px 6px;border-radius:4px;background:rgba(13,148,136,0.18);color:var(--lk-accent-ink);">Custom</span>
+              <span data-i18n="settings.perActionRouting">Per-Action Routing</span>
+              <span id="routingCustomBadge" class="hidden" data-i18n="settings.custom" style="font-size:10px;font-weight:600;padding:1px 6px;border-radius:4px;background:rgba(13,148,136,0.18);color:var(--lk-accent-ink);">Custom</span>
             </span>
             <span style="display:inline-flex;align-items:center;gap:6px;">
               <button id="resetRoutesBtn" class="icon-reset-btn hidden" type="button" title="Reset Fix, Rewrite, and Translate back to Default" aria-label="Reset Per-Action Routing">
                 <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a5 5 0 1 0 1.4-3.5L3 6"/><path d="M3 2.8V6h3.2"/></svg>
               </button>
-              <span id="routingOptionalHint" style="font-size:10.5px;color:var(--lk-muted);font-weight:500;">Optional</span>
+              <span id="routingOptionalHint" data-i18n="settings.optional" style="font-size:10.5px;color:var(--lk-muted);font-weight:500;">Optional</span>
             </span>
           </summary>
           <div class="routing-grid">
             <div class="field">
-              <label for="fixRoute">Fix</label>
+              <label for="fixRoute" data-i18n="tab.fix">Fix</label>
               <div class="select-wrap">
                 <select id="fixRoute">
                   <option value="default">Default</option>
@@ -1217,7 +1217,7 @@
               </div>
             </div>
             <div class="field">
-              <label for="rewriteRoute">Rewrite</label>
+              <label for="rewriteRoute" data-i18n="tab.rewrite">Rewrite</label>
               <div class="select-wrap">
                 <select id="rewriteRoute">
                   <option value="default">Default</option>
@@ -1233,7 +1233,7 @@
               </div>
             </div>
             <div class="field">
-              <label for="translateRoute">Translate</label>
+              <label for="translateRoute" data-i18n="tab.translate">Translate</label>
               <div class="select-wrap">
                 <select id="translateRoute">
                   <option value="default">Default</option>
@@ -1274,7 +1274,7 @@
             <span data-i18n="btn.auto">Auto</span>
           </button>
         </span>
-        <span id="extVersionLabel" class="ver">v0.7.6</span>
+        <span id="extVersionLabel" class="ver">v0.8.0</span>
       </span>
     </div>
     <div id="status"></div>

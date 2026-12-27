@@ -4,7 +4,7 @@
 
 # Lektor
 
-**A private, local-first, open-source writing assistant for macOS, Browsers, iOS / iPadOS, and AI Agents.**
+**A private, local-first, open-source writing assistant for macOS, Windows, Linux, Browsers, iOS / iPadOS, and AI Agents.**
 Instant `0 ms` offline spelling & grammar · On-demand AI rewriting & translation across 11 languages · Zero telemetry, zero data retention.
 
 <p>
@@ -14,7 +14,15 @@ Instant `0 ms` offline spelling & grammar · On-demand AI rewriting & translatio
   <a href="LICENSE">
     <img src="https://img.shields.io/badge/License-Apache%202.0-0D9488?style=flat" alt="Apache 2.0 License" />
   </a>
-  <img src="https://img.shields.io/badge/macOS-13%2B%20Universal-181B22?style=flat&logo=apple&logoColor=white" alt="macOS 13+ Universal" />
+  <a href="https://github.com/Bostame/lektor/releases/latest">
+    <img src="https://img.shields.io/badge/macOS-13%2B%20Universal-181B22?style=flat&logo=apple&logoColor=white" alt="macOS 13+ Universal" />
+  </a>
+  <a href="https://github.com/Bostame/lektor/releases/latest">
+    <img src="https://img.shields.io/badge/Windows-x64%20MSI%20%2F%20EXE-181B22?style=flat&logo=windows&logoColor=white" alt="Windows x64" />
+  </a>
+  <a href="https://github.com/Bostame/lektor/releases/latest">
+    <img src="https://img.shields.io/badge/Linux-AppImage%20%2F%20deb%20%2F%20rpm-181B22?style=flat&logo=linux&logoColor=white" alt="Linux x86_64" />
+  </a>
   <a href="https://chromewebstore.google.com/detail/lektor/kiihcfacgomnimolaofkimicpfnnodjo">
     <img src="https://img.shields.io/badge/Chrome%20%2F%20Brave%20%2F%20Edge-Web%20Store-181B22?style=flat&logo=googlechrome&logoColor=white" alt="Chrome Web Store" />
   </a>
@@ -28,7 +36,7 @@ Instant `0 ms` offline spelling & grammar · On-demand AI rewriting & translatio
 
 <p>
   <a href="https://bostame.github.io/lektor/"><strong>Website</strong></a> ·
-  <a href="https://github.com/Bostame/lektor/releases/latest"><strong>Download macOS (.dmg)</strong></a> ·
+  <a href="https://github.com/Bostame/lektor/releases/latest"><strong>Download (macOS · Windows · Linux)</strong></a> ·
   <a href="https://chromewebstore.google.com/detail/lektor/kiihcfacgomnimolaofkimicpfnnodjo"><strong>Chrome Web Store</strong></a> ·
   <a href="https://addons.mozilla.org/en-US/firefox/addon/lektor/"><strong>Firefox Add-ons</strong></a> ·
   <a href="ROADMAP.md"><strong>Roadmap</strong></a>
@@ -44,22 +52,21 @@ Instant `0 ms` offline spelling & grammar · On-demand AI rewriting & translatio
 
 ## Install in Seconds
 
-### macOS (`Lektor.app` — Apple Silicon & Intel Universal)
+### Desktop Apps (macOS · Windows · Linux)
 
-```bash
-brew tap Bostame/lektor https://github.com/Bostame/lektor
-brew install --cask lektor
-brew install harper   # optional: deeper offline English grammar (0 AI tokens)
-```
-
-Or download **`Lektor-macOS-Universal-v0.7.6.dmg`** directly from [GitHub Releases](https://github.com/Bostame/lektor/releases/latest) and drag `Lektor.app` into `/Applications`.
+| Platform | Install |
+| --- | --- |
+| **macOS** (Apple Silicon & Intel Universal) | `brew tap Bostame/lektor https://github.com/Bostame/lektor && brew install --cask lektor` (optional `brew install harper`) — or download **`Lektor-macOS-Universal-v0.8.0.dmg`** from [GitHub Releases](https://github.com/Bostame/lektor/releases/latest) |
+| **Windows** (x64 · Rust + Tauri v2) | Download **`Lektor-Windows-x64-v0.8.0.msi`** or **`Lektor-Windows-x64-v0.8.0-setup.exe`** from [GitHub Releases](https://github.com/Bostame/lektor/releases/latest) (embedded offline `harper-core`, zero `node_modules`) |
+| **Linux** (x86_64 · Wayland & X11) | Download **`Lektor-Linux-x86_64-v0.8.0.AppImage`**, **`.deb`** (Ubuntu/Debian), or **`.rpm`** (Fedora/RHEL) from [GitHub Releases](https://github.com/Bostame/lektor/releases/latest) (embedded `harper-core`, Flathub manifest `io.github.bostame.lektor`) |
 
 ### Browsers, iPhone / iPad & Self-Hosted
 
 | Surface | Install |
 | --- | --- |
-| **Chrome, Brave, Edge, Arc** | Install from the [**Chrome Web Store**](https://chromewebstore.google.com/detail/lektor/kiihcfacgomnimolaofkimicpfnnodjo) (offline Harper WASM bundled) |
+| **Chrome, Brave, Arc** | Install from the [**Chrome Web Store**](https://chromewebstore.google.com/detail/lektor/kiihcfacgomnimolaofkimicpfnnodjo) (offline Harper WASM bundled) |
 | **Firefox** | Install from [**Firefox Add-ons (AMO)**](https://addons.mozilla.org/en-US/firefox/addon/lektor/) |
+| **Microsoft Edge** | Install from Chrome Web Store or Microsoft Edge Add-ons (automated store release; MV3 `.zip` also in [Releases](https://github.com/Bostame/lektor/releases/latest)) |
 | **iPhone & iPad** | Open `https://<your-gateway>/app` → **Add to Home Screen**, or install the 1-click Apple-signed [`Lektor.shortcut`](clients/ios-shortcuts/Lektor.shortcut) & [`Lektor-Quick-Fix.shortcut`](clients/ios-shortcuts/Lektor-Quick-Fix.shortcut) |
 | **Self-Hosted Gateway** | Run `make setup`, deploy with [Docker + HTTPS / Reverse Proxy](docs/SELF_HOSTED_DEPLOYMENT.md), or follow the [Private Network / VPN Guide](docs/HOMELAB_DEPLOYMENT.md) |
 
@@ -94,11 +101,11 @@ Or download **`Lektor-macOS-Universal-v0.7.6.dmg`** directly from [GitHub Releas
 
 ## Why Lektor
 
-- **Local-First (`0 ms`) Offline Grammar:** Spelling, whitespace, punctuation spacing, repeated words, English `a`/`an` & common traps, and German Duden spacing run 100% locally in `0 ms` — enriched offline by **Harper** (macOS CLI & bundled Browser WASM) and optional self-hosted **LanguageTool**.
-- **3-Pillar Progressive HUD (`Fix` · `Rewrite` · `Translate`):** Pick your exact action (`⌘1`–`⌘3`, global hotkeys `⌥⌘L` / `⌃⌥R` / `⌃⌥T`, or `Alt+Shift+L` in browsers) *before* spending a single token — with live streaming, word-level diffs, optional **Why** (`Explain`) bullets, **Custom Instructions**, **Protected Terms Glossary**, **Per-App / Per-Site Tone Memory**, and RAM-only undo (`← Prev`).
+- **Local-First (`0 ms`) Offline Grammar:** Spelling, whitespace, punctuation spacing, repeated words, English `a`/`an` & common traps, and German Duden spacing run 100% locally in `0 ms` — enriched offline by **Harper** (embedded `harper-core` on Windows & Linux, CLI on macOS, bundled WASM in Browsers) and optional self-hosted **LanguageTool**.
+- **3-Pillar Progressive HUD (`Fix` · `Rewrite` · `Translate`):** Pick your exact action (`⌘1`–`⌘3` / `Ctrl+1–3`, global hotkeys `⌥⌘L` / `⌃⌥R` / `⌃⌥T` on macOS, `Ctrl+Alt+L/R/T` on Windows & Linux X11, 1-click Ubuntu Wayland shortcuts, or `Alt+Shift+L` in browsers) *before* spending a single token — with live SSE streaming, session-only **HUD Engine Switcher**, word-level diffs, optional **Why** (`Explain`) bullets, **Custom Instructions**, **Protected Terms Glossary**, **Per-App / Per-Site Tone Memory**, and RAM-only undo (`← Prev`).
 - **11 Configurable Languages (Default `EN ⇄ DE`):** Pick any pair across **EN, DE, FR, ES, IT, NL, PT, PL, SV, TR, BN (বাংলা)**. Writing modes strictly lock to your input language (never translate), while **Translate** respects formal/informal register (*Sie/du*, *vous/tu*, *usted/tú*, *আপনি/তুমি*, etc.) and auto-corrects mixed-language `Auto` detection.
-- **Per-Action Routing (Zero Lock-In):** Run completely offline, auto-detect local **Ollama / LM Studio / Apple MLX** in 1 click, route **Translate** to **DeepL API** (500k chars/mo free `:fx`), or connect **Gemini, Anthropic Claude, OpenAI, Mistral**, or any OpenAI-compatible server.
-- **Privacy & Security by Architecture:** Zero analytics, zero telemetry, zero PII in logs, encrypted macOS Keychain storage, background-isolated MV3 browser auth, strict `script-src 'self'` CSP on `/app`, and EN/DE OWASP LLM01 prompt-injection guards. See [PRIVACY.md](PRIVACY.md) and [SECURITY.md](SECURITY.md).
+- **Per-Action Routing (Zero Lock-In):** Run completely offline, auto-detect local **Ollama / LM Studio / MLX** in 1 click, route **Translate** to **DeepL API** (500k chars/mo free `:fx`), or connect **Gemini, Anthropic Claude, OpenAI, Mistral**, or any OpenAI-compatible server.
+- **Privacy & Security by Architecture:** Zero analytics, zero telemetry, zero PII in logs, `#![forbid(unsafe_code)]` Rust desktop core with zero `node_modules`, OS Vault key encryption (Apple Keychain, Windows Credential Manager, Linux Secret Service + `zeroize`), background-isolated MV3 browser auth, strict `script-src 'self'` CSP on `/app`, and EN/DE OWASP LLM01 prompt-injection guards. See [PRIVACY.md](PRIVACY.md), [SECURITY.md](SECURITY.md), and [docs/CODE_SIGNING_POLICY.md](docs/CODE_SIGNING_POLICY.md).
 
 ---
 
@@ -123,8 +130,9 @@ Or download **`Lektor-macOS-Universal-v0.7.6.dmg`** directly from [GitHub Releas
 flowchart LR
     subgraph Clients["Clients (All Platforms)"]
         Mac["macOS (Lektor.app)\n• 0 ms LektorCore + Harper\n• Selection Quick Button + ⌥⌘L / ⌃⌥R / ⌃⌥T\n• Right-click Services menu + Apply"]
+        Desktop["Windows & Linux (Rust + Tauri v2)\n• 0 ms lektor-core + embedded harper-core\n• Ctrl+Alt+L/R/T (Win/X11) + Wayland CLI\n• OS Credential Vault + zero node_modules"]
         Browser["Browser Extension (MV3)\n• Chrome, Brave, Edge, Arc, Firefox\n• Offline Harper WASM + Alt+Shift+L HUD"]
-        iOS["iOS, iPadOS & Android\n• Built-in /app PWA + 1-Click Apple Shortcuts"]
+        iOS["iOS, iPadOS & Android\n• Built-in /app SSE PWA + 1-Click Apple Shortcuts"]
         Agents["AI Agents & Mail Clients\n• MCP (/mcp & stdio) + OpenAI /v1 API"]
     end
 
@@ -134,8 +142,10 @@ flowchart LR
     end
 
     Mac --> Direct
+    Desktop --> Direct
     Browser --> Direct
     Mac --> GW
+    Desktop --> GW
     Browser --> GW
     iOS --> GW
     Agents --> GW
@@ -157,16 +167,18 @@ flowchart LR
 | [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md) | Dependency licenses, optional tool notices & trademark disclaimers |
 | [`docs/APP_BLUEPRINT.md`](docs/APP_BLUEPRINT.md) | UX design system, 3-pillar HUD, 8 modes, keyboard shortcuts & client parity |
 | [`docs/AUDIT_PLAYBOOK.md`](docs/AUDIT_PLAYBOOK.md) | Industry-standard pre-release & continuous engineering audit playbook |
+| [`docs/CODE_SIGNING_POLICY.md`](docs/CODE_SIGNING_POLICY.md) | Windows SignPath Foundation code-signing governance & build provenance |
 | [`docs/INFRASTRUCTURE_BLUEPRINT.md`](docs/INFRASTRUCTURE_BLUEPRINT.md) | Deployment topologies, fast failover, reverse-proxy/VPN & Docker hardening, CI/CD |
 | [`docs/LOCAL_MODELS.md`](docs/LOCAL_MODELS.md) | Step-by-step Ollama, LM Studio & llama.cpp setup + verified local benchmarks |
 | [`docs/SELF_HOSTED_DEPLOYMENT.md`](docs/SELF_HOSTED_DEPLOYMENT.md) | Docker + Caddy Auto-SSL, Nginx/Traefik, or Cloudflare Tunnel deployment guide |
 | [`docs/HOMELAB_DEPLOYMENT.md`](docs/HOMELAB_DEPLOYMENT.md) | Private-network, LAN & homelab guide (Tailscale / WireGuard / LAN + 2s failover) |
 | [`deploy/caddy/`](deploy/caddy) | Hardened Caddy 2 reverse-proxy `Caddyfile` + Docker Compose HTTPS overlay |
-| [`docs/adr/`](docs/adr) | Architecture Decision Records (`ADR-001` .. `ADR-006`) |
+| [`docs/adr/`](docs/adr) | Architecture Decision Records (`ADR-001` .. `ADR-007`) |
 | [`Casks/lektor.rb`](Casks/lektor.rb) | Homebrew Cask formula for macOS (`brew install --cask lektor`) |
 | [`gateway/`](gateway) | FastAPI AI Gateway (`REST`, `SSE`, `plain`, `/v1/chat/completions`, `/v1/check`, `/app` PWA, `MCP`) |
 | [`clients/macos/`](clients/macos) | Native Universal (`arm64` + `x86_64`) SwiftUI/AppKit macOS app (`LektorCore` + `LektorMac` + `.dmg`) |
-| [`clients/browser/`](clients/browser) | Cross-platform Manifest V3 Browser Extension (Chrome, Brave, Edge, Arc, Firefox + store kit) |
+| [`clients/desktop/`](clients/desktop) | Native Windows & Linux desktop app (Rust + Tauri v2, `#![forbid(unsafe_code)]`, embedded `harper-core`, Flathub) |
+| [`clients/browser/`](clients/browser) | Cross-platform Manifest V3 Browser Extension (Chrome, Brave, Edge, Arc, Firefox + automated 3-store kit) |
 | [`clients/ios-shortcuts/`](clients/ios-shortcuts) | Apple-signed `Lektor.shortcut` & `Lektor-Quick-Fix.shortcut`, `build_shortcut.py` & How-To guide |
 | [`locales/`](locales) | Shared UI localization catalogs (`en.json`, `de.json`) and community translation guide |
 | [`scripts/`](scripts) | Guided installer (`make setup`), locale validator & EN/DE latency benchmark suite |
