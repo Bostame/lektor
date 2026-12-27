@@ -675,6 +675,12 @@ struct PopoverContentView: View {
             // Compact Explain Toggle (matching capsule surface & height)
             Button {
                 state.explainChanges.toggle()
+                if state.explainChanges,
+                   !state.inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                   !state.needsAIConnectionNotice,
+                   (state.activePrimaryTab != .fix || (state.lastResult != nil && (state.lastResult?.explanations?.isEmpty ?? true))) {
+                    state.triggerImmediateAI()
+                }
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: state.explainChanges ? "lightbulb.fill" : "lightbulb")

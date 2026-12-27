@@ -35,6 +35,7 @@ struct AppState {
     gateway_providers: Mutex<Vec<GatewayProviderInfo>>,
     secret_presence: Mutex<HashMap<String, bool>>,
     initial_summon: Mutex<Option<SummonPayload>>,
+    pending_wayland_summon: Mutex<Option<(SummonPayload, u64)>>,
     config_path: PathBuf,
     is_pinned: AtomicBool,
     is_modal_open: AtomicBool,
@@ -45,7 +46,7 @@ struct AppState {
 
 #[derive(Debug, Clone, Serialize)]
 struct SummonPayload {
-    pillar: &'static str,
+    pillar: Option<&'static str>,
     auto_run: bool,
     clipboard_text: Option<String>,
 }
@@ -193,6 +194,188 @@ fn apply_launch_at_login(enabled: bool) -> Result<(), String> {
     Ok(())
 }
 
+fn resolve_cli_command() -> String {
+    if std::env::var("FLATPAK_ID").is_ok_and(|v| !v.trim().is_empty()) {
+        return "flatpak run io.github.bostame.lektor".to_owned();
+    }
+    if let Ok(appimage) = std::env::var("APPIMAGE") {
+        let trimmed = appimage.trim();
+        if !trimmed.is_empty() && std::path::Path::new(trimmed).is_file() {
+            return if trimmed.contains(' ') {
+                format!("\"{trimmed}\"")
+            } else {
+                trimmed.to_owned()
+            };
+        }
+    }
+    "lektor-desktop".to_owned()
+}
+
+#[cfg(target_os = "linux")]
+const GNOME_MEDIA_KEYS_SCHEMA: &str = "org.gnome.settings-daemon.plugins.media-keys";
+#[cfg(target_os = "linux")]
+const GNOME_CUSTOM_KEYBINDING_SCHEMA: &str =
+    "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding";
+#[cfg(any(target_os = "linux", test))]
+const GNOME_LEKTOR_SLOTS: [&str; 3] = [
+    "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/lektor-fix/",
+    "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/lektor-rewrite/",
+    "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/lektor-translate/",
+];
+
+#[cfg(any(target_os = "linux", test))]
+fn merge_gsettings_keybinding_list(current: &str, slots: &[&str], add: bool) -> String {
+    let trimmed = current.trim();
+    let mut items: Vec<String> = Vec::new();
+    if let Some(inner) = trimmed.strip_prefix('[').and_then(|s| s.strip_suffix(']')) {
+        for raw in inner.split(',') {
+            let entry = raw.trim().trim_matches('\'').trim_matches('"').trim();
+            if !entry.is_empty() && !items.iter().any(|existing| existing == entry) {
+                items.push(entry.to_owned());
+            }
+        }
+    }
+    if add {
+        for slot in slots {
+            if !items.iter().any(|existing| existing == slot) {
+                items.push((*slot).to_owned());
+            }
+        }
+    } else {
+        items.retain(|existing| !slots.iter().any(|slot| existing == slot));
+    }
+    if items.is_empty() {
+        "@as []".to_owned()
+    } else {
+        let joined = items
+            .iter()
+            .map(|item| format!("'{item}'"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        format!("[{joined}]")
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn is_gnome_desktop() -> bool {
+    let cur = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
+    let sess = std::env::var("DESKTOP_SESSION").unwrap_or_default();
+    let combined = format!("{cur}:{sess}").to_ascii_lowercase();
+    combined.contains("gnome") || combined.contains("ubuntu")
+}
+
+#[cfg(target_os = "linux")]
+fn can_configure_gnome_shortcuts() -> bool {
+    is_wayland_session()
+        && is_gnome_desktop()
+        && std::env::var("FLATPAK_ID").is_err()
+        && std::process::Command::new("gsettings")
+            .arg("--version")
+            .output()
+            .is_ok_and(|o| o.status.success())
+}
+
+#[cfg(target_os = "linux")]
+fn are_gnome_shortcuts_installed() -> bool {
+    if !can_configure_gnome_shortcuts() {
+        return false;
+    }
+    std::process::Command::new("gsettings")
+        .args(["get", GNOME_MEDIA_KEYS_SCHEMA, "custom-keybindings"])
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .is_some_and(|o| {
+            let txt = String::from_utf8_lossy(&o.stdout);
+            txt.contains(GNOME_LEKTOR_SLOTS[0])
+        })
+}
+
+#[cfg(target_os = "linux")]
+fn configure_gnome_shortcuts(enable: bool) -> Result<bool, String> {
+    if !can_configure_gnome_shortcuts() {
+        return Err(
+            "GNOME gsettings shortcuts are only available on Ubuntu/GNOME Wayland.".to_owned(),
+        );
+    }
+    let cur_out = std::process::Command::new("gsettings")
+        .args(["get", GNOME_MEDIA_KEYS_SCHEMA, "custom-keybindings"])
+        .output()
+        .map_err(|_| "Failed to read GNOME custom keyboard shortcuts.".to_owned())?;
+    let current = String::from_utf8_lossy(&cur_out.stdout);
+    let updated = merge_gsettings_keybinding_list(&current, &GNOME_LEKTOR_SLOTS, enable);
+
+    let set_list = std::process::Command::new("gsettings")
+        .args([
+            "set",
+            GNOME_MEDIA_KEYS_SCHEMA,
+            "custom-keybindings",
+            &updated,
+        ])
+        .output()
+        .map_err(|_| "Failed to update GNOME custom keyboard shortcuts.".to_owned())?;
+    if !set_list.status.success() {
+        return Err("GNOME rejected the keyboard shortcuts update.".to_owned());
+    }
+
+    if enable {
+        let cli = resolve_cli_command();
+        let specs = [
+            (
+                GNOME_LEKTOR_SLOTS[0],
+                "Lektor — Fix / Toggle",
+                format!("{cli} --toggle"),
+                "<Alt><Shift>l",
+            ),
+            (
+                GNOME_LEKTOR_SLOTS[1],
+                "Lektor — Rewrite",
+                format!("{cli} --summon rewrite"),
+                "<Alt><Shift>r",
+            ),
+            (
+                GNOME_LEKTOR_SLOTS[2],
+                "Lektor — Translate",
+                format!("{cli} --summon translate"),
+                "<Alt><Shift>t",
+            ),
+        ];
+        for (slot, name, cmd, binding) in specs {
+            let schema_path = format!("{GNOME_CUSTOM_KEYBINDING_SCHEMA}:{slot}");
+            for (key, val) in [
+                ("name", name),
+                ("command", cmd.as_str()),
+                ("binding", binding),
+            ] {
+                let res = std::process::Command::new("gsettings")
+                    .args(["set", &schema_path, key, val])
+                    .output()
+                    .map_err(|_| "Failed to configure GNOME custom keybinding.".to_owned())?;
+                if !res.status.success() {
+                    return Err("GNOME rejected one of the Lektor shortcut entries.".to_owned());
+                }
+            }
+        }
+    }
+    Ok(enable)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn can_configure_gnome_shortcuts() -> bool {
+    false
+}
+
+#[cfg(not(target_os = "linux"))]
+fn are_gnome_shortcuts_installed() -> bool {
+    false
+}
+
+#[cfg(not(target_os = "linux"))]
+#[allow(clippy::unnecessary_wraps)]
+fn configure_gnome_shortcuts(_enable: bool) -> Result<bool, String> {
+    Ok(false)
+}
+
 fn now_epoch_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -231,12 +414,16 @@ pub struct LocalCheckOutput {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[allow(clippy::struct_excessive_bools)]
 pub struct PlatformInfo {
     pub os: &'static str,
     pub is_wayland: bool,
     pub version: &'static str,
     pub shortcut_prefix: &'static str,
     pub shortcuts_registered: bool,
+    pub can_setup_gnome_shortcuts: bool,
+    pub gnome_shortcuts_installed: bool,
+    pub cli_command: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -254,13 +441,29 @@ fn lektor_platform_info(state: State<'_, AppState>) -> PlatformInfo {
     } else {
         "Ctrl+Alt"
     };
+    let can_gnome = can_configure_gnome_shortcuts();
+    let gnome_installed = are_gnome_shortcuts_installed();
     PlatformInfo {
         os: std::env::consts::OS,
         is_wayland: is_wayland_session(),
         version: env!("CARGO_PKG_VERSION"),
         shortcut_prefix,
-        shortcuts_registered: state.shortcuts_registered.load(Ordering::Relaxed),
+        shortcuts_registered: state.shortcuts_registered.load(Ordering::Relaxed) || gnome_installed,
+        can_setup_gnome_shortcuts: can_gnome,
+        gnome_shortcuts_installed: gnome_installed,
+        cli_command: resolve_cli_command(),
     }
+}
+
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+fn lektor_configure_gnome_shortcuts(
+    state: State<'_, AppState>,
+    enable: bool,
+) -> Result<bool, String> {
+    let active = configure_gnome_shortcuts(enable)?;
+    state.shortcuts_registered.store(active, Ordering::Relaxed);
+    Ok(active)
 }
 
 #[tauri::command]
@@ -775,20 +978,32 @@ fn present_and_emit_summon(
 ) {
     if let Some(win) = app.get_webview_window("main") {
         let state = app.state::<AppState>();
-        state
-            .last_summon_ms
-            .store(now_epoch_ms(), Ordering::Relaxed);
+        let now = now_epoch_ms();
+        state.last_summon_ms.store(now, Ordering::Relaxed);
+        let was_visible = win.is_visible().unwrap_or(false);
+        let was_focused = win.is_focused().unwrap_or(false);
+        // On Wayland, re-mapping an unfocused visible window via hide+show creates a fresh
+        // xdg_toplevel surface so GNOME Mutter brings Lektor forward instead of leaving it behind.
+        if is_wayland_session() && was_visible && !was_focused {
+            let _ = win.hide();
+        }
         let _ = win.unminimize();
         let _ = win.show();
         let _ = win.set_focus();
-        let _ = win.emit(
-            "lektor:summon",
-            SummonPayload {
-                pillar: pillar.unwrap_or("fix"),
-                auto_run,
-                clipboard_text,
-            },
-        );
+        let has_clip = clipboard_text.is_some();
+        let payload = SummonPayload {
+            pillar,
+            auto_run,
+            clipboard_text,
+        };
+        // On GNOME Wayland, clipboard reads are denied until the window holds keyboard focus.
+        // If empty right now, re-read on the incoming `WindowEvent::Focused(true)` event.
+        if is_wayland_session() && !has_clip && !was_focused {
+            if let Ok(mut pending) = state.pending_wayland_summon.lock() {
+                *pending = Some((payload.clone(), now));
+            }
+        }
+        let _ = win.emit("lektor:summon", payload);
     }
 }
 
@@ -824,7 +1039,10 @@ fn setup_tray_and_shortcuts(app: &tauri::App) -> Result<(bool, bool), tauri::Err
     }
 
     #[cfg(desktop)]
-    let shortcuts_ok = {
+    let shortcuts_ok = if is_wayland_session() {
+        // Wayland compositors isolate XWayland XGrabKey; use GNOME Custom Shortcuts / CLI summon instead.
+        are_gnome_shortcuts_installed()
+    } else {
         use tauri_plugin_global_shortcut::{GlobalShortcutExt as _, ShortcutState};
         // Linux GNOME/Ubuntu reserves Ctrl+Alt+L (Lock Screen) and Ctrl+Alt+T (Terminal),
         // so use non-colliding Alt+Shift+L/R/T on Linux (matching Lektor's Browser Extension).
@@ -889,7 +1107,7 @@ pub fn run() -> Result<(), tauri::Error> {
             let launched_autostart = startup_args.iter().any(|a| a == "--autostart");
             let startup_summon = parse_summon_args(&startup_args);
             let initial_summon = startup_summon.map(|(pillar, auto_run)| SummonPayload {
-                pillar: pillar.unwrap_or("fix"),
+                pillar,
                 auto_run,
                 clipboard_text: read_clipboard_snapshot(app.handle()),
             });
@@ -899,6 +1117,7 @@ pub fn run() -> Result<(), tauri::Error> {
                 gateway_providers: Mutex::new(Vec::new()),
                 secret_presence: Mutex::new(HashMap::new()),
                 initial_summon: Mutex::new(initial_summon),
+                pending_wayland_summon: Mutex::new(None),
                 config_path,
                 is_pinned: AtomicBool::new(initial_pinned),
                 is_modal_open: AtomicBool::new(false),
@@ -958,13 +1177,32 @@ pub fn run() -> Result<(), tauri::Error> {
                     let _ = window.hide();
                 }
             }
+            tauri::WindowEvent::Focused(true) => {
+                if is_wayland_session() {
+                    let state = window.state::<AppState>();
+                    let pending = state
+                        .pending_wayland_summon
+                        .lock()
+                        .ok()
+                        .and_then(|mut g| g.take());
+                    if let Some((mut payload, ts)) = pending {
+                        if now_epoch_ms().saturating_sub(ts) <= 3500 {
+                            if let Some(clip) = read_clipboard_snapshot(window.app_handle()) {
+                                payload.clipboard_text = Some(clip);
+                                let _ = window.emit("lektor:summon", payload);
+                            }
+                        }
+                    }
+                }
+            }
             tauri::WindowEvent::Focused(false) => {
                 let state = window.state::<AppState>();
                 let since_summon =
                     now_epoch_ms().saturating_sub(state.last_summon_ms.load(Ordering::Relaxed));
+                let grace_ms = if is_wayland_session() { 1200 } else { 600 };
                 if !state.is_pinned.load(Ordering::Relaxed)
                     && !state.is_modal_open.load(Ordering::Relaxed)
-                    && since_summon > 600
+                    && since_summon > grace_ms
                 {
                     let _ = window.hide();
                 }
@@ -973,6 +1211,7 @@ pub fn run() -> Result<(), tauri::Error> {
         })
         .invoke_handler(tauri::generate_handler![
             lektor_platform_info,
+            lektor_configure_gnome_shortcuts,
             lektor_list_languages,
             lektor_fetch_gateway_providers,
             lektor_list_available_engines,
@@ -1056,5 +1295,24 @@ mod tests {
         let entry = format_desktop_autostart_entry("/opt/My Apps/lektor-desktop");
         assert!(entry.contains("Exec=\"/opt/My Apps/lektor-desktop\" --autostart"));
         assert!(entry.contains("X-GNOME-Autostart-enabled=true"));
+    }
+
+    #[test]
+    fn gsettings_keybinding_list_merges_and_removes_non_destructively() {
+        let added_empty = merge_gsettings_keybinding_list("@as []", &GNOME_LEKTOR_SLOTS, true);
+        assert!(added_empty.contains("lektor-fix/"));
+        assert!(added_empty.contains("lektor-translate/"));
+
+        let existing =
+            "['/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom0/']";
+        let merged = merge_gsettings_keybinding_list(existing, &GNOME_LEKTOR_SLOTS, true);
+        assert!(merged.contains("custom0/"));
+        assert!(merged.contains("lektor-rewrite/"));
+
+        let removed = merge_gsettings_keybinding_list(&merged, &GNOME_LEKTOR_SLOTS, false);
+        assert_eq!(removed, existing);
+
+        let cleared = merge_gsettings_keybinding_list(&added_empty, &GNOME_LEKTOR_SLOTS, false);
+        assert_eq!(cleared, "@as []");
     }
 }

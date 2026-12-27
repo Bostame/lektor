@@ -522,6 +522,40 @@ button:focus-visible {
   font-size: 12px;
 }
 
+button.hint-item {
+  width: 100%;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--lk-text);
+  border-radius: 6px;
+  padding: 4px 6px;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  transition: background 120ms ease-out, border-color 120ms ease-out;
+}
+
+button.hint-item:hover {
+  background: var(--lk-btn-hover);
+  border-color: var(--lk-border);
+}
+
+.hint-apply-tag {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--lk-accent-ink);
+  flex-shrink: 0;
+}
+
+.wayland-action-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .result-header,
 .card-head,
 .settings-header,

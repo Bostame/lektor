@@ -33,7 +33,15 @@ const state = {
   availableEngines: [],
   gatewayProviders: [],
   engineOverride: { fix: null, rewrite: null, translate: null },
-  platform: { os: "linux", is_wayland: false, version: "0.7.6", shortcut_prefix: "Alt+Shift" },
+  platform: {
+    os: "linux",
+    is_wayland: false,
+    version: "0.7.6",
+    shortcut_prefix: "Alt+Shift",
+    can_setup_gnome_shortcuts: false,
+    gnome_shortcuts_installed: false,
+    cli_command: "lektor-desktop",
+  },
   lastResult: null,
   streamingText: "",
   lastLocalHints: [],
@@ -182,6 +190,35 @@ function updateEngineBadge() {
   setText("engineBadge", map[id] || id);
 }
 
+async function selectPillarEngineRoute(routeValue) {
+  const menu = $("engineMenu");
+  state.engineOverride[state.pillar] = null;
+  if (state.settings && state.settings.routing) {
+    const next = structuredClone(state.settings);
+    next.routing[state.pillar] = routeValue;
+    try {
+      state.settings = await invoke("lektor_save_settings", { nextSettings: next });
+    } catch (err) {
+      showError(err);
+      return;
+    }
+  }
+  menu.classList.add("hidden");
+  $("engineSwitcherBtn").setAttribute("aria-expanded", "false");
+  updateEngineBadge();
+  updatePillarUI();
+  const hasText = Boolean($("draftInput")?.value.trim());
+  const eff = effectiveEngineId();
+  if (
+    hasText &&
+    eff !== "offline" &&
+    (state.pillar !== "fix" || Boolean(state.lastResult) || Boolean(state.settings?.live_ai_enabled))
+  ) {
+    resetInFlightRequest();
+    runPrimaryAction();
+  }
+}
+
 function renderEngineMenu() {
   const menu = $("engineMenu");
   menu.replaceChildren();
@@ -201,19 +238,8 @@ function renderEngineMenu() {
     mark.textContent = "✓";
     autoBtn.appendChild(mark);
   }
-  autoBtn.addEventListener("click", async () => {
-    state.engineOverride[state.pillar] = null;
-    if (state.settings && state.settings.routing) {
-      const next = structuredClone(state.settings);
-      next.routing[state.pillar] = "default";
-      try {
-        state.settings = await invoke("lektor_save_settings", { nextSettings: next });
-      } catch {}
-    }
-    menu.classList.add("hidden");
-    $("engineSwitcherBtn").setAttribute("aria-expanded", "false");
-    updateEngineBadge();
-    updatePillarUI();
+  autoBtn.addEventListener("click", () => {
+    selectPillarEngineRoute("default");
   });
   menu.appendChild(autoBtn);
 
@@ -244,23 +270,9 @@ function renderEngineMenu() {
       btn.appendChild(mark);
     }
 
-    btn.addEventListener("click", async () => {
+    btn.addEventListener("click", () => {
       // Update ONLY this pillar's per-action route — never overwrite the global Default Engine
-      state.engineOverride[state.pillar] = null;
-      if (state.settings && state.settings.routing) {
-        const next = structuredClone(state.settings);
-        next.routing[state.pillar] = eng.id;
-        try {
-          state.settings = await invoke("lektor_save_settings", { nextSettings: next });
-        } catch {}
-      }
-      menu.classList.add("hidden");
-      $("engineSwitcherBtn").setAttribute("aria-expanded", "false");
-      updateEngineBadge();
-      updatePillarUI();
-      if ($("draftInput")?.value.trim() && state.lastResult && !state.isLoading) {
-        runPrimaryAction();
-      }
+      selectPillarEngineRoute(eng.id);
     });
     menu.appendChild(btn);
   });
@@ -302,6 +314,14 @@ function renderPresetsMenu() {
       state.formality = preset.formality;
       syncControlSelections();
       updatePillarUI();
+      if (state.settings?.remember_tone) {
+        const next = structuredClone(state.settings);
+        next.last_tone = state.tone;
+        next.last_formality = state.formality;
+        next.last_language = state.language;
+        state.settings = next;
+        invoke("lektor_save_settings", { nextSettings: next }).catch(() => {});
+      }
       menu.classList.add("hidden");
       $("presetsBtn").setAttribute("aria-expanded", "false");
       handleControlChanged({ pillarChanged });
@@ -330,6 +350,7 @@ function updatePillarUI() {
   });
   toggleHidden("rewriteTones", state.pillar !== "rewrite");
   toggleHidden("instructionRow", state.pillar !== "rewrite");
+  toggleHidden("formalitySeg", state.pillar !== "translate");
 
   const engine = effectiveEngineId();
   const cta = $("primaryActionBtn");
@@ -366,7 +387,16 @@ function updateLanguagePairButtons() {
 
 function updateCapabilityNotice() {
   const notice = $("capabilityNotice");
-  const usesDeepL = state.pillar === "translate" && effectiveEngineId() === "deepl";
+  const engine = effectiveEngineId();
+  if (state.pillar !== "fix" && engine === "offline") {
+    notice.textContent = t(
+      "notice.offlineAiRequired",
+      "Rewrite and Translate need an AI engine — pick one from the top switcher or Settings."
+    );
+    notice.classList.remove("hidden");
+    return;
+  }
+  const usesDeepL = state.pillar === "translate" && engine === "deepl";
   if (usesDeepL) {
     const targetLangs = [
       state.settings?.primary_language,
@@ -388,6 +418,36 @@ function updateCapabilityNotice() {
   notice.textContent = "";
 }
 
+function applySingleLocalHint(hint) {
+  const draftEl = $("draftInput");
+  const text = draftEl?.value || "";
+  if (!text || !hint?.is_auto_fixable) return;
+  const enc = new TextEncoder();
+  const dec = new TextDecoder();
+  const bytes = enc.encode(text);
+  if (
+    typeof hint.start === "number" &&
+    typeof hint.end === "number" &&
+    hint.start >= 0 &&
+    hint.end <= bytes.length &&
+    hint.start <= hint.end &&
+    dec.decode(bytes.slice(hint.start, hint.end)) === hint.original
+  ) {
+    const before = dec.decode(bytes.slice(0, hint.start));
+    const after = dec.decode(bytes.slice(hint.end));
+    draftEl.value = `${before}${hint.suggestion}${after}`;
+  } else {
+    const idx = text.indexOf(hint.original);
+    if (idx === -1) return;
+    draftEl.value = text.slice(0, idx) + hint.suggestion + text.slice(idx + hint.original.length);
+  }
+  state.lastResult = null;
+  renderResult();
+  updateCounter();
+  scheduleLocalScan();
+  scheduleLiveAi();
+}
+
 function renderLocalHints(hints) {
   state.lastLocalHints = hints;
   const box = $("localHintsBox");
@@ -404,12 +464,26 @@ function renderLocalHints(hints) {
   fixBtn.classList.toggle("hidden", fixable.length === 0);
 
   hints.slice(0, 6).forEach((hint) => {
-    const row = document.createElement("div");
-    row.className = "hint-item";
-    const desc = document.createElement("span");
-    desc.textContent = `${hint.original} → ${hint.suggestion} (${hint.reason})`;
-    row.appendChild(desc);
-    box.appendChild(row);
+    if (hint.is_auto_fixable) {
+      const row = document.createElement("button");
+      row.type = "button";
+      row.className = "hint-item";
+      const desc = document.createElement("span");
+      desc.textContent = `${hint.original} → ${hint.suggestion} (${hint.reason})`;
+      const tag = document.createElement("span");
+      tag.className = "hint-apply-tag";
+      tag.textContent = t("tab.fix", "Fix");
+      row.append(desc, tag);
+      row.addEventListener("click", () => applySingleLocalHint(hint));
+      box.appendChild(row);
+    } else {
+      const row = document.createElement("div");
+      row.className = "hint-item";
+      const desc = document.createElement("span");
+      desc.textContent = `${hint.original} → ${hint.suggestion} (${hint.reason})`;
+      row.appendChild(desc);
+      box.appendChild(row);
+    }
   });
   box.classList.remove("hidden");
   scheduleWindowResize();
@@ -444,7 +518,8 @@ function scheduleLiveAi() {
   const text = $("draftInput").value.trim();
   if (text.length < 3) return;
   liveAiTimer = setTimeout(() => {
-    if (!state.isLoading && state.activeView === "hudView") {
+    liveAiTimer = null;
+    if (state.activeView === "hudView" && $("draftInput")?.value.trim().length >= 3) {
       runPrimaryAction();
     }
   }, 450);
@@ -564,20 +639,26 @@ function handleControlChanged({ pillarChanged = false, allowFixAuto = false } = 
       }
     }
     scheduleLocalScan();
-    if (hasText && engine !== "offline" && (state.settings?.live_ai_enabled || allowFixAuto)) {
-      controlTriggerTimer = setTimeout(() => {
-        controlTriggerTimer = null;
-        if (state.activeView === "hudView" && $("draftInput")?.value.trim()) {
-          runPrimaryAction();
-        }
-      }, 140);
+    if (hasText && (state.settings?.live_ai_enabled || allowFixAuto)) {
+      if (engine !== "offline" || allowFixAuto) {
+        controlTriggerTimer = setTimeout(() => {
+          controlTriggerTimer = null;
+          if (state.activeView === "hudView" && $("draftInput")?.value.trim()) {
+            runPrimaryAction();
+          }
+        }, 140);
+      }
     }
     return;
   }
 
-  // Rewrite & Translate tabs: auto-trigger AI on switch/style change (matches macOS AppState)
+  // Rewrite & Translate tabs: clear stale cross-pillar output and auto-trigger AI
   resetInFlightRequest();
   renderLocalHints([]);
+  if (pillarChanged && state.lastResult) {
+    state.lastResult = null;
+    renderResult();
+  }
   if (!hasText) {
     if (state.lastResult) {
       state.lastResult = null;
@@ -586,10 +667,6 @@ function handleControlChanged({ pillarChanged = false, allowFixAuto = false } = 
     return;
   }
   if (engine === "offline") {
-    if (pillarChanged && state.lastResult) {
-      state.lastResult = null;
-      renderResult();
-    }
     return;
   }
   controlTriggerTimer = setTimeout(() => {
@@ -602,6 +679,10 @@ function handleControlChanged({ pillarChanged = false, allowFixAuto = false } = 
 
 function resetInFlightRequest() {
   cancelPendingControlTrigger();
+  if (liveAiTimer) {
+    clearTimeout(liveAiTimer);
+    liveAiTimer = null;
+  }
   state.activeRequestId += 1;
   state.isLoading = false;
   state.streamingText = "";
@@ -1854,6 +1935,7 @@ async function saveSettingsForm({ closeAfter = true } = {}) {
     state.engineOverride = { fix: null, rewrite: null, translate: null };
     applyTheme(state.settings.theme);
     await loadAndApplyLocale(state.settings.ui_language);
+    syncGnomeShortcutsUI();
     syncRoutingGatewayOptions();
     syncPinButton();
     updateLangPairSubtitle();
@@ -1995,10 +2077,12 @@ function wireEvents() {
 
     if (mod && ev.key === "Enter") {
       ev.preventDefault();
-      if (state.isLoading) return;
-      if (ev.shiftKey && state.lastResult) {
-        invoke("lektor_apply_result", { text: state.lastResult.rewritten_text }).catch(showError);
+      if (ev.shiftKey) {
+        if (state.lastResult && !state.isLoading) {
+          invoke("lektor_apply_result", { text: state.lastResult.rewritten_text }).catch(showError);
+        }
       } else {
+        resetInFlightRequest();
         runPrimaryAction();
       }
     } else if (mod && ["1", "2", "3"].includes(ev.key)) {
@@ -2006,9 +2090,16 @@ function wireEvents() {
       const map = { "1": "fix", "2": "rewrite", "3": "translate" };
       const nextPillar = map[ev.key];
       const pillarChanged = state.pillar !== nextPillar;
+      if (!pillarChanged && nextPillar === "rewrite") {
+        // Pressing Ctrl+2 while already on Rewrite cycles through the 6 styles (macOS parity)
+        const order = ["rephrase", "improve_clarity", "concise", "professional", "casual", "academic"];
+        const idx = order.indexOf(state.tone);
+        state.tone = order[(idx + 1) % order.length];
+        syncControlSelections();
+      }
       state.pillar = nextPillar;
       updatePillarUI();
-      handleControlChanged({ pillarChanged });
+      handleControlChanged({ pillarChanged, allowFixAuto: !pillarChanged && nextPillar === "fix" });
     } else if (mod && keyLower === "e") {
       ev.preventDefault();
       $("explainBtn").click();
@@ -2073,7 +2164,8 @@ function wireEvents() {
       const pillarChanged = state.pillar !== nextPillar;
       state.pillar = nextPillar;
       updatePillarUI();
-      handleControlChanged({ pillarChanged });
+      // Clicking Fix while already on Fix triggers it explicitly; switching to Rewrite/Translate auto-runs AI.
+      handleControlChanged({ pillarChanged, allowFixAuto: !pillarChanged && nextPillar === "fix" });
       resizeWindowImmediate();
     });
   });
@@ -2121,11 +2213,22 @@ function wireEvents() {
     $("explainBtn").classList.toggle("active-accent", state.explain);
     $("explainBtn").setAttribute("aria-pressed", String(state.explain));
     toggleHidden("explainLabel", !state.explain);
+    const hasText = Boolean($("draftInput")?.value.trim());
+    const needsExplain =
+      state.explain &&
+      hasText &&
+      effectiveEngineId() !== "offline" &&
+      (state.pillar !== "fix" ||
+        (Boolean(state.lastResult) && !(state.lastResult.explanations?.length > 0)));
+    if (needsExplain) {
+      handleControlChanged({ allowFixAuto: true });
+    }
   });
 
   $("draftInput").addEventListener("input", () => {
     updateCounter();
-    if (!$("draftInput").value.trim()) {
+    const val = $("draftInput").value;
+    if (!val.trim()) {
       resetInFlightRequest();
       state.lastResult = null;
       state.undoStack = [];
@@ -2134,6 +2237,10 @@ function wireEvents() {
       showError("");
       updatePillarUI();
       return;
+    }
+    if (state.lastResult && val !== state.lastResult.rewritten_text) {
+      state.lastResult = null;
+      renderResult();
     }
     scheduleLocalScan();
     scheduleLiveAi();
@@ -2154,8 +2261,11 @@ function wireEvents() {
       language: state.language,
     });
     $("draftInput").value = out.fixed_text;
+    state.lastResult = null;
+    renderResult();
     updateCounter();
     renderLocalHints([]);
+    scheduleLiveAi();
   });
 
   $("clearBtn").addEventListener("click", () => {
@@ -2174,9 +2284,18 @@ function wireEvents() {
     try {
       const clip = await invoke("lektor_read_clipboard");
       if (clip) {
+        resetInFlightRequest();
         $("draftInput").value = clip;
+        state.lastResult = null;
+        state.undoStack = [];
+        renderResult();
         updateCounter();
-        scheduleLocalScan();
+        if (state.pillar !== "fix" && effectiveEngineId() !== "offline") {
+          handleControlChanged();
+        } else {
+          scheduleLocalScan();
+          scheduleLiveAi();
+        }
       }
     } catch {
       showError(t("err.clipboardEmpty", "Clipboard is empty — press Ctrl+V inside the box."));
@@ -2233,8 +2352,11 @@ function wireEvents() {
   $("useAsInputBtn").addEventListener("click", () => {
     if (!state.lastResult) return;
     $("draftInput").value = state.lastResult.rewritten_text;
+    state.lastResult = null;
+    renderResult();
     updateCounter();
     scheduleLocalScan();
+    scheduleLiveAi();
   });
 
   $("undoBtn").addEventListener("click", () => {
@@ -2688,6 +2810,32 @@ function wireEvents() {
     showView("hudView");
   }
 
+  async function toggleGnomeShortcuts() {
+    const nextEnable = !state.platform.gnome_shortcuts_installed;
+    const btns = [$("gnomeShortcutsBtn"), $("onboardGnomeShortcutsBtn")].filter(Boolean);
+    btns.forEach((b) => {
+      b.disabled = true;
+    });
+    try {
+      const active = await invoke("lektor_configure_gnome_shortcuts", { enable: nextEnable });
+      state.platform.gnome_shortcuts_installed = Boolean(active);
+      syncGnomeShortcutsUI();
+      btns.forEach((b) => {
+        b.classList.add("flash-ok");
+        setTimeout(() => b.classList.remove("flash-ok"), 1400);
+      });
+    } catch (err) {
+      setStatus("gnomeShortcutsStatus", String(err), "err");
+      setStatus("onboardGnomeStatus", String(err), "err");
+    } finally {
+      btns.forEach((b) => {
+        b.disabled = false;
+      });
+    }
+  }
+  $("gnomeShortcutsBtn")?.addEventListener("click", toggleGnomeShortcuts);
+  $("onboardGnomeShortcutsBtn")?.addEventListener("click", toggleGnomeShortcuts);
+
   $("openChromeStoreBtn").addEventListener("click", () => {
     invoke("lektor_open_external_url", {
       url: "https://chromewebstore.google.com/detail/lektor/kiihcfacgomnimolaofkimicpfnnodjo",
@@ -2738,21 +2886,54 @@ function wireEvents() {
   });
 }
 
+function syncGnomeShortcutsUI() {
+  const canSetup = Boolean(state.platform.can_setup_gnome_shortcuts);
+  const installed = Boolean(state.platform.gnome_shortcuts_installed);
+  toggleHidden("gnomeShortcutsActions", !canSetup);
+  toggleHidden("onboardGnomeShortcutsRow", !canSetup);
+  const btnLabel = installed
+    ? t("btn.removeUbuntuShortcuts", "Remove Shortcuts")
+    : t("btn.enableUbuntuShortcuts", "Enable Ubuntu Shortcuts");
+  if ($("gnomeShortcutsBtn")) $("gnomeShortcutsBtn").textContent = btnLabel;
+  if ($("onboardGnomeShortcutsBtn")) $("onboardGnomeShortcutsBtn").textContent = btnLabel;
+  if (installed) {
+    setStatus("gnomeShortcutsStatus", t("status.ubuntuShortcutsActive", "● Active in Ubuntu"), "ok");
+    setStatus("onboardGnomeStatus", t("status.ubuntuShortcutsActive", "● Active in Ubuntu"), "ok");
+  } else {
+    setStatus("gnomeShortcutsStatus", "");
+    setStatus(
+      "onboardGnomeStatus",
+      t("onboarding.gnomeShortcutsHint", "Register Alt+Shift+L / R / T directly in Ubuntu GNOME Shortcuts")
+    );
+  }
+  const cli = state.platform.cli_command || "lektor-desktop";
+  setText("waylandCmdFix", `${cli} --toggle`);
+  setText("waylandCmdRewrite", `${cli} --summon rewrite`);
+  setText("waylandCmdTranslate", `${cli} --summon translate`);
+}
+
 function applySummonPayload(payload) {
-  const target = typeof payload === "string" ? payload : String(payload?.pillar || "fix");
+  const target =
+    typeof payload === "string"
+      ? payload
+      : payload && typeof payload === "object" && typeof payload.pillar === "string"
+        ? payload.pillar
+        : null;
   const autoRun = Boolean(payload && typeof payload === "object" && payload.auto_run);
   const clip =
     payload && typeof payload === "object" && typeof payload.clipboard_text === "string"
       ? payload.clipboard_text.trim()
       : "";
 
+  const prevPillar = state.pillar;
   if (state.activeView === "settingsView") discardSettingsDraft();
   showView("hudView");
   showError("");
-  if (["fix", "rewrite", "translate"].includes(target)) {
+  if (target && ["fix", "rewrite", "translate"].includes(target)) {
     state.pillar = target;
     updatePillarUI();
   }
+  const pillarChanged = state.pillar !== prevPillar;
   const draftEl = $("draftInput");
   if (clip && (!draftEl.value.trim() || clip !== state.lastSummonClipboard)) {
     resetInFlightRequest();
@@ -2763,11 +2944,17 @@ function applySummonPayload(payload) {
     renderResult();
     updateCounter();
     updatePillarUI();
+  } else if (pillarChanged) {
+    resetInFlightRequest();
+    state.lastResult = null;
+    renderResult();
   }
   draftEl.focus();
-  scheduleLocalScan();
   if (autoRun && draftEl.value.trim()) {
     runPrimaryAction();
+  } else {
+    scheduleLocalScan();
+    scheduleLiveAi();
   }
 }
 
@@ -2855,10 +3042,11 @@ async function bootstrap() {
     await loadAndApplyLocale(state.settings.ui_language);
     syncPinButton();
     toggleHidden("waylandShortcutsCard", !platform.is_wayland);
+    syncGnomeShortcutsUI();
     setText(
       "onboardPlatformNote",
       platform.is_wayland
-        ? t("onboarding.waylandNote", "Wayland active: copy text first, and bind `lektor-desktop --summon fix` / `rewrite` / `translate` in Ubuntu Keyboard Shortcuts.")
+        ? t("onboarding.waylandNote", "Wayland active: copy text first, then summon Lektor via Ubuntu Shortcuts (Alt+Shift+L / R / T).")
         : t("onboarding.shortcutsReady", "Select text in any app and press Ctrl+Alt+L / R / T").replace(
             /(Ctrl\+Alt|Strg\+Alt)/g,
             prefix
