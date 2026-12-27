@@ -955,7 +955,7 @@ struct SettingsView: View {
     }
 
     private var appVersion: String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.8.0"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.8.1"
     }
 
     private func languagePickerMenu(

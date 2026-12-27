@@ -414,11 +414,14 @@ test("resolveTranslationTarget handles configurable EN <-> FR and EN <-> ES pair
   assert.equal(resolveTranslationTarget("Let's review the release notes.", "auto", ["en", "bn"]), "bn");
 });
 
-test("phone PWA app.js script parses cleanly", () => {
+test("phone PWA app.js script parses cleanly and uses zero unsafe HTML DOM sinks", () => {
   const appJsPath = path.join(__dirname, "..", "..", "gateway", "src", "lektor_gateway", "web", "app.js");
   const js = fs.readFileSync(appJsPath, "utf8");
   assert.ok(js.length > 500, "app.js must contain the PWA script");
   assert.doesNotThrow(() => new Function(js));
+  assert.equal(/\.\s*(innerHTML|outerHTML)\s*=/.test(js), false, "app.js must not assign innerHTML/outerHTML");
+  assert.equal(/insertAdjacentHTML\s*\(/.test(js), false, "app.js must not call insertAdjacentHTML");
+  assert.equal(/new\s+DOMParser\b/.test(js), false, "app.js must not instantiate DOMParser");
 });
 
 test("popup.js update checker compares semver and rejects untrusted release URLs", () => {

@@ -188,6 +188,7 @@ class GrammarCheckService:
         self._settings = settings
         self._owns_client = http_client is None
         self._client = http_client or httpx.AsyncClient(
+            follow_redirects=False,
             timeout=httpx.Timeout(settings.languagetool_timeout_seconds, connect=1.0),
         )
         self._harper_bin = find_harper_binary() if settings.enable_harper else None

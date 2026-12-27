@@ -35,10 +35,53 @@
       }
       const $ = (id) => document.getElementById(id);
 
-      const ICON_SPARKLES = `<svg class="ic-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2l1.4 3.6L13 7l-3.6 1.4L8 12l-1.4-3.6L3 7l3.6-1.4L8 2z"/></svg>`;
-      const ICON_TRANSLATE = `<svg class="ic-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5h10M10.5 3L13 5.5 10.5 8M13 10.5H3M5.5 8L3 10.5 5.5 13"/></svg>`;
-      const ICON_GEAR = `<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="2.3"/><path d="M13.2 8a5.2 5.2 0 0 0-.08-.9l1.38-1.08-1.3-2.25-1.66.66a5.1 5.1 0 0 0-1.56-.9L9.72 1.8h-2.6l-.26 1.73a5.1 5.1 0 0 0-1.56.9l-1.66-.66-1.3 2.25L3.72 7.1a5.2 5.2 0 0 0 0 1.8L2.34 9.98l1.3 2.25 1.66-.66c.47.38 1 .68 1.56.9l.26 1.73h2.6l.26-1.73c.56-.22 1.09-.52 1.56-.9l1.66.66 1.3-2.25-1.38-1.08c.05-.3.08-.6.08-.9z"/></svg>`;
-      const ICON_DONE = `<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.2"/><path d="M5.4 8.2l1.8 1.8 3.5-3.8"/></svg>`;
+      const SVG_NS = "http://www.w3.org/2000/svg";
+      function makeSvg(cls, strokeWidth, shapes) {
+        const svg = document.createElementNS(SVG_NS, "svg");
+        svg.setAttribute("class", cls);
+        svg.setAttribute("viewBox", "0 0 16 16");
+        svg.setAttribute("fill", "none");
+        svg.setAttribute("stroke", "currentColor");
+        svg.setAttribute("stroke-width", strokeWidth);
+        svg.setAttribute("stroke-linecap", "round");
+        svg.setAttribute("stroke-linejoin", "round");
+        svg.setAttribute("aria-hidden", "true");
+        for (const [tag, attrs] of shapes) {
+          const el = document.createElementNS(SVG_NS, tag);
+          for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+          svg.appendChild(el);
+        }
+        return svg;
+      }
+      function makeSparklesIcon() {
+        return makeSvg("ic-sm", "1.5", [["path", { d: "M8 2l1.4 3.6L13 7l-3.6 1.4L8 12l-1.4-3.6L3 7l3.6-1.4L8 2z" }]]);
+      }
+      function makeTranslateIcon() {
+        return makeSvg("ic-sm", "1.6", [["path", { d: "M3 5.5h10M10.5 3L13 5.5 10.5 8M13 10.5H3M5.5 8L3 10.5 5.5 13" }]]);
+      }
+      function makeGearIcon() {
+        return makeSvg("ic", "1.45", [
+          ["circle", { cx: "8", cy: "8", r: "2.3" }],
+          ["path", { d: "M13.2 8a5.2 5.2 0 0 0-.08-.9l1.38-1.08-1.3-2.25-1.66.66a5.1 5.1 0 0 0-1.56-.9L9.72 1.8h-2.6l-.26 1.73a5.1 5.1 0 0 0-1.56.9l-1.66-.66-1.3 2.25L3.72 7.1a5.2 5.2 0 0 0 0 1.8L2.34 9.98l1.3 2.25 1.66-.66c.47.38 1 .68 1.56.9l.26 1.73h2.6l.26-1.73c.56-.22 1.09-.52 1.56-.9l1.66.66 1.3-2.25-1.38-1.08c.05-.3.08-.6.08-.9z" }],
+        ]);
+      }
+      function makeDoneIcon() {
+        return makeSvg("ic", "1.6", [
+          ["circle", { cx: "8", cy: "8", r: "6.2" }],
+          ["path", { d: "M5.4 8.2l1.8 1.8 3.5-3.8" }],
+        ]);
+      }
+      function replaceSelectOptions(selectEl, items) {
+        if (!selectEl) return;
+        const frag = document.createDocumentFragment();
+        for (const item of items) {
+          const opt = document.createElement("option");
+          opt.value = item.value;
+          opt.textContent = item.label;
+          frag.appendChild(opt);
+        }
+        selectEl.replaceChildren(frag);
+      }
 
       function loadLanguagePair() {
         try {
@@ -153,10 +196,6 @@
         return h;
       }
 
-      function escapeHtml(s) {
-        return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-      }
-
       function displayToken(s) {
         if (!s) return "";
         if (!s.trim()) {
@@ -205,7 +244,10 @@
         const mode = activeMode();
         const runBtn = $("runBtn");
         runBtn.className = state.lastResult ? "btn" : "btn primary";
-        runBtn.innerHTML = `${mode === "translate" ? ICON_TRANSLATE : ICON_SPARKLES} ${escapeHtml(pwaCtaLabel(mode))}`;
+        runBtn.replaceChildren(
+          mode === "translate" ? makeTranslateIcon() : makeSparklesIcon(),
+          document.createTextNode(` ${pwaCtaLabel(mode)}`)
+        );
 
         const text = $("inputText").value;
         const words = text.trim() ? text.trim().split(/\s+/).length : 0;
@@ -274,7 +316,7 @@
 
         const btn = $("settingsBtn");
         btn.classList.toggle("hidden", locked);
-        btn.innerHTML = showingSettings ? ICON_DONE : ICON_GEAR;
+        btn.replaceChildren(showingSettings ? makeDoneIcon() : makeGearIcon());
         btn.title = showingSettings ? pwaT("btn.done", "Done") : pwaT("settings.title", "Settings");
 
         const pill = $("connStatusPill");
@@ -340,13 +382,13 @@
         const firstDefault = visible.find((p) => p.is_default) || visible[0];
         const autoLabel = firstDefault ? formatGatewayOptionLabel(firstDefault) : "Server";
         const currentVal = sel ? sel.value : (localStorage.getItem(PROVIDER_STORAGE_KEY) || "");
-        quickSel.innerHTML =
-          `<option value="">${escapeHtml(visible.length > 1 ? `Auto · ${autoLabel}` : autoLabel)}</option>` +
-          (visible.length > 1
-            ? visible
-                .map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(formatGatewayOptionLabel(p))}</option>`)
-                .join("")
-            : "");
+        const quickOpts = [
+          { value: "", label: visible.length > 1 ? `Auto · ${autoLabel}` : autoLabel },
+          ...(visible.length > 1
+            ? visible.map((p) => ({ value: String(p.id || ""), label: formatGatewayOptionLabel(p) }))
+            : []),
+        ];
+        replaceSelectOptions(quickSel, quickOpts);
         if ([...quickSel.options].some((o) => o.value === currentVal)) {
           quickSel.value = currentVal;
         } else {
@@ -380,10 +422,10 @@
           state.providers = Array.isArray(items) ? items : [];
           const sel = $("providerSelect");
           const savedProv = localStorage.getItem(PROVIDER_STORAGE_KEY) || sel.value || "";
-          const optsHtml = `<option value="">Auto (Server Default)</option>` + state.providers
-            .map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(formatGatewayOptionLabel(p))}</option>`)
-            .join("");
-          sel.innerHTML = optsHtml;
+          replaceSelectOptions(sel, [
+            { value: "", label: "Auto (Server Default)" },
+            ...state.providers.map((p) => ({ value: String(p.id || ""), label: formatGatewayOptionLabel(p) })),
+          ]);
           if ([...sel.options].some((o) => o.value === savedProv)) sel.value = savedProv;
           syncQuickProviderOptions();
           state.connected = true;
@@ -410,21 +452,26 @@
         const engName = engine === "languagetool" ? "LanguageTool" : "Harper";
         $("hintsTitle").textContent = `${pwaT("hints.prefix", "Instant Hints")} (Local + ${engName})`;
         $("fixAllBtn").textContent = `${pwaT("btn.fixAll", "Fix All")} (${state.hints.length})`;
-        $("hintsRow").innerHTML = state.hints
-          .map((h, i) => {
-            const cls = h.kind === "spelling" ? "spelling" : (h.kind === "formatting" || h.rule === "Spaces") ? "format" : "";
-            return `
-              <button class="hint-pill" data-idx="${i}" type="button" title="${escapeHtml(h.message)}">
-                <span class="del ${cls}">${escapeHtml(displayToken(h.original))}</span>
-                <span>→</span>
-                <span class="add">${escapeHtml(displayToken(h.suggestion) || "✕")}</span>
-              </button>
-            `;
-          })
-          .join("");
-        $("hintsRow").querySelectorAll(".hint-pill").forEach((btn) => {
-          btn.addEventListener("click", () => applySingleHint(Number(btn.dataset.idx)));
+        const frag = document.createDocumentFragment();
+        state.hints.forEach((h, i) => {
+          const cls = h.kind === "spelling" ? "spelling" : (h.kind === "formatting" || h.rule === "Spaces") ? "format" : "";
+          const btn = document.createElement("button");
+          btn.className = "hint-pill";
+          btn.type = "button";
+          btn.title = String(h.message || "");
+          const del = document.createElement("span");
+          del.className = cls ? `del ${cls}` : "del";
+          del.textContent = displayToken(h.original);
+          const arrow = document.createElement("span");
+          arrow.textContent = "→";
+          const add = document.createElement("span");
+          add.className = "add";
+          add.textContent = displayToken(h.suggestion) || "✕";
+          btn.append(del, arrow, add);
+          btn.addEventListener("click", () => applySingleHint(i));
+          frag.appendChild(btn);
         });
+        $("hintsRow").replaceChildren(frag);
         $("hintsBox").classList.remove("hidden");
       }
 
@@ -548,18 +595,29 @@
         if (state.viewMode === "clean" || !res.changed) {
           $("outputBox").textContent = res.rewritten_text;
         } else {
-          $("outputBox").innerHTML = (res.diffs || [])
-            .map((d) => {
-              const safe = escapeHtml(d.text);
-              if (d.op === "delete") return `<span class="diff-del">${safe}</span>`;
-              if (d.op === "insert") return `<span class="diff-ins">${safe}</span>`;
-              return safe;
-            })
-            .join("");
+          const frag = document.createDocumentFragment();
+          for (const d of res.diffs || []) {
+            const txt = String(d.text ?? "");
+            if (d.op === "delete" || d.op === "insert") {
+              const span = document.createElement("span");
+              span.className = d.op === "delete" ? "diff-del" : "diff-ins";
+              span.textContent = txt;
+              frag.appendChild(span);
+            } else {
+              frag.appendChild(document.createTextNode(txt));
+            }
+          }
+          $("outputBox").replaceChildren(frag);
         }
 
         if (res.explanations && res.explanations.length) {
-          $("whyList").innerHTML = res.explanations.map((e) => `<li>${escapeHtml(e)}</li>`).join("");
+          const frag = document.createDocumentFragment();
+          for (const e of res.explanations) {
+            const li = document.createElement("li");
+            li.textContent = String(e ?? "");
+            frag.appendChild(li);
+          }
+          $("whyList").replaceChildren(frag);
           $("whyBox").classList.remove("hidden");
         } else {
           $("whyBox").classList.add("hidden");
@@ -949,8 +1007,8 @@
         localStorage.removeItem(STORAGE_KEY);
         localStorage.removeItem(PROVIDER_STORAGE_KEY);
         $("apiKeyInput").value = "";
-        $("providerSelect").innerHTML = `<option value="">Auto (Gateway Default)</option>`;
-        $("quickProviderSelect").innerHTML = `<option value="">Auto</option>`;
+        replaceSelectOptions($("providerSelect"), [{ value: "", label: "Auto (Gateway Default)" }]);
+        replaceSelectOptions($("quickProviderSelect"), [{ value: "", label: "Auto" }]);
         showError("");
         showSettingsError("");
         syncSettingsView();
@@ -1042,11 +1100,12 @@
           const langs = await resp.json();
           if (!Array.isArray(langs) || !langs.length) return;
           state.languagesMeta = Object.fromEntries(langs.map((l) => [l.code, l]));
-          const optsHtml = langs
-            .map((l) => `<option value="${escapeHtml(l.code)}">${escapeHtml(l.native_name && l.native_name !== l.name ? `${l.name} (${l.native_name})` : l.name)}</option>`)
-            .join("");
-          if ($("primaryLangSelect")) $("primaryLangSelect").innerHTML = optsHtml;
-          if ($("secondaryLangSelect")) $("secondaryLangSelect").innerHTML = optsHtml;
+          const langOpts = langs.map((l) => ({
+            value: String(l.code || ""),
+            label: l.native_name && l.native_name !== l.name ? `${l.name} (${l.native_name})` : String(l.name || ""),
+          }));
+          replaceSelectOptions($("primaryLangSelect"), langOpts);
+          replaceSelectOptions($("secondaryLangSelect"), langOpts);
           syncUI();
           syncLangCapabilityHint();
         } catch {}

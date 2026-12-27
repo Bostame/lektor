@@ -1696,7 +1696,7 @@ function getExtensionVersion() {
   } catch {
     // ignore
   }
-  return "0.8.0";
+  return "0.8.1";
 }
 
 function renderUpdateUI(state, info = null) {

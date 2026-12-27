@@ -14,6 +14,8 @@ from lektor_gateway.domain.models import ProviderInfo
 
 logger = logging.getLogger("lektor.llm")
 
+_MAX_STREAM_BYTES = 262_144  # 256 KiB cap matching macOS & Desktop SSE safety bounds
+
 
 class UnknownProviderError(LektorError):
     def __init__(self, provider_id: str, available: list[str]) -> None:
@@ -85,6 +87,7 @@ class OpenAICompatibleProvider(LLMProvider):
         self._owns_client = client is None
         self._client = client or httpx.AsyncClient(
             base_url=self._base_url,
+            follow_redirects=False,
             timeout=httpx.Timeout(timeout_seconds, connect=connect_timeout_seconds),
             limits=httpx.Limits(max_keepalive_connections=10, keepalive_expiry=60.0),
             headers={
@@ -234,7 +237,13 @@ class OpenAICompatibleProvider(LLMProvider):
                     resp.raise_for_status()
                     self._resolved_effort = effort
                     self._effort_probed = True
+                    stream_bytes = 0
                     async for line in resp.aiter_lines():
+                        stream_bytes += len(line.encode("utf-8"))
+                        if stream_bytes > _MAX_STREAM_BYTES:
+                            raise UpstreamLLMError(
+                                "Upstream stream response exceeded safety size limit."
+                            )
                         if not line.startswith("data:"):
                             continue
                         raw = line[5:].strip()
@@ -302,6 +311,7 @@ class AnthropicProvider(LLMProvider):
         self._owns_client = client is None
         self._client = client or httpx.AsyncClient(
             base_url=base_url.rstrip("/"),
+            follow_redirects=False,
             timeout=httpx.Timeout(timeout_seconds, connect=connect_timeout_seconds),
             limits=httpx.Limits(max_keepalive_connections=10, keepalive_expiry=60.0),
             headers={
@@ -379,7 +389,13 @@ class AnthropicProvider(LLMProvider):
         try:
             async with self._client.stream("POST", "/v1/messages", json=payload) as resp:
                 resp.raise_for_status()
+                stream_bytes = 0
                 async for line in resp.aiter_lines():
+                    stream_bytes += len(line.encode("utf-8"))
+                    if stream_bytes > _MAX_STREAM_BYTES:
+                        raise UpstreamLLMError(
+                            "Upstream stream response exceeded safety size limit."
+                        )
                     if not line.startswith("data:"):
                         continue
                     raw = line[5:].strip()
@@ -598,7 +614,7 @@ async def auto_discover_self_hosted_models(settings: Settings, registry: Provide
     base = settings.llm_base_url.rstrip("/")
     headers = {"Authorization": f"Bearer {settings.llm_api_key.get_secret_value()}"}
     try:
-        async with httpx.AsyncClient(timeout=2.5) as hc:
+        async with httpx.AsyncClient(timeout=2.5, follow_redirects=False) as hc:
             resp = await hc.get(f"{base}/models", headers=headers)
             if resp.status_code != 200:
                 return 0
