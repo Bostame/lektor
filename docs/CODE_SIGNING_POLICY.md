@@ -1,10 +1,10 @@
-# Code Signing Policy
+# Code signing policy
 
-This document defines the code signing governance, build provenance, and verification policy for **Lektor** (`https://github.com/Bostame/lektor`), licensed under the **Apache License 2.0**.
+This document defines the **Code signing policy**, build provenance, team roles, and verification policy for **Lektor** (`https://github.com/Bostame/lektor`), licensed under the **Apache License 2.0**.
 
 ## 1. Windows Code Signing (SignPath Foundation)
 
-Free code signing for official Windows releases is provided by **SignPath.io**, using a certificate issued by **SignPath Foundation**.
+Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
 
 *(Active once SignPath Foundation enrollment is approved and `SIGNPATH_ORGANIZATION_ID` is configured in GitHub Actions.)*
 
@@ -32,8 +32,9 @@ All team members holding commit, review, or signing-approval privileges MUST enf
 - **HSM Private Key Custody:** The signing private key is stored exclusively inside a **Hardware Security Module (HSM)** operated by SignPath Foundation. Project maintainers never possess or handle the private key.
 - **Supply-Chain Verification:** Every GitHub Release publishes a `SHA256SUMS.txt` digest covering all desktop, browser, and shortcut artifacts.
 
-## 4. Privacy & Security Guarantees
+## 4. Privacy Policy & Security Guarantees
 
+- **Zero Unrequested Network Transfers:** This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
 - **Zero Telemetry & Zero Data Retention:** Lektor contains no analytics, ads, crash-reporting trackers, or user-text logging. See [PRIVACY.md](../PRIVACY.md).
 - **Least-Privilege Runtime:** `clients/desktop/` enforces `#![forbid(unsafe_code)]`, strict WebView CSP (`script-src 'self'`), deny-by-default Tauri capabilities (zero filesystem/shell/process plugins), and OS Credential Vault encryption (`windows-native` Credential Manager / Linux Secret Service).
 

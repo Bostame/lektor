@@ -195,6 +195,12 @@ flowchart LR
 
 ---
 
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/). This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. See our full [Code signing policy](docs/CODE_SIGNING_POLICY.md) (team roles: Authors, Reviewers, Approvers) and [Privacy Policy](PRIVACY.md).
+
+---
+
 ## Contributing, Support & License
 
 - **Creator & Maintainer:** **Md Bayazid Bostame** · **Coding Partner:** Antigravity
