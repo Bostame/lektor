@@ -1468,6 +1468,8 @@ docker compose -f docker-compose.yml -f deploy/caddy/docker-compose.self-hosted.
           <pre><code># macOS Universal via Homebrew Cask (+ optional offline Harper grammar)
 brew tap Bostame/lektor https://github.com/Bostame/lektor
 brew install --cask lektor &amp;&amp; brew install harper
+# First launch on macOS (if Gatekeeper prompts):
+# System Settings → Privacy &amp; Security → "Open Anyway", or: xattr -dr com.apple.quarantine /Applications/Lektor.app
 
 # Windows (x64): download Lektor-Windows-x64-v0.8.0.msi (harper-core embedded)
 # Linux (x86_64): download .AppImage, .deb, or .rpm (harper-core embedded)</code></pre>

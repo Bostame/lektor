@@ -60,6 +60,13 @@ Instant `0 ms` offline spelling & grammar · On-demand AI rewriting & translatio
 | **Windows** (x64 · Rust + Tauri v2) | Download **`Lektor-Windows-x64-v0.8.0.msi`** or **`Lektor-Windows-x64-v0.8.0-setup.exe`** from [GitHub Releases](https://github.com/Bostame/lektor/releases/latest) (embedded offline `harper-core`, zero `node_modules`) |
 | **Linux** (x86_64 · Wayland & X11) | Download **`Lektor-Linux-x86_64-v0.8.0.AppImage`**, **`.deb`** (Ubuntu/Debian), or **`.rpm`** (Fedora/RHEL) from [GitHub Releases](https://github.com/Bostame/lektor/releases/latest) (embedded `harper-core`, Flathub manifest `io.github.bostame.lektor`) |
 
+> [!NOTE]
+> **First launch on macOS (Gatekeeper):** Because Lektor is a free, open-source app distributed with ad-hoc code signing (no paid Apple Developer notarization), macOS may show *"Apple could not verify 'Lektor' is free of malware"* on first launch. Click **Done**, open **System Settings → Privacy & Security**, and click **Open Anyway** — or clear the download quarantine flag once in Terminal:
+> ```bash
+> xattr -dr com.apple.quarantine /Applications/Lektor.app
+> ```
+> *(Homebrew users can also pass `brew install --cask --no-quarantine lektor`.)*
+
 ### Browsers, iPhone / iPad & Self-Hosted
 
 | Surface | Install |

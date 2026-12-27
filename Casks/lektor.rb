@@ -16,6 +16,14 @@ cask "lektor" do
 
   app "Lektor.app"
 
+  caveats <<~EOS
+    Lektor is open-source software distributed with ad-hoc code signing (not Apple-notarized).
+    If macOS Gatekeeper blocks the first launch, either:
+      1. Open System Settings -> Privacy & Security -> click "Open Anyway"
+      2. Or run: xattr -dr com.apple.quarantine /Applications/Lektor.app
+    (Or reinstall with: brew install --cask --no-quarantine lektor)
+  EOS
+
   zap trash: [
     "~/Library/Preferences/dev.lektor.mac.plist",
     "~/Library/LaunchAgents/dev.lektor.gateway.plist",
