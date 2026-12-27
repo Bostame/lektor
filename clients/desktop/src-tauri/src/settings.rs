@@ -207,6 +207,8 @@ pub fn load_settings(path: &Path) -> DesktopSettings {
         .unwrap_or_default()
 }
 
+static TMP_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 /// Atomically writes sanitized non-secret settings to disk with `0600` permissions on Unix.
 pub fn save_settings(path: &Path, settings: &DesktopSettings) -> Result<(), String> {
     if let Some(parent) = path.parent() {
@@ -216,7 +218,8 @@ pub fn save_settings(path: &Path, settings: &DesktopSettings) -> Result<(), Stri
     let json = serde_json::to_string_pretty(&clean)
         .map_err(|_| "Failed to serialize settings.".to_owned())?;
 
-    let tmp_path = path.with_extension("json.tmp");
+    let seq = TMP_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let tmp_path = path.with_extension(format!("json.{}.{}.tmp", std::process::id(), seq));
     fs::write(&tmp_path, json)
         .map_err(|_| "Failed to write temporary settings file.".to_owned())?;
 

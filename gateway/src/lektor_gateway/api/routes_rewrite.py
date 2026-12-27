@@ -67,7 +67,7 @@ async def get_routing(
     """Expose non-secret active server-side Per-Action Routing for /app PWA settings."""
     s = service._settings
     return {
-        "default_provider": s.default_provider,
+        "default_provider": service._registry.default_id,
         "fix_provider": s.fix_provider,
         "rewrite_provider": s.rewrite_provider,
         "translate_provider": s.translate_provider,
@@ -105,7 +105,12 @@ def _decode_plain_body(raw: bytes) -> tuple[str | None, str | None]:
         return None, "Clipboard is empty — copy text first."
     if raw.startswith(_BINARY_PREFIXES) or (len(raw) >= 12 and raw[4:8] == b"ftyp"):
         return None, "Clipboard contains an image or file — copy text first."
-    for encoding in ("utf-8-sig", "utf-16", "cp1252"):
+    encodings = (
+        ("utf-16",)
+        if raw.startswith((b"\xff\xfe", b"\xfe\xff"))
+        else ("utf-8-sig", "cp1252")
+    )
+    for encoding in encodings:
         try:
             text = raw.decode(encoding)
             if "\x00" in text:

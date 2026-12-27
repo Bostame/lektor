@@ -248,8 +248,17 @@
           try { state.abortController.abort(); } catch {}
           state.abortController = null;
         }
+        state.streaming = false;
+        ["copyBtn", "shareBtn", "useAsInputBtn", "diffTab", "cleanTab", "instructionRunBtn"].forEach((id) => {
+          const el = $(id);
+          if (el) el.disabled = false;
+        });
         const bar = $("loadingBar");
         if (bar) bar.classList.add("hidden");
+        if (!state.lastResult) {
+          $("resultCard")?.classList.add("hidden");
+        }
+        syncUI();
       }
 
       function syncSettingsView() {
@@ -465,6 +474,7 @@
       function scheduleAutoRunOnControlChange() {
         clearTimeout(state.autoTimer);
         if (state.pillar === "fix") {
+          cancelInFlightAI();
           if (state.lastResult && state.lastResult.mode !== "fix_grammar") {
             state.lastResult = null;
             renderResult();
@@ -491,8 +501,10 @@
         $("resultCard").classList.remove("hidden");
         $("resultTitle").textContent =
           res.mode === "translate"
-            ? `Translation (${(state.languagePair[0] || "en").toUpperCase()} ⇄ ${(state.languagePair[1] || "de").toUpperCase()})`
-            : (res.changed ? "Suggested Changes" : "Looks great — no changes needed");
+            ? `${pwaT("result.translation", "Translation")} (${(state.languagePair[0] || "en").toUpperCase()} ⇄ ${(state.languagePair[1] || "de").toUpperCase()})`
+            : (res.changed
+                ? pwaT("result.suggestedChanges", "Suggested Changes")
+                : pwaT("result.noChanges", "Looks great — no changes needed"));
         $("copyBtn").className = "btn primary";
         $("diffTab").classList.toggle("active", state.viewMode === "diff");
         $("cleanTab").classList.toggle("active", state.viewMode === "clean");
@@ -569,7 +581,10 @@
             preserve_formatting: true,
           };
           const quickSel = $("quickProviderSelect");
-          const prov = (quickSel && quickSel.value) || $("providerSelect").value;
+          const prov =
+            state.sessionProvider !== undefined && state.sessionProvider !== null
+              ? state.sessionProvider
+              : ((quickSel && quickSel.value) || $("providerSelect").value);
           if (prov && !(prov === "deepl" && state.pillar !== "translate")) payload.provider = prov;
           if (state.pillar === "rewrite") {
             const inst = $("instructionInput").value.trim();
@@ -617,10 +632,16 @@
             const decoder = new TextDecoder("utf-8");
             let buf = "";
             let evType = "";
+            state.streaming = true;
+            state.lastResult = null;
+            ["copyBtn", "shareBtn", "useAsInputBtn", "diffTab", "cleanTab", "instructionRunBtn"].forEach((id) => {
+              const el = $(id);
+              if (el) el.disabled = true;
+            });
             const card = $("resultCard");
             const outEl = $("outputBox");
             const metaEl = $("metaPill");
-            if (card) card.classList.remove("hidden");
+            if (card && !state.showSettings) card.classList.remove("hidden");
             const whyEl = $("whyBox");
             if (whyEl) whyEl.classList.add("hidden");
             if (metaEl) metaEl.textContent = pwaT("status.streaming", "● Streaming…");
@@ -654,7 +675,8 @@
                     throw new Error(parsed.detail || "Gateway streaming error.");
                   } else if (parsed && typeof parsed.delta === "string") {
                     streamed += parsed.delta;
-                    if (outEl) outEl.textContent = streamed;
+                    const visible = streamed.split("---EXPLAIN---")[0].trimEnd();
+                    if (outEl) outEl.textContent = visible || "…";
                   }
                 }
               }
@@ -683,6 +705,7 @@
             throw new Error("Stream ended before completion. Please try again.");
           }
           if (controller && state.abortController !== controller) return;
+          if ($("inputText").value !== text) return;
           state.lastResult = finalPayload;
           state.viewMode = activeMode() === "translate" ? "clean" : "diff";
           renderResult();
@@ -693,6 +716,11 @@
         } finally {
           if (!controller || state.abortController === controller) {
             state.abortController = null;
+            state.streaming = false;
+            ["copyBtn", "shareBtn", "useAsInputBtn", "diffTab", "cleanTab", "instructionRunBtn"].forEach((id) => {
+              const el = $(id);
+              if (el) el.disabled = false;
+            });
             $("loadingBar").classList.add("hidden");
             syncUI();
           }
@@ -700,6 +728,13 @@
       }
 
       function onInputChanged() {
+        if (state.streaming || state.abortController) {
+          cancelInFlightAI();
+        }
+        if (!$("inputText").value.trim()) {
+          state.lastResult = null;
+          renderResult();
+        }
         syncUI();
         scheduleCheck();
       }
@@ -820,6 +855,7 @@
       });
       $("providerSelect").addEventListener("change", () => {
         const val = $("providerSelect").value;
+        state.sessionProvider = null;
         const quick = $("quickProviderSelect");
         if (quick && quick.value !== val) quick.value = val;
         if (val) {
@@ -830,13 +866,9 @@
         syncLangCapabilityHint();
       });
       $("quickProviderSelect").addEventListener("change", () => {
+        // Session-only override: never mutate saved default provider in Settings/localStorage
         const val = $("quickProviderSelect").value;
-        $("providerSelect").value = val;
-        if (val) {
-          localStorage.setItem(PROVIDER_STORAGE_KEY, val);
-        } else {
-          localStorage.removeItem(PROVIDER_STORAGE_KEY);
-        }
+        state.sessionProvider = val;
         if ($("inputText").value.trim() && (state.lastResult || state.pillar !== "fix")) {
           runAI();
         }

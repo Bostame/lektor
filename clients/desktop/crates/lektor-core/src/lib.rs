@@ -20,8 +20,9 @@ pub use languages::{
     supported_languages, FormalityLevel, LanguageCode, LanguageMeta, RewriteMode,
 };
 pub use security::{
-    is_hijacked_output, sanitize_instruction, sanitize_protected_terms, strip_chat_preamble,
-    validate_endpoint_url, InstructionResult, MAX_AI_INPUT_CHARS, MAX_LIVE_SCAN_CHARS,
+    is_hijacked_output, is_private_or_local_host, sanitize_instruction, sanitize_protected_terms,
+    strip_chat_preamble, validate_endpoint_url, wrap_user_text, InstructionResult,
+    MAX_AI_INPUT_CHARS, MAX_LIVE_SCAN_CHARS,
 };
 pub use updater::{
     is_newer_version, parse_expected_sha256, parse_github_release_json, sha256_hex, ReleaseInfo,

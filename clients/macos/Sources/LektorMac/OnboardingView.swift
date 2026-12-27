@@ -35,6 +35,9 @@ struct OnboardingView: View {
                 Spacer()
                 if state.onboardingStep < 2 {
                     Button(state.t("onboarding.skip")) {
+                        if state.connectionMode != .offline && !state.hasConfiguredCredentials(for: state.defaultEngineChoice) {
+                            state.connectionMode = .offline
+                        }
                         state.completeOnboarding(openSettings: false, loadSample: false)
                     }
                     .buttonStyle(.plain)

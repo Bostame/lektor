@@ -45,6 +45,7 @@ fn tokenize_preserving_whitespace(text: &str) -> Vec<&str> {
 ///
 /// Falls back cleanly to a whole-block Delete+Insert when `m * n > 250,000` cells so huge
 /// documents can never exhaust RAM or freeze the UI.
+#[allow(clippy::too_many_lines)]
 pub fn compute_word_diff(original: &str, rewritten: &str) -> Vec<DiffSegment> {
     if original == rewritten {
         if original.is_empty() {
@@ -56,23 +57,57 @@ pub fn compute_word_diff(original: &str, rewritten: &str) -> Vec<DiffSegment> {
         }];
     }
 
-    let orig_tokens = tokenize_preserving_whitespace(original);
-    let next_tokens = tokenize_preserving_whitespace(rewritten);
+    let orig_all = tokenize_preserving_whitespace(original);
+    let next_all = tokenize_preserving_whitespace(rewritten);
+
+    // Trim identical prefix/suffix tokens before computing the bounded LCS table so small edits
+    // in long paragraphs stay word-granular even above 500 tokens.
+    let mut prefix = 0usize;
+    let min_len = orig_all.len().min(next_all.len());
+    while prefix < min_len && orig_all[prefix] == next_all[prefix] {
+        prefix += 1;
+    }
+    let mut suffix = 0usize;
+    while suffix < (orig_all.len() - prefix)
+        && suffix < (next_all.len() - prefix)
+        && orig_all[orig_all.len() - 1 - suffix] == next_all[next_all.len() - 1 - suffix]
+    {
+        suffix += 1;
+    }
+
+    let orig_tokens = &orig_all[prefix..orig_all.len() - suffix];
+    let next_tokens = &next_all[prefix..next_all.len() - suffix];
+    let prefix_str: String = orig_all[..prefix].concat();
+    let suffix_str: String = orig_all[orig_all.len() - suffix..].concat();
     let rows = orig_tokens.len();
     let cols_len = next_tokens.len();
 
     if rows.saturating_mul(cols_len) > MAX_LCS_CELLS {
         let mut fallback = Vec::new();
-        if !original.is_empty() {
+        if !prefix_str.is_empty() {
             fallback.push(DiffSegment {
-                op: DiffOp::Delete,
-                text: original.to_owned(),
+                op: DiffOp::Equal,
+                text: prefix_str,
             });
         }
-        if !rewritten.is_empty() {
+        let mid_orig: String = orig_tokens.concat();
+        let mid_next: String = next_tokens.concat();
+        if !mid_orig.is_empty() {
+            fallback.push(DiffSegment {
+                op: DiffOp::Delete,
+                text: mid_orig,
+            });
+        }
+        if !mid_next.is_empty() {
             fallback.push(DiffSegment {
                 op: DiffOp::Insert,
-                text: rewritten.to_owned(),
+                text: mid_next,
+            });
+        }
+        if !suffix_str.is_empty() {
+            fallback.push(DiffSegment {
+                op: DiffOp::Equal,
+                text: suffix_str,
             });
         }
         return fallback;
@@ -92,6 +127,9 @@ pub fn compute_word_diff(original: &str, rewritten: &str) -> Vec<DiffSegment> {
     }
 
     let mut raw: Vec<DiffSegment> = Vec::new();
+    if !prefix_str.is_empty() {
+        push_merged(&mut raw, DiffOp::Equal, &prefix_str);
+    }
     let mut row = 0;
     let mut col = 0;
     while row < rows && col < cols_len {
@@ -114,6 +152,9 @@ pub fn compute_word_diff(original: &str, rewritten: &str) -> Vec<DiffSegment> {
     while col < cols_len {
         push_merged(&mut raw, DiffOp::Insert, next_tokens[col]);
         col += 1;
+    }
+    if !suffix_str.is_empty() {
+        push_merged(&mut raw, DiffOp::Equal, &suffix_str);
     }
     raw
 }
@@ -160,9 +201,26 @@ mod tests {
     fn huge_diff_respects_250k_cell_budget() {
         let big_a = "word ".repeat(600);
         let big_b = "other ".repeat(600);
-        let segments = compute_word_diff(&big_a, &big_b);
+        let segments = compute_word_diff(big_a.trim_end(), big_b.trim_end());
         assert_eq!(segments.len(), 2);
         assert_eq!(segments[0].op, DiffOp::Delete);
         assert_eq!(segments[1].op, DiffOp::Insert);
+
+        // With prefix/suffix trimming, a small edit in a huge document still produces an exact surgical diff.
+        let prefix = "same ".repeat(350);
+        let suffix = "tail ".repeat(350);
+        let surgical = compute_word_diff(
+            &format!("{prefix}typo {suffix}"),
+            &format!("{prefix}fixed {suffix}"),
+        );
+        assert!(surgical
+            .iter()
+            .any(|s| s.op == DiffOp::Equal && s.text.contains("same")));
+        assert!(surgical
+            .iter()
+            .any(|s| s.op == DiffOp::Delete && s.text == "typo"));
+        assert!(surgical
+            .iter()
+            .any(|s| s.op == DiffOp::Insert && s.text == "fixed"));
     }
 }

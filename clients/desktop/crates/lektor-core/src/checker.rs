@@ -122,7 +122,9 @@ pub fn check_local(
 
     let mut hints = Vec::new();
     collect_formatting_and_repeat_hints(text, &protected_lower, &mut hints);
-    if language != LanguageCode::En {
+    if matches!(language, LanguageCode::De | LanguageCode::Auto)
+        && (language == LanguageCode::De || is_german)
+    {
         collect_duden_hints(text, &protected_lower, &mut hints);
     }
     let mut deep_hints = Vec::new();

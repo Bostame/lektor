@@ -218,6 +218,8 @@ class LektorMCPServer:
                 if not isinstance(raw_pair, list) or len(raw_pair) != 2:
                     raise ValueError("language_pair must be a 2-element list")
                 parsed_pair = (LanguageCode(raw_pair[0]), LanguageCode(raw_pair[1]))
+            raw_preserve = args.get("preserve_formatting")
+            raw_explain = args.get("explain")
             req = RewriteRequest(
                 text=args["text"],
                 mode=RewriteMode(args.get("mode", RewriteMode.FIX_GRAMMAR.value)),
@@ -225,8 +227,8 @@ class LektorMCPServer:
                 language_pair=parsed_pair,
                 formality=FormalityLevel(args.get("formality", FormalityLevel.AUTO.value)),
                 provider=args.get("provider"),
-                preserve_formatting=bool(args.get("preserve_formatting", True)),
-                explain=bool(args.get("explain", False)),
+                preserve_formatting=True if raw_preserve is None else raw_preserve,
+                explain=False if raw_explain is None else raw_explain,
                 instruction=args.get("instruction"),
                 protected_terms=args.get("protected_terms") or [],
             )

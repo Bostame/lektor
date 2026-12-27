@@ -636,6 +636,7 @@ button.hint-item:hover {
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--lk-muted);
 }
 
@@ -859,7 +860,7 @@ button.hint-item:hover {
 }
 
 .menu-item:hover {
-  background: var(--lk-elevated);
+  background: var(--lk-btn-hover);
 }
 
 .menu-item.active {
@@ -1249,11 +1250,35 @@ kbd {
   background: var(--lk-card);
 }
 
+.result-footer {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
+.result-footer .left-meta {
+  flex-wrap: wrap;
+}
+
+.toggle-switch input:focus-visible + .toggle-track {
+  outline: 2px solid var(--lk-accent-ink);
+  outline-offset: 2px;
+}
+
+.routing-summary:focus-visible {
+  outline: 2px solid var(--lk-accent-ink);
+  outline-offset: 2px;
+  border-radius: 5px;
+}
+
 .auto-dot-label {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   font-size: 11px;
-  color: var(--lk-accent-ink);
+  color: var(--lk-muted);
   font-weight: 600;
+}
+
+.auto-dot-label[aria-pressed="true"] {
+  color: var(--lk-accent-ink);
 }

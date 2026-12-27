@@ -183,6 +183,10 @@
       "local.hintsEngine": "Instant Hints (Local + {engine})",
       "local.clean": "Local · No local issues",
       "local.cleanEngine": "Local + {engine} · No local issues",
+      "engine.autoDefault": "Auto (Default)",
+      "status.translating": "Translating…",
+      "status.polishing": "Polishing…",
+      "status.copied": "Copied!",
     },
     de: {
       "tab.fix": "Prüfen",
@@ -212,8 +216,14 @@
       "local.hintsEngine": "Sofort-Hinweise (Lokal + {engine})",
       "local.clean": "Lokal · Keine lokalen Fehler",
       "local.cleanEngine": "Lokal + {engine} · Keine lokalen Fehler",
+      "engine.autoDefault": "Auto (Standard)",
+      "status.translating": "Übersetzt…",
+      "status.polishing": "Formuliert…",
+      "status.copied": "Kopiert!",
     },
   };
+
+  let sessionTabOverride = { fix: null, rewrite: null, translate: null };
 
   function uiT(key, params = null) {
     const code =
@@ -2000,9 +2010,11 @@
         [["path", { d: "M4 4l8 8M12 4l-8 8" }]]
       )
     );
-    const activeEngineMeta = tabEngines[uiPillar] || state.meta || "";
+    const sessionOv = sessionTabOverride[uiPillar] || null;
+    const activeEngineMeta = (sessionOv && sessionOv.label) || tabEngines[uiPillar] || state.meta || "";
     const curOptions = tabEngineOptions[uiPillar] || [];
     const isOfflineEngine = activeEngineMeta.toLowerCase().startsWith("offline");
+    const isAutoSelected = !sessionOv;
     const engineControlEl = activeEngineMeta
       ? curOptions.length > 0
         ? dom(
@@ -2027,19 +2039,36 @@
               ? dom(
                   "div",
                   { class: "engine-menu", id: "lektor-engine-menu" },
-                  ...curOptions.map((opt) =>
-                    dom(
+                  dom(
+                    "button",
+                    {
+                      class: `engine-opt${isAutoSelected ? " active" : ""}`,
+                      type: "button",
+                      "data-route": "default",
+                      "data-model": "",
+                      "data-label": "",
+                    },
+                    dom("span", null, uiT("engine.autoDefault")),
+                    isAutoSelected ? dom("span", null, "✓") : null
+                  ),
+                  ...curOptions.map((opt) => {
+                    const isOptActive =
+                      !isAutoSelected &&
+                      sessionOv.route === opt.route &&
+                      (sessionOv.model || "") === (opt.model || "");
+                    return dom(
                       "button",
                       {
-                        class: `engine-opt${opt.active ? " active" : ""}`,
+                        class: `engine-opt${isOptActive ? " active" : ""}`,
                         type: "button",
                         "data-route": opt.route,
                         "data-model": opt.model || "",
+                        "data-label": opt.label || "",
                       },
                       dom("span", null, opt.label),
-                      opt.active ? dom("span", null, "✓") : null
-                    )
-                  )
+                      isOptActive ? dom("span", null, "✓") : null
+                    );
+                  })
                 )
               : null
           )
@@ -2314,28 +2343,19 @@
         e.stopPropagation();
         const route = btn.getAttribute("data-route") || "default";
         const model = btn.getAttribute("data-model") || "";
+        const label = btn.getAttribute("data-label") || "";
         engineMenuOpen = false;
-        if (!isRuntimeAlive()) return;
-        chrome.runtime.sendMessage(
-          { type: "LEKTOR_SET_TAB_ROUTE", pillar: uiPillar, route, model },
-          (resp) => {
-            if (chrome.runtime.lastError || !resp || !resp.ok) {
-              renderPopover(rect, state);
-              return;
-            }
-            if (resp.tabEngines) tabEngines = resp.tabEngines;
-            if (resp.engineOptions) tabEngineOptions = resp.engineOptions;
-            if (uiPillar === "rewrite") {
-              runAIRewriteForActiveTarget(uiRewriteStyle || "rephrase", uiTranslateLang);
-            } else if (uiPillar === "translate") {
-              runAIRewriteForActiveTarget("translate", uiTranslateLang, uiTranslateTone);
-            } else if (state.rewrittenText !== undefined && route !== "offline") {
-              runAIRewriteForActiveTarget("fix_grammar", uiTranslateLang);
-            } else {
-              renderPopover(rect, { ...state, meta: tabEngines[uiPillar] || "" });
-            }
-          }
-        );
+        // Session-only HUD engine override: never mutate saved extension defaults in storage
+        sessionTabOverride[uiPillar] = route === "default" ? null : { route, model, label };
+        if (uiPillar === "rewrite") {
+          runAIRewriteForActiveTarget(uiRewriteStyle || "rephrase", uiTranslateLang);
+        } else if (uiPillar === "translate") {
+          runAIRewriteForActiveTarget("translate", uiTranslateLang, uiTranslateTone);
+        } else if (state.rewrittenText !== undefined && route !== "offline") {
+          runAIRewriteForActiveTarget("fix_grammar", uiTranslateLang);
+        } else {
+          renderPopover(rect, { ...state, meta: label || tabEngines[uiPillar] || "" });
+        }
       });
     });
 
@@ -3078,7 +3098,7 @@
     const reqId = ++aiRequestSeq;
     renderPopover(target.rect, {
       loading: true,
-      meta: mode === "translate" ? "Translating…" : "Polishing…",
+      meta: mode === "translate" ? uiT("status.translating") : uiT("status.polishing"),
     });
 
     if (!isRuntimeAlive()) {
@@ -3088,6 +3108,7 @@
       return;
     }
     try {
+      const ov = sessionTabOverride[uiPillar];
       chrome.runtime.sendMessage(
         {
           type: "LEKTOR_REWRITE",
@@ -3097,6 +3118,7 @@
           formality,
           explain: uiExplain,
           instruction: uiPillar === "rewrite" ? uiCustomInstruction : "",
+          engineOverride: ov ? { route: ov.route, model: ov.model || "" } : null,
         },
         (resp) => {
           if (reqId !== aiRequestSeq || !popoverHost) return;
@@ -3240,6 +3262,7 @@
   function openLocalFixInPopover() {
     const target = activeTarget;
     if (!target) return;
+    aiRequestSeq += 1;
     uiPillar = "fix";
     const text = target.text || "";
     const activeLang = uiTranslateLang || "auto";

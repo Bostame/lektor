@@ -400,7 +400,7 @@ function renderRoutedCredentials() {
       const verifiedMsg = getActiveVerifiedMessage(route);
       if (verifiedMsg) {
         badge.textContent = `● ${verifiedMsg}`;
-        badge.style.color = "#34d399";
+        badge.style.color = "var(--lk-suggestion)";
       }
       linked.appendChild(left);
       linked.appendChild(badge);
@@ -429,16 +429,16 @@ function renderRoutedCredentials() {
     const st = routeTestResults[route];
     if (st?.testing) {
       statusSpan.textContent = st.text;
-      statusSpan.style.color = "#9ca3af";
+      statusSpan.style.color = "var(--lk-muted)";
     } else if (st && !st.ok) {
       statusSpan.textContent = `✕ ${st.text}`;
-      statusSpan.style.color = "#f87171";
+      statusSpan.style.color = "var(--lk-spelling)";
     } else if (verifiedMsg) {
       statusSpan.textContent = `● ${verifiedMsg}`;
-      statusSpan.style.color = "#34d399";
+      statusSpan.style.color = "var(--lk-suggestion)";
     } else if (st?.ok) {
       statusSpan.textContent = `● ${st.text}`;
-      statusSpan.style.color = "#34d399";
+      statusSpan.style.color = "var(--lk-suggestion)";
     }
 
     const runRouteTest = () => {
@@ -451,7 +451,7 @@ function renderRoutedCredentials() {
       if (meta.needsUrl && !urlVal) {
         routeTestResults[route] = { ok: false, text: "Enter Base URL first" };
         statusSpan.textContent = "✕ Enter Base URL first";
-        statusSpan.style.color = "#f87171";
+        statusSpan.style.color = "var(--lk-spelling)";
         return;
       }
       const originsToReq = [];
@@ -1165,9 +1165,18 @@ function saveSettings(andTest = false) {
       const parsed = new URL(raw);
       if (!["http:", "https:"].includes(parsed.protocol) || !parsed.hostname) return "Enter a valid http:// or https:// URL.";
       if (parsed.username || parsed.password) return "Credentials inside URLs are not allowed.";
+      if (parsed.search || parsed.hash) return "Endpoint URLs cannot include query parameters or fragments.";
       if (requireHttpsCloud && parsed.protocol === "http:") {
-        const h = parsed.hostname.toLowerCase();
-        const isLocal = h === "localhost" || h === "127.0.0.1" || h === "::1" || h.endsWith(".local") || h.startsWith("192.168.") || h.startsWith("10.");
+        const h = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+        const isLocal =
+          h === "localhost" ||
+          h === "127.0.0.1" ||
+          h === "::1" ||
+          h.endsWith(".local") ||
+          h.startsWith("192.168.") ||
+          h.startsWith("10.") ||
+          /^172\.(1[6-9]|2\d|3[0-1])\./.test(h) ||
+          /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(h);
         if (!isLocal) return "Use https:// when sending API keys to a public host.";
       }
       return "";
@@ -1176,7 +1185,10 @@ function saveSettings(andTest = false) {
     }
   };
   if (activeUrl) {
-    const needsHttps = payload.connectionMode === "direct" && !["ollama", "custom"].includes(payload.directPreset);
+    const activeKey = payload.connectionMode === "direct" ? (payload.directApiKey || "").trim() : (payload.apiKey || "").trim();
+    const needsHttps =
+      Boolean(activeKey) ||
+      (payload.connectionMode === "direct" && !["ollama", "custom"].includes(payload.directPreset));
     const err = checkUrlValid(activeUrl, needsHttps);
     if (err) {
       setStatus(err, true);

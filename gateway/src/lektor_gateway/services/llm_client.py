@@ -95,15 +95,21 @@ class OpenAICompatibleProvider(LLMProvider):
         self._resolved_effort: str | None = None
         self._effort_probed: bool = False
 
+    def _is_openai_reasoning_model(self) -> bool:
+        m = self._model.lower()
+        return self._provider_id == "openai" and m.startswith(
+            ("o1", "o3", "o4", "gpt-5", "gpt-6")
+        )
+
     def _effort_candidates(self) -> list[str | None]:
         if self._effort_probed:
-            return [self._resolved_effort]
+            return [self._resolved_effort, None] if self._resolved_effort is not None else [None]
         m = self._model.lower()
         if self._provider_id == "gemini":
             if "flash-lite" in m:
                 return ["none", "minimal", None]
             return ["none", "minimal", "low", None]
-        if self._provider_id == "openai" and m.startswith(("o1", "o3", "o4", "gpt-5", "gpt-6")):
+        if self._is_openai_reasoning_model():
             return ["minimal", "low", None]
         return [None]
 
@@ -122,15 +128,18 @@ class OpenAICompatibleProvider(LLMProvider):
     async def complete(self, system_prompt: str, user_text: str, temperature: float) -> str:
         payload: dict[str, Any] = {
             "model": self._model,
-            "temperature": temperature,
             "messages": [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_text},
             ],
         }
+        if not self._is_openai_reasoning_model():
+            payload["temperature"] = temperature
 
         last_exc: Exception | None = None
-        for effort in self._effort_candidates():
+        candidates = self._effort_candidates()
+        for idx, effort in enumerate(candidates):
+            is_last = idx == len(candidates) - 1
             if effort is not None:
                 payload["reasoning_effort"] = effort
             else:
@@ -139,7 +148,9 @@ class OpenAICompatibleProvider(LLMProvider):
             for attempt in range(self._max_retries + 1):
                 try:
                     resp = await self._client.post("/chat/completions", json=payload)
-                    if resp.status_code == 400 and effort is not None:
+                    if resp.status_code == 400 and effort is not None and not is_last:
+                        self._effort_probed = False
+                        self._resolved_effort = None
                         rejected_effort = True
                         break
                     resp.raise_for_status()
@@ -176,7 +187,7 @@ class OpenAICompatibleProvider(LLMProvider):
                         },
                     )
                     await asyncio.sleep(backoff)
-                except (KeyError, IndexError, ValueError) as exc:
+                except (KeyError, IndexError, ValueError, TypeError, AttributeError) as exc:
                     raise UpstreamLLMError("Malformed response from upstream LLM.") from exc
             if rejected_effort:
                 continue
@@ -199,21 +210,26 @@ class OpenAICompatibleProvider(LLMProvider):
         """Stream token deltas via OpenAI-compatible Server-Sent Events."""
         payload: dict[str, Any] = {
             "model": self._model,
-            "temperature": temperature,
             "stream": True,
             "messages": [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_text},
             ],
         }
+        if not self._is_openai_reasoning_model():
+            payload["temperature"] = temperature
         try:
-            for effort in self._effort_candidates():
+            candidates = self._effort_candidates()
+            for idx, effort in enumerate(candidates):
+                is_last = idx == len(candidates) - 1
                 if effort is not None:
                     payload["reasoning_effort"] = effort
                 else:
                     payload.pop("reasoning_effort", None)
                 async with self._client.stream("POST", "/chat/completions", json=payload) as resp:
-                    if resp.status_code == 400 and effort is not None:
+                    if resp.status_code == 400 and effort is not None and not is_last:
+                        self._effort_probed = False
+                        self._resolved_effort = None
                         continue
                     resp.raise_for_status()
                     self._resolved_effort = effort
@@ -287,6 +303,7 @@ class AnthropicProvider(LLMProvider):
         self._client = client or httpx.AsyncClient(
             base_url=base_url.rstrip("/"),
             timeout=httpx.Timeout(timeout_seconds, connect=connect_timeout_seconds),
+            limits=httpx.Limits(max_keepalive_connections=10, keepalive_expiry=60.0),
             headers={
                 "x-api-key": api_key,
                 "anthropic-version": "2023-06-01",
@@ -338,7 +355,7 @@ class AnthropicProvider(LLMProvider):
                 if not is_retryable or attempt >= self._max_retries:
                     break
                 await asyncio.sleep(0.25 * (2**attempt))
-            except (KeyError, ValueError) as exc:
+            except (KeyError, ValueError, TypeError, AttributeError) as exc:
                 raise UpstreamLLMError("Malformed response from Claude.") from exc
 
         logger.error(
@@ -346,6 +363,52 @@ class AnthropicProvider(LLMProvider):
             extra={"extra_fields": {"provider": "claude", "error_type": type(last_exc).__name__}},
         )
         raise UpstreamLLMError("Failed to get a completion from provider 'claude'.")
+
+    async def stream_complete(
+        self, system_prompt: str, user_text: str, temperature: float
+    ) -> AsyncIterator[str]:
+        """Stream token deltas via native Anthropic /v1/messages SSE."""
+        payload = {
+            "model": self._model,
+            "max_tokens": 4096,
+            "temperature": temperature,
+            "stream": True,
+            "system": system_prompt,
+            "messages": [{"role": "user", "content": user_text}],
+        }
+        try:
+            async with self._client.stream("POST", "/v1/messages", json=payload) as resp:
+                resp.raise_for_status()
+                async for line in resp.aiter_lines():
+                    if not line.startswith("data:"):
+                        continue
+                    raw = line[5:].strip()
+                    if not raw:
+                        continue
+                    try:
+                        event = json.loads(raw)
+                        if not isinstance(event, dict):
+                            continue
+                        ev_type = event.get("type")
+                        if ev_type == "content_block_delta":
+                            delta_obj = event.get("delta")
+                            text = (
+                                delta_obj.get("text")
+                                if isinstance(delta_obj, dict)
+                                else None
+                            )
+                            if isinstance(text, str) and text:
+                                yield text
+                        elif ev_type == "error":
+                            raise UpstreamLLMError("Anthropic Claude returned a streaming error.")
+                    except (KeyError, IndexError, ValueError, TypeError, AttributeError):
+                        continue
+        except (httpx.TimeoutException, httpx.TransportError, httpx.HTTPStatusError) as exc:
+            logger.error(
+                "llm_stream_failed",
+                extra={"extra_fields": {"provider": "claude", "error_type": type(exc).__name__}},
+            )
+            raise UpstreamLLMError("Failed to stream completion from provider 'claude'.") from exc
 
     async def health_check(self) -> bool:
         try:

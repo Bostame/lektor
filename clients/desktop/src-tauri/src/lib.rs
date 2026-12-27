@@ -36,6 +36,7 @@ struct AppState {
     secret_presence: Mutex<HashMap<String, bool>>,
     initial_summon: Mutex<Option<SummonPayload>>,
     pending_wayland_summon: Mutex<Option<(SummonPayload, u64)>>,
+    active_rewrite_abort: Mutex<Option<(u64, tokio::task::AbortHandle)>>,
     config_path: PathBuf,
     is_pinned: AtomicBool,
     is_modal_open: AtomicBool,
@@ -101,9 +102,15 @@ fn parse_summon_args(args: &[String]) -> Option<(Option<&'static str>, bool)> {
 
 #[cfg(any(target_os = "linux", test))]
 fn format_desktop_autostart_entry(exe_path: &str) -> String {
-    let escaped = exe_path
+    let sanitized: String = exe_path
+        .chars()
+        .filter(|&c| c != '\r' && c != '\n')
+        .collect();
+    let escaped = sanitized
         .replace('\\', "\\\\")
         .replace('"', "\\\"")
+        .replace('$', "\\$")
+        .replace('`', "\\`")
         .replace('%', "%%");
     format!(
         "[Desktop Entry]\n\
@@ -166,12 +173,12 @@ fn apply_launch_at_login(enabled: bool) -> Result<(), String> {
 }
 
 #[cfg(target_os = "windows")]
-fn resolve_windows_reg_exe() -> PathBuf {
+fn resolve_windows_system_exe(exe_name: &str) -> PathBuf {
     std::env::var_os("SystemRoot")
         .filter(|v| !v.is_empty())
-        .map(|root| PathBuf::from(root).join("System32").join("reg.exe"))
+        .map(|root| PathBuf::from(root).join("System32").join(exe_name))
         .filter(|p| p.is_file())
-        .unwrap_or_else(|| PathBuf::from("reg.exe"))
+        .unwrap_or_else(|| PathBuf::from(exe_name))
 }
 
 #[cfg(target_os = "windows")]
@@ -179,7 +186,7 @@ fn apply_launch_at_login(enabled: bool) -> Result<(), String> {
     use std::os::windows::process::CommandExt as _;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     const RUN_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
-    let reg_exe = resolve_windows_reg_exe();
+    let reg_exe = resolve_windows_system_exe("reg.exe");
 
     if !enabled {
         let _ = std::process::Command::new(&reg_exe)
@@ -862,7 +869,8 @@ fn lektor_open_external_url(url: &str) -> Result<(), String> {
     #[cfg(target_os = "windows")]
     let spawned = {
         use std::os::windows::process::CommandExt as _;
-        std::process::Command::new("cmd")
+        let cmd_exe = resolve_windows_system_exe("cmd.exe");
+        std::process::Command::new(cmd_exe)
             .args(["/C", "start", "", trimmed])
             .creation_flags(0x0800_0000)
             .spawn()
@@ -899,6 +907,23 @@ fn lektor_apply_result(app: AppHandle, text: &str) -> Result<(), String> {
 
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)]
+fn lektor_cancel_rewrite(state: State<'_, AppState>, request_id: Option<u64>) {
+    if let Ok(mut guard) = state.active_rewrite_abort.lock() {
+        let should_abort = match (request_id, guard.as_ref()) {
+            (Some(expected), Some((active_id, _))) => expected == *active_id,
+            (None, Some(_)) => true,
+            _ => false,
+        };
+        if should_abort {
+            if let Some((_, handle)) = guard.take() {
+                handle.abort();
+            }
+        }
+    }
+}
+
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
 async fn lektor_rewrite(
     app: AppHandle,
     state: State<'_, AppState>,
@@ -912,18 +937,39 @@ async fn lektor_rewrite(
         .clone();
     let app_for_stream = app.clone();
     let req_id = request_id.unwrap_or(0);
-    run_rewrite_streaming(&snapshot, &input, move |chunk| {
-        if let Some(win) = app_for_stream.get_webview_window("main") {
-            let _ = win.emit(
-                "lektor:stream_delta",
-                StreamDeltaPayload {
-                    request_id: req_id,
-                    chunk,
-                },
-            );
+    let task = tokio::spawn(async move {
+        run_rewrite_streaming(&snapshot, &input, move |chunk| {
+            if let Some(win) = app_for_stream.get_webview_window("main") {
+                let _ = win.emit(
+                    "lektor:stream_delta",
+                    StreamDeltaPayload {
+                        request_id: req_id,
+                        chunk,
+                    },
+                );
+            }
+        })
+        .await
+    });
+    if let Ok(mut guard) = state.active_rewrite_abort.lock() {
+        if let Some((_, prev)) = guard.replace((req_id, task.abort_handle())) {
+            prev.abort();
         }
-    })
-    .await
+    }
+    let result = match task.await {
+        Ok(res) => res,
+        Err(join_err) if join_err.is_cancelled() => Err("Cancelled.".to_owned()),
+        Err(_) => Err("Rewrite worker failed unexpectedly.".to_owned()),
+    };
+    if let Ok(mut guard) = state.active_rewrite_abort.lock() {
+        if guard
+            .as_ref()
+            .is_some_and(|(active_id, _)| *active_id == req_id)
+        {
+            *guard = None;
+        }
+    }
+    result
 }
 
 #[tauri::command]
@@ -1236,6 +1282,7 @@ pub fn run() -> Result<(), tauri::Error> {
                 secret_presence: Mutex::new(HashMap::new()),
                 initial_summon: Mutex::new(initial_summon),
                 pending_wayland_summon: Mutex::new(pending_boot_wayland),
+                active_rewrite_abort: Mutex::new(None),
                 config_path,
                 is_pinned: AtomicBool::new(initial_pinned),
                 is_modal_open: AtomicBool::new(false),
@@ -1348,6 +1395,7 @@ pub fn run() -> Result<(), tauri::Error> {
             lektor_write_clipboard,
             lektor_open_external_url,
             lektor_apply_result,
+            lektor_cancel_rewrite,
             lektor_rewrite,
             lektor_detect_local_ai,
             lektor_check_updates,

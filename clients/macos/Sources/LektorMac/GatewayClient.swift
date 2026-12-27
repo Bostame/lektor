@@ -168,7 +168,11 @@ final class GatewayClient {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw GatewayError.emptyInput }
 
-        guard let url = URL(string: "\(baseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/")))/v1/rewrite") else {
+        let cleanBase = baseURL.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        if let err = Self.validateEndpointURL(cleanBase, requireHTTPSForPublicHost: !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
+            throw GatewayError.httpError(400, err)
+        }
+        guard let url = URL(string: "\(cleanBase)/v1/rewrite") else {
             throw GatewayError.invalidURL
         }
 
@@ -220,7 +224,11 @@ final class GatewayClient {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw GatewayError.emptyInput }
 
-        guard let url = URL(string: "\(baseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/")))/v1/rewrite/stream") else {
+        let cleanBase = baseURL.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        if let err = Self.validateEndpointURL(cleanBase, requireHTTPSForPublicHost: !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
+            throw GatewayError.httpError(400, err)
+        }
+        guard let url = URL(string: "\(cleanBase)/v1/rewrite/stream") else {
             throw GatewayError.invalidURL
         }
 
@@ -258,6 +266,7 @@ final class GatewayClient {
         var finalResult: RewriteResponsePayload?
 
         struct DeltaChunk: Decodable { let delta: String }
+        struct ErrorChunk: Decodable { let detail: String? }
 
         for try await line in bytes.lines {
             if line.hasPrefix("event:") {
@@ -271,6 +280,10 @@ final class GatewayClient {
                 } else if currentEvent == "done",
                           let done = try? JSONDecoder().decode(RewriteResponsePayload.self, from: jsonData) {
                     finalResult = done
+                } else if currentEvent == "error" {
+                    let msg = (try? JSONDecoder().decode(ErrorChunk.self, from: jsonData))?.detail
+                        ?? "Gateway streaming error"
+                    throw GatewayError.httpError(502, msg)
                 }
             }
         }
@@ -335,6 +348,9 @@ final class GatewayClient {
             )
         }
 
+        if let err = Self.validateEndpointURL(resolvedBase, requireHTTPSForPublicHost: preset != .ollama || !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
+            throw GatewayError.httpError(400, err)
+        }
         guard let url = URL(string: "\(resolvedBase)/chat/completions") else {
             throw GatewayError.invalidURL
         }
@@ -358,27 +374,32 @@ final class GatewayClient {
             protectedTerms: protectedTerms
         )
         let wrappedUser = Self.wrapUserText(text, mode: mode, language: language, languagePair: languagePair, instruction: instruction)
+        let lowerModel = resolvedModel.lowercased()
+        let isOpenAIReasoning = preset == .openai && (
+            lowerModel.hasPrefix("o1") || lowerModel.hasPrefix("o3") || lowerModel.hasPrefix("o4")
+            || lowerModel.hasPrefix("gpt-5") || lowerModel.hasPrefix("gpt-6")
+        )
         var body: [String: Any] = [
             "model": resolvedModel,
-            "temperature": mode == .fixGrammar ? 0.1 : 0.25,
             "stream": true,
             "messages": [
                 ["role": "system", "content": systemPrompt],
                 ["role": "user", "content": wrappedUser]
             ]
         ]
+        if !isOpenAIReasoning {
+            body["temperature"] = mode == .fixGrammar ? 0.1 : 0.25
+        }
         let lowerBase = baseURL.lowercased()
         if preset == .ollama && (lowerBase.contains(":11434") || lowerBase.contains("ollama") || lowerBase.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
             // Keep local Ollama weights warm in VRAM for 15 minutes to avoid cold-start pauses.
             body["keep_alive"] = "15m"
         }
         let candidates: [String?] = {
-            let m = resolvedModel.lowercased()
             if preset == .gemini {
-                return m.contains("flash-lite") ? ["none", "minimal", nil] : ["none", "minimal", "low", nil]
+                return lowerModel.contains("flash-lite") ? ["none", "minimal", nil] : ["none", "minimal", "low", nil]
             }
-            if preset == .openai && (m.hasPrefix("o1") || m.hasPrefix("o3") || m.hasPrefix("o4")
-                || m.hasPrefix("gpt-5") || m.hasPrefix("gpt-6")) {
+            if isOpenAIReasoning {
                 return ["minimal", "low", nil]
             }
             return [nil]
@@ -386,7 +407,7 @@ final class GatewayClient {
         let effortCacheKey = "\(resolvedBase)|\(resolvedModel)"
         let probeList: [String?] = {
             if let cached = Self.cachedReasoningEffort(for: effortCacheKey) {
-                return [cached]
+                return cached == nil ? [nil] : [cached, nil]
             }
             return candidates
         }()
@@ -406,7 +427,9 @@ final class GatewayClient {
             if let http = resp as? HTTPURLResponse, http.statusCode == 400, effort != nil {
                 continue
             }
-            Self.storeReasoningEffort(effort, for: effortCacheKey)
+            if let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode) {
+                Self.storeReasoningEffort(effort, for: effortCacheKey)
+            }
             break
         }
         if let http = resp as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
@@ -456,7 +479,10 @@ final class GatewayClient {
             )
         }
 
-        let (rewritten, explanations) = Self.splitExplanations(raw: rawContent, explain: explain)
+        let (candidate, rawExplanations) = Self.splitExplanations(raw: rawContent, explain: explain)
+        let hijacked = Self.isHijackedOutput(original: text, output: candidate)
+        let rewritten = hijacked ? text : candidate
+        let explanations = hijacked ? nil : rawExplanations
         let latencyMs = Int(Date().timeIntervalSince(start) * 1000)
         let coreDiffs = WordDiff.compute(original: text, rewritten: rewritten)
         let diffs = coreDiffs.map { DiffOp(op: $0.op, text: $0.text) }
@@ -516,6 +542,9 @@ final class GatewayClient {
             )
         }
 
+        if let err = Self.validateEndpointURL(resolvedBase, requireHTTPSForPublicHost: preset != .ollama || !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
+            throw GatewayError.httpError(400, err)
+        }
         guard let url = URL(string: "\(resolvedBase)/chat/completions") else {
             throw GatewayError.invalidURL
         }
@@ -538,21 +567,26 @@ final class GatewayClient {
             protectedTerms: protectedTerms
         )
         let wrappedUser = Self.wrapUserText(text, mode: mode, language: language, languagePair: languagePair, instruction: instruction)
+        let lowerModel = resolvedModel.lowercased()
+        let isOpenAIReasoning = preset == .openai && (
+            lowerModel.hasPrefix("o1") || lowerModel.hasPrefix("o3") || lowerModel.hasPrefix("o4")
+            || lowerModel.hasPrefix("gpt-5") || lowerModel.hasPrefix("gpt-6")
+        )
         var body: [String: Any] = [
             "model": resolvedModel,
-            "temperature": mode == .fixGrammar ? 0.1 : 0.25,
             "messages": [
                 ["role": "system", "content": systemPrompt],
                 ["role": "user", "content": wrappedUser]
             ]
         ]
+        if !isOpenAIReasoning {
+            body["temperature"] = mode == .fixGrammar ? 0.1 : 0.25
+        }
         let candidates: [String?] = {
-            let m = resolvedModel.lowercased()
             if preset == .gemini {
-                return m.contains("flash-lite") ? ["none", "minimal", nil] : ["none", "minimal", "low", nil]
+                return lowerModel.contains("flash-lite") ? ["none", "minimal", nil] : ["none", "minimal", "low", nil]
             }
-            if preset == .openai && (m.hasPrefix("o1") || m.hasPrefix("o3") || m.hasPrefix("o4")
-                || m.hasPrefix("gpt-5") || m.hasPrefix("gpt-6")) {
+            if isOpenAIReasoning {
                 return ["minimal", "low", nil]
             }
             return [nil]
@@ -560,7 +594,7 @@ final class GatewayClient {
         let effortCacheKey = "\(resolvedBase)|\(resolvedModel)"
         let probeList: [String?] = {
             if let cached = Self.cachedReasoningEffort(for: effortCacheKey) {
-                return [cached]
+                return cached == nil ? [nil] : [cached, nil]
             }
             return candidates
         }()
@@ -580,7 +614,9 @@ final class GatewayClient {
             if let http = resp as? HTTPURLResponse, http.statusCode == 400, effort != nil {
                 continue
             }
-            Self.storeReasoningEffort(effort, for: effortCacheKey)
+            if let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode) {
+                Self.storeReasoningEffort(effort, for: effortCacheKey)
+            }
             break
         }
         try validate(resp: resp, data: data)
@@ -594,7 +630,10 @@ final class GatewayClient {
         let decoded = try JSONDecoder().decode(OpenAIResponse.self, from: data)
         let rawContent = (decoded.choices.first?.message.content ?? text)
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        let (rewritten, explanations) = Self.splitExplanations(raw: rawContent, explain: explain)
+        let (candidate, rawExplanations) = Self.splitExplanations(raw: rawContent, explain: explain)
+        let hijacked = Self.isHijackedOutput(original: text, output: candidate)
+        let rewritten = hijacked ? text : candidate
+        let explanations = hijacked ? nil : rawExplanations
         let latencyMs = Int(Date().timeIntervalSince(start) * 1000)
 
         let coreDiffs = WordDiff.compute(original: text, rewritten: rewritten)
@@ -631,6 +670,9 @@ final class GatewayClient {
         protectedTerms: [String] = [],
         onDelta: @escaping @MainActor (String) -> Void
     ) async throws -> RewriteResponsePayload {
+        if let err = Self.validateEndpointURL(baseURL, requireHTTPSForPublicHost: true) {
+            throw GatewayError.httpError(400, err)
+        }
         guard let url = URL(string: "\(baseURL)/v1/messages") else {
             throw GatewayError.invalidURL
         }
@@ -692,7 +734,10 @@ final class GatewayClient {
         }
 
         let rawContent = accumulated.trimmingCharacters(in: .whitespacesAndNewlines)
-        let (rewritten, explanations) = Self.splitExplanations(raw: rawContent.isEmpty ? text : rawContent, explain: explain)
+        let (candidate, rawExplanations) = Self.splitExplanations(raw: rawContent.isEmpty ? text : rawContent, explain: explain)
+        let hijacked = Self.isHijackedOutput(original: text, output: candidate)
+        let rewritten = hijacked ? text : candidate
+        let explanations = hijacked ? nil : rawExplanations
         let latencyMs = Int(Date().timeIntervalSince(start) * 1000)
         let coreDiffs = WordDiff.compute(original: text, rewritten: rewritten)
         let diffs = coreDiffs.map { DiffOp(op: $0.op, text: $0.text) }
@@ -1083,6 +1128,16 @@ final class GatewayClient {
     /// - Strictly `http://` or `https://` with a non-empty host
     /// - Rejects control characters and embedded credentials (`user:pass@host`)
     /// - Refuses plaintext `http://` to public non-local hosts when sending cloud API keys
+    private static func isHijackedOutput(original: String, output: String) -> Bool {
+        let trimmed = output.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { return true }
+        if trimmed.contains("```") && !original.contains("```") { return true }
+        let lower = trimmed.lowercased()
+        return lower.contains("as an ai language model")
+            || lower.contains("i cannot fulfill this request")
+            || lower.contains("als ki-sprachmodell")
+    }
+
     static func validateEndpointURL(_ raw: String, requireHTTPSForPublicHost: Bool = false) -> String? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return "Enter a Base URL first." }

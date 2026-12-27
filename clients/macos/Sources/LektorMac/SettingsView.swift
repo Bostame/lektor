@@ -782,7 +782,7 @@ struct SettingsView: View {
     private var updateCheckerControl: some View {
         switch state.updateStatus {
         case .idle:
-            Button(state.t("btn.checkUpdates")) {
+            Button(state.t("btn.checkUpdatesShort")) {
                 state.checkForUpdates()
             }
             .buttonStyle(.plain)

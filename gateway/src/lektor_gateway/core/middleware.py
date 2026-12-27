@@ -70,14 +70,14 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
 
     def _client_key(self, request: Request) -> str:
         if self.trust_proxy:
-            x_real = request.headers.get("x-real-ip", "").strip()
-            if x_real:
-                return x_real
             xff = request.headers.get("x-forwarded-for", "").strip()
             if xff:
                 last_hop = xff.split(",")[-1].strip()
                 if last_hop:
                     return last_hop
+            x_real = request.headers.get("x-real-ip", "").strip()
+            if x_real:
+                return x_real
         return request.client.host if request.client else "unknown"
 
     async def dispatch(

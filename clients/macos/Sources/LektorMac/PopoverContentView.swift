@@ -301,15 +301,18 @@ struct PopoverContentView: View {
             case .offline:
                 return "Offline (0 ms)"
             case .gateway:
+                if let ov = state.sessionEngineOverrides[tab], ov.route == .gateway {
+                    return ov.label
+                }
                 return activeProviderLabel
             case .deepl:
                 return "DeepL API"
             case .ollama:
                 let runtime = DirectProviderPreset.localRuntimeLabel(for: state.baseURL(for: .ollama))
-                let shortMod = shortModelName(state.model(for: .ollama))
+                let shortMod = shortModelName(state.effectiveModel(for: tab, route: .ollama))
                 return shortMod.isEmpty ? runtime : "\(runtime) (\(shortMod))"
             default:
-                let shortMod = shortModelName(state.model(for: effRoute))
+                let shortMod = shortModelName(state.effectiveModel(for: tab, route: effRoute))
                 let name = effRoute.directPreset?.shortLabel ?? effRoute.label
                 return shortMod.isEmpty ? name : "\(name) (\(shortMod))"
             }
@@ -329,6 +332,18 @@ struct PopoverContentView: View {
         let options = state.availableEngineOptions(for: tab)
 
         Menu {
+            Button {
+                state.selectEngineOption(nil, for: tab)
+            } label: {
+                if state.sessionEngineOverrides[tab] == nil {
+                    Label(state.t("engine.autoDefault"), systemImage: "checkmark")
+                } else {
+                    Text(state.t("engine.autoDefault"))
+                }
+            }
+            if !options.isEmpty {
+                Divider()
+            }
             ForEach(options) { opt in
                 Button {
                     state.selectEngineOption(opt, for: tab)
@@ -343,7 +358,7 @@ struct PopoverContentView: View {
             if !options.isEmpty {
                 Divider()
             }
-            Button("Configure Engines…") {
+            Button(state.t("engine.configure")) {
                 state.beginEditingSettings()
                 state.showPerActionRouting = true
             }

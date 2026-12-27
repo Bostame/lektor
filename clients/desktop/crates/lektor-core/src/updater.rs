@@ -36,7 +36,12 @@ struct RawAsset {
 /// Compares two semantic version strings (`"v0.8.0"` vs `"0.7.6"`).
 pub fn is_newer_version(candidate: &str, current: &str) -> bool {
     let parse = |s: &str| -> (u32, u32, u32) {
-        let clean = s.trim().trim_start_matches('v');
+        let clean = s
+            .trim()
+            .trim_start_matches(['v', 'V'])
+            .split(['-', '+'])
+            .next()
+            .unwrap_or("");
         let mut parts = clean.split('.').map(|p| p.parse::<u32>().unwrap_or(0));
         (
             parts.next().unwrap_or(0),
@@ -65,7 +70,11 @@ pub fn parse_github_release_json(json_bytes: &[u8]) -> Option<ReleaseInfo> {
         let (Some(name), Some(url)) = (a.name, a.browser_download_url) else {
             continue;
         };
-        if !url.starts_with(TRUSTED_RELEASE_PREFIX) {
+        if !url.starts_with(TRUSTED_RELEASE_PREFIX)
+            || name.contains('/')
+            || name.contains('\\')
+            || name.contains("..")
+        {
             continue;
         }
         if name == "SHA256SUMS.txt" {
@@ -104,7 +113,7 @@ pub fn parse_expected_sha256(sums_text: &str, asset_name: &str) -> Option<String
         let Some(hash) = parts.next() else {
             continue;
         };
-        let Some(name) = parts.next() else {
+        let Some(name) = parts.next().map(|n| n.trim_start_matches('*')) else {
             continue;
         };
         if name == asset_name && hash.len() == 64 && hash.chars().all(|c| c.is_ascii_hexdigit()) {

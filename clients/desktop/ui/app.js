@@ -193,17 +193,8 @@ function updateEngineBadge() {
 
 async function selectPillarEngineRoute(routeValue) {
   const menu = $("engineMenu");
-  state.engineOverride[state.pillar] = null;
-  if (state.settings && state.settings.routing) {
-    const next = structuredClone(state.settings);
-    next.routing[state.pillar] = routeValue;
-    try {
-      state.settings = await invoke("lektor_save_settings", { nextSettings: next });
-    } catch (err) {
-      showError(err);
-      return;
-    }
-  }
+  // Session-only override for this pillar: never mutate saved global Default Engine or Per-Action Routing on disk
+  state.engineOverride[state.pillar] = routeValue === "default" ? null : routeValue;
   menu.classList.add("hidden");
   $("engineSwitcherBtn").setAttribute("aria-expanded", "false");
   updateEngineBadge();
@@ -223,8 +214,7 @@ async function selectPillarEngineRoute(routeValue) {
 function renderEngineMenu() {
   const menu = $("engineMenu");
   menu.replaceChildren();
-  const routeVal = state.settings?.routing?.[state.pillar] || "default";
-  const isAutoSelected = routeVal === "default";
+  const isAutoSelected = !state.engineOverride[state.pillar];
   const current = effectiveEngineId();
 
   const autoBtn = document.createElement("button");
@@ -691,7 +681,11 @@ function resetInFlightRequest() {
     clearTimeout(liveAiTimer);
     liveAiTimer = null;
   }
+  const prevReqId = state.activeRequestId;
   state.activeRequestId += 1;
+  if (state.isLoading) {
+    invoke("lektor_cancel_rewrite", { requestId: prevReqId }).catch(() => {});
+  }
   state.isLoading = false;
   state.streamingText = "";
   const cta = $("primaryActionBtn");
@@ -755,7 +749,7 @@ async function runPrimaryAction() {
       },
       requestId: reqId,
     });
-    if (reqId !== state.activeRequestId) return;
+    if (reqId !== state.activeRequestId || $("draftInput").value !== text) return;
     if (state.lastResult) state.undoStack.push(state.lastResult);
     state.lastResult = out;
     state.diffMode = state.pillar === "translate" ? "clean" : "diff";
@@ -2026,6 +2020,8 @@ async function saveSettingsForm({ closeAfter = true } = {}) {
     }
   } catch (err) {
     setStatus("testStatusLabel", String(err), "err");
+    showError(err);
+    $("settingsBody")?.scrollTo({ top: 0, behavior: "smooth" });
   }
 }
 
@@ -2300,6 +2296,10 @@ function wireEvents() {
         })
         .catch(() => {});
       return;
+    }
+    if (state.isLoading) {
+      resetInFlightRequest();
+      if (!state.lastResult) $("resultSection").classList.add("hidden");
     }
     if (state.lastResult && val !== state.lastResult.rewritten_text) {
       state.lastResult = null;
@@ -2884,8 +2884,13 @@ function wireEvents() {
           const u = $("onboardGatewayUrl").value.trim();
           const k = $("onboardGatewayKey").value.trim();
           const p = $("onboardGatewayModelSelect").value;
+          const urlChanged = Boolean(u && u !== next.gateway_url);
           if (u) next.gateway_url = u;
-          next.gateway_provider = p || "";
+          if (p) {
+            next.gateway_provider = p;
+          } else if (urlChanged || $("onboardGatewayModelSelect").options.length > 1) {
+            next.gateway_provider = "";
+          }
           if (k) {
             state.hasKeys.gateway = await invoke("lektor_save_secret", { slot: "gateway", value: k });
           }
@@ -2907,12 +2912,12 @@ function wireEvents() {
       updatePillarUI();
       showView("hudView");
     } catch (err) {
-      if (state.onboardChoice === "gateway") {
+      if (state.onboardStep === 0 && state.onboardChoice === "gateway") {
         setStatus("onboardGatewayStatus", String(err), "err");
-      } else if (state.onboardChoice === "local") {
+      } else if (state.onboardStep === 0 && state.onboardChoice === "local") {
         setStatus("onboardLocalStatus", String(err), "err");
       } else {
-        setText("onboardPlatformNote", String(err));
+        setStatus("onboardPlatformNote", String(err), "err");
       }
     }
   }
@@ -2963,23 +2968,31 @@ function wireEvents() {
   });
   $("nextOnboardBtn").addEventListener("click", () => {
     if (state.onboardStep === 0) {
+      const validHttpUrl = (raw) => {
+        try {
+          const parsed = new URL(raw);
+          return (parsed.protocol === "http:" || parsed.protocol === "https:") && Boolean(parsed.hostname);
+        } catch {
+          return false;
+        }
+      };
       if (state.onboardChoice === "local") {
         const u = $("onboardLocalUrl").value.trim();
         const m = $("onboardLocalModel").value.trim();
-        if (!u || !m) {
+        if (!u || !m || !validHttpUrl(u)) {
           setStatus(
             "onboardLocalStatus",
-            t("onboarding.needLocalSetup", "Enter Base URL & Model, or click Detect Local."),
+            t("onboarding.needLocalSetup", "Enter a valid Base URL & Model, or click Detect Local."),
             "err"
           );
           return;
         }
       } else if (state.onboardChoice === "gateway") {
         const u = $("onboardGatewayUrl").value.trim();
-        if (!u) {
+        if (!u || !validHttpUrl(u)) {
           setStatus(
             "onboardGatewayStatus",
-            t("onboarding.needGatewayUrl", "Enter your Gateway URL before continuing."),
+            t("onboarding.needGatewaySetup", "Enter a valid Gateway URL (http:// or https://) first."),
             "err"
           );
           return;

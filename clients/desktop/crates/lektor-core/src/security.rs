@@ -137,11 +137,55 @@ pub fn is_hijacked_output(original: &str, output: &str) -> bool {
     refusal_markers.iter().any(|m| lower.contains(m))
 }
 
+/// Escapes any embedded `</text>` closing tag and wraps user text in anti-chat XML framing (`SEC-01`).
+pub fn wrap_user_text(text: &str, instruction: &str) -> String {
+    static CLOSE_TEXT_RE: OnceLock<Option<Regex>> = OnceLock::new();
+    let safe_text = CLOSE_TEXT_RE
+        .get_or_init(|| Regex::new(r"(?i)</\s*text\s*>").ok())
+        .as_ref()
+        .map_or_else(
+            || text.to_owned(),
+            |re| re.replace_all(text, "[/text]").into_owned(),
+        );
+    if instruction.trim().is_empty() {
+        format!("<text>\n{safe_text}\n</text>")
+    } else {
+        format!("<style_hint>{instruction}</style_hint>\n<text>\n{safe_text}\n</text>")
+    }
+}
+
+/// True when `host` is loopback, `.local` mDNS, RFC1918 LAN, or Tailscale/CGNAT (`100.64.0.0/10`).
+pub fn is_private_or_local_host(host: &str) -> bool {
+    let h = host
+        .trim()
+        .trim_start_matches('[')
+        .trim_end_matches(']')
+        .to_ascii_lowercase();
+    if h == "localhost"
+        || h == "127.0.0.1"
+        || h == "::1"
+        || std::path::Path::new(&h)
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("local"))
+    {
+        return true;
+    }
+    if let Ok(ip) = h.parse::<std::net::Ipv4Addr>() {
+        let [a, b, _, _] = ip.octets();
+        return a == 10
+            || a == 127
+            || (a == 192 && b == 168)
+            || (a == 172 && (16..=31).contains(&b))
+            || (a == 100 && (64..=127).contains(&b));
+    }
+    false
+}
+
 /// Validates an external API / Gateway / Local AI endpoint URL (`SEC-07`).
 ///
 /// - Allows only `http` or `https`
-/// - Rejects embedded `user:pass@` credentials
-/// - Requires `https://` for non-loopback hosts when `require_https_for_public_host` is true
+/// - Rejects embedded `user:pass@` credentials and query/fragment payloads
+/// - Requires `https://` for public (non-local/non-LAN/non-VPN) hosts when `require_https_for_public_host` is true
 pub fn validate_endpoint_url(
     raw: &str,
     require_https_for_public_host: bool,
@@ -164,8 +208,7 @@ pub fn validate_endpoint_url(
     let host = parsed
         .host_str()
         .ok_or_else(|| "Endpoint URL must include a valid host.".to_owned())?;
-    let is_loopback = matches!(host, "127.0.0.1" | "localhost" | "::1" | "[::1]");
-    if require_https_for_public_host && scheme != "https" && !is_loopback {
+    if require_https_for_public_host && scheme != "https" && !is_private_or_local_host(host) {
         return Err("Public endpoints with API keys must use https://.".to_owned());
     }
     Ok(parsed)

@@ -83,6 +83,7 @@ enum L10n {
         "btn.prev": "← Prev",
         "btn.startWriting": "Start Writing",
         "btn.checkUpdates": "Check for Updates",
+        "btn.checkUpdatesShort": "Check updates",
         "btn.checking": "Checking…",
         "btn.upToDate": "Up to date",
         "btn.installVersion": "Install v{version}",
@@ -172,6 +173,8 @@ enum L10n {
         "onboarding.configureInSettings": "Open Settings",
         "onboarding.replayButton": "Welcome Guide",
         "onboarding.browserExtensions": "Browser Extensions",
+        "engine.autoDefault": "Auto (Default)",
+        "engine.configure": "Configure Engines…",
     ]
 
     private static let de: [String: String] = [
@@ -213,6 +216,7 @@ enum L10n {
         "btn.prev": "← Zurück",
         "btn.startWriting": "Loslegen",
         "btn.checkUpdates": "Nach Updates suchen",
+        "btn.checkUpdatesShort": "Updates prüfen",
         "btn.checking": "Prüft…",
         "btn.upToDate": "Aktuell",
         "btn.installVersion": "v{version} installieren",
@@ -302,6 +306,8 @@ enum L10n {
         "onboarding.configureInSettings": "Einstellungen öffnen",
         "onboarding.replayButton": "Einrichtungs-Guide",
         "onboarding.browserExtensions": "Browser-Erweiterungen",
+        "engine.autoDefault": "Auto (Standard)",
+        "engine.configure": "Engines konfigurieren…",
     ]
 
     static func t(_ key: String, locale: UILanguage, _ params: [String: String] = [:]) -> String {

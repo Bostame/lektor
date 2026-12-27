@@ -267,6 +267,8 @@ final class AppState: ObservableObject {
     }
     @Published var routeTestStatus: [String: RouteTestStatus] = [:]
     @Published var gatewayTestStatus: RouteTestStatus = .idle
+    /// Session-only per-tab HUD engine override (never persisted to UserDefaults).
+    @Published var sessionEngineOverrides: [PrimaryTab: SwitchableEngineOption] = [:]
     @Published var discoveredLocalServers: [DiscoveredLocalServer] = []
     @Published var isDetectingLocalAI: Bool = false
     @Published var localAIStatusText: String = ""
@@ -297,6 +299,7 @@ final class AppState: ObservableObject {
         case .offline, .ollama:
             return true
         case .gateway:
+            if case .ok = gatewayTestStatus { return !gatewayURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
             return !gatewayURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 && !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         case .gemini, .claude, .openai, .mistral, .custom:
@@ -818,6 +821,7 @@ final class AppState: ObservableObject {
         }
 
         // Persist all Settings values atomically to UserDefaults + single Keychain bundle
+        sessionEngineOverrides.removeAll()
         UserDefaults.standard.set(connectionMode.rawValue, forKey: "lektor.connectionMode")
         UserDefaults.standard.set(gatewayURL, forKey: "lektor.gatewayURL")
         UserDefaults.standard.set(selectedProvider, forKey: "lektor.selectedProvider")
@@ -1217,6 +1221,7 @@ final class AppState: ObservableObject {
     private var debounceTask: Task<Void, Never>?
     private var deepCheckTask: Task<Void, Never>?
     private var activeRewriteTask: Task<Void, Never>?
+    private var activeRewriteGeneration: UInt64 = 0
     private var secretSaveTask: Task<Void, Never>?
     private var lastPersistedSecrets = LektorSecretBundle()
     private var lastRewrittenInput: String = ""
@@ -1518,14 +1523,14 @@ final class AppState: ObservableObject {
 
         let trimmed = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
-            activeRewriteTask?.cancel()
-            activeRewriteTask = nil
-            streamingText = ""
-            isLoading = false
+            cancelInFlightAI()
             archiveAndClearLastResult()
             errorMessage = nil
             lastRewrittenInput = ""
             return
+        }
+        if isLoading {
+            cancelInFlightAI()
         }
 
         // Clear stale Suggested Changes when the user enters different text
@@ -1566,18 +1571,20 @@ final class AppState: ObservableObject {
         handleInputChanged(forceAI: true)
 
         let trimmed = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let activeRoute = routeForTab(activePrimaryTab)
-        let isEffectivelyOffline = (activeRoute == .offline) || (activeRoute == .inherit && connectionMode == .offline)
+        let activeRoute = effectiveRoute(for: activePrimaryTab)
+        let isEffectivelyOffline = (activeRoute == .offline)
         guard !trimmed.isEmpty,
               !isOverAILimit,
               !needsAIConnectionNotice,
               !isEffectivelyOffline else {
+            cancelInFlightAI()
             return
         }
 
         // Fix tab is strictly local-first (0 ms + Harper) and NEVER auto-runs AI unless Live AI is ON.
         // Rewrite & Translate are AI-driven, so switching style/language/tone refreshes automatically.
         if activePrimaryTab == .fix && !liveAIEnabled {
+            cancelInFlightAI()
             if let prev = lastResult, prev.mode != RewriteMode.fixGrammar.rawValue {
                 archiveAndClearLastResult()
             }
@@ -1597,6 +1604,17 @@ final class AppState: ObservableObject {
             guard !Task.isCancelled, let self else { return }
             self.triggerImmediateAI()
         }
+    }
+
+    /// Cancels any pending debounce or in-flight AI stream cleanly and invalidates late deltas.
+    func cancelInFlightAI() {
+        debounceTask?.cancel()
+        debounceTask = nil
+        activeRewriteTask?.cancel()
+        activeRewriteTask = nil
+        activeRewriteGeneration &+= 1
+        streamingText = ""
+        isLoading = false
     }
 
     /// Cancels any stale in-flight AI request and starts a fresh one immediately (zero duplicate calls).
@@ -1820,6 +1838,9 @@ final class AppState: ObservableObject {
     }
 
     func effectiveRoute(for tab: PrimaryTab) -> ActionRoute {
+        if let ov = sessionEngineOverrides[tab] {
+            return ov.route
+        }
         let r = routeForTab(tab)
         if r != .inherit { return r }
         switch connectionMode {
@@ -1827,6 +1848,20 @@ final class AppState: ObservableObject {
         case .gateway: return .gateway
         case .direct: return ActionRoute(rawValue: directPreset.rawValue) ?? .ollama
         }
+    }
+
+    func effectiveGatewayProvider(for tab: PrimaryTab) -> String {
+        if let ov = sessionEngineOverrides[tab], ov.route == .gateway, let pid = ov.gatewayProviderId {
+            return pid
+        }
+        return selectedProvider
+    }
+
+    func effectiveModel(for tab: PrimaryTab, route: ActionRoute) -> String {
+        if let ov = sessionEngineOverrides[tab], ov.route == route, let mid = ov.modelId, !mid.isEmpty {
+            return mid
+        }
+        return model(for: route)
     }
 
     private func shortModelTag(_ raw: String) -> String {
@@ -1968,39 +2003,25 @@ final class AppState: ObservableObject {
     }
 
     func isEngineOptionSelected(_ opt: SwitchableEngineOption, for tab: PrimaryTab) -> Bool {
-        let eff = effectiveRoute(for: tab)
-        guard eff == opt.route else { return false }
-        if opt.route == .gateway, let pid = opt.gatewayProviderId, providers.count > 1 {
-            let activePid = selectedProvider.isEmpty
-                ? (providers.first(where: { $0.isDefault })?.id ?? providers.first?.id ?? "")
-                : selectedProvider
-            return activePid == pid
-        }
-        if let mid = opt.modelId {
-            return model(for: opt.route) == mid
-        }
-        return true
+        guard let ov = sessionEngineOverrides[tab] else { return false }
+        return ov.id == opt.id
     }
 
-    /// Switches the active tab's engine immediately from the HUD header pill (no Settings trip needed).
-    func selectEngineOption(_ opt: SwitchableEngineOption, for tab: PrimaryTab) {
-        let nextRoute: ActionRoute = isSameAsDefaultEngine(opt.route) ? .inherit : opt.route
-        switch tab {
-        case .fix: fixRoute = nextRoute
-        case .rewrite: rewriteRoute = nextRoute
-        case .translate: translateRoute = nextRoute
+    /// Session-only HUD engine switch for the active tab (never mutates saved Settings/UserDefaults).
+    /// Pass `nil` to return to `Auto (Default)`.
+    func selectEngineOption(_ opt: SwitchableEngineOption?, for tab: PrimaryTab) {
+        if let opt {
+            sessionEngineOverrides[tab] = opt
+        } else {
+            sessionEngineOverrides.removeValue(forKey: tab)
         }
-        if opt.route == .gateway, let pid = opt.gatewayProviderId {
-            selectedProvider = pid
-        }
-        if let mid = opt.modelId {
-            setModel(mid, for: opt.route)
-            if opt.route == .ollama && connectionMode == .direct && directPreset == .ollama {
-                directModel = mid
-            }
+        let eff = effectiveRoute(for: tab)
+        if eff == .offline {
+            cancelInFlightAI()
+            return
         }
         let trimmed = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmed.isEmpty && (tab != .fix || lastResult != nil) && opt.route != .offline {
+        if !trimmed.isEmpty && (tab != .fix || lastResult != nil || liveAIEnabled) {
             triggerImmediateAI()
         }
     }
@@ -2103,12 +2124,16 @@ final class AppState: ObservableObject {
                 errorMessage = "Add your DeepL API key in Settings → Per-Action Routing to translate with DeepL."
                 return
             }
+            let gen = activeRewriteGeneration &+ 1
+            activeRewriteGeneration = gen
             isLoading = true
             errorMessage = nil
             streamingText = ""
             defer {
-                isLoading = false
-                streamingText = ""
+                if activeRewriteGeneration == gen {
+                    isLoading = false
+                    streamingText = ""
+                }
             }
             do {
                 let res = try await client.translateDeepL(
@@ -2175,12 +2200,16 @@ final class AppState: ObservableObject {
             }
         }
 
+        let gen = activeRewriteGeneration &+ 1
+        activeRewriteGeneration = gen
         isLoading = true
         errorMessage = nil
         streamingText = ""
         defer {
-            isLoading = false
-            streamingText = ""
+            if activeRewriteGeneration == gen {
+                isLoading = false
+                streamingText = ""
+            }
         }
 
         let activeInstruction: String? = {
@@ -2196,6 +2225,9 @@ final class AppState: ObservableObject {
                     ? baseURL(for: activeRoute)
                     : (directBaseURL.isEmpty ? effectivePreset.defaultBaseURL : directBaseURL)
                 let routeModel: String = {
+                    if let ovModel = sessionEngineOverrides[activePrimaryTab]?.modelId, !ovModel.isEmpty {
+                        return ovModel
+                    }
                     if usingDirectOverride {
                         return model(for: activeRoute)
                     }
@@ -2221,10 +2253,11 @@ final class AppState: ObservableObject {
                     instruction: activeInstruction,
                     protectedTerms: protectedTerms
                 ) { [weak self] delta in
-                    guard let self, self.inputText == snapshot else { return }
+                    guard let self, self.activeRewriteGeneration == gen, self.inputText == snapshot else { return }
                     self.streamingText += delta
                 }
             } else {
+                let gwProv = effectiveGatewayProvider(for: activePrimaryTab)
                 res = try await client.rewriteStream(
                     baseURL: gatewayURL,
                     apiKey: apiKey,
@@ -2233,12 +2266,12 @@ final class AppState: ObservableObject {
                     language: selectedLanguage,
                     languagePair: languagePairArray,
                     formality: effectiveFormality,
-                    provider: selectedProvider.isEmpty ? nil : selectedProvider,
+                    provider: gwProv.isEmpty ? nil : gwProv,
                     explain: explainChanges,
                     instruction: activeInstruction,
                     protectedTerms: protectedTerms
                 ) { [weak self] delta in
-                    guard let self, self.inputText == snapshot else { return }
+                    guard let self, self.activeRewriteGeneration == gen, self.inputText == snapshot else { return }
                     self.streamingText += delta
                 }
             }

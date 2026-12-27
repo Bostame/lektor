@@ -536,7 +536,8 @@ async function callDirectRewrite(
   const language = langOverride || cfg.language || "auto";
   const token = cfg.directApiKey || "ollama";
   const requiresKey = !["ollama", "custom"].includes(cfg.directPreset);
-  const directUrlErr = validateEndpointUrl(baseUrl, requiresKey);
+  const hasKey = Boolean((cfg.directApiKey || "").trim());
+  const directUrlErr = validateEndpointUrl(baseUrl, requiresKey || hasKey);
   if (directUrlErr) {
     throw new Error(`Invalid provider URL: ${directUrlErr}`);
   }
@@ -601,6 +602,8 @@ async function callDirectRewrite(
     try {
       resp = await fetch(`${baseUrl}/v1/messages`, {
         method: "POST",
+        redirect: "error",
+        credentials: "omit",
         headers: {
           "Content-Type": "application/json",
           "x-api-key": cfg.directApiKey || "",
@@ -664,15 +667,22 @@ async function callDirectRewrite(
         else delete reqBody.reasoning_effort;
         resp = await fetch(`${baseUrl}/chat/completions`, {
           method: "POST",
+          redirect: "error",
+          credentials: "omit",
           headers: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${token}`,
           },
           body: JSON.stringify(reqBody),
         });
-        if (resp.status === 400 && effort) continue;
-        if (globalThis.__lektorEffortCache.size >= 128) globalThis.__lektorEffortCache.clear();
-        globalThis.__lektorEffortCache.set(cacheKey, effort);
+        if (resp.status === 400 && effort) {
+          globalThis.__lektorEffortCache.delete(cacheKey);
+          continue;
+        }
+        if (resp.ok) {
+          if (globalThis.__lektorEffortCache.size >= 128) globalThis.__lektorEffortCache.clear();
+          globalThis.__lektorEffortCache.set(cacheKey, effort);
+        }
         break;
       }
     } catch (err) {
@@ -703,6 +713,14 @@ async function callDirectRewrite(
   rewritten = stripChatPreamble(rewritten);
   if (rewritten.startsWith("<text>") && rewritten.endsWith("</text>")) {
     rewritten = rewritten.slice(6, -7).trim();
+  }
+  const isHijacked =
+    !rewritten ||
+    (rewritten.includes("```") && !text.includes("```")) ||
+    /(?:as an ai language model|i cannot fulfill this request|als ki-sprachmodell)/i.test(rewritten);
+  if (isHijacked) {
+    rewritten = text;
+    parsedExplain.explanations = [];
   }
   return {
     mode,
@@ -744,6 +762,7 @@ function validateEndpointUrl(raw, requireHttpsForPublicHost = false) {
   if (u.protocol !== "http:" && u.protocol !== "https:") return "Use http:// or https://";
   if (!u.hostname) return "Invalid host";
   if (u.username || u.password) return "No credentials in URL";
+  if (u.search || u.hash) return "No query or fragment in URL";
   if (requireHttpsForPublicHost && u.protocol === "http:" && !isPrivateOrLocalHost(u.hostname)) {
     return "Use https:// for public API keys";
   }
@@ -1155,21 +1174,42 @@ async function callGatewayRewrite(
   langOverride = null,
   formalityOverride = null,
   instructionOverride = null,
-  explainOverride = false
+  explainOverride = false,
+  engineOverride = null
 ) {
   if (text.length > MAX_AI_INPUT_CHARS) {
     throw new Error(
       `Selection is ${text.length} chars (limit: ${MAX_AI_INPUT_CHARS}). Select a shorter section for fast, accurate AI polish.`
     );
   }
-  const cfg = await getConfig();
+  const baseCfg = await getConfig();
+  const cfg = { ...baseCfg };
   const effectiveMode = modeOverride || cfg.mode || "fix_grammar";
-  const actionRoute =
+  const allowedOverrideRoutes = new Set([
+    "offline", "gateway", "deepl", "ollama", "gemini", "claude", "openai", "mistral", "custom",
+  ]);
+  let actionRoute =
     effectiveMode === "fix_grammar"
       ? cfg.fixRoute || "default"
       : effectiveMode === "translate"
         ? cfg.translateRoute || "default"
         : cfg.rewriteRoute || "default";
+  if (engineOverride && typeof engineOverride === "object" && allowedOverrideRoutes.has(engineOverride.route)) {
+    actionRoute = engineOverride.route;
+    const safeModel = typeof engineOverride.model === "string"
+      ? engineOverride.model.replace(/[\x00-\x1f\x7f<>]+/g, "").trim().slice(0, 128)
+      : "";
+    if (safeModel) {
+      if (actionRoute === "gateway") {
+        cfg.provider = safeModel;
+      } else {
+        cfg.routeModels = { ...(cfg.routeModels || {}), [actionRoute]: safeModel };
+        if (cfg.connectionMode === "direct" && cfg.directPreset === actionRoute) {
+          cfg.directModel = safeModel;
+        }
+      }
+    }
+  }
 
   if (actionRoute === "offline") {
     throw new Error("Fix is set to Offline Only (0 ms + Harper) in Settings → Per-Action Routing.");
@@ -1281,7 +1321,7 @@ async function callGatewayRewrite(
     body.protected_terms = cleanTerms;
   }
 
-  const gwUrlErr = validateEndpointUrl(baseUrl, false);
+  const gwUrlErr = validateEndpointUrl(baseUrl, Boolean((cfg.apiKey || "").trim()));
   if (gwUrlErr) {
     throw new Error(`Invalid Gateway URL: ${gwUrlErr}`);
   }
@@ -1290,6 +1330,8 @@ async function callGatewayRewrite(
   try {
     resp = await fetch(`${baseUrl}/v1/rewrite`, {
       method: "POST",
+      redirect: "error",
+      credentials: "omit",
       headers,
       body: JSON.stringify(body),
     });
@@ -1417,7 +1459,7 @@ async function callGatewayCheck(text, language = "auto") {
   }
 
   const baseUrl = (cfg.gatewayUrl || DEFAULTS.gatewayUrl).replace(/\/+$/, "");
-  if (validateEndpointUrl(baseUrl, false)) {
+  if (validateEndpointUrl(baseUrl, Boolean((cfg.apiKey || "").trim()))) {
     return (await runEmbeddedHarperCheck(text, effectiveLang, cleanTerms, pair)) || { engine: "none", hints: [] };
   }
   const headers = { "Content-Type": "application/json" };
@@ -1431,6 +1473,8 @@ async function callGatewayCheck(text, language = "auto") {
     if (cleanTerms.length) checkPayload.protected_terms = cleanTerms;
     const resp = await fetch(`${baseUrl}/v1/check`, {
       method: "POST",
+      redirect: "error",
+      credentials: "omit",
       headers,
       body: JSON.stringify(checkPayload),
       signal: controller.signal,
@@ -1457,7 +1501,7 @@ async function fetchProviders() {
     return [{ id: cfg.directPreset, label: `Direct (${cfg.directPreset})`, model: cfg.directModel || p.model, is_default: true }];
   }
   const baseUrl = (cfg.gatewayUrl || DEFAULTS.gatewayUrl).replace(/\/+$/, "");
-  const gwUrlErr = validateEndpointUrl(baseUrl, false);
+  const gwUrlErr = validateEndpointUrl(baseUrl, Boolean((cfg.apiKey || "").trim()));
   if (gwUrlErr) {
     throw new Error(`Invalid Gateway URL: ${gwUrlErr}`);
   }
@@ -1465,7 +1509,7 @@ async function fetchProviders() {
   if (cfg.apiKey) {
     headers["Authorization"] = `Bearer ${cfg.apiKey}`;
   }
-  const resp = await fetch(`${baseUrl}/v1/providers`, { headers });
+  const resp = await fetch(`${baseUrl}/v1/providers`, { redirect: "error", credentials: "omit", headers });
   if (!resp.ok) {
     throw new Error(`HTTP ${resp.status}`);
   }
@@ -1611,13 +1655,15 @@ async function testRouteProvider(route, apiKey = "", baseUrl = "") {
     return { ok: false, message: "Enter Base URL first", models: [] };
   }
   const resolvedBase = (customBase || preset.baseUrl).replace(/\/+$/, "");
-  const urlErr = validateEndpointUrl(resolvedBase, requiresKey);
+  const urlErr = validateEndpointUrl(resolvedBase, requiresKey || Boolean(key));
   if (urlErr) return { ok: false, message: urlErr, models: [] };
 
   if (route === "claude") {
     try {
       const resp = await fetch(`${resolvedBase}/v1/models`, {
         method: "GET",
+        redirect: "error",
+        credentials: "omit",
         headers: {
           "x-api-key": key,
           "anthropic-version": "2023-06-01",
@@ -1645,6 +1691,8 @@ async function testRouteProvider(route, apiKey = "", baseUrl = "") {
     if (key) headers.Authorization = `Bearer ${key}`;
     const resp = await fetch(`${resolvedBase}/models`, {
       method: "GET",
+      redirect: "error",
+      credentials: "omit",
       headers,
       signal: AbortSignal.timeout(8000),
     });
@@ -1665,7 +1713,7 @@ async function testRouteProvider(route, apiKey = "", baseUrl = "") {
 }
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-  if (sender?.id && sender.id !== chrome.runtime.id) {
+  if (sender?.id !== chrome.runtime.id) {
     sendResponse({ ok: false, error: "Untrusted sender" });
     return false;
   }
@@ -1691,7 +1739,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       msg.language || null,
       msg.formality || null,
       msg.instruction || null,
-      Boolean(msg.explain)
+      Boolean(msg.explain),
+      msg.engineOverride || null
     )
       .then((data) => sendResponse({ ok: true, data }))
       .catch((err) => sendResponse({ ok: false, error: err.message }));
