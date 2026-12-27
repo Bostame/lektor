@@ -897,9 +897,95 @@
       .gallery-grid, .platform-grid, .companion-strip, .trust-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 680px) {
+      .container { padding: 0 16px; }
+      .nav-links { gap: 14px; }
       .nav-links a.hide-sm { display: none; }
+      .hero { padding: 42px 0 48px; }
+      section.block { padding: 48px 0; }
       .gallery-grid, .platform-grid, .companion-strip, .trust-strip { grid-template-columns: 1fr; }
       .model-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+      /* Mobile-friendly Download Hub */
+      .dl-shell { padding: 16px; }
+      .dl-top { gap: 10px; }
+      .os-seg { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .os-tab { justify-content: center; padding: 0 8px; font-size: 13px; }
+      .dl-row { flex-direction: column; align-items: stretch; }
+      .dl-row .btn { width: 100%; justify-content: center; }
+
+      /* Stacked editorial cards for Capability & Shortcut tables on narrow phones */
+      .compare-table thead,
+      .shortcut-table thead { display: none; }
+      .compare-table,
+      .compare-table tbody,
+      .shortcut-table,
+      .shortcut-table tbody { display: block; width: 100%; }
+      .compare-table tr,
+      .shortcut-table tr {
+        display: block;
+        padding: 14px 16px;
+        border-bottom: 1px solid var(--rule);
+      }
+      .compare-table tr:last-child,
+      .shortcut-table tr:last-child { border-bottom: none; }
+      .compare-table td,
+      .shortcut-table td {
+        display: block;
+        width: 100% !important;
+        padding: 0;
+        border: none;
+        overflow-wrap: anywhere;
+      }
+      .compare-table td:first-child {
+        font-size: 14px;
+        font-weight: 650;
+        color: var(--ink);
+        margin-bottom: 9px;
+      }
+      .compare-table td:nth-child(2) {
+        margin-bottom: 8px;
+        line-height: 1.5;
+      }
+      .compare-table td:nth-child(2)::before {
+        content: "Lektor";
+        display: block;
+        font-family: var(--mono);
+        font-size: 10px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--ink-tertiary);
+        margin-bottom: 2px;
+      }
+      .compare-table td:nth-child(3) {
+        line-height: 1.48;
+      }
+      .compare-table td:nth-child(3)::before {
+        content: "Typical Cloud Tools";
+        display: block;
+        font-family: var(--mono);
+        font-size: 10px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--ink-tertiary);
+        margin-bottom: 2px;
+      }
+      .shortcut-table td:first-child {
+        margin-bottom: 4px;
+        line-height: 1.65;
+      }
+      .shortcut-table td:nth-child(2) {
+        font-family: var(--mono);
+        font-size: 11px;
+        color: var(--accent-ink);
+        font-weight: 600;
+        margin-bottom: 5px;
+      }
+      .shortcut-table td:nth-child(3) {
+        color: var(--ink-secondary);
+        line-height: 1.5;
+      }
     }
   </style>
 </head>
