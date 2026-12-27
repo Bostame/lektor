@@ -295,6 +295,7 @@ function renderPresetsMenu() {
     btn.setAttribute("role", "menuitem");
     btn.textContent = preset.label;
     btn.addEventListener("click", () => {
+      const pillarChanged = state.pillar !== preset.pillar;
       state.pillar = preset.pillar;
       state.tone = preset.tone;
       state.language = preset.lang;
@@ -303,6 +304,7 @@ function renderPresetsMenu() {
       updatePillarUI();
       menu.classList.add("hidden");
       $("presetsBtn").setAttribute("aria-expanded", "false");
+      handleControlChanged({ pillarChanged });
     });
     menu.appendChild(btn);
   });
@@ -535,9 +537,71 @@ function renderResult() {
   );
   sec.classList.remove("hidden");
   resizeWindowImmediate();
+  scheduleWindowResize();
+}
+
+let controlTriggerTimer = null;
+function cancelPendingControlTrigger() {
+  if (controlTriggerTimer) {
+    clearTimeout(controlTriggerTimer);
+    controlTriggerTimer = null;
+  }
+}
+
+function handleControlChanged({ pillarChanged = false, allowFixAuto = false } = {}) {
+  cancelPendingControlTrigger();
+  showError("");
+  const text = $("draftInput")?.value || "";
+  const hasText = Boolean(text.trim());
+  const engine = effectiveEngineId();
+
+  if (state.pillar === "fix") {
+    if (pillarChanged) {
+      resetInFlightRequest();
+      if (state.lastResult) {
+        state.lastResult = null;
+        renderResult();
+      }
+    }
+    scheduleLocalScan();
+    if (hasText && engine !== "offline" && (state.settings?.live_ai_enabled || allowFixAuto)) {
+      controlTriggerTimer = setTimeout(() => {
+        controlTriggerTimer = null;
+        if (state.activeView === "hudView" && $("draftInput")?.value.trim()) {
+          runPrimaryAction();
+        }
+      }, 140);
+    }
+    return;
+  }
+
+  // Rewrite & Translate tabs: auto-trigger AI on switch/style change (matches macOS AppState)
+  resetInFlightRequest();
+  renderLocalHints([]);
+  if (!hasText) {
+    if (state.lastResult) {
+      state.lastResult = null;
+      renderResult();
+    }
+    return;
+  }
+  if (engine === "offline") {
+    if (pillarChanged && state.lastResult) {
+      state.lastResult = null;
+      renderResult();
+    }
+    return;
+  }
+  controlTriggerTimer = setTimeout(() => {
+    controlTriggerTimer = null;
+    if (state.activeView === "hudView" && $("draftInput")?.value.trim()) {
+      runPrimaryAction();
+    }
+  }, 140);
 }
 
 function resetInFlightRequest() {
+  cancelPendingControlTrigger();
   state.activeRequestId += 1;
   state.isLoading = false;
   state.streamingText = "";
@@ -1667,6 +1731,7 @@ function openSettings() {
   $("secondaryLangSelect").value = state.draftSettings.secondary_language;
   $("liveAiToggle").checked = Boolean(state.draftSettings.live_ai_enabled);
   $("rememberToneToggle").checked = state.draftSettings.remember_tone !== false;
+  $("launchAtLoginToggle").checked = Boolean(state.draftSettings.launch_at_login);
   populateGatewayProviderSelect(state.draftSettings.gateway_provider);
 
   const hasGw = Boolean(state.hasKeys.gateway);
@@ -1738,6 +1803,7 @@ async function saveSettingsForm({ closeAfter = true } = {}) {
     s.secondary_language = $("secondaryLangSelect").value;
     s.live_ai_enabled = Boolean($("liveAiToggle").checked);
     s.remember_tone = Boolean($("rememberToneToggle").checked);
+    s.launch_at_login = Boolean($("launchAtLoginToggle").checked);
     s.last_tone = state.tone;
     s.last_formality = state.formality;
     s.last_language = state.language;
@@ -1938,10 +2004,11 @@ function wireEvents() {
     } else if (mod && ["1", "2", "3"].includes(ev.key)) {
       ev.preventDefault();
       const map = { "1": "fix", "2": "rewrite", "3": "translate" };
-      state.pillar = map[ev.key];
-      showError("");
+      const nextPillar = map[ev.key];
+      const pillarChanged = state.pillar !== nextPillar;
+      state.pillar = nextPillar;
       updatePillarUI();
-      scheduleLocalScan();
+      handleControlChanged({ pillarChanged });
     } else if (mod && keyLower === "e") {
       ev.preventDefault();
       $("explainBtn").click();
@@ -2002,10 +2069,11 @@ function wireEvents() {
 
   document.querySelectorAll(".pillar").forEach((btn) => {
     btn.addEventListener("click", () => {
-      state.pillar = btn.dataset.pillar;
-      showError("");
+      const nextPillar = btn.dataset.pillar;
+      const pillarChanged = state.pillar !== nextPillar;
+      state.pillar = nextPillar;
       updatePillarUI();
-      scheduleLocalScan();
+      handleControlChanged({ pillarChanged });
       resizeWindowImmediate();
     });
   });
@@ -2023,13 +2091,10 @@ function wireEvents() {
   document.querySelectorAll(".subpill").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.tone = btn.dataset.tone;
-      showError("");
       syncControlSelections();
       updatePillarUI();
       persistTonePrefs();
-      if ($("draftInput").value.trim() && effectiveEngineId() !== "offline" && !state.isLoading) {
-        runPrimaryAction();
-      }
+      handleControlChanged();
     });
   });
 
@@ -2037,11 +2102,8 @@ function wireEvents() {
     btn.addEventListener("click", () => {
       state.language = btn.dataset.lang;
       syncControlSelections();
-      scheduleLocalScan();
       persistTonePrefs();
-      if (state.lastResult && $("draftInput").value.trim() && effectiveEngineId() !== "offline" && !state.isLoading) {
-        runPrimaryAction();
-      }
+      handleControlChanged({ allowFixAuto: Boolean(state.lastResult) });
     });
   });
 
@@ -2050,9 +2112,7 @@ function wireEvents() {
       state.formality = btn.dataset.formality;
       syncControlSelections();
       persistTonePrefs();
-      if (state.lastResult && $("draftInput").value.trim() && effectiveEngineId() !== "offline" && !state.isLoading) {
-        runPrimaryAction();
-      }
+      handleControlChanged({ allowFixAuto: Boolean(state.lastResult) });
     });
   });
 
@@ -2678,45 +2738,46 @@ function wireEvents() {
   });
 }
 
+function applySummonPayload(payload) {
+  const target = typeof payload === "string" ? payload : String(payload?.pillar || "fix");
+  const autoRun = Boolean(payload && typeof payload === "object" && payload.auto_run);
+  const clip =
+    payload && typeof payload === "object" && typeof payload.clipboard_text === "string"
+      ? payload.clipboard_text.trim()
+      : "";
+
+  if (state.activeView === "settingsView") discardSettingsDraft();
+  showView("hudView");
+  showError("");
+  if (["fix", "rewrite", "translate"].includes(target)) {
+    state.pillar = target;
+    updatePillarUI();
+  }
+  const draftEl = $("draftInput");
+  if (clip && (!draftEl.value.trim() || clip !== state.lastSummonClipboard)) {
+    resetInFlightRequest();
+    draftEl.value = clip;
+    state.lastSummonClipboard = clip;
+    state.lastResult = null;
+    state.undoStack = [];
+    renderResult();
+    updateCounter();
+    updatePillarUI();
+  }
+  draftEl.focus();
+  scheduleLocalScan();
+  if (autoRun && draftEl.value.trim()) {
+    runPrimaryAction();
+  }
+}
+
 async function bootstrap() {
   wireEvents();
   try {
     // Register event listeners BEFORE initial IPC awaits so startup `lektor:secrets_ready` is never missed
     const listen = window.__TAURI__?.event?.listen;
     if (typeof listen === "function") {
-      listen("lektor:summon", (ev) => {
-        const payload = ev?.payload;
-        const target = typeof payload === "string" ? payload : String(payload?.pillar || "fix");
-        const autoRun = Boolean(payload && typeof payload === "object" && payload.auto_run);
-        const clip =
-          payload && typeof payload === "object" && typeof payload.clipboard_text === "string"
-            ? payload.clipboard_text.trim()
-            : "";
-
-        if (state.activeView === "settingsView") discardSettingsDraft();
-        showView("hudView");
-        showError("");
-        if (["fix", "rewrite", "translate"].includes(target)) {
-          state.pillar = target;
-          updatePillarUI();
-        }
-        const draftEl = $("draftInput");
-        if (clip && (!draftEl.value.trim() || clip !== state.lastSummonClipboard)) {
-          resetInFlightRequest();
-          draftEl.value = clip;
-          state.lastSummonClipboard = clip;
-          state.lastResult = null;
-          state.undoStack = [];
-          renderResult();
-          updateCounter();
-          updatePillarUI();
-        }
-        draftEl.focus();
-        scheduleLocalScan();
-        if (autoRun && draftEl.value.trim()) {
-          runPrimaryAction();
-        }
-      });
+      listen("lektor:summon", (ev) => applySummonPayload(ev?.payload));
       listen("lektor:secrets_ready", async () => {
         try {
           const [snap, engines] = await Promise.all([
@@ -2793,10 +2854,11 @@ async function bootstrap() {
     applyTheme(state.settings.theme);
     await loadAndApplyLocale(state.settings.ui_language);
     syncPinButton();
+    toggleHidden("waylandShortcutsCard", !platform.is_wayland);
     setText(
       "onboardPlatformNote",
       platform.is_wayland
-        ? t("onboarding.waylandNote", "Wayland active: copy text first, then summon Lektor")
+        ? t("onboarding.waylandNote", "Wayland active: copy text first, and bind `lektor-desktop --summon fix` / `rewrite` / `translate` in Ubuntu Keyboard Shortcuts.")
         : t("onboarding.shortcutsReady", "Select text in any app and press Ctrl+Alt+L / R / T").replace(
             /(Ctrl\+Alt|Strg\+Alt)/g,
             prefix
@@ -2827,6 +2889,11 @@ async function bootstrap() {
       openOnboarding();
     } else {
       showView("hudView");
+      invoke("lektor_take_initial_summon")
+        .then((initial) => {
+          if (initial) applySummonPayload(initial);
+        })
+        .catch(() => {});
     }
 
     if (typeof ResizeObserver === "function") {
@@ -2866,6 +2933,7 @@ function measureStackHeight(container) {
 }
 
 let resizeTimer = null;
+let resizeSettleTimer = null;
 let lastWindowHeight = 0;
 function resizeWindowImmediate() {
   requestAnimationFrame(() => {
@@ -2877,7 +2945,7 @@ function resizeWindowImmediate() {
     const shellGap = parseFloat(shellStyle.rowGap || shellStyle.gap) || 10;
     const shellPadBot = parseFloat(shellStyle.paddingBottom) || 14;
     const topbarH = topbar ? topbar.getBoundingClientRect().height : 46;
-    const desired = Math.ceil(topbarH + shellGap + measureStackHeight(activePanel) + shellPadBot) + 2;
+    const desired = Math.ceil(topbarH + shellGap + measureStackHeight(activePanel) + shellPadBot) + 4;
     if (Math.abs(desired - lastWindowHeight) <= 2) return;
     lastWindowHeight = desired;
     invoke("lektor_resize_window", { height: desired }).catch(() => {});
@@ -2886,7 +2954,10 @@ function resizeWindowImmediate() {
 
 function scheduleWindowResize() {
   if (resizeTimer) clearTimeout(resizeTimer);
+  if (resizeSettleTimer) clearTimeout(resizeSettleTimer);
   resizeTimer = setTimeout(resizeWindowImmediate, 16);
+  // Follow-up pass catches delayed WebKitGTK reflow when #resultSection appears
+  resizeSettleTimer = setTimeout(resizeWindowImmediate, 95);
 }
 
 bootstrap();

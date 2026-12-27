@@ -1,4 +1,5 @@
 !macro NSIS_HOOK_POSTUNINSTALL
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Lektor"
   ${If} $DeleteAppDataCheckboxState == 1
     RMDir /r "$APPDATA\io.github.bostame.lektor"
     RMDir /r "$LOCALAPPDATA\io.github.bostame.lektor"

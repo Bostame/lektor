@@ -34,6 +34,7 @@ struct AppState {
     settings: Mutex<DesktopSettings>,
     gateway_providers: Mutex<Vec<GatewayProviderInfo>>,
     secret_presence: Mutex<HashMap<String, bool>>,
+    initial_summon: Mutex<Option<SummonPayload>>,
     config_path: PathBuf,
     is_pinned: AtomicBool,
     is_modal_open: AtomicBool,
@@ -69,6 +70,127 @@ fn can_send_synthetic_keys() -> bool {
     {
         !is_wayland_session()
     }
+}
+
+fn parse_summon_args(args: &[String]) -> Option<(Option<&'static str>, bool)> {
+    let mut iter = args.iter().skip(1);
+    while let Some(arg) = iter.next() {
+        if arg == "--toggle" {
+            return Some((None, false));
+        }
+        let mode = if arg == "--summon" {
+            iter.next().map(String::as_str)
+        } else {
+            arg.strip_prefix("--summon=")
+        };
+        if let Some(m) = mode {
+            return match m.trim().to_ascii_lowercase().as_str() {
+                "fix" => Some((Some("fix"), false)),
+                "rewrite" => Some((Some("rewrite"), true)),
+                "translate" => Some((Some("translate"), true)),
+                "toggle" => Some((None, false)),
+                _ => None,
+            };
+        }
+    }
+    None
+}
+
+#[cfg(any(target_os = "linux", test))]
+fn format_desktop_autostart_entry(exe_path: &str) -> String {
+    let escaped = exe_path
+        .replace('\\', "\\\\")
+        .replace('"', "\\\"")
+        .replace('%', "%%");
+    format!(
+        "[Desktop Entry]\n\
+         Type=Application\n\
+         Version=1.0\n\
+         Name=Lektor\n\
+         Comment=Private, local-first writing assistant\n\
+         Exec=\"{escaped}\" --autostart\n\
+         Icon=io.github.bostame.lektor\n\
+         Terminal=false\n\
+         Categories=Utility;Office;\n\
+         X-GNOME-Autostart-enabled=true\n"
+    )
+}
+
+#[cfg(target_os = "linux")]
+fn apply_launch_at_login(enabled: bool) -> Result<(), String> {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let autostart_dir = std::env::var_os("XDG_CONFIG_HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
+        .ok_or_else(|| "Could not determine user config directory for autostart.".to_owned())?
+        .join("autostart");
+    let desktop_path = autostart_dir.join("io.github.bostame.lektor.desktop");
+
+    if !enabled {
+        return match std::fs::remove_file(&desktop_path) {
+            Ok(()) => Ok(()),
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(_) => Err("Failed to remove Linux autostart entry.".to_owned()),
+        };
+    }
+
+    let exe_path = std::env::var("APPIMAGE")
+        .ok()
+        .filter(|p| !p.trim().is_empty() && std::path::Path::new(p).is_file())
+        .or_else(|| {
+            std::env::current_exe()
+                .ok()
+                .and_then(|p| p.into_os_string().into_string().ok())
+        })
+        .ok_or_else(|| "Could not resolve Lektor executable path for autostart.".to_owned())?;
+
+    std::fs::create_dir_all(&autostart_dir)
+        .map_err(|_| "Failed to create XDG autostart directory.".to_owned())?;
+    let entry = format_desktop_autostart_entry(&exe_path);
+    std::fs::write(&desktop_path, entry)
+        .map_err(|_| "Failed to write Linux autostart entry.".to_owned())?;
+    let _ = std::fs::set_permissions(&desktop_path, std::fs::Permissions::from_mode(0o644));
+    Ok(())
+}
+
+#[cfg(target_os = "windows")]
+fn apply_launch_at_login(enabled: bool) -> Result<(), String> {
+    use std::os::windows::process::CommandExt as _;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    const RUN_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+
+    if !enabled {
+        let _ = std::process::Command::new("reg.exe")
+            .args(["delete", RUN_KEY, "/v", "Lektor", "/f"])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output();
+        return Ok(());
+    }
+
+    let exe_path = std::env::current_exe()
+        .map_err(|_| "Could not resolve Lektor executable path for startup.".to_owned())?;
+    let value = format!("\"{}\" --autostart", exe_path.display());
+    let out = std::process::Command::new("reg.exe")
+        .args([
+            "add", RUN_KEY, "/v", "Lektor", "/t", "REG_SZ", "/d", &value, "/f",
+        ])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .map_err(|_| "Failed to update Windows startup registry entry.".to_owned())?;
+    if out.status.success() {
+        Ok(())
+    } else {
+        Err("Windows rejected the Launch at login registry update.".to_owned())
+    }
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "windows")))]
+#[allow(clippy::unnecessary_wraps)]
+fn apply_launch_at_login(enabled: bool) -> Result<(), String> {
+    let _ = enabled;
+    Ok(())
 }
 
 fn now_epoch_ms() -> u64 {
@@ -185,12 +307,26 @@ fn lektor_get_settings(state: State<'_, AppState>) -> Result<SettingsSnapshot, S
 
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)]
+fn lektor_take_initial_summon(state: State<'_, AppState>) -> Option<SummonPayload> {
+    state.initial_summon.lock().ok().and_then(|mut g| g.take())
+}
+
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
 fn lektor_save_settings(
     app: AppHandle,
     state: State<'_, AppState>,
     next_settings: DesktopSettings,
 ) -> Result<DesktopSettings, String> {
     let clean = next_settings.sanitized();
+    let prev_launch_at_login = state
+        .settings
+        .lock()
+        .map_err(|_| "Settings lock poisoned.".to_owned())?
+        .launch_at_login;
+    if clean.launch_at_login != prev_launch_at_login {
+        apply_launch_at_login(clean.launch_at_login)?;
+    }
     save_settings(&state.config_path, &clean)?;
     state.is_pinned.store(clean.is_pinned, Ordering::Relaxed);
     if let Some(win) = app.get_webview_window("main") {
@@ -731,8 +867,12 @@ fn setup_tray_and_shortcuts(app: &tauri::App) -> Result<(bool, bool), tauri::Err
 #[allow(clippy::too_many_lines)]
 pub fn run() -> Result<(), tauri::Error> {
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            summon_main_window(app, None, false, false);
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if let Some((pillar, auto_run)) = parse_summon_args(&args) {
+                summon_main_window(app, pillar, auto_run, true);
+            } else {
+                summon_main_window(app, None, false, false);
+            }
         }))
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
@@ -744,11 +884,21 @@ pub fn run() -> Result<(), tauri::Error> {
             let config_path = config_dir.join("settings.json");
             let loaded = load_settings(&config_path);
             let initial_pinned = loaded.is_pinned;
+            let initial_onboarded = loaded.onboarding_completed;
+            let startup_args: Vec<String> = std::env::args().collect();
+            let launched_autostart = startup_args.iter().any(|a| a == "--autostart");
+            let startup_summon = parse_summon_args(&startup_args);
+            let initial_summon = startup_summon.map(|(pillar, auto_run)| SummonPayload {
+                pillar: pillar.unwrap_or("fix"),
+                auto_run,
+                clipboard_text: read_clipboard_snapshot(app.handle()),
+            });
 
             app.manage(AppState {
                 settings: Mutex::new(loaded),
                 gateway_providers: Mutex::new(Vec::new()),
                 secret_presence: Mutex::new(HashMap::new()),
+                initial_summon: Mutex::new(initial_summon),
                 config_path,
                 is_pinned: AtomicBool::new(initial_pinned),
                 is_modal_open: AtomicBool::new(false),
@@ -788,10 +938,14 @@ pub fn run() -> Result<(), tauri::Error> {
                 }
             });
 
+            let start_hidden =
+                launched_autostart && startup_summon.is_none() && initial_onboarded && tray_ok;
             if let Some(win) = app.get_webview_window("main") {
                 let _ = win.set_always_on_top(initial_pinned);
-                let _ = win.show();
-                let _ = win.set_focus();
+                if !start_hidden {
+                    let _ = win.show();
+                    let _ = win.set_focus();
+                }
             }
 
             Ok(())
@@ -826,6 +980,7 @@ pub fn run() -> Result<(), tauri::Error> {
             lektor_check_local,
             lektor_get_settings,
             lektor_save_settings,
+            lektor_take_initial_summon,
             lektor_save_secret,
             lektor_test_provider,
             lektor_resize_window,
@@ -869,5 +1024,37 @@ mod tests {
             translate_only: true,
         };
         assert_eq!(format_gateway_provider_label(&p2), "DeepL API");
+    }
+
+    #[test]
+    fn parse_summon_args_handles_cli_flags_for_wayland_shortcuts() {
+        let s = |vals: &[&str]| vals.iter().map(|v| (*v).to_owned()).collect::<Vec<_>>();
+        assert_eq!(
+            parse_summon_args(&s(&["lektor-desktop", "--summon", "fix"])),
+            Some((Some("fix"), false))
+        );
+        assert_eq!(
+            parse_summon_args(&s(&["lektor-desktop", "--summon=rewrite"])),
+            Some((Some("rewrite"), true))
+        );
+        assert_eq!(
+            parse_summon_args(&s(&["lektor-desktop", "--summon", "TRANSLATE"])),
+            Some((Some("translate"), true))
+        );
+        assert_eq!(
+            parse_summon_args(&s(&["lektor-desktop", "--toggle"])),
+            Some((None, false))
+        );
+        assert_eq!(
+            parse_summon_args(&s(&["lektor-desktop", "--autostart"])),
+            None
+        );
+    }
+
+    #[test]
+    fn desktop_autostart_entry_escapes_path_and_sets_autostart_flag() {
+        let entry = format_desktop_autostart_entry("/opt/My Apps/lektor-desktop");
+        assert!(entry.contains("Exec=\"/opt/My Apps/lektor-desktop\" --autostart"));
+        assert!(entry.contains("X-GNOME-Autostart-enabled=true"));
     }
 }

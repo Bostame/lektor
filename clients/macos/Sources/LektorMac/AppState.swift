@@ -2,6 +2,7 @@ import AppKit
 import CryptoKit
 import Foundation
 import LektorCore
+import ServiceManagement
 
 @MainActor
 final class AppState: ObservableObject {
@@ -609,6 +610,14 @@ final class AppState: ObservableObject {
     @Published var selectionQuickButtonEnabled: Bool {
         didSet { if !isEditingSettings { UserDefaults.standard.set(selectionQuickButtonEnabled, forKey: "lektor.selectionQuickButtonEnabled") } }
     }
+    /// Opt-in Launch at login via native macOS SMAppService (zero third-party helpers).
+    @Published var launchAtLogin: Bool {
+        didSet {
+            if !isEditingSettings && !isRestoringSettings && launchAtLogin != oldValue {
+                applyLaunchAtLogin(launchAtLogin)
+            }
+        }
+    }
     @Published var primaryLanguage: LanguageCode {
         didSet {
             guard primaryLanguage != oldValue else { return }
@@ -678,6 +687,7 @@ final class AppState: ObservableObject {
         let themeMode: ThemeMode
         let rememberPerAppTone: Bool
         let selectionQuickButtonEnabled: Bool
+        let launchAtLogin: Bool
         let primaryLanguage: LanguageCode
         let secondaryLanguage: LanguageCode
     }
@@ -707,6 +717,7 @@ final class AppState: ObservableObject {
                 themeMode: themeMode,
                 rememberPerAppTone: rememberPerAppTone,
                 selectionQuickButtonEnabled: selectionQuickButtonEnabled,
+                launchAtLogin: launchAtLogin,
                 primaryLanguage: primaryLanguage,
                 secondaryLanguage: secondaryLanguage
             )
@@ -745,6 +756,7 @@ final class AppState: ObservableObject {
             themeMode = snap.themeMode
             rememberPerAppTone = snap.rememberPerAppTone
             selectionQuickButtonEnabled = snap.selectionQuickButtonEnabled
+            launchAtLogin = snap.launchAtLogin
             primaryLanguage = snap.primaryLanguage
             secondaryLanguage = snap.secondaryLanguage
             isRestoringSettings = false
@@ -804,6 +816,9 @@ final class AppState: ObservableObject {
         UserDefaults.standard.set(themeMode.rawValue, forKey: "lektor.themeMode")
         UserDefaults.standard.set(rememberPerAppTone, forKey: "lektor.rememberPerAppTone")
         UserDefaults.standard.set(selectionQuickButtonEnabled, forKey: "lektor.selectionQuickButtonEnabled")
+        if let snap = settingsSnapshot, snap.launchAtLogin != launchAtLogin {
+            applyLaunchAtLogin(launchAtLogin)
+        }
         UserDefaults.standard.set(primaryLanguage.rawValue, forKey: "lektor.primaryLanguage")
         UserDefaults.standard.set(secondaryLanguage.rawValue, forKey: "lektor.secondaryLanguage")
         if let data = try? JSONEncoder().encode(routeBaseURLs) {
@@ -843,6 +858,7 @@ final class AppState: ObservableObject {
                 themeMode: themeMode,
                 rememberPerAppTone: rememberPerAppTone,
                 selectionQuickButtonEnabled: selectionQuickButtonEnabled,
+                launchAtLogin: launchAtLogin,
                 primaryLanguage: primaryLanguage,
                 secondaryLanguage: secondaryLanguage
             )
@@ -1339,6 +1355,7 @@ final class AppState: ObservableObject {
         } else {
             self.selectionQuickButtonEnabled = UserDefaults.standard.bool(forKey: "lektor.selectionQuickButtonEnabled")
         }
+        self.launchAtLogin = SMAppService.mainApp.status == .enabled
         let savedPrimary = LanguageCode(rawValue: UserDefaults.standard.string(forKey: "lektor.primaryLanguage") ?? "") ?? .en
         let savedSecondary = LanguageCode(rawValue: UserDefaults.standard.string(forKey: "lektor.secondaryLanguage") ?? "") ?? .de
         let resolvedPrimary: LanguageCode = savedPrimary == .auto ? .en : savedPrimary
@@ -1362,6 +1379,28 @@ final class AppState: ObservableObject {
             self.verifiedStatuses = decodedV
         }
         hydrateAllVerifiedStatuses()
+    }
+
+    private func applyLaunchAtLogin(_ enabled: Bool) {
+        do {
+            if enabled {
+                if SMAppService.mainApp.status != .enabled {
+                    try SMAppService.mainApp.register()
+                }
+            } else {
+                if SMAppService.mainApp.status == .enabled {
+                    try SMAppService.mainApp.unregister()
+                }
+            }
+        } catch {
+            // Sync back actual OS state if running outside a signed .app bundle or denied in System Settings
+            let actual = SMAppService.mainApp.status == .enabled
+            if actual != launchAtLogin {
+                isRestoringSettings = true
+                launchAtLogin = actual
+                isRestoringSettings = false
+            }
+        }
     }
 
     func refreshProviders(userInitiated: Bool = false) async {

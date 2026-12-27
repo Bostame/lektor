@@ -167,6 +167,15 @@
           <div class="shortcut-row"><span data-i18n="shortcut.openSettings">Open Settings</span><kbd>Ctrl+,</kbd></div>
           <div class="shortcut-row"><span data-i18n="shortcut.hideTray">Hide to System Tray</span><kbd>Esc</kbd></div>
         </div>
+        <div id="waylandShortcutsCard" class="card hidden">
+          <div class="card-head">
+            <span class="kicker" data-i18n="shortcut.waylandTitle">WAYLAND GLOBAL SHORTCUTS</span>
+          </div>
+          <p class="muted" data-i18n="shortcut.waylandSub">Wayland blocks app-grabbed hotkeys. Bind these commands in System Settings → Keyboard → Custom Shortcuts:</p>
+          <div class="shortcut-row"><span data-i18n="shortcut.summonFix">Fix / Toggle Lektor</span><kbd>lektor-desktop --summon fix</kbd></div>
+          <div class="shortcut-row"><span data-i18n="tab.rewrite">Rewrite</span><kbd>lektor-desktop --summon rewrite</kbd></div>
+          <div class="shortcut-row"><span data-i18n="tab.translate">Translate</span><kbd>lektor-desktop --summon translate</kbd></div>
+        </div>
       </section>
 
       <section id="settingsView" class="panel hidden" aria-label="Settings">
@@ -388,6 +397,16 @@
             </span>
           </label>
           <div id="rememberedToneWrap" class="chips-wrap hidden"></div>
+          <label class="toggle-row">
+            <div class="toggle-copy">
+              <span class="toggle-title" data-i18n="settings.launchAtLogin">Launch at login</span>
+              <span class="muted" data-i18n="settings.launchAtLoginSub">Start Lektor quietly in the system tray when you sign in</span>
+            </div>
+            <span class="toggle-switch">
+              <input id="launchAtLoginToggle" type="checkbox" />
+              <span class="toggle-track"></span>
+            </span>
+          </label>
           <div class="card-divider"></div>
           <div class="small-field">
             <span class="toggle-title" data-i18n="settings.protectedTerms">Protected Terms (Glossary)</span>

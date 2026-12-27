@@ -366,10 +366,7 @@ select:disabled {
   cursor: not-allowed;
 }
 
-button:focus-visible,
-.text-input:focus-visible,
-.select-input:focus-visible,
-.draft-area:focus-visible {
+button:focus-visible {
   outline: 2px solid var(--lk-accent-ink);
   outline-offset: 1px;
 }
@@ -377,6 +374,7 @@ button:focus-visible,
 .text-input:focus,
 .select-input:focus,
 .draft-area:focus {
+  outline: none;
   border-color: var(--lk-accent);
   box-shadow: 0 0 0 2px rgba(13, 148, 136, 0.2);
 }
