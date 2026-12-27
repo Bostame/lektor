@@ -44,7 +44,7 @@ Instant `0 ms` offline spelling & grammar · On-demand AI rewriting & translatio
 
 <br />
 
-<img src="site/assets/00-hero-ecosystem.png" alt="Lektor across macOS, Browser Extension, and iPhone" width="100%" />
+<img src="site/assets/00-hero-ecosystem.png" alt="Lektor across macOS, Windows, Linux, Browser Extension, and iPhone" width="100%" />
 
 </div>
 
@@ -84,8 +84,8 @@ Instant `0 ms` offline spelling & grammar · On-demand AI rewriting & translatio
 <table>
   <tr>
     <td width="50%">
-      <img src="site/assets/08-macos-selection-onboarding.png" alt="macOS Selection Quick Button and Onboarding" />
-      <p align="center"><strong>macOS Selection Quick Button &amp; Onboarding</strong><br />Highlight text in Mail, eM Client, or Notes — hover to Fix, Rewrite, or Translate in 1 click.</p>
+      <img src="site/assets/08-macos-selection-onboarding.png" alt="Native Desktop Selection Quick Button and Onboarding" />
+      <p align="center"><strong>Native Desktop HUD &amp; Onboarding (macOS · Windows · Linux)</strong><br />Hover-pick Fix, Rewrite, or Translate on macOS, or press <code>Ctrl+Alt+L/R/T</code> globally on Windows &amp; Linux.</p>
     </td>
     <td width="50%">
       <img src="site/assets/01-inline-underlines.png" alt="Browser Extension Offline Inline Underlines" />
@@ -124,7 +124,7 @@ Instant `0 ms` offline spelling & grammar · On-demand AI rewriting & translatio
 | **Local AI (Ollama / LM Studio / MLX)** | 100% on-device | Free | Fast local Fix & Rewrite (`Qwen3-4B` / `Qwen2.5-7B`) — [Guide](docs/LOCAL_MODELS.md) |
 | **Local AI + DeepL (`Per-Action Routing`)** | Hybrid | Free tier (`:fx`) | Sharpest European translation + formal/informal control |
 | **Bring Your Own Cloud Key** | Direct to provider | Pay-per-token | Gemini, Claude, OpenAI, Mistral (also supports Bengali `bn`) |
-| **Self-Hosted Gateway (Docker)** | Your own server | Self-hosted | Shared across Mac, Browser, iPhone `/app`, eM Client & MCP |
+| **Self-Hosted Gateway (Docker)** | Your own server | Self-hosted | Shared across macOS, Windows, Linux, Browser, iPhone `/app`, eM Client & MCP |
 
 ---
 
