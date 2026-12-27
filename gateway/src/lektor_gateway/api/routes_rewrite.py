@@ -1,3 +1,4 @@
+from collections.abc import AsyncIterator
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -76,13 +77,25 @@ async def get_routing(
 
 @router.post("/rewrite/stream")
 async def rewrite_stream(
+    request: Request,
     payload: RewriteRequest,
     service: Annotated[RewriteService, Depends(get_rewrite_service)],
 ) -> StreamingResponse:
     """Stream rewritten tokens via Server-Sent Events for low time-to-first-token UX."""
     service.validate_stream_request(payload)
+
+    async def _cancellable_stream() -> AsyncIterator[str]:
+        gen = service.rewrite_stream(payload)
+        try:
+            async for frame in gen:
+                if await request.is_disconnected():
+                    return
+                yield frame
+        finally:
+            await gen.aclose()
+
     return StreamingResponse(
-        service.rewrite_stream(payload),
+        _cancellable_stream(),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )

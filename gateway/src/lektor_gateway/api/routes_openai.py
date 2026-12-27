@@ -5,7 +5,7 @@ import uuid
 from collections.abc import AsyncIterator
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -215,6 +215,7 @@ async def list_openai_models(
 
 @router.post("/chat/completions", response_model=None)
 async def chat_completions(
+    request: Request,
     req: ChatCompletionRequest,
     settings: Annotated[Settings, Depends(get_app_settings)],
     registry: Annotated[ProviderRegistry, Depends(get_provider_registry)],
@@ -247,34 +248,40 @@ async def chat_completions(
 
             async def _virtual_stream() -> AsyncIterator[str]:
                 yield _format_chunk_sse(completion_id, req.model, delta_role="assistant")
-                async for raw_sse in rewriter.rewrite_stream(rw_req):
-                    if raw_sse.startswith("event: error\n"):
-                        err_detail = "Upstream AI provider error."
+                gen = rewriter.rewrite_stream(rw_req)
+                try:
+                    async for raw_sse in gen:
+                        if await request.is_disconnected():
+                            return
+                        if raw_sse.startswith("event: error\n"):
+                            err_detail = "Upstream AI provider error."
+                            for line in raw_sse.splitlines():
+                                if line.startswith("data: "):
+                                    try:
+                                        err_detail = str(
+                                            json.loads(line[6:]).get("detail", err_detail)
+                                        )
+                                    except ValueError:
+                                        pass
+                            err_obj = {"error": {"message": err_detail, "type": "upstream_error"}}
+                            yield f"data: {json.dumps(err_obj)}\n\n"
+                            yield "data: [DONE]\n\n"
+                            return
+                        if not raw_sse.startswith("event: delta\n"):
+                            continue
                         for line in raw_sse.splitlines():
                             if line.startswith("data: "):
                                 try:
-                                    err_detail = str(
-                                        json.loads(line[6:]).get("detail", err_detail)
-                                    )
+                                    payload = json.loads(line[6:])
                                 except ValueError:
-                                    pass
-                        err_obj = {"error": {"message": err_detail, "type": "upstream_error"}}
-                        yield f"data: {json.dumps(err_obj)}\n\n"
-                        yield "data: [DONE]\n\n"
-                        return
-                    if not raw_sse.startswith("event: delta\n"):
-                        continue
-                    for line in raw_sse.splitlines():
-                        if line.startswith("data: "):
-                            try:
-                                payload = json.loads(line[6:])
-                            except ValueError:
-                                continue
-                            chunk_txt = str(payload.get("delta", ""))
-                            if chunk_txt:
-                                yield _format_chunk_sse(
-                                    completion_id, req.model, delta_content=chunk_txt
-                                )
+                                    continue
+                                chunk_txt = str(payload.get("delta", ""))
+                                if chunk_txt:
+                                    yield _format_chunk_sse(
+                                        completion_id, req.model, delta_content=chunk_txt
+                                    )
+                finally:
+                    await gen.aclose()
                 yield _format_chunk_sse(completion_id, req.model, finish_reason="stop")
                 yield "data: [DONE]\n\n"
 
@@ -327,6 +334,8 @@ async def chat_completions(
             emitted = False
             try:
                 async for delta in active.stream_complete(system_prompt, user_text, temperature):
+                    if await request.is_disconnected():
+                        return
                     if delta:
                         emitted = True
                         yield _format_chunk_sse(completion_id, req.model, delta_content=delta)
@@ -349,6 +358,8 @@ async def chat_completions(
                     async for delta in fallback_provider.stream_complete(
                         system_prompt, user_text, temperature
                     ):
+                        if await request.is_disconnected():
+                            return
                         if delta:
                             yield _format_chunk_sse(
                                 completion_id, req.model, delta_content=delta

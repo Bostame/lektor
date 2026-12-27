@@ -44,6 +44,7 @@ class RewriteService:
     def _get_deepl_client(self) -> httpx.AsyncClient:
         if self._deepl_client is None or self._deepl_client.is_closed:
             self._deepl_client = httpx.AsyncClient(
+                follow_redirects=False,
                 timeout=self._settings.llm_timeout_seconds,
                 limits=httpx.Limits(max_keepalive_connections=4, keepalive_expiry=60.0),
             )

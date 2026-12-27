@@ -54,6 +54,11 @@
   </keywords>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="0.8.1" date="2026-12-27">
+      <description>
+        <p>Security hardening, same-origin credential vault guards, Unicode NFKC normalization, and SSE stream safety limits across all platforms.</p>
+      </description>
+    </release>
     <release version="0.8.0" date="2026-12-27">
       <description>
         <p>Initial native Linux and Windows desktop release powered by Rust, Tauri v2, and embedded Harper grammar checking.</p>

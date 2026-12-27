@@ -5,6 +5,20 @@ All notable changes to **Lektor** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.1] - 2026-12-27
+
+### Security & Hardening
+- **100% Zero-HTML-Sink Parity Across All 5 Surfaces (`gateway/src/lektor_gateway/web/app.js`):** Replaced all remaining `.innerHTML` sites in the `/app` Mobile PWA with pure DOM APIs (`createElement`, `createElementNS`, `textContent`, `replaceChildren`) and added an automated CI guard in `clients/browser/local_checker.test.mjs`.
+- **Gateway SSE Disconnect Cancellation, Stream Caps & Redirect Defense (`routes_rewrite.py`, `routes_openai.py`, `llm_client.py`, `rewriter.py`, `grammar_checker.py`):** Added client-disconnect cancellation (`request.is_disconnected()`) to `/v1/rewrite/stream` and `/v1/chat/completions` streaming loops so cancelled requests abort upstream generation immediately, enforced a `256 KiB` SSE safety cap across OpenAI-compatible and Anthropic streams, and set `follow_redirects=False` on all outbound Gateway `httpx.AsyncClient` instances.
+- **Browser Extension, macOS & Desktop Cross-Surface Hardening:**
+  - Enforced `validateEndpointUrl()` on Browser Extension Gateway route testing, added `redirect: "error"` + `credentials: "omit"` on all extension `fetch()` calls, tightened MV3 CSP to `object-src 'none'`, validated `sender.id === chrome.runtime.id` in `content.js`, removed dead `LEKTOR_SET_TAB_ROUTE`, and allowlist-validated `rewriteStyle`.
+  - Restricted Desktop OS vault key reuse during provider `Test` / `fetch_gateway_providers` strictly to same-origin endpoints (`resolve_secret_for_url`), added POSIX shell-quoting for `resolve_cli_command()`, and added `unicode-normalization` NFKC sanitization to `lektor-core` (matching Python, JS, and Swift).
+  - Enforced HTTPS on macOS `testRoute()` whenever an API key is sent, added NFKC normalization and `256 KiB` SSE stream caps in `GatewayClient.swift`, and verified staged macOS update `.app` bundles are non-symlinks matching `CFBundleIdentifier == "dev.lektor.mac"`.
+- **Deployment & Supply-Chain Hardening (`docker-compose.yml`, `deploy/caddy/Caddyfile`, `Makefile`, `scripts/publish-browser-stores.py`, `.github/workflows/`):** Defaulted Docker Compose and `make gateway-dev` bindings to `127.0.0.1`, added `cap_drop: [ALL]` + `no-new-privileges` on LanguageTool, added `X-Frame-Options: DENY` + `Permissions-Policy` in Caddy, disabled HTTP redirect credential forwarding in `publish-browser-stores.py`, and pinned third-party GitHub Actions (`dtolnay/rust-toolchain`, `Swatinem/rust-cache`, `signpath/github-action-submit-signing-request`) to exact 40-character commit SHAs.
+
+### Changed
+- **Website Premium Craft, WCAG AA & Accessibility Overhaul (`site/index.html`):** Eliminated dark-mode white FOWT, lifted `--ink-tertiary` to WCAG AA (`> 5.1:1`), unified `.deploy-tabs` to Editorial Ink & Teal segmented rails, fixed `<pre>` / Copy collisions with transient Emerald `✓ Copied` feedback, eliminated `16:9` gallery cropping and tablet orphan rows, added full WAI-ARIA keyboard tablists, mobile-docked swipeable Lightbox, skip link, `prefers-reduced-motion`, canonical/OpenGraph/Twitter meta tags, and removed unused `site/assets/04-privacy-settings.png`.
+
 ## [0.8.0] - 2026-12-27
 
 ### Added

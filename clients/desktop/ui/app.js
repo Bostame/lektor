@@ -37,7 +37,7 @@ const state = {
   platform: {
     os: "linux",
     is_wayland: false,
-    version: "0.8.0",
+    version: "0.8.1",
     shortcut_prefix: "Alt+Shift",
     can_setup_gnome_shortcuts: false,
     gnome_shortcuts_installed: false,
