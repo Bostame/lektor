@@ -34,6 +34,22 @@ def _env(name: str) -> str:
     return os.environ.get(name, "").strip()
 
 
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Fail closed on HTTP 3xx redirects so store API credentials are never forwarded."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(
+            req.full_url,
+            code,
+            f"Unexpected redirect ({code}) refused for security",
+            headers,
+            fp,
+        )
+
+
+_HTTP_OPENER = urllib.request.build_opener(_NoRedirectHandler())
+
+
 def _http_json(
     method: str,
     url: str,
@@ -47,7 +63,7 @@ def _http_json(
         req_headers.update(headers)
     req = urllib.request.Request(url, data=data, headers=req_headers, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with _HTTP_OPENER.open(req, timeout=timeout) as resp:
             raw = resp.read()
             resp_headers = {k.lower(): v for k, v in resp.headers.items()}
             text = raw.decode("utf-8", errors="replace").strip()

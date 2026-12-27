@@ -42,7 +42,7 @@ gateway-install:
 	cd gateway && python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 
 gateway-dev:
-	cd gateway && .venv/bin/uvicorn lektor_gateway.main:create_app --factory --reload --host 0.0.0.0 --port 8090
+	cd gateway && .venv/bin/uvicorn lektor_gateway.main:create_app --factory --reload --host $${LEKTOR_DEV_HOST:-127.0.0.1} --port 8090
 
 gateway-test:
 	cd gateway && .venv/bin/pytest -v

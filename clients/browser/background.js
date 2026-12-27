@@ -235,6 +235,7 @@ const LIST_INSTRUCTION_RE = /\b(?:bullet|bullets|list|points|numbered|stichpunkt
 function sanitizeInstruction(raw) {
   if (!raw || typeof raw !== "string") return "";
   const cleaned = raw
+    .normalize("NFKC")
     .replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]+/g, "")
     .replace(/[\x00-\x1f\x7f<>]+/g, " ")
     .replace(/\s+/g, " ")
@@ -256,6 +257,7 @@ function sanitizeProtectedTerms(terms) {
   for (const raw of terms) {
     if (typeof raw !== "string") continue;
     const item = raw
+      .normalize("NFKC")
       .replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]+/g, "")
       .replace(/[\x00-\x1f\x7f<>]+/g, "")
       .replace(/\s+/g, " ")
@@ -1058,6 +1060,8 @@ async function translateDeepL(apiKey, text, language = "auto", formality = "auto
     try {
       resp = await fetch(endpoint, {
         method: "POST",
+        redirect: "error",
+        credentials: "omit",
         headers: {
           "Content-Type": "application/json",
           Authorization: `DeepL-Auth-Key ${trimmedKey}`,
@@ -1136,6 +1140,8 @@ async function detectLocalAIServers() {
       try {
         const resp = await fetch(p.probeUrl, {
           method: "GET",
+          redirect: "error",
+          credentials: "omit",
           signal: AbortSignal.timeout(750),
         });
         if (!resp.ok) return null;
@@ -1596,13 +1602,15 @@ async function testRouteProvider(route, apiKey = "", baseUrl = "") {
   const customBase = String(baseUrl || "").trim().replace(/\/+$/, "");
   if (route === "gateway") {
     const resolvedBase = customBase || DEFAULTS.gatewayUrl;
-    const urlErr = validateEndpointUrl(resolvedBase, false);
+    const urlErr = validateEndpointUrl(resolvedBase, Boolean(key));
     if (urlErr) return { ok: false, message: urlErr, models: [] };
     try {
       const headers = {};
       if (key) headers.Authorization = `Bearer ${key}`;
       const resp = await fetch(`${resolvedBase}/v1/providers`, {
         method: "GET",
+        redirect: "error",
+        credentials: "omit",
         headers,
         signal: AbortSignal.timeout(8000),
       });
@@ -1635,6 +1643,8 @@ async function testRouteProvider(route, apiKey = "", baseUrl = "") {
     try {
       const resp = await fetch(endpoint, {
         method: "GET",
+        redirect: "error",
+        credentials: "omit",
         headers: { Authorization: `DeepL-Auth-Key ${key}` },
         signal: AbortSignal.timeout(8000),
       });
@@ -1822,53 +1832,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       );
     return true;
   }
-  if (msg.type === "LEKTOR_SET_TAB_ROUTE") {
-    const pillar = msg.pillar;
-    const allowedPillars = { fix: "fixRoute", rewrite: "rewriteRoute", translate: "translateRoute" };
-    const allowedRoutes = new Set(["default", "offline", "gateway", "deepl", "ollama", "gemini", "claude", "openai", "mistral", "custom"]);
-    if (!allowedPillars[pillar] || !allowedRoutes.has(msg.route)) {
-      sendResponse({ ok: false });
-      return false;
-    }
-    getConfig()
-      .then((cfg) => {
-        const isSameDefault =
-          (msg.route === "gateway" && cfg.connectionMode === "gateway") ||
-          (msg.route !== "gateway" && msg.route !== "offline" && msg.route !== "deepl" && cfg.connectionMode === "direct" && cfg.directPreset === msg.route);
-        const storedRoute = isSameDefault ? "default" : msg.route;
-        const patch = { [allowedPillars[pillar]]: storedRoute };
-        if (msg.model && typeof msg.model === "string") {
-          const safeModel = msg.model.replace(/[\x00-\x1f\x7f<>]+/g, "").trim().slice(0, 128);
-          if (safeModel) {
-            if (msg.route === "gateway") {
-              patch.provider = safeModel;
-            } else {
-              const nextModels = { ...(cfg.routeModels || {}), [msg.route]: safeModel };
-              patch.routeModels = nextModels;
-              if (cfg.connectionMode === "direct" && cfg.directPreset === msg.route) {
-                patch.directModel = safeModel;
-              }
-            }
-          }
-        }
-        const nextCfg = { ...cfg, ...patch };
-        chrome.storage.local.set(patch, () => {
-          sendResponse({
-            ok: true,
-            tabEngines: describeTabEngines(nextCfg),
-            engineOptions: listAvailableTabEngines(nextCfg),
-          });
-        });
-      })
-      .catch(() => sendResponse({ ok: false }));
-    return true;
-  }
   if (msg.type === "LEKTOR_SAVE_SITE_PROFILE") {
     const host = safeHostnameFromUrl(sender?.tab?.url || "");
     if (!host) {
       sendResponse({ ok: false });
       return false;
     }
+    const allowedStyles = new Set(["rephrase", "improve_clarity", "concise", "professional", "casual", "academic"]);
     getConfig()
       .then((cfg) => {
         if (!cfg.rememberPerSiteTone) {
@@ -1883,7 +1853,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         profiles[host] = {
           language: msg.language === "auto" || LANG_META[msg.language] ? msg.language : "auto",
           formality: ["auto", "formal", "informal"].includes(msg.formality) ? msg.formality : "auto",
-          rewriteStyle: typeof msg.rewriteStyle === "string" ? msg.rewriteStyle : "rephrase",
+          rewriteStyle: allowedStyles.has(msg.rewriteStyle) ? msg.rewriteStyle : "rephrase",
         };
         chrome.storage.local.set({ siteProfiles: profiles }, () => sendResponse({ ok: true }));
       })

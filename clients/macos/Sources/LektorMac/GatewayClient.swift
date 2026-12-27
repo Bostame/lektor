@@ -264,11 +264,17 @@ final class GatewayClient {
 
         var currentEvent = ""
         var finalResult: RewriteResponsePayload?
+        var streamBytes = 0
+        let maxSSEBytes = 262_144
 
         struct DeltaChunk: Decodable { let delta: String }
         struct ErrorChunk: Decodable { let detail: String? }
 
         for try await line in bytes.lines {
+            streamBytes += line.utf8.count
+            if streamBytes > maxSSEBytes {
+                throw GatewayError.httpError(413, "Streaming response exceeded safety size limit.")
+            }
             if line.hasPrefix("event:") {
                 currentEvent = line.dropFirst(6).trimmingCharacters(in: .whitespaces)
             } else if line.hasPrefix("data:") {
@@ -447,7 +453,13 @@ final class GatewayClient {
         struct StreamChunk: Decodable { let choices: [StreamChoice]? }
 
         var accumulated = ""
+        var streamBytes = 0
+        let maxSSEBytes = 262_144
         for try await line in bytes.lines {
+            streamBytes += line.utf8.count
+            if streamBytes > maxSSEBytes {
+                throw GatewayError.httpError(413, "Streaming response exceeded safety size limit.")
+            }
             guard line.hasPrefix("data:") else { continue }
             let raw = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
             if raw.isEmpty || raw == "[DONE]" { break }
@@ -718,7 +730,13 @@ final class GatewayClient {
         }
 
         var accumulated = ""
+        var streamBytes = 0
+        let maxSSEBytes = 262_144
         for try await line in bytes.lines {
+            streamBytes += line.utf8.count
+            if streamBytes > maxSSEBytes {
+                throw GatewayError.httpError(413, "Streaming response exceeded safety size limit.")
+            }
             guard line.hasPrefix("data:") else { continue }
             let raw = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
             guard !raw.isEmpty,
@@ -845,7 +863,8 @@ final class GatewayClient {
 
     static func sanitizeInstruction(_ raw: String?) -> String {
         guard let raw else { return "" }
-        let stripped = raw.unicodeScalars.compactMap { scalar -> Character? in
+        let normalized = raw.precomposedStringWithCompatibilityMapping
+        let stripped = normalized.unicodeScalars.compactMap { scalar -> Character? in
             let v = scalar.value
             // Strip zero-width & bidi format obfuscation characters so bypasses cannot split keywords
             if (0x200B...0x200F).contains(v) || (0x202A...0x202E).contains(v)
@@ -879,7 +898,8 @@ final class GatewayClient {
         var seen = Set<String>()
         var result: [String] = []
         for raw in terms {
-            let stripped = raw.unicodeScalars.filter { scalar in
+            let normalized = raw.precomposedStringWithCompatibilityMapping
+            let stripped = normalized.unicodeScalars.filter { scalar in
                 let v = scalar.value
                 if (0x200B...0x200F).contains(v) || (0x202A...0x202E).contains(v)
                     || (0x2060...0x206F).contains(v) || v == 0xFEFF {
@@ -1469,7 +1489,7 @@ final class GatewayClient {
         }
         let resolvedBase = (customBase.isEmpty ? preset.defaultBaseURL : customBase)
             .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        let needsHTTPS = (preset != .ollama && preset != .custom)
+        let needsHTTPS = (preset != .ollama && preset != .custom) || !trimmedKey.isEmpty
         if let err = Self.validateEndpointURL(resolvedBase, requireHTTPSForPublicHost: needsHTTPS) {
             return (false, err, [])
         }

@@ -292,9 +292,12 @@ public enum UpdateChecker {
         try? fm.removeItem(at: zipFile)
         let stagedApp = extractDir.appendingPathComponent("Lektor.app", isDirectory: true)
         let infoPlist = stagedApp.appendingPathComponent("Contents/Info.plist")
-        guard exitCode == 0, fm.fileExists(atPath: infoPlist.path) else {
+        let attrs = try? fm.attributesOfItem(atPath: stagedApp.path)
+        let isSymlink = (attrs?[.type] as? FileAttributeType) == .typeSymbolicLink
+        let bundleId = (NSDictionary(contentsOf: infoPlist)?["CFBundleIdentifier"] as? String) ?? ""
+        guard exitCode == 0, !isSymlink, fm.fileExists(atPath: infoPlist.path), bundleId == "dev.lektor.mac" else {
             try? fm.removeItem(at: stagingDir)
-            throw UpdateInstallError.extractFailed("Verified archive did not contain Lektor.app.")
+            throw UpdateInstallError.extractFailed("Verified archive did not contain a valid Lektor.app bundle.")
         }
         return stagedApp
     }

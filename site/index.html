@@ -5,30 +5,47 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Lektor — Local-first, open-source writing studio for macOS, Windows, Linux &amp; Browsers</title>
   <meta name="description" content="A quiet, zero-telemetry writing assistant across 11 languages. Offline grammar in 0–4 ms paired with any AI model you choose — native on macOS, Windows, Linux, Chrome, Firefox, Edge, iPhone/Android, and MCP." />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="theme-color" content="#faf9f5" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)" />
+  <link rel="canonical" href="https://bostame.github.io/lektor/" />
   <link rel="icon" type="image/svg+xml" href="./lektor-icon.svg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://bostame.github.io/lektor/" />
+  <meta property="og:site_name" content="Lektor" />
+  <meta property="og:title" content="Lektor — Local-first, open-source writing studio" />
+  <meta property="og:description" content="Offline grammar in 0–4 ms paired with any local, self-hosted, or cloud AI model you choose — native on macOS, Windows, Linux, Chrome, Firefox, Edge, iPhone/Android, and MCP." />
+  <meta property="og:image" content="https://bostame.github.io/lektor/assets/00-hero-ecosystem.png" />
+  <meta property="og:image:width" content="1600" />
+  <meta property="og:image:height" content="900" />
+  <meta property="og:image:alt" content="Lektor writing studio across macOS, Windows, Linux, Browsers, and iPhone" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Lektor — Local-first, open-source writing studio" />
+  <meta name="twitter:description" content="Offline grammar in 0–4 ms across 11 languages, paired with any AI model you choose — zero telemetry." />
+  <meta name="twitter:image" content="https://bostame.github.io/lektor/assets/00-hero-ecosystem.png" />
+  <script>
+    try {
+      const saved = localStorage.getItem("lektor-theme");
+      const dark = saved === "dark" || (!saved && window.matchMedia("(prefers-color-scheme: dark)").matches);
+      document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+    } catch {}
+  </script>
   <style>
     :root {
+      color-scheme: light;
       --paper: #faf9f5;
-      --paper-subtle: #f3f1ea;
       --surface: #ffffff;
       --surface-muted: #f4f2ec;
       --ink: #141412;
       --ink-secondary: #54534d;
-      --ink-tertiary: #7b7971;
+      --ink-tertiary: #65635b;
       --rule: #e5e2d9;
       --rule-strong: #d4d0c5;
       --accent: #0d9488;
-      --accent-hover: #0f766e;
       --accent-ink: #0f766e;
-      --amber: #d97706;
       --green: #059669;
       --ins-fg: #047857;
-      --hud-bg: rgba(20, 22, 26, 0.965);
-      --hud-surface: rgba(255, 255, 255, 0.045);
-      --hud-border: rgba(255, 255, 255, 0.08);
-      --hud-border-control: rgba(255, 255, 255, 0.12);
-      --hud-ink: #f4f5f7;
-      --hud-muted: #9ca3af;
+      --sky: #0369a1;
       --shadow-hud: 0 28px 72px -18px rgba(15, 15, 13, 0.34), 0 4px 16px rgba(15, 15, 13, 0.14);
       --shadow-card: 0 1px 2px rgba(20, 20, 18, 0.04), 0 10px 30px rgba(20, 20, 18, 0.05);
       --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
@@ -37,23 +54,43 @@
     }
 
     html[data-theme="dark"] {
+      color-scheme: dark;
       --paper: #0f1115;
-      --paper-subtle: #14161a;
       --surface: #16191f;
       --surface-muted: #1e222a;
       --ink: #f4f5f7;
       --ink-secondary: #9ca3af;
-      --ink-tertiary: #767d8a;
+      --ink-tertiary: #8b93a2;
       --rule: rgba(255, 255, 255, 0.08);
       --rule-strong: rgba(255, 255, 255, 0.15);
       --accent: #0d9488;
-      --accent-hover: #0f9f93;
       --accent-ink: #2dd4bf;
-      --amber: #fbbf24;
       --green: #34d399;
       --ins-fg: #34d399;
+      --sky: #38bdf8;
       --shadow-hud: 0 32px 84px -16px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.08);
-      --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.36), 0 14px 36px rgba(0, 0, 0, 0.38);
+      --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 1px 2px rgba(0, 0, 0, 0.36), 0 14px 36px rgba(0, 0, 0, 0.38);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      html:not([data-theme="light"]) {
+        color-scheme: dark;
+        --paper: #0f1115;
+        --surface: #16191f;
+        --surface-muted: #1e222a;
+        --ink: #f4f5f7;
+        --ink-secondary: #9ca3af;
+        --ink-tertiary: #8b93a2;
+        --rule: rgba(255, 255, 255, 0.08);
+        --rule-strong: rgba(255, 255, 255, 0.15);
+        --accent: #0d9488;
+        --accent-ink: #2dd4bf;
+        --green: #34d399;
+        --ins-fg: #34d399;
+        --sky: #38bdf8;
+        --shadow-hud: 0 32px 84px -16px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.08);
+        --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 1px 2px rgba(0, 0, 0, 0.36), 0 14px 36px rgba(0, 0, 0, 0.38);
+      }
     }
 
     * { box-sizing: border-box; }
@@ -74,11 +111,41 @@
       );
     }
 
+    :is(a, button, [tabindex]):focus-visible {
+      outline: 2px solid var(--accent-ink);
+      outline-offset: 2px;
+      border-radius: 6px;
+    }
+
+    .skip-link {
+      position: fixed;
+      top: 10px;
+      left: 14px;
+      z-index: 300;
+      padding: 8px 14px;
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--accent);
+      box-shadow: var(--shadow-card);
+      font-size: 13.5px;
+      font-weight: 600;
+      text-decoration: none;
+      transform: translateY(-160%);
+      transition: transform 0.14s ease-out;
+    }
+    .skip-link:focus { transform: translateY(0); }
+
     .container {
       max-width: 1120px;
       margin: 0 auto;
       padding: 0 24px;
     }
+
+    .icon-nav { width: 22px; height: 22px; display: block; flex-shrink: 0; }
+    .icon-sm { width: 15px; height: 15px; flex-shrink: 0; }
+    .icon-xs { width: 14px; height: 14px; flex-shrink: 0; }
+    .icon-win { width: 13px; height: 13px; flex-shrink: 0; }
 
     /* Sticky frosted nav */
     header {
@@ -89,7 +156,7 @@
       backdrop-filter: blur(18px);
       -webkit-backdrop-filter: blur(18px);
       border-bottom: 1px solid var(--rule);
-      padding: 13px 0;
+      padding: 12px 0;
     }
     .nav {
       display: flex;
@@ -116,27 +183,34 @@
     .nav-links a {
       color: var(--ink-secondary);
       text-decoration: none;
-      transition: color 0.14s ease;
+      transition: color 0.14s ease-out;
     }
     .nav-links a:hover { color: var(--ink); }
     .theme-btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 30px;
-      height: 30px;
+      width: 36px;
+      height: 36px;
       border-radius: 8px;
       border: 1px solid var(--rule);
       background: var(--surface);
       color: var(--ink-secondary);
       cursor: pointer;
-      font-size: 14px;
-      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+      transition: background 0.14s ease-out, border-color 0.14s ease-out, color 0.14s ease-out;
     }
     .theme-btn:hover {
       background: var(--surface-muted);
       border-color: var(--rule-strong);
       color: var(--ink);
+    }
+    .theme-btn .icon-sun { display: none; }
+    .theme-btn .icon-moon { display: block; }
+    html[data-theme="dark"] .theme-btn .icon-sun { display: block; }
+    html[data-theme="dark"] .theme-btn .icon-moon { display: none; }
+    @media (prefers-color-scheme: dark) {
+      html:not([data-theme="light"]) .theme-btn .icon-sun { display: block; }
+      html:not([data-theme="light"]) .theme-btn .icon-moon { display: none; }
     }
 
     /* Hero */
@@ -166,6 +240,7 @@
       border-radius: 50%;
       background: var(--green);
       box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 22%, transparent);
+      flex-shrink: 0;
     }
     h1 {
       font-family: var(--serif);
@@ -175,6 +250,7 @@
       letter-spacing: -0.03em;
       margin: 0 auto 18px;
       max-width: 17ch;
+      text-wrap: balance;
     }
     .lede {
       font-size: 18px;
@@ -182,6 +258,7 @@
       color: var(--ink-secondary);
       max-width: 56ch;
       margin: 0 auto 28px;
+      text-wrap: pretty;
     }
     .lede strong { color: var(--ink); font-weight: 600; }
     .actions {
@@ -202,9 +279,10 @@
       text-decoration: none;
       white-space: nowrap;
       border: 1px solid var(--rule);
-      transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+      transition: transform 0.14s ease-out, background 0.14s ease-out, border-color 0.14s ease-out;
     }
     .btn:hover { transform: translateY(-1px); }
+    .btn:active { transform: translateY(0); }
     .btn-primary {
       background: var(--surface);
       color: var(--ink);
@@ -212,7 +290,7 @@
       box-shadow: 0 2px 10px color-mix(in srgb, var(--accent) 14%, transparent);
     }
     .btn-primary:hover {
-      background: var(--surface-muted);
+      background: color-mix(in srgb, var(--accent) 7%, var(--surface));
       border-color: var(--accent);
     }
     .btn-primary svg { color: var(--accent-ink); flex-shrink: 0; }
@@ -260,7 +338,7 @@
       font-size: 13.5px;
       font-weight: 560;
       cursor: pointer;
-      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+      transition: background 0.14s ease-out, color 0.14s ease-out, border-color 0.14s ease-out;
     }
     .os-tab:hover { color: var(--ink); }
     .os-tab.active {
@@ -272,6 +350,7 @@
     .os-tab.active svg { color: var(--accent-ink); }
     .dl-ver-pill {
       font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
       font-size: 11.5px;
       color: var(--ink-secondary);
       padding: 4px 9px;
@@ -290,6 +369,7 @@
       gap: 10px;
       margin-bottom: 14px;
     }
+    .dl-code-wrap { margin-bottom: 12px; }
     .dl-meta {
       font-size: 13px;
       color: var(--ink-secondary);
@@ -298,6 +378,12 @@
     }
     .dl-meta a { color: var(--accent-ink); text-decoration: none; font-weight: 560; }
     .dl-meta a:hover { text-decoration: underline; }
+    .dl-policy-note {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--rule);
+      font-size: 12px;
+    }
     .companion-strip {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -376,7 +462,7 @@
       background: #0b0d11;
       box-shadow: var(--shadow-hud);
       cursor: zoom-in;
-      transition: transform 0.18s ease, border-color 0.18s ease;
+      transition: transform 0.16s ease-out, border-color 0.16s ease-out;
     }
     .hero-visual:hover {
       transform: translateY(-2px);
@@ -385,6 +471,7 @@
     .hero-visual img {
       display: block;
       width: 100%;
+      height: auto;
       aspect-ratio: 16 / 9;
       object-fit: cover;
     }
@@ -418,12 +505,16 @@
       margin: 0;
       line-height: 1.52;
     }
-    .hidden { display: none !important; }
 
     /* Sections */
+    section[id] { scroll-margin-top: 68px; }
     section.block {
       padding: 68px 0;
       border-bottom: 1px solid var(--rule);
+    }
+    section.block.section-final {
+      border-bottom: none;
+      padding-bottom: 24px;
     }
     .section-kicker {
       font-family: var(--mono);
@@ -440,12 +531,14 @@
       letter-spacing: -0.025em;
       line-height: 1.14;
       margin: 0 0 12px;
+      text-wrap: balance;
     }
     .section-intro {
       color: var(--ink-secondary);
       max-width: 62ch;
       margin: 0 0 32px;
       font-size: 15.5px;
+      text-wrap: pretty;
     }
     code {
       font-family: var(--mono);
@@ -469,6 +562,12 @@
       background: var(--surface-muted);
       color: var(--ink);
     }
+    .inline-link {
+      color: var(--accent-ink);
+      text-decoration: none;
+      font-weight: 560;
+    }
+    .inline-link:hover { text-decoration: underline; }
 
     /* Visual Gallery */
     .gallery-grid {
@@ -483,7 +582,7 @@
       border-radius: 14px;
       overflow: hidden;
       box-shadow: var(--shadow-card);
-      transition: transform 0.16s ease, border-color 0.16s ease;
+      transition: transform 0.16s ease-out, border-color 0.16s ease-out;
       cursor: zoom-in;
       display: flex;
       flex-direction: column;
@@ -494,10 +593,11 @@
     }
     .shot-card img {
       width: 100%;
+      height: auto;
       aspect-ratio: 16 / 10;
-      object-fit: cover;
+      object-fit: contain;
       display: block;
-      background: #0f1216;
+      background: #0d1014;
       border-bottom: 1px solid var(--rule);
     }
     .shot-meta {
@@ -525,6 +625,7 @@
       overflow: hidden;
       margin-bottom: 20px;
     }
+    .compare-wrap.table-flush { margin-bottom: 0; }
     .compare-table {
       width: 100%;
       border-collapse: collapse;
@@ -590,11 +691,13 @@
     .bench-val {
       text-align: right;
       font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
       font-size: 12px;
       font-weight: 650;
       align-self: center;
       white-space: nowrap;
     }
+    .bench-val.instant { color: var(--ins-fg); }
     .bench-track {
       grid-column: 1 / -1;
       height: 6px;
@@ -607,9 +710,9 @@
     .bench-fill.harper { width: 8%; background: var(--green); }
     .bench-fill.lt { width: 15%; background: var(--green); }
     .bench-fill.gpu { width: 38%; background: var(--accent); }
-    .bench-fill.deepl { width: 52%; background: #38bdf8; }
+    .bench-fill.deepl { width: 52%; background: var(--sky); }
     .bench-fill.local { width: 68%; background: var(--accent); }
-    .bench-fill.cloud { width: 78%; background: #38bdf8; }
+    .bench-fill.cloud { width: 78%; background: var(--sky); }
 
     /* Right benchmark card: clean vertical model bake-off items */
     .model-list {
@@ -664,6 +767,7 @@
     }
     .metric-v {
       font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
       font-size: 12.5px;
       font-weight: 650;
       color: var(--ink);
@@ -711,21 +815,11 @@
     }
     .plat h3 { font-size: 15px; margin: 0 0 6px; }
     .plat p { font-size: 13px; color: var(--ink-secondary); margin: 0; line-height: 1.5; }
-    .roadmap-note {
-      font-size: 13px;
-      color: var(--ink-secondary);
-      margin: 0 0 24px;
-    }
 
     .shortcut-table {
       width: 100%;
       border-collapse: collapse;
       font-size: 13.5px;
-      background: var(--surface);
-      border: 1px solid var(--rule);
-      border-radius: 12px;
-      overflow: hidden;
-      box-shadow: var(--shadow-card);
     }
     .shortcut-table th, .shortcut-table td {
       text-align: left;
@@ -742,38 +836,50 @@
       font-family: var(--mono);
     }
 
-    /* Setup Tabs */
+    /* Setup Tabs — Editorial Ink & Teal segmented rail */
     .deploy-tabs {
-      display: flex;
-      gap: 8px;
+      display: inline-flex;
+      gap: 3px;
+      padding: 3px;
+      border-radius: 8px;
+      background: var(--surface-muted);
+      border: 1px solid var(--rule);
       flex-wrap: wrap;
-      margin-bottom: 14px;
+      margin-bottom: 16px;
+      max-width: 100%;
     }
     .deploy-tab {
       font-family: var(--sans);
       font-size: 13.5px;
       font-weight: 560;
-      padding: 7px 14px;
-      border-radius: 8px;
-      border: 1px solid var(--rule);
-      background: var(--surface);
+      height: 32px;
+      padding: 0 13px;
+      border-radius: 5px;
+      border: 1px solid transparent;
+      background: transparent;
       color: var(--ink-secondary);
       cursor: pointer;
-      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+      white-space: nowrap;
+      transition: background 0.14s ease-out, color 0.14s ease-out, border-color 0.14s ease-out;
     }
-    .deploy-tab:hover { color: var(--ink); border-color: var(--rule-strong); }
+    .deploy-tab:hover { color: var(--ink); }
     .deploy-tab.active {
-      background: var(--ink);
-      color: var(--paper);
-      border-color: var(--ink);
+      background: var(--surface);
+      color: var(--ink);
+      border-color: color-mix(in srgb, var(--accent) 42%, var(--rule-strong));
+      font-weight: 620;
+    }
+    .deploy-desc {
+      color: var(--ink-secondary);
+      margin: 0;
     }
     .deploy-panel { display: none; }
-    .deploy-panel.active { display: block; animation: fadeIn 0.16s ease; }
+    .deploy-panel.active { display: block; animation: fadeIn 0.15s ease-out; }
     @keyframes fadeIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
     .code-wrap { position: relative; margin-top: 12px; }
     pre {
       margin: 0;
-      padding: 17px 20px;
+      padding: 17px 86px 17px 20px;
       background: var(--surface);
       border: 1px solid var(--rule);
       border-radius: 12px;
@@ -794,11 +900,17 @@
       color: var(--ink-secondary);
       font-family: var(--mono);
       font-size: 11px;
-      padding: 4px 9px;
+      padding: 5px 10px;
       border-radius: 6px;
       cursor: pointer;
+      transition: background 0.14s ease-out, border-color 0.14s ease-out, color 0.14s ease-out;
     }
     .copy-btn:hover { color: var(--ink); border-color: var(--rule-strong); }
+    .copy-btn.copied {
+      color: var(--ins-fg);
+      border-color: color-mix(in srgb, var(--green) 42%, var(--rule));
+      background: color-mix(in srgb, var(--green) 10%, var(--surface));
+    }
     .doc-links {
       display: flex;
       flex-wrap: wrap;
@@ -828,15 +940,24 @@
     }
     .community-box h3 { margin: 0 0 6px; font-size: 21px; font-family: var(--serif); font-weight: 500; }
     .community-box p { margin: 0; font-size: 14.5px; color: var(--ink-secondary); max-width: 56ch; }
+    .community-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 
     footer {
-      padding: 34px 0 54px;
+      padding: 30px 0 52px;
+      border-top: 1px solid var(--rule);
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
-      gap: 12px;
+      align-items: center;
+      gap: 12px 24px;
       font-size: 13px;
       color: var(--ink-secondary);
+    }
+    .footer-links {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 10px;
     }
     footer a { color: var(--ink-secondary); text-decoration: none; }
     footer a:hover { color: var(--ink); }
@@ -846,7 +967,7 @@
       position: fixed;
       inset: 0;
       z-index: 200;
-      background: rgba(10, 12, 16, 0.88);
+      background: rgba(10, 12, 16, 0.9);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
       display: none;
@@ -854,64 +975,115 @@
       align-items: center;
       justify-content: center;
       gap: 14px;
-      padding: 28px;
+      padding: 28px 64px;
       cursor: zoom-out;
     }
     .lightbox.open { display: flex; }
     .lightbox img {
-      max-width: min(1200px, 92vw);
-      max-height: 82vh;
+      max-width: min(1200px, 90vw);
+      max-height: 78vh;
+      width: auto;
+      height: auto;
       border-radius: 14px;
       border: 1px solid rgba(255, 255, 255, 0.16);
       box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65);
       cursor: default;
     }
-    .lightbox-caption {
-      color: #d1d5db;
-      font-size: 13.5px;
-      text-align: center;
+    .lightbox-meta {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
       max-width: 68ch;
       cursor: default;
+    }
+    .lightbox-caption {
+      color: #e5e7eb;
+      font-size: 13.5px;
+      text-align: center;
+      margin: 0;
+    }
+    .lightbox-counter {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 11.5px;
+      color: #9ca3af;
+      letter-spacing: 0.04em;
     }
     .lightbox-close, .lightbox-nav {
       position: fixed;
       border: 1px solid rgba(255, 255, 255, 0.16);
-      background: rgba(20, 22, 26, 0.86);
+      background: rgba(20, 22, 26, 0.88);
       color: #f4f5f7;
       border-radius: 8px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+      transition: background 0.14s ease-out, border-color 0.14s ease-out, color 0.14s ease-out;
     }
-    .lightbox-close { top: 20px; right: 20px; width: 34px; height: 34px; font-size: 16px; }
-    .lightbox-close:hover { background: rgba(248, 113, 113, 0.16); border-color: rgba(248, 113, 113, 0.4); color: #f87171; }
-    .lightbox-nav { top: 50%; transform: translateY(-50%); width: 38px; height: 38px; font-size: 18px; }
+    .lightbox-close { top: 18px; right: 18px; width: 38px; height: 38px; font-size: 16px; }
+    .lightbox-close:hover { background: rgba(248, 113, 113, 0.16); border-color: rgba(248, 113, 113, 0.42); color: #f87171; }
+    .lightbox-nav { top: 50%; transform: translateY(-50%); width: 42px; height: 42px; font-size: 20px; }
     .lightbox-nav:hover { background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.28); color: #fff; }
     .lightbox-prev { left: 18px; }
     .lightbox-next { right: 18px; }
+    .lightbox-controls { display: contents; }
 
     @media (max-width: 920px) {
       .hero-pillars, .bench-grid { grid-template-columns: 1fr; }
       .gallery-grid, .platform-grid, .companion-strip, .trust-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 920px) and (min-width: 681px) {
+      .shot-card:last-child { grid-column: 1 / -1; }
+      .shot-card:last-child img { aspect-ratio: 16 / 9; }
     }
     @media (max-width: 680px) {
       .container { padding: 0 16px; }
       .nav-links { gap: 14px; }
       .nav-links a.hide-sm { display: none; }
       .hero { padding: 42px 0 48px; }
+      .eyebrow { flex-wrap: wrap; justify-content: center; row-gap: 4px; }
       section.block { padding: 48px 0; }
       .gallery-grid, .platform-grid, .companion-strip, .trust-strip { grid-template-columns: 1fr; }
       .model-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .bench-card { padding: 16px; }
+      .community-box { padding: 20px; }
 
-      /* Mobile-friendly Download Hub */
+      /* Mobile-friendly Download Hub & Setup Rail */
       .dl-shell { padding: 16px; }
       .dl-top { gap: 10px; }
       .os-seg { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
       .os-tab { justify-content: center; padding: 0 8px; font-size: 13px; }
       .dl-row { flex-direction: column; align-items: stretch; }
       .dl-row .btn { width: 100%; justify-content: center; }
+
+      .deploy-tabs {
+        display: flex;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+      }
+      .deploy-tabs::-webkit-scrollbar { display: none; }
+      pre { padding: 44px 14px 14px; font-size: 12.5px; }
+
+      /* Mobile Lightbox: bottom control bar so arrows never overlap image edges */
+      .lightbox { padding: 62px 16px 24px; }
+      .lightbox img { max-width: 100%; max-height: 62vh; }
+      .lightbox-controls {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        margin-top: 2px;
+      }
+      .lightbox-nav {
+        position: static;
+        transform: none;
+        width: 44px;
+        height: 44px;
+      }
 
       /* Stacked editorial cards for Capability & Shortcut tables on narrow phones */
       .compare-table thead,
@@ -987,13 +1159,28 @@
         line-height: 1.5;
       }
     }
+
+    @media (max-width: 420px) {
+      .btn { white-space: normal; text-align: center; justify-content: center; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
   </style>
 </head>
-<body>
-  <header>
+<body id="top">
+  <a class="skip-link" href="#main-content">Skip to content</a>
+
+  <header id="site-header">
     <div class="container nav">
-      <a class="brand" href="#">
-        <svg style="width:22px;height:22px;display:block;flex-shrink:0" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <a class="brand" href="#top">
+        <svg class="icon-nav" viewBox="0 0 32 32" fill="none" aria-hidden="true">
           <defs>
             <mask id="navNibMask">
               <rect width="32" height="32" fill="#fff"/>
@@ -1010,23 +1197,26 @@
         </svg>
         <span>Lektor</span>
       </a>
-      <nav class="nav-links">
+      <nav class="nav-links" aria-label="Primary">
         <a href="#download">Download</a>
         <a href="#gallery" class="hide-sm">Showcase</a>
         <a href="#compare" class="hide-sm">Why Lektor</a>
         <a href="#ecosystem" class="hide-sm">Ecosystem</a>
         <a href="#setup" class="hide-sm">Setup</a>
         <a href="https://github.com/Bostame/lektor">GitHub</a>
-        <button class="theme-btn" id="themeToggle" title="Toggle light / dark theme" aria-label="Toggle theme">◐</button>
+        <button class="theme-btn" id="themeToggle" type="button" title="Toggle light / dark theme" aria-label="Toggle light or dark theme" aria-pressed="false">
+          <svg class="icon-sm icon-moon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 9.8A5.7 5.7 0 0 1 6.2 2.5a5.8 5.8 0 1 0 7.3 7.3z"/></svg>
+          <svg class="icon-sm icon-sun" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1"/></svg>
+        </button>
       </nav>
     </div>
   </header>
 
-  <main class="container">
+  <main id="main-content" class="container">
     <!-- SECTION 1: FLAGSHIP HERO -->
     <section class="hero">
       <div class="hero-head">
-        <p class="eyebrow"><span class="eyebrow-dot"></span> v0.8.0 · macOS · Windows · Linux · Browsers · Mobile · MCP</p>
+        <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> v0.8.0 · macOS · Windows · Linux · Browsers · Mobile · MCP</p>
         <h1>A quiet writing studio that belongs to you.</h1>
         <p class="lede">
           Offline grammar and inline underlines in <strong>0–4 ms</strong> across macOS, Windows,
@@ -1036,19 +1226,19 @@
 
         <div class="actions">
           <a class="btn btn-primary" id="heroDownloadBtn" href="#download">
-            <svg style="width:15px;height:15px" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.8 7.5 8 10.7l3.2-3.2M2.8 13h10.4"/></svg>
+            <svg class="icon-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.8 7.5 8 10.7l3.2-3.2M2.8 13h10.4"/></svg>
             <span id="heroDownloadLabel">Download Lektor v0.8.0</span>
           </a>
           <a class="btn btn-ghost" href="#download">All Platforms &amp; Stores</a>
           <a class="btn btn-ghost" href="#setup">2-Minute Setup</a>
         </div>
         <p class="install-note">
-          <strong>macOS</strong> (<code>.dmg</code> / Homebrew) · <strong>Windows</strong> (<code>.msi</code> / <code>.exe</code>) · <strong>Linux</strong> (<code>.AppImage</code> / <code>.deb</code> / <code>.rpm</code>) · <a href="https://chromewebstore.google.com/detail/lektor/kiihcfacgomnimolaofkimicpfnnodjo">Chrome Web Store</a>, <a href="https://addons.mozilla.org/en-US/firefox/addon/lektor/">Firefox Add-ons</a> &amp; Edge · <a href="https://github.com/Bostame/lektor/releases/download/v0.8.0/SHA256SUMS.txt">SHA-256 Verified</a>
+          <strong>macOS</strong> (<code>.dmg</code> / Homebrew) · <strong>Windows</strong> (<code>.msi</code> / <code>.exe</code>) · <strong>Linux</strong> (<code>.AppImage</code> / <code>.deb</code> / <code>.rpm</code>) · <a href="https://chromewebstore.google.com/detail/lektor/kiihcfacgomnimolaofkimicpfnnodjo" rel="noopener noreferrer">Chrome Web Store</a>, <a href="https://addons.mozilla.org/en-US/firefox/addon/lektor/" rel="noopener noreferrer">Firefox Add-ons</a> &amp; Edge · <a href="https://github.com/Bostame/lektor/releases/download/v0.8.0/SHA256SUMS.txt">SHA-256 Verified</a>
         </p>
       </div>
 
-      <figure class="hero-visual" data-lightbox="./assets/00-hero-ecosystem.png" data-caption="Unified Editorial Ink & Teal HUD across native macOS, Windows & Linux desktop apps, Chrome/Firefox/Edge inline underlines (Harper WASM), and iPhone Shortcuts / PWA.">
-        <img src="./assets/00-hero-ecosystem.png" alt="Lektor writing studio across browser inline underlines, native desktop 3-pillar HUD with word-level Diff and Why bullets, and iPhone 9-mode Shortcut" />
+      <figure class="hero-visual" role="button" tabindex="0" aria-label="Inspect full-size Lektor multi-device overview screenshot" data-lightbox="./assets/00-hero-ecosystem.png" data-caption="Unified Editorial Ink & Teal HUD across native macOS, Windows & Linux desktop apps, Chrome/Firefox/Edge inline underlines (Harper WASM), and iPhone Shortcuts / PWA.">
+        <img src="./assets/00-hero-ecosystem.png" width="1600" height="900" fetchpriority="high" decoding="async" alt="Lektor writing studio across browser inline underlines, native desktop 3-pillar HUD with word-level Diff and Why bullets, and iPhone 9-mode Shortcut" />
       </figure>
 
       <div class="hero-pillars">
@@ -1081,32 +1271,32 @@
       <div class="dl-shell">
         <div class="dl-top">
           <div class="os-seg" role="tablist" aria-label="Choose operating system">
-            <button class="os-tab active" data-os="macos" role="tab" aria-selected="true" type="button">
-              <svg style="width:14px;height:14px" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M11.7 8.4c0-1.6 1.3-2.4 1.4-2.5-.8-1.1-2-1.3-2.4-1.3-1-.1-2 .6-2.5.6-.5 0-1.3-.6-2.1-.6-1.1 0-2.1.6-2.7 1.6-1.2 2-.3 5 .8 6.6.5.8 1.2 1.7 2 1.6.8 0 1.1-.5 2.1-.5s1.2.5 2.1.5c.9 0 1.4-.8 2-1.6.6-.9.9-1.8.9-1.8-.1 0-1.6-.6-1.6-2.6zM10 3.4c.4-.5.7-1.3.6-2-.6 0-1.4.4-1.9 1-.4.5-.7 1.2-.6 2 .7.1 1.4-.4 1.9-1z"/></svg>
+            <button class="os-tab active" id="os-tab-macos" data-os="macos" role="tab" aria-controls="os-macos" aria-selected="true" tabindex="0" type="button">
+              <svg class="icon-xs" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M11.7 8.4c0-1.6 1.3-2.4 1.4-2.5-.8-1.1-2-1.3-2.4-1.3-1-.1-2 .6-2.5.6-.5 0-1.3-.6-2.1-.6-1.1 0-2.1.6-2.7 1.6-1.2 2-.3 5 .8 6.6.5.8 1.2 1.7 2 1.6.8 0 1.1-.5 2.1-.5s1.2.5 2.1.5c.9 0 1.4-.8 2-1.6.6-.9.9-1.8.9-1.8-.1 0-1.6-.6-1.6-2.6zM10 3.4c.4-.5.7-1.3.6-2-.6 0-1.4.4-1.9 1-.4.5-.7 1.2-.6 2 .7.1 1.4-.4 1.9-1z"/></svg>
               macOS
             </button>
-            <button class="os-tab" data-os="windows" role="tab" aria-selected="false" type="button">
-              <svg style="width:13px;height:13px" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1.5 2.6 7.4 1.8v5.6H1.5V2.6zm6.7-.9L14.5.8v6.6H8.2V1.7zM1.5 8.2h5.9v5.6l-5.9-.8V8.2zm6.7 0h6.3v6.6l-6.3-.9V8.2z"/></svg>
+            <button class="os-tab" id="os-tab-windows" data-os="windows" role="tab" aria-controls="os-windows" aria-selected="false" tabindex="-1" type="button">
+              <svg class="icon-win" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1.5 2.6 7.4 1.8v5.6H1.5V2.6zm6.7-.9L14.5.8v6.6H8.2V1.7zM1.5 8.2h5.9v5.6l-5.9-.8V8.2zm6.7 0h6.3v6.6l-6.3-.9V8.2z"/></svg>
               Windows
             </button>
-            <button class="os-tab" data-os="linux" role="tab" aria-selected="false" type="button">
-              <svg style="width:14px;height:14px" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.5" width="12" height="9.5" rx="1.6"/><path d="M5 6.2 7 7.8 5 9.4M8.4 9.4h2.6M4.5 14h7"/></svg>
+            <button class="os-tab" id="os-tab-linux" data-os="linux" role="tab" aria-controls="os-linux" aria-selected="false" tabindex="-1" type="button">
+              <svg class="icon-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.5" width="12" height="9.5" rx="1.6"/><path d="M5 6.2 7 7.8 5 9.4M8.4 9.4h2.6M4.5 14h7"/></svg>
               Linux
             </button>
           </div>
           <span class="dl-ver-pill">v0.8.0 · Apache 2.0 · <a href="https://github.com/Bostame/lektor/releases/download/v0.8.0/SHA256SUMS.txt">SHA256SUMS.txt</a></span>
         </div>
 
-        <div class="os-panel active" id="os-macos">
+        <div class="os-panel active" id="os-macos" role="tabpanel" aria-labelledby="os-tab-macos">
           <div class="dl-row">
             <a class="btn btn-primary" href="https://github.com/Bostame/lektor/releases/download/v0.8.0/Lektor-macOS-Universal-v0.8.0.dmg">
-              <svg style="width:14px;height:14px" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.8 7.5 8 10.7l3.2-3.2M2.8 13h10.4"/></svg>
+              <svg class="icon-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.8 7.5 8 10.7l3.2-3.2M2.8 13h10.4"/></svg>
               Download macOS Universal (.dmg)
             </a>
             <a class="btn btn-ghost" href="https://github.com/Bostame/lektor/releases/download/v0.8.0/Lektor-macOS-Universal-v0.8.0.zip">Universal .zip</a>
           </div>
-          <div class="code-wrap" style="margin-bottom:12px;">
-            <button class="copy-btn" data-copy>Copy</button>
+          <div class="code-wrap dl-code-wrap">
+            <button class="copy-btn" type="button" data-copy>Copy</button>
             <pre><code>brew tap Bostame/lektor https://github.com/Bostame/lektor &amp;&amp; brew install --cask lektor
 brew install harper   # optional: deeper offline English grammar (0 AI tokens)</code></pre>
           </div>
@@ -1115,23 +1305,23 @@ brew install harper   # optional: deeper offline English grammar (0 AI tokens)</
           </p>
         </div>
 
-        <div class="os-panel" id="os-windows">
+        <div class="os-panel" id="os-windows" role="tabpanel" aria-labelledby="os-tab-windows" hidden>
           <div class="dl-row">
             <a class="btn btn-primary" href="https://github.com/Bostame/lektor/releases/download/v0.8.0/Lektor-Windows-x64-v0.8.0.msi">
-              <svg style="width:14px;height:14px" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.8 7.5 8 10.7l3.2-3.2M2.8 13h10.4"/></svg>
+              <svg class="icon-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.8 7.5 8 10.7l3.2-3.2M2.8 13h10.4"/></svg>
               Download Windows x64 (.msi)
             </a>
             <a class="btn btn-ghost" href="https://github.com/Bostame/lektor/releases/download/v0.8.0/Lektor-Windows-x64-v0.8.0-setup.exe">Setup Installer (.exe)</a>
           </div>
           <p class="dl-meta">
-            Windows 10/11 (x64, WebView2) · Native Rust + Tauri v2 (<code>#![forbid(unsafe_code)]</code>, zero <code>node_modules</code>) · Embedded offline <code>harper-core</code> · Global <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>L/R/T</kbd> 1-step capture &amp; Apply paste · Windows Credential Manager vault (auto-cleaned on uninstall) · <a href="https://github.com/Bostame/lektor/blob/main/docs/CODE_SIGNING_POLICY.md">Code Signing Policy</a>.
+            Windows 10/11 (x64, WebView2) · Native Rust + Tauri v2 (<code>#![forbid(unsafe_code)]</code>, zero <code>node_modules</code>) · Embedded offline <code>harper-core</code> · Global <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>L/R/T</kbd> 1-step capture &amp; Apply paste · Windows Credential Manager vault (auto-cleaned on uninstall) · <a href="https://github.com/Bostame/lektor/blob/main/docs/CODE_SIGNING_POLICY.md">Code signing policy</a>.
           </p>
         </div>
 
-        <div class="os-panel" id="os-linux">
+        <div class="os-panel" id="os-linux" role="tabpanel" aria-labelledby="os-tab-linux" hidden>
           <div class="dl-row">
             <a class="btn btn-primary" href="https://github.com/Bostame/lektor/releases/download/v0.8.0/Lektor-Linux-x86_64-v0.8.0.AppImage">
-              <svg style="width:14px;height:14px" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.8 7.5 8 10.7l3.2-3.2M2.8 13h10.4"/></svg>
+              <svg class="icon-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.8 7.5 8 10.7l3.2-3.2M2.8 13h10.4"/></svg>
               Download AppImage (x86_64)
             </a>
             <a class="btn btn-ghost" href="https://github.com/Bostame/lektor/releases/download/v0.8.0/Lektor-Linux-x86_64-v0.8.0.deb">Ubuntu / Debian (.deb)</a>
@@ -1145,7 +1335,7 @@ brew install harper   # optional: deeper offline English grammar (0 AI tokens)</
         <div class="companion-strip">
           <div class="comp-item">
             <span class="comp-kicker">Browser Extension</span>
-            <p><a href="https://chromewebstore.google.com/detail/lektor/kiihcfacgomnimolaofkimicpfnnodjo">Chrome Web Store</a> · <a href="https://addons.mozilla.org/en-US/firefox/addon/lektor/">Firefox Add-ons</a> · <a href="https://github.com/Bostame/lektor/releases/tag/v0.8.0">Edge / MV3 Zip</a> (offline Harper WASM)</p>
+            <p><a href="https://chromewebstore.google.com/detail/lektor/kiihcfacgomnimolaofkimicpfnnodjo" rel="noopener noreferrer">Chrome Web Store</a> · <a href="https://addons.mozilla.org/en-US/firefox/addon/lektor/" rel="noopener noreferrer">Firefox Add-ons</a> · <a href="https://github.com/Bostame/lektor/releases/tag/v0.8.0">Edge / MV3 Zip</a> (offline Harper WASM)</p>
           </div>
           <div class="comp-item">
             <span class="comp-kicker">iPhone &amp; Android</span>
@@ -1160,8 +1350,8 @@ brew install harper   # optional: deeper offline English grammar (0 AI tokens)</
             <p><a href="https://github.com/Bostame/lektor/releases/download/v0.8.0/SHA256SUMS.txt">SHA256SUMS.txt</a> · <a href="https://github.com/Bostame/lektor/blob/main/PRIVACY.md">Privacy Policy</a> · <a href="https://github.com/Bostame/lektor/blob/main/docs/CODE_SIGNING_POLICY.md">Code signing policy</a></p>
           </div>
         </div>
-        <p class="dl-meta" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--rule);font-size:12px;">
-          <strong>Code signing policy:</strong> Free code signing provided by <a href="https://signpath.io/" rel="noopener">SignPath.io</a>, certificate by <a href="https://signpath.org/" rel="noopener">SignPath Foundation</a>. This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. See full <a href="https://github.com/Bostame/lektor/blob/main/docs/CODE_SIGNING_POLICY.md">Code signing policy</a> (Authors, Reviewers, Approvers) &amp; <a href="https://github.com/Bostame/lektor/blob/main/PRIVACY.md">Privacy Policy</a>.
+        <p class="dl-meta dl-policy-note">
+          <strong>Code signing policy:</strong> Free code signing provided by <a href="https://signpath.io/" rel="noopener noreferrer">SignPath.io</a>, certificate by <a href="https://signpath.org/" rel="noopener noreferrer">SignPath Foundation</a>. This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. See full <a href="https://github.com/Bostame/lektor/blob/main/docs/CODE_SIGNING_POLICY.md">Code signing policy</a> (Authors, Reviewers, Approvers) &amp; <a href="https://github.com/Bostame/lektor/blob/main/PRIVACY.md">Privacy Policy</a>.
         </p>
       </div>
     </section>
@@ -1174,64 +1364,64 @@ brew install harper   # optional: deeper offline English grammar (0 AI tokens)</
         Click any screen to inspect full size. Same Editorial Ink &amp; Teal controls across macOS, Windows, Linux, browsers, and mobile.
       </p>
       <div class="gallery-grid">
-        <figure class="shot-card" data-lightbox="./assets/01-inline-underlines.png" data-caption="Offline Harper WASM inline underlines, 1-click hover quick-fix card, and optional Selection Quick Button inside Gmail, GitHub, Slack & Notion on Chrome, Firefox & Edge.">
-          <img src="./assets/01-inline-underlines.png" alt="Offline Harper WASM inline underlines and 1-click hover quick-fix card inside Gmail" loading="lazy" />
+        <figure class="shot-card" role="button" tabindex="0" aria-label="Inspect full-size screenshot: Offline inline underlines and quick-fix" data-lightbox="./assets/01-inline-underlines.png" data-caption="Offline Harper WASM inline underlines, 1-click hover quick-fix card, and optional Selection Quick Button inside Gmail, GitHub, Slack & Notion on Chrome, Firefox & Edge.">
+          <img src="./assets/01-inline-underlines.png" width="1280" height="800" loading="lazy" decoding="async" alt="Offline Harper WASM inline underlines and 1-click hover quick-fix card inside Gmail" />
           <figcaption class="shot-meta">
             <h3>Offline inline underlines &amp; quick-fix</h3>
             <p>Flat 2 px spelling and grammar bars via bundled Harper WASM (~4 ms) across Chrome, Firefox &amp; Edge plus a 1-click pen button beside highlighted text.</p>
           </figcaption>
         </figure>
-        <figure class="shot-card" data-lightbox="./assets/02-rewrite-hud.png" data-caption="3-pillar Rewrite HUD with 6 writing styles, 1-line custom instructions, session-only Engine Switcher, and granular word-level diffs across macOS, Windows, Linux & Browsers.">
-          <img src="./assets/02-rewrite-hud.png" alt="Lektor 3-pillar Rewrite HUD with 6 styles, custom instruction, and word-level diff" loading="lazy" />
+        <figure class="shot-card" role="button" tabindex="0" aria-label="Inspect full-size screenshot: Rewrite, instructions and Engine Switcher" data-lightbox="./assets/02-rewrite-hud.png" data-caption="3-pillar Rewrite HUD with 6 writing styles, 1-line custom instructions, session-only Engine Switcher, and granular word-level diffs across macOS, Windows, Linux & Browsers.">
+          <img src="./assets/02-rewrite-hud.png" width="1280" height="800" loading="lazy" decoding="async" alt="Lektor 3-pillar Rewrite HUD with 6 styles, custom instruction, and word-level diff" />
           <figcaption class="shot-meta">
             <h3>Rewrite, instructions &amp; Engine Switcher</h3>
             <p>Six styles, an OWASP-guarded instruction bar, and a session-only HUD Engine Switcher — identical across macOS, Windows, Linux &amp; Browsers.</p>
           </figcaption>
         </figure>
-        <figure class="shot-card" data-lightbox="./assets/03-bilingual-translate.png" data-caption="Configurable 11-language translation (default EN ⇄ DE, incl. Bengali bn) with explicit Formal (Sie) and Casual (du) register control.">
-          <img src="./assets/03-bilingual-translate.png" alt="Bilingual English to German translation with explicit Formal Sie and Casual du register control" loading="lazy" />
+        <figure class="shot-card" role="button" tabindex="0" aria-label="Inspect full-size screenshot: Register control and same-language lock" data-lightbox="./assets/03-bilingual-translate.png" data-caption="Configurable 11-language translation (default EN ⇄ DE, incl. Bengali bn) with explicit Formal (Sie) and Casual (du) register control.">
+          <img src="./assets/03-bilingual-translate.png" width="1280" height="800" loading="lazy" decoding="async" alt="Bilingual English to German translation with explicit Formal Sie and Casual du register control" />
           <figcaption class="shot-meta">
             <h3>Register control &amp; same-language lock</h3>
             <p>Explicit Formal / Casual register across 11 languages (DE <em>Sie/du</em>, FR <em>vous/tu</em>, BN <em>আপনি/তুমি</em>) while Fix &amp; Rewrite strictly lock to your draft&rsquo;s language.</p>
           </figcaption>
         </figure>
-        <figure class="shot-card" data-lightbox="./assets/05-local-detect-deepl.png" data-caption="1-click Local AI auto-detect for Ollama, LM Studio, and MLX plus Per-Action Routing with native DeepL Translate API across macOS, Windows, Linux & Browsers.">
-          <img src="./assets/05-local-detect-deepl.png" alt="Lektor Settings with 1-click Local AI auto-detect and Per-Action Routing using Offline Fix, Ollama Rewrite, and DeepL Translate API" loading="lazy" />
+        <figure class="shot-card" role="button" tabindex="0" aria-label="Inspect full-size screenshot: Local AI scan and per-action routing" data-lightbox="./assets/05-local-detect-deepl.png" data-caption="1-click Local AI auto-detect for Ollama, LM Studio, and MLX plus Per-Action Routing with native DeepL Translate API across macOS, Windows, Linux & Browsers.">
+          <img src="./assets/05-local-detect-deepl.png" width="1280" height="800" loading="lazy" decoding="async" alt="Lektor Settings with 1-click Local AI auto-detect and Per-Action Routing using Offline Fix, Ollama Rewrite, and DeepL Translate API" />
           <figcaption class="shot-meta">
             <h3>Local AI scan &amp; per-action routing</h3>
             <p>Discover Ollama, LM Studio, or MLX on 127.0.0.1 in one click across all desktop &amp; browser clients — and route Fix, Rewrite &amp; Translate independently.</p>
           </figcaption>
         </figure>
-        <figure class="shot-card" data-lightbox="./assets/06-macos-hud-why.png" data-caption="Native Desktop HUD across macOS (SwiftUI), Windows & Linux (Rust + Tauri v2 with embedded harper-core), with live SSE streaming, opt-in Why bullets, and OS Vault storage.">
-          <img src="./assets/06-macos-hud-why.png" alt="Native Desktop Lektor HUD showing word-level grammar diff and opt-in Why explanation bullets" loading="lazy" />
+        <figure class="shot-card" role="button" tabindex="0" aria-label="Inspect full-size screenshot: Native Desktop HUD and Why bullets" data-lightbox="./assets/06-macos-hud-why.png" data-caption="Native Desktop HUD across macOS (SwiftUI), Windows & Linux (Rust + Tauri v2 with embedded harper-core), with live SSE streaming, opt-in Why bullets, and OS Vault storage.">
+          <img src="./assets/06-macos-hud-why.png" width="1280" height="800" loading="lazy" decoding="async" alt="Native Desktop Lektor HUD showing word-level grammar diff and opt-in Why explanation bullets" />
           <figcaption class="shot-meta">
             <h3>Native Desktop HUD &amp; Why bullets</h3>
             <p>Same frosted HUD across macOS, Windows &amp; Linux with embedded offline Harper, live streaming, opt-in Why bullets, and OS Vault key storage.</p>
           </figcaption>
         </figure>
-        <figure class="shot-card" data-lightbox="./assets/07-mobile-ios-shortcut.png" data-caption="Zero-secret 1-click Apple Shortcuts (9-mode Lektor.shortcut + 1-tap Back Tap Lektor-Quick-Fix.shortcut) alongside the strict-CSP /app mobile PWA with live SSE streaming.">
-          <img src="./assets/07-mobile-ios-shortcut.png" alt="iPhone running Lektor 9-mode Apple Shortcut with Preview Before Copy and installable /app PWA" loading="lazy" />
+        <figure class="shot-card" role="button" tabindex="0" aria-label="Inspect full-size screenshot: iPhone 1-click Shortcuts and /app PWA" data-lightbox="./assets/07-mobile-ios-shortcut.png" data-caption="Zero-secret 1-click Apple Shortcuts (9-mode Lektor.shortcut + 1-tap Back Tap Lektor-Quick-Fix.shortcut) alongside the strict-CSP /app mobile PWA with live SSE streaming.">
+          <img src="./assets/07-mobile-ios-shortcut.png" width="1280" height="800" loading="lazy" decoding="async" alt="iPhone running Lektor 9-mode Apple Shortcut with Preview Before Copy and installable /app PWA" />
           <figcaption class="shot-meta">
             <h3>iPhone 1-click Shortcuts &amp; /app PWA</h3>
             <p>All 9 modes in <code>Lektor.shortcut</code> plus zero-menu 1-tap <code>Lektor-Quick-Fix.shortcut</code> for Back Tap — alongside a strict-CSP SSE PWA with iOS Share.</p>
           </figcaption>
         </figure>
-        <figure class="shot-card" data-lightbox="./assets/08-macos-selection-onboarding.png" data-caption="macOS floating Selection Quick Button & 3-step Onboarding alongside Windows/Linux 2-step validated Onboarding and global Ctrl+Alt+L/R/T hotkeys.">
-          <img src="./assets/08-macos-selection-onboarding.png" alt="macOS floating Lektor Selection Quick Button beside highlighted text and centered Welcome Onboarding card" loading="lazy" />
+        <figure class="shot-card" role="button" tabindex="0" aria-label="Inspect full-size screenshot: Selection Quick Button and Onboarding" data-lightbox="./assets/08-macos-selection-onboarding.png" data-caption="macOS floating Selection Quick Button & 3-step Onboarding alongside Windows/Linux 2-step validated Onboarding and global Ctrl+Alt+L/R/T hotkeys.">
+          <img src="./assets/08-macos-selection-onboarding.png" width="1344" height="756" loading="lazy" decoding="async" alt="macOS floating Lektor Selection Quick Button beside highlighted text and centered Welcome Onboarding card" />
           <figcaption class="shot-meta">
             <h3>Selection Quick Button &amp; Onboarding</h3>
             <p>Hover-pick <strong>Fix · Rewrite · Translate</strong> beside highlighted text on macOS, or summon Lektor globally on Windows &amp; Linux after a 2-step setup (zero keylogging).</p>
           </figcaption>
         </figure>
-        <figure class="shot-card" data-lightbox="./assets/09-openai-emclient-mcp.png" data-caption="OpenAI-compatible Gateway API (/v1/models & /v1/chat/completions) and MCP server powering eM Client, Raycast, Obsidian & AI agents with auto failover.">
-          <img src="./assets/09-openai-emclient-mcp.png" alt="eM Client connected to Lektor Gateway OpenAI-compatible /v1 API alongside MCP status badges" loading="lazy" />
+        <figure class="shot-card" role="button" tabindex="0" aria-label="Inspect full-size screenshot: eM Client, OpenAI API and MCP" data-lightbox="./assets/09-openai-emclient-mcp.png" data-caption="OpenAI-compatible Gateway API (/v1/models & /v1/chat/completions) and MCP server powering eM Client, Raycast, Obsidian & AI agents with auto failover.">
+          <img src="./assets/09-openai-emclient-mcp.png" width="1344" height="756" loading="lazy" decoding="async" alt="eM Client connected to Lektor Gateway OpenAI-compatible /v1 API alongside MCP status badges" />
           <figcaption class="shot-meta">
             <h3>eM Client, OpenAI API &amp; MCP</h3>
             <p>Drop your Gateway <code>/v1</code> URL into eM Client, Raycast, or IDEs using virtual <code>lektor-*</code> models or opt-in <code>lektor-chat</code> with automatic failover.</p>
           </figcaption>
         </figure>
-        <figure class="shot-card" data-lightbox="./assets/10-multilingual-phone-light.png" data-caption="11 configurable writing languages (EN, DE, FR, ES, IT, NL, PT, PL, SV, TR, BN), Auto / Dark / Light Editorial Ink & Teal themes, and thumb-centered iPhone /app PWA.">
-          <img src="./assets/10-multilingual-phone-light.png" alt="Lektor Language and Appearance dropdown showing all 11 configurable languages alongside the dark-mode iPhone /app PWA with Share and Quick-Fix Shortcut" loading="lazy" />
+        <figure class="shot-card" role="button" tabindex="0" aria-label="Inspect full-size screenshot: 11 languages, themes and thumb-zone /app" data-lightbox="./assets/10-multilingual-phone-light.png" data-caption="11 configurable writing languages (EN, DE, FR, ES, IT, NL, PT, PL, SV, TR, BN), Auto / Dark / Light Editorial Ink & Teal themes, and thumb-centered iPhone /app PWA.">
+          <img src="./assets/10-multilingual-phone-light.png" width="1344" height="756" loading="lazy" decoding="async" alt="Lektor Language and Appearance dropdown showing all 11 configurable languages alongside the dark-mode iPhone /app PWA with Share and Quick-Fix Shortcut" />
           <figcaption class="shot-meta">
             <h3>11 languages, themes &amp; thumb-zone /app</h3>
             <p>Pick any pair across 11 languages (incl. Bengali <code>bn</code>) with Auto / Dark / Light Editorial Ink &amp; Teal parity across all 5 surfaces.</p>
@@ -1323,17 +1513,17 @@ brew install harper   # optional: deeper offline English grammar (0 AI tokens)</
 
           <div class="bench-row">
             <div class="bench-label">Local Rules (LektorCore / JS)<span class="bench-sub">Duden, spelling &amp; formatting · offline</span></div>
-            <div class="bench-val" style="color:var(--ins-fg);">0 ms</div>
+            <div class="bench-val instant">0 ms</div>
             <div class="bench-track"><div class="bench-fill instant"></div></div>
           </div>
           <div class="bench-row">
             <div class="bench-label">Embedded Harper (Native &amp; WASM)<span class="bench-sub">Offline EN grammar inside Win/Linux &amp; Chrome/Firefox/Edge</span></div>
-            <div class="bench-val" style="color:var(--ins-fg);">~4 ms</div>
+            <div class="bench-val instant">~4 ms</div>
             <div class="bench-track"><div class="bench-fill harper"></div></div>
           </div>
           <div class="bench-row">
             <div class="bench-label">Self-Hosted LanguageTool (EN)<span class="bench-sub">Offline container (/v1/check) · DE: 713 ms</span></div>
-            <div class="bench-val" style="color:var(--ins-fg);">70 ms</div>
+            <div class="bench-val instant">70 ms</div>
             <div class="bench-track"><div class="bench-fill lt"></div></div>
           </div>
           <div class="bench-row">
@@ -1440,7 +1630,7 @@ brew install harper   # optional: deeper offline English grammar (0 AI tokens)</
         <div class="plat">
           <span class="plat-status">Live · 3 Automated Stores</span>
           <h3>Chrome, Firefox &amp; Edge</h3>
-          <p>Pure-DOM MV3 extension with bundled Harper WASM (~4 ms), inline underlines, Selection Quick Button, and per-site Pause — <a href="https://chromewebstore.google.com/detail/lektor/kiihcfacgomnimolaofkimicpfnnodjo" style="color:var(--accent-ink);text-decoration:none;font-weight:560;">Chrome</a> · <a href="https://addons.mozilla.org/en-US/firefox/addon/lektor/" style="color:var(--accent-ink);text-decoration:none;font-weight:560;">Firefox</a> · <a href="https://github.com/Bostame/lektor/releases/tag/v0.8.0" style="color:var(--accent-ink);text-decoration:none;font-weight:560;">Edge</a>.</p>
+          <p>Pure-DOM MV3 extension with bundled Harper WASM (~4 ms), inline underlines, Selection Quick Button, and per-site Pause — <a class="inline-link" href="https://chromewebstore.google.com/detail/lektor/kiihcfacgomnimolaofkimicpfnnodjo" rel="noopener noreferrer">Chrome</a> · <a class="inline-link" href="https://addons.mozilla.org/en-US/firefox/addon/lektor/" rel="noopener noreferrer">Firefox</a> · <a class="inline-link" href="https://github.com/Bostame/lektor/releases/tag/v0.8.0">Edge</a>.</p>
         </div>
         <div class="plat">
           <span class="plat-status">Ready · Shortcut + SSE PWA</span>
@@ -1454,52 +1644,54 @@ brew install harper   # optional: deeper offline English grammar (0 AI tokens)</
         </div>
       </div>
 
-      <table class="shortcut-table">
-        <thead>
-          <tr>
-            <th>Trigger</th>
-            <th>Surface</th>
-            <th>Action</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><kbd>⌥⌘L</kbd> or Pen Button</td>
-            <td>Any macOS app</td>
-            <td>Highlight text &amp; hover the pen button to pick <strong>Fix · Rewrite · Translate</strong>, or press <kbd>⌥⌘L</kbd></td>
-          </tr>
-          <tr>
-            <td><kbd>⌃⌥R</kbd> / <kbd>⌃⌥T</kbd></td>
-            <td>Any macOS app</td>
-            <td>1-step capture &amp; run your last <strong>Rewrite</strong> style or <strong>Translate</strong></td>
-          </tr>
-          <tr>
-            <td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>L</kbd> / <kbd>R</kbd> / <kbd>T</kbd></td>
-            <td>Windows &amp; Linux (X11)</td>
-            <td>1-step global capture &amp; summon Fix, Rewrite, or Translate; <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>↵</kbd> pastes back</td>
-          </tr>
-          <tr>
-            <td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> / <kbd>R</kbd> / <kbd>T</kbd></td>
-            <td>Linux (Wayland)</td>
-            <td>1-click Ubuntu GNOME Shortcuts in Settings, or bind <code>lektor-desktop --toggle</code> / <code>--summon rewrite</code></td>
-          </tr>
-          <tr>
-            <td><kbd>⌘1–3</kbd> / <kbd>Ctrl+1–3</kbd></td>
-            <td>Desktop HUDs</td>
-            <td>Switch Fix / Rewrite / Translate · <kbd>⌘↩</kbd> / <kbd>Ctrl+↵</kbd> Run AI · <kbd>⇧⌘↩</kbd> / <kbd>Ctrl+Shift+↵</kbd> Apply</td>
-          </tr>
-          <tr>
-            <td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> or Pen Button</td>
-            <td>Chrome / Firefox / Edge</td>
-            <td>Open the side-by-side HUD on any web field or highlighted text (no overlap)</td>
-          </tr>
-          <tr>
-            <td>Share Sheet / Back Tap</td>
-            <td>iPhone &amp; iPad</td>
-            <td>Run <code>Lektor.shortcut</code> from WhatsApp, Mail, or Notes with scrollable Preview Before Copy</td>
-          </tr>
-        </tbody>
-      </table>
+      <div class="compare-wrap table-flush">
+        <table class="shortcut-table">
+          <thead>
+            <tr>
+              <th>Trigger</th>
+              <th>Surface</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><kbd>⌥⌘L</kbd> or Pen Button</td>
+              <td>Any macOS app</td>
+              <td>Highlight text &amp; hover the pen button to pick <strong>Fix · Rewrite · Translate</strong>, or press <kbd>⌥⌘L</kbd></td>
+            </tr>
+            <tr>
+              <td><kbd>⌃⌥R</kbd> / <kbd>⌃⌥T</kbd></td>
+              <td>Any macOS app</td>
+              <td>1-step capture &amp; run your last <strong>Rewrite</strong> style or <strong>Translate</strong></td>
+            </tr>
+            <tr>
+              <td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>L</kbd> / <kbd>R</kbd> / <kbd>T</kbd></td>
+              <td>Windows &amp; Linux (X11)</td>
+              <td>1-step global capture &amp; summon Fix, Rewrite, or Translate; <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>↵</kbd> pastes back</td>
+            </tr>
+            <tr>
+              <td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> / <kbd>R</kbd> / <kbd>T</kbd></td>
+              <td>Linux (Wayland)</td>
+              <td>1-click Ubuntu GNOME Shortcuts in Settings, or bind <code>lektor-desktop --toggle</code> / <code>--summon rewrite</code></td>
+            </tr>
+            <tr>
+              <td><kbd>⌘1–3</kbd> / <kbd>Ctrl+1–3</kbd></td>
+              <td>Desktop HUDs</td>
+              <td>Switch Fix / Rewrite / Translate · <kbd>⌘↩</kbd> / <kbd>Ctrl+↵</kbd> Run AI · <kbd>⇧⌘↩</kbd> / <kbd>Ctrl+Shift+↵</kbd> Apply</td>
+            </tr>
+            <tr>
+              <td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> or Pen Button</td>
+              <td>Chrome / Firefox / Edge</td>
+              <td>Open the side-by-side HUD on any web field or highlighted text (no overlap)</td>
+            </tr>
+            <tr>
+              <td>Share Sheet / Back Tap</td>
+              <td>iPhone &amp; iPad</td>
+              <td>Run <code>Lektor.shortcut</code> from WhatsApp, Mail, or Notes with scrollable Preview Before Copy</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </section>
 
     <!-- SECTION 5: START IN 2 MINUTES -->
@@ -1510,21 +1702,21 @@ brew install harper   # optional: deeper offline English grammar (0 AI tokens)</
         Run 100% offline on your laptop, deploy automatic HTTPS with Docker + Caddy, paste your own API key, or import the 1-click iPhone Shortcut.
       </p>
 
-      <div class="deploy-tabs" role="tablist">
-        <button class="deploy-tab active" data-deploy="laptop">Laptop Local AI</button>
-        <button class="deploy-tab" data-deploy="server">Self-Hosted HTTPS</button>
-        <button class="deploy-tab" data-deploy="direct">Cloud Key / Offline</button>
-        <button class="deploy-tab" data-deploy="emclient">eM Client / OpenAI API</button>
-        <button class="deploy-tab" data-deploy="iphone">iPhone 1-Click Shortcuts</button>
+      <div class="deploy-tabs" role="tablist" aria-label="Choose setup method">
+        <button class="deploy-tab active" id="deploy-tab-laptop" data-deploy="laptop" role="tab" aria-controls="deploy-laptop" aria-selected="true" tabindex="0" type="button">Laptop Local AI</button>
+        <button class="deploy-tab" id="deploy-tab-server" data-deploy="server" role="tab" aria-controls="deploy-server" aria-selected="false" tabindex="-1" type="button">Self-Hosted HTTPS</button>
+        <button class="deploy-tab" id="deploy-tab-direct" data-deploy="direct" role="tab" aria-controls="deploy-direct" aria-selected="false" tabindex="-1" type="button">Cloud Key / Offline</button>
+        <button class="deploy-tab" id="deploy-tab-emclient" data-deploy="emclient" role="tab" aria-controls="deploy-emclient" aria-selected="false" tabindex="-1" type="button">eM Client / OpenAI API</button>
+        <button class="deploy-tab" id="deploy-tab-iphone" data-deploy="iphone" role="tab" aria-controls="deploy-iphone" aria-selected="false" tabindex="-1" type="button">iPhone 1-Click Shortcuts</button>
       </div>
 
-      <div class="deploy-panel active" id="deploy-laptop">
-        <p style="color:var(--ink-secondary);margin:0;">
+      <div class="deploy-panel active" id="deploy-laptop" role="tabpanel" aria-labelledby="deploy-tab-laptop">
+        <p class="deploy-desc">
           Run <code>qwen2.5:7b-instruct</code> directly on your laptop via <strong>Ollama</strong>,
           <strong>LM Studio</strong>, or <strong>Apple MLX</strong> — then click <strong>Detect Local</strong> in Settings with zero copy-paste.
         </p>
         <div class="code-wrap">
-          <button class="copy-btn" data-copy>Copy</button>
+          <button class="copy-btn" type="button" data-copy>Copy</button>
           <pre><code># 1. Install Ollama &amp; pull a fast bilingual EN + DE model
 ollama pull qwen2.5:7b-instruct
 
@@ -1534,12 +1726,12 @@ ollama pull qwen2.5:7b-instruct
         </div>
       </div>
 
-      <div class="deploy-panel" id="deploy-server">
-        <p style="color:var(--ink-secondary);margin:0;">
-          ~40 MB non-root Docker Gateway with automatic Let&rsquo;s Encrypt HTTPS via Caddy — powers macOS, Browsers, iPhone Shortcuts, <code>/app</code> PWA, and MCP with 2-second failover.
+      <div class="deploy-panel" id="deploy-server" role="tabpanel" aria-labelledby="deploy-tab-server" hidden>
+        <p class="deploy-desc">
+          ~40 MB non-root Docker Gateway with automatic Let&rsquo;s Encrypt HTTPS via Caddy — powers macOS, Windows, Linux, Browsers, iPhone Shortcuts, <code>/app</code> PWA, and MCP with 2-second failover.
         </p>
         <div class="code-wrap">
-          <button class="copy-btn" data-copy>Copy</button>
+          <button class="copy-btn" type="button" data-copy>Copy</button>
           <pre><code>git clone https://github.com/Bostame/lektor.git &amp;&amp; cd lektor
 cp .env.example .env &amp;&amp; chmod 600 .env
 # Set LEKTOR_DOMAIN=lektor.yourdomain.com, LEKTOR_API_KEY=&lt;openssl rand -hex 32&gt;,
@@ -1548,12 +1740,12 @@ docker compose -f docker-compose.yml -f deploy/caddy/docker-compose.self-hosted.
         </div>
       </div>
 
-      <div class="deploy-panel" id="deploy-direct">
-        <p style="color:var(--ink-secondary);margin:0;">
+      <div class="deploy-panel" id="deploy-direct" role="tabpanel" aria-labelledby="deploy-tab-direct" hidden>
+        <p class="deploy-desc">
           Install native Lektor on <strong>macOS</strong>, <strong>Windows</strong>, or <strong>Linux</strong>, connect Gemini, Claude, OpenAI, or Mistral in your OS Vault — or stay in <strong>Offline (0 ms + Harper)</strong> mode forever.
         </p>
         <div class="code-wrap">
-          <button class="copy-btn" data-copy>Copy</button>
+          <button class="copy-btn" type="button" data-copy>Copy</button>
           <pre><code># macOS Universal via Homebrew Cask (+ optional offline Harper grammar)
 brew tap Bostame/lektor https://github.com/Bostame/lektor
 brew install --cask lektor &amp;&amp; brew install harper
@@ -1565,12 +1757,12 @@ brew install --cask lektor &amp;&amp; brew install harper
         </div>
       </div>
 
-      <div class="deploy-panel" id="deploy-emclient">
-        <p style="color:var(--ink-secondary);margin:0;">
+      <div class="deploy-panel" id="deploy-emclient" role="tabpanel" aria-labelledby="deploy-tab-emclient" hidden>
+        <p class="deploy-desc">
           Plug <strong>eM Client</strong>, Raycast, Obsidian, or any OpenAI-compatible tool into your Lektor Gateway with zero third-party cloud lock-in and automatic failover.
         </p>
         <div class="code-wrap">
-          <button class="copy-btn" data-copy>Copy</button>
+          <button class="copy-btn" type="button" data-copy>Copy</button>
           <pre><code># 1. Optional: enable general chat passthrough (Summarize / Reply with AI in eM Client)
 LEKTOR_OPENAI_COMPAT_ENABLED=true
 
@@ -1581,12 +1773,12 @@ LEKTOR_OPENAI_COMPAT_ENABLED=true
         </div>
       </div>
 
-      <div class="deploy-panel" id="deploy-iphone">
-        <p style="color:var(--ink-secondary);margin:0;">
+      <div class="deploy-panel" id="deploy-iphone" role="tabpanel" aria-labelledby="deploy-tab-iphone" hidden>
+        <p class="deploy-desc">
           Zero secrets baked in. Download Apple-signed <code>Lektor.shortcut</code> (all 9 modes + Language Pair) or <code>Lektor-Quick-Fix.shortcut</code> (zero-menu 1-tap Back Tap fix) from Releases.
         </p>
         <div class="code-wrap">
-          <button class="copy-btn" data-copy>Copy</button>
+          <button class="copy-btn" type="button" data-copy>Copy</button>
           <pre><code># 1. Open Releases on iPhone Safari and tap either shortcut:
 https://github.com/Bostame/lektor/releases/latest
 
@@ -1609,7 +1801,7 @@ https://github.com/Bostame/lektor/releases/latest
     </section>
 
     <!-- SECTION 6: OPEN SOURCE, FREE FOREVER -->
-    <section class="block" style="border-bottom: none; padding-bottom: 16px;">
+    <section class="block section-final">
       <div class="community-box">
         <div>
           <h3>Open source, free forever.</h3>
@@ -1618,9 +1810,9 @@ https://github.com/Bostame/lektor/releases/latest
             and automated Python, JavaScript, Rust (<code>#![forbid(unsafe_code)]</code>), Universal Swift CI, and 3-store browser publishing on every release.
           </p>
         </div>
-        <div style="display:flex; gap:10px; flex-wrap:wrap;">
-          <a class="btn btn-primary" href="https://github.com/sponsors/Bostame" rel="noopener">
-            <svg style="width:14px;height:14px;flex-shrink:0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13.4s-4.8-3-5.8-6A3.4 3.4 0 0 1 8 4.4a3.4 3.4 0 0 1 5.8 3c-1 3-5.8 6-5.8 6z"/></svg>
+        <div class="community-actions">
+          <a class="btn btn-primary" href="https://github.com/sponsors/Bostame" rel="noopener noreferrer">
+            <svg class="icon-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13.4s-4.8-3-5.8-6A3.4 3.4 0 0 1 8 4.4a3.4 3.4 0 0 1 5.8 3c-1 3-5.8 6-5.8 6z"/></svg>
             Sponsor on GitHub
           </a>
           <a class="btn btn-ghost" href="https://github.com/Bostame/lektor/blob/main/CONTRIBUTING.md">Contribute</a>
@@ -1630,137 +1822,211 @@ https://github.com/Bostame/lektor/releases/latest
     </section>
   </main>
 
-  <footer class="container">
+  <footer id="site-footer" class="container">
     <span>Lektor — By Md Bayazid Bostame (Coding Partner: Antigravity) · Apache-2.0 License · Independent open-source project, not affiliated with any third-party brand.</span>
-    <span>
+    <nav class="footer-links" aria-label="Footer">
       <a href="https://github.com/Bostame/lektor">GitHub</a> ·
       <a href="https://github.com/Bostame/lektor/releases">Releases</a> ·
-      <a href="https://github.com/sponsors/Bostame" rel="noopener">Sponsor</a> ·
+      <a href="https://github.com/sponsors/Bostame" rel="noopener noreferrer">Sponsor</a> ·
       <a href="https://github.com/Bostame/lektor/blob/main/PRIVACY.md">Privacy</a> ·
       <a href="https://github.com/Bostame/lektor/blob/main/SECURITY.md">Security</a> ·
       <a href="https://github.com/Bostame/lektor/blob/main/THIRD_PARTY_LICENSES.md">Licenses</a>
-    </span>
+    </nav>
   </footer>
 
-  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Full-size screenshot preview">
-    <button class="lightbox-close" id="lightbox-close" type="button" aria-label="Close">✕</button>
-    <button class="lightbox-nav lightbox-prev" id="lightbox-prev" type="button" aria-label="Previous">‹</button>
-    <img id="lightbox-img" src="" alt="" />
-    <p class="lightbox-caption" id="lightbox-caption"></p>
-    <button class="lightbox-nav lightbox-next" id="lightbox-next" type="button" aria-label="Next">›</button>
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-labelledby="lightbox-caption" hidden>
+    <button class="lightbox-close" id="lightbox-close" type="button" aria-label="Close preview">✕</button>
+    <img id="lightbox-img" alt="" />
+    <div class="lightbox-meta" id="lightbox-meta">
+      <p class="lightbox-caption" id="lightbox-caption"></p>
+      <div class="lightbox-controls">
+        <button class="lightbox-nav lightbox-prev" id="lightbox-prev" type="button" aria-label="Previous screenshot">‹</button>
+        <span class="lightbox-counter" id="lightbox-counter" aria-live="polite"></span>
+        <button class="lightbox-nav lightbox-next" id="lightbox-next" type="button" aria-label="Next screenshot">›</button>
+      </div>
+    </div>
   </div>
 
   <script>
-    // Theme persistence (respects OS preference by default)
+    // Theme persistence & aria-pressed sync
     const root = document.documentElement;
-    const savedTheme = localStorage.getItem("lektor-theme");
-    if (savedTheme) {
-      root.setAttribute("data-theme", savedTheme);
-    } else if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
-      root.setAttribute("data-theme", "dark");
+    const themeToggle = document.getElementById("themeToggle");
+    function syncThemeButton() {
+      const isDark = root.getAttribute("data-theme") === "dark";
+      themeToggle.setAttribute("aria-pressed", isDark ? "true" : "false");
+      themeToggle.setAttribute("title", isDark ? "Switch to light theme" : "Switch to dark theme");
     }
-    document.getElementById("themeToggle").addEventListener("click", () => {
+    syncThemeButton();
+    themeToggle.addEventListener("click", () => {
       const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
       root.setAttribute("data-theme", next);
-      localStorage.setItem("lektor-theme", next);
+      try { localStorage.setItem("lektor-theme", next); } catch {}
+      syncThemeButton();
     });
 
-    // Lightbox for hero & gallery (click + ←/→/Esc navigation)
+    // Accessible Lightbox (keyboard, focus restoration, background inert, touch swipe)
     const lb = document.getElementById("lightbox");
     const lbImg = document.getElementById("lightbox-img");
     const lbCap = document.getElementById("lightbox-caption");
+    const lbCounter = document.getElementById("lightbox-counter");
+    const lbClose = document.getElementById("lightbox-close");
+    const lbMeta = document.getElementById("lightbox-meta");
     const lbCards = Array.from(document.querySelectorAll("[data-lightbox]"));
+    const bgLandmarks = [
+      document.getElementById("site-header"),
+      document.getElementById("main-content"),
+      document.getElementById("site-footer")
+    ].filter(Boolean);
     let lbIndex = 0;
+    let lbReturnFocus = null;
+    let touchStartX = null;
 
-    function openLightbox(idx) {
+    function renderLightbox(idx) {
       lbIndex = (idx + lbCards.length) % lbCards.length;
       const card = lbCards[lbIndex];
       const img = card.querySelector("img");
       lbImg.src = card.dataset.lightbox;
       lbImg.alt = img ? img.alt : "";
       lbCap.textContent = card.dataset.caption || (img ? img.alt : "");
-      lb.classList.add("open");
+      lbCounter.textContent = `${lbIndex + 1} / ${lbCards.length}`;
     }
+    function openLightbox(idx, trigger) {
+      lbReturnFocus = trigger || document.activeElement;
+      renderLightbox(idx);
+      lb.hidden = false;
+      lb.classList.add("open");
+      document.body.style.overflow = "hidden";
+      bgLandmarks.forEach((el) => { el.inert = true; });
+      lbClose.focus();
+    }
+    function closeLightbox() {
+      if (!lb.classList.contains("open")) return;
+      lb.classList.remove("open");
+      lb.hidden = true;
+      document.body.style.overflow = "";
+      bgLandmarks.forEach((el) => { el.inert = false; });
+      if (lbReturnFocus && typeof lbReturnFocus.focus === "function") {
+        lbReturnFocus.focus();
+      }
+      lbReturnFocus = null;
+    }
+
     lbCards.forEach((card, i) => {
-      card.addEventListener("click", () => openLightbox(i));
+      card.addEventListener("click", () => openLightbox(i, card));
+      card.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openLightbox(i, card);
+        }
+      });
     });
     lbImg.addEventListener("click", (e) => e.stopPropagation());
-    lbCap.addEventListener("click", (e) => e.stopPropagation());
-    document.getElementById("lightbox-close").addEventListener("click", () => lb.classList.remove("open"));
+    lbMeta.addEventListener("click", (e) => e.stopPropagation());
+    lbClose.addEventListener("click", closeLightbox);
     document.getElementById("lightbox-prev").addEventListener("click", (e) => {
       e.stopPropagation();
-      openLightbox(lbIndex - 1);
+      renderLightbox(lbIndex - 1);
     });
     document.getElementById("lightbox-next").addEventListener("click", (e) => {
       e.stopPropagation();
-      openLightbox(lbIndex + 1);
+      renderLightbox(lbIndex + 1);
     });
-    lb.addEventListener("click", () => lb.classList.remove("open"));
+    lb.addEventListener("click", closeLightbox);
+    lb.addEventListener("touchstart", (e) => {
+      if (e.touches.length === 1) touchStartX = e.touches[0].clientX;
+    }, { passive: true });
+    lb.addEventListener("touchend", (e) => {
+      if (touchStartX === null || e.changedTouches.length !== 1) return;
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      touchStartX = null;
+      if (Math.abs(dx) > 48) {
+        renderLightbox(dx > 0 ? lbIndex - 1 : lbIndex + 1);
+      }
+    }, { passive: true });
     document.addEventListener("keydown", (e) => {
       if (!lb.classList.contains("open")) return;
-      if (e.key === "Escape") lb.classList.remove("open");
-      else if (e.key === "ArrowLeft") openLightbox(lbIndex - 1);
-      else if (e.key === "ArrowRight") openLightbox(lbIndex + 1);
+      if (e.key === "Escape") closeLightbox();
+      else if (e.key === "ArrowLeft") renderLightbox(lbIndex - 1);
+      else if (e.key === "ArrowRight") renderLightbox(lbIndex + 1);
     });
 
-    // OS auto-detect for Hero CTA + 3-platform Download Switcher
-    const osTabs = document.querySelectorAll(".os-tab");
-    const osPanels = document.querySelectorAll(".os-panel");
-    function selectOsTab(os) {
-      osTabs.forEach((b) => {
-        const active = b.dataset.os === os;
-        b.classList.toggle("active", active);
-        b.setAttribute("aria-selected", active ? "true" : "false");
+    // Reusable WAI-ARIA tablist controller (click + Left/Right/Home/End)
+    function initTablist(tabSelector, panelPrefix, dataKey) {
+      const tabs = Array.from(document.querySelectorAll(tabSelector));
+      function activate(key, focusTab) {
+        tabs.forEach((btn) => {
+          const active = btn.dataset[dataKey] === key;
+          btn.classList.toggle("active", active);
+          btn.setAttribute("aria-selected", active ? "true" : "false");
+          btn.setAttribute("tabindex", active ? "0" : "-1");
+          const panel = document.getElementById(panelPrefix + btn.dataset[dataKey]);
+          if (panel) {
+            panel.classList.toggle("active", active);
+            panel.hidden = !active;
+          }
+          if (active && focusTab) btn.focus();
+        });
+      }
+      tabs.forEach((btn, i) => {
+        btn.addEventListener("click", () => activate(btn.dataset[dataKey], false));
+        btn.addEventListener("keydown", (e) => {
+          let nextIdx = null;
+          if (e.key === "ArrowRight") nextIdx = (i + 1) % tabs.length;
+          else if (e.key === "ArrowLeft") nextIdx = (i - 1 + tabs.length) % tabs.length;
+          else if (e.key === "Home") nextIdx = 0;
+          else if (e.key === "End") nextIdx = tabs.length - 1;
+          if (nextIdx !== null) {
+            e.preventDefault();
+            activate(tabs[nextIdx].dataset[dataKey], true);
+          }
+        });
       });
-      osPanels.forEach((p) => {
-        p.classList.toggle("active", p.id === "os-" + os);
-      });
+      return activate;
     }
-    osTabs.forEach((btn) => {
-      btn.addEventListener("click", () => selectOsTab(btn.dataset.os));
-    });
+
+    const selectOsTab = initTablist(".os-tab", "os-", "os");
+    initTablist(".deploy-tab", "deploy-", "deploy");
+
+    // OS auto-detect for Hero CTA + 3-platform Download Switcher
     (() => {
       const plat = String((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent || "").toLowerCase();
       const heroBtn = document.getElementById("heroDownloadBtn");
       const heroLbl = document.getElementById("heroDownloadLabel");
       if (!heroBtn || !heroLbl) return;
       if (plat.includes("win")) {
-        selectOsTab("windows");
+        selectOsTab("windows", false);
         heroBtn.href = "https://github.com/Bostame/lektor/releases/download/v0.8.0/Lektor-Windows-x64-v0.8.0.msi";
         heroLbl.textContent = "Download for Windows (v0.8.0)";
       } else if (plat.includes("linux") && !plat.includes("android")) {
-        selectOsTab("linux");
+        selectOsTab("linux", false);
         heroBtn.href = "#download";
         heroLbl.textContent = "Download for Linux (v0.8.0)";
       } else if (plat.includes("mac")) {
-        selectOsTab("macos");
+        selectOsTab("macos", false);
         heroBtn.href = "https://github.com/Bostame/lektor/releases/download/v0.8.0/Lektor-macOS-Universal-v0.8.0.dmg";
         heroLbl.textContent = "Download for macOS (v0.8.0)";
       }
     })();
 
-    // Deployment tabs
-    document.querySelectorAll(".deploy-tab").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".deploy-tab").forEach((b) => b.classList.remove("active"));
-        document.querySelectorAll(".deploy-panel").forEach((p) => p.classList.remove("active"));
-        btn.classList.add("active");
-        document.getElementById("deploy-" + btn.dataset.deploy).classList.add("active");
-      });
-    });
-
-    // Copy buttons
+    // Copy buttons with transient Emerald ✓ feedback & double-click safety
     document.querySelectorAll("[data-copy]").forEach((btn) => {
+      btn.dataset.label = btn.textContent.trim();
+      let timer = null;
       btn.addEventListener("click", async () => {
         const code = btn.parentElement.querySelector("code").textContent;
-        const orig = btn.textContent;
+        clearTimeout(timer);
         try {
           await navigator.clipboard.writeText(code);
-          btn.textContent = "Copied!";
+          btn.textContent = "✓ Copied";
+          btn.classList.add("copied");
         } catch {
           btn.textContent = "Copy failed";
+          btn.classList.remove("copied");
         }
-        setTimeout(() => { btn.textContent = orig; }, 1400);
+        timer = setTimeout(() => {
+          btn.textContent = btn.dataset.label;
+          btn.classList.remove("copied");
+        }, 1500);
       });
     });
   </script>
