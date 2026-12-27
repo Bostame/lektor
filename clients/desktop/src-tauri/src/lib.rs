@@ -43,6 +43,7 @@ struct AppState {
     has_tray: AtomicBool,
     shortcuts_registered: AtomicBool,
     last_summon_ms: AtomicU64,
+    last_auto_width: AtomicU64,
     #[cfg(target_os = "linux")]
     resize_gen: AtomicU64,
 }
@@ -762,6 +763,37 @@ fn lektor_list_available_engines(state: State<'_, AppState>) -> Result<Vec<Engin
     Ok(list)
 }
 
+/// Screen-adaptive HUD default geometry matching macOS (`AppState.swift`):
+/// compact laptop (`<= 1520`) -> `552`, standard (`<= 2040`) -> `588`, large 27"–32" -> `640`.
+fn adaptive_panel_metrics(logical_w: f64, logical_h: f64) -> (f64, f64) {
+    let target_w: f64 = if logical_w <= 1520.0 {
+        552.0
+    } else if logical_w <= 2040.0 {
+        588.0
+    } else {
+        640.0
+    };
+    let width = target_w
+        .min((logical_w - 32.0).max(520.0))
+        .clamp(520.0, 960.0);
+    let max_h = (logical_h - 90.0).clamp(420.0, 820.0);
+    (width, max_h)
+}
+
+fn monitor_adaptive_metrics(win: &tauri::WebviewWindow) -> (f64, f64) {
+    let mon = win
+        .current_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| win.primary_monitor().ok().flatten());
+    mon.map_or((588.0, 740.0), |m| {
+        let scale = m.scale_factor().max(0.5);
+        let logical_w = f64::from(m.size().width) / scale;
+        let logical_h = f64::from(m.size().height) / scale;
+        adaptive_panel_metrics(logical_w, logical_h)
+    })
+}
+
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)]
 fn lektor_resize_window(app: AppHandle, height: f64) {
@@ -769,13 +801,12 @@ fn lektor_resize_window(app: AppHandle, height: f64) {
         return;
     }
     if let Some(win) = app.get_webview_window("main") {
-        let max_h = win.current_monitor().ok().flatten().map_or(740.0, |m| {
-            let logical_h = f64::from(m.size().height) / m.scale_factor();
-            (logical_h - 90.0).clamp(420.0, 740.0)
-        });
+        let (adaptive_w, max_h) = monitor_adaptive_metrics(&win);
         let clamped_h = height.clamp(270.0, max_h);
+        let state = app.state::<AppState>();
+        let prev_auto_w = f64::from_bits(state.last_auto_width.load(Ordering::Relaxed));
         let (current_w, current_h) = win.inner_size().ok().zip(win.scale_factor().ok()).map_or(
-            (588.0, clamped_h),
+            (adaptive_w, clamped_h),
             |(sz, scale)| {
                 (
                     (f64::from(sz.width) / scale).clamp(520.0, 960.0),
@@ -783,6 +814,16 @@ fn lektor_resize_window(app: AppHandle, height: f64) {
                 )
             },
         );
+        // Adopt the active monitor's adaptive width unless the user manually dragged the window
+        // to a custom width different from the previous automatic width.
+        let target_w = if (current_w - prev_auto_w).abs() <= 4.0 {
+            state
+                .last_auto_width
+                .store(adaptive_w.to_bits(), Ordering::Relaxed);
+            adaptive_w
+        } else {
+            current_w
+        };
         let _ = win.set_min_size(Some(tauri::LogicalSize::new(520.0, 270.0)));
         // On Linux GTK3/Wayland, WebKitGTK can hold onto its previous expanded height;
         // briefly applying a max_size hint forces Mutter to commit the shrink configure cycle,
@@ -790,17 +831,14 @@ fn lektor_resize_window(app: AppHandle, height: f64) {
         #[cfg(target_os = "linux")]
         let shrinking = clamped_h + 4.0 < current_h;
         #[cfg(target_os = "linux")]
-        let resize_gen = {
-            let state = app.state::<AppState>();
-            state.resize_gen.fetch_add(1, Ordering::Relaxed) + 1
-        };
+        let resize_gen = state.resize_gen.fetch_add(1, Ordering::Relaxed) + 1;
         #[cfg(target_os = "linux")]
         if shrinking {
             let _ = win.set_max_size(Some(tauri::LogicalSize::new(960.0, clamped_h)));
         }
         #[cfg(not(target_os = "linux"))]
         let _ = current_h;
-        let _ = win.set_size(tauri::LogicalSize::new(current_w, clamped_h));
+        let _ = win.set_size(tauri::LogicalSize::new(target_w, clamped_h));
         #[cfg(target_os = "linux")]
         if shrinking {
             let app_release = app.clone();
@@ -1300,6 +1338,7 @@ pub fn run() -> Result<(), tauri::Error> {
                 has_tray: AtomicBool::new(false),
                 shortcuts_registered: AtomicBool::new(false),
                 last_summon_ms: AtomicU64::new(now_epoch_ms()),
+                last_auto_width: AtomicU64::new(588.0_f64.to_bits()),
                 #[cfg(target_os = "linux")]
                 resize_gen: AtomicU64::new(0),
             });
@@ -1338,6 +1377,15 @@ pub fn run() -> Result<(), tauri::Error> {
             let start_hidden =
                 launched_autostart && startup_summon.is_none() && initial_onboarded && tray_ok;
             if let Some(win) = app.get_webview_window("main") {
+                let (adaptive_w, _) = monitor_adaptive_metrics(&win);
+                {
+                    let state = app.state::<AppState>();
+                    state
+                        .last_auto_width
+                        .store(adaptive_w.to_bits(), Ordering::Relaxed);
+                }
+                let _ = win.set_size(tauri::LogicalSize::new(adaptive_w, 420.0));
+                let _ = win.center();
                 let _ = win.set_always_on_top(initial_pinned);
                 if !start_hidden {
                     let _ = win.show();
@@ -1491,5 +1539,20 @@ mod tests {
 
         let cleared = merge_gsettings_keybinding_list(&added_empty, &GNOME_LEKTOR_SLOTS, false);
         assert_eq!(cleared, "@as []");
+    }
+
+    #[test]
+    fn adaptive_panel_metrics_match_macos_breakpoints() {
+        let (w_laptop, h_laptop) = adaptive_panel_metrics(1440.0, 900.0);
+        assert!((w_laptop - 552.0).abs() < f64::EPSILON);
+        assert!((h_laptop - 810.0).abs() < f64::EPSILON);
+
+        let (w_std, h_std) = adaptive_panel_metrics(1920.0, 1080.0);
+        assert!((w_std - 588.0).abs() < f64::EPSILON);
+        assert!((h_std - 820.0).abs() < f64::EPSILON);
+
+        let (w_large, h_large) = adaptive_panel_metrics(2560.0, 1440.0);
+        assert!((w_large - 640.0).abs() < f64::EPSILON);
+        assert!((h_large - 820.0).abs() < f64::EPSILON);
     }
 }

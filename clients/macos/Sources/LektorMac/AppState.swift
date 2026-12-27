@@ -412,6 +412,7 @@ final class AppState: ObservableObject {
     @Published var panelWidth: CGFloat = 588
     @Published var editorHeight: CGFloat = 100
     @Published var resultMaxHeight: CGFloat = 175
+    @Published var settingsScrollMaxHeight: CGFloat = 520
 
     func adaptLayout(for screen: NSScreen?) {
         let visible = screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
@@ -434,9 +435,12 @@ final class AppState: ObservableObject {
         }
 
         let clampedWidth = max(420, min(targetWidth, visible.width - 32))
+        // Reserve space for panel header, pinned Settings header & footer, and Dock/menu-bar breathing room.
+        let targetSettingsMax = max(280, min(floor(visible.height - 230), 760))
         if abs(panelWidth - clampedWidth) > 1 { panelWidth = clampedWidth }
         if abs(editorHeight - targetEditor) > 1 { editorHeight = targetEditor }
         if abs(resultMaxHeight - targetResultMax) > 1 { resultMaxHeight = targetResultMax }
+        if abs(settingsScrollMaxHeight - targetSettingsMax) > 1 { settingsScrollMaxHeight = targetSettingsMax }
     }
     @Published var selectedProvider: String = "" {
         didSet {
