@@ -9,7 +9,7 @@ MACOS_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 REPO_ROOT="$(cd "${MACOS_DIR}/../.." && pwd)"
 DIST_DIR="${REPO_ROOT}/dist"
 APP_BUNDLE="${DIST_DIR}/Lektor.app"
-APP_VERSION="${LEKTOR_VERSION:-0.7.6}"
+APP_VERSION="${LEKTOR_VERSION:-0.8.0}"
 
 echo "==> Building LektorMac Universal Binary (arm64 + x86_64, release)..."
 cd "${MACOS_DIR}"
@@ -46,6 +46,7 @@ if [[ -f "${REPO_ROOT}/assets/MenuBarIcon.png" ]]; then
   cp "${REPO_ROOT}/assets/MenuBarIcon.png" "${APP_BUNDLE}/Contents/Resources/MenuBarIcon.png"
 fi
 cp "${REPO_ROOT}/LICENSE" "${APP_BUNDLE}/Contents/Resources/LICENSE"
+cp "${REPO_ROOT}/NOTICE" "${APP_BUNDLE}/Contents/Resources/NOTICE"
 cp "${REPO_ROOT}/THIRD_PARTY_LICENSES.md" "${APP_BUNDLE}/Contents/Resources/THIRD_PARTY_LICENSES.md"
 
 cat > "${APP_BUNDLE}/Contents/Info.plist" << EOF

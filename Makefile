@@ -71,7 +71,7 @@ macos-build:
 macos-bundle:
 	bash clients/macos/scripts/bundle-app.sh
 
-VERSION ?= 0.7.6
+VERSION ?= 0.8.0
 
 macos-dmg: macos-bundle
 	bash clients/macos/scripts/package-dmg.sh $(VERSION)
@@ -85,16 +85,16 @@ browser-test:
 browser-harper:
 	bash scripts/fetch-harper-wasm.sh
 
-browser-package:
+browser-package: browser-harper
 	mkdir -p dist
 	rm -f dist/lektor-browser-extension.zip
-	tmp_dir=$$(mktemp -d) && cp -R clients/browser/manifest.json clients/browser/background.js clients/browser/content.js clients/browser/local_checker.js clients/browser/popup.html clients/browser/popup.js clients/browser/icons clients/browser/_locales "$$tmp_dir/" && (test -d clients/browser/vendor/harper && mkdir -p "$$tmp_dir/vendor" && cp -R clients/browser/vendor/harper "$$tmp_dir/vendor/" || true) && cp LICENSE NOTICE THIRD_PARTY_LICENSES.md "$$tmp_dir/" && (cd "$$tmp_dir" && zip -qr "$(CURDIR)/dist/lektor-browser-extension.zip" . -x "*.DS_Store") && rm -rf "$$tmp_dir"
+	tmp_dir=$$(mktemp -d) && cp -R clients/browser/manifest.json clients/browser/background.js clients/browser/content.js clients/browser/local_checker.js clients/browser/popup.html clients/browser/popup.js clients/browser/icons clients/browser/_locales "$$tmp_dir/" && mkdir -p "$$tmp_dir/vendor" && cp -R clients/browser/vendor/harper "$$tmp_dir/vendor/" && cp LICENSE NOTICE THIRD_PARTY_LICENSES.md "$$tmp_dir/" && (cd "$$tmp_dir" && zip -qr "$(CURDIR)/dist/lektor-browser-extension.zip" . -x "*.DS_Store") && rm -rf "$$tmp_dir"
 	@echo "✓ Created dist/lektor-browser-extension.zip"
 
-browser-package-firefox:
+browser-package-firefox: browser-harper
 	mkdir -p dist
 	rm -f dist/lektor-browser-extension-firefox.zip
-	tmp_dir=$$(mktemp -d) && cp -R clients/browser/background.js clients/browser/content.js clients/browser/local_checker.js clients/browser/popup.html clients/browser/popup.js clients/browser/icons clients/browser/_locales "$$tmp_dir/" && (test -d clients/browser/vendor/harper && mkdir -p "$$tmp_dir/vendor" && cp -R clients/browser/vendor/harper "$$tmp_dir/vendor/" || true) && cp clients/browser/manifest.firefox.json "$$tmp_dir/manifest.json" && cp LICENSE NOTICE THIRD_PARTY_LICENSES.md "$$tmp_dir/" && (cd "$$tmp_dir" && zip -qr "$(CURDIR)/dist/lektor-browser-extension-firefox.zip" . -x "*.DS_Store") && rm -rf "$$tmp_dir"
+	tmp_dir=$$(mktemp -d) && cp -R clients/browser/background.js clients/browser/content.js clients/browser/local_checker.js clients/browser/popup.html clients/browser/popup.js clients/browser/icons clients/browser/_locales "$$tmp_dir/" && mkdir -p "$$tmp_dir/vendor" && cp -R clients/browser/vendor/harper "$$tmp_dir/vendor/" && cp clients/browser/manifest.firefox.json "$$tmp_dir/manifest.json" && cp LICENSE NOTICE THIRD_PARTY_LICENSES.md "$$tmp_dir/" && (cd "$$tmp_dir" && zip -qr "$(CURDIR)/dist/lektor-browser-extension-firefox.zip" . -x "*.DS_Store") && rm -rf "$$tmp_dir"
 	@echo "✓ Created dist/lektor-browser-extension-firefox.zip"
 
 release-artifacts: macos-bundle browser-package browser-package-firefox

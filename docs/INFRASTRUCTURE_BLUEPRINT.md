@@ -9,10 +9,10 @@ This document defines the deployment topologies, security controls, networking, 
 ### Topology A — Zero-Terminal Direct Mode (Casual Desktop / Browser Users)
 ```mermaid
 flowchart LR
-    App["Lektor.app / Browser Extension\n(0 ms Local Engine + WordDiff)"] -->|HTTPS TLS 1.3| Cloud["User's Chosen AI API\n(Ollama / Custom Server / Gemini / Claude / OpenAI / Mistral)"]
+    App["Desktop Apps (macOS / Win / Linux) & Browser\n(0 ms Local Engine + Embedded Harper + WordDiff)"] -->|HTTPS TLS 1.3| Cloud["User's Chosen AI API\n(Ollama / Custom Server / DeepL / Gemini / Claude / OpenAI / Mistral)"]
 ```
 - **Zero infrastructure required:** No Python, no Docker, no Terminal.
-- API keys remain encrypted on the user's device (**macOS Keychain** in `Lektor.app` / isolated Browser `background.js` service worker).
+- API keys remain encrypted on the user's device (**macOS Keychain**, **Windows Credential Manager**, **Linux Secret Service + `zeroize`**, or isolated Browser `background.js` service worker).
 
 ### Topology B — Local macOS Background Service (Single-Host + Home Wi-Fi)
 ```mermaid
@@ -28,7 +28,7 @@ flowchart LR
 ```mermaid
 flowchart LR
     subgraph Clients["Remote & Local Devices"]
-        Mac["macOS (Lektor.app + Browser)"]
+        Mac["Desktop (macOS / Windows / Linux + Browsers)"]
         iOS["iOS / iPadOS (/app PWA + Shortcuts)"]
         Tools["eM Client / IDEs (/v1) & AI Agents (MCP)"]
     end

@@ -6,5 +6,13 @@
   "extDescription": {
     "message": "Minimalistic, local-first Grammarly alternative for multilingual writing powered by your own model, server, or Lektor Gateway.",
     "description": "Extension summary displayed in browser store listings"
+  },
+  "actionTitle": {
+    "message": "Lektor Settings",
+    "description": "Toolbar icon tooltip"
+  },
+  "commandRewriteDesc": {
+    "message": "Rewrite selected text with Lektor",
+    "description": "Keyboard shortcut description"
   }
 }

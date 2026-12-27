@@ -7,11 +7,12 @@ from collections.abc import AsyncIterator
 import httpx
 
 from lektor_gateway.config import Settings
-from lektor_gateway.core.errors import InputTooLongError, UpstreamLLMError
+from lektor_gateway.core.errors import InputTooLongError, LektorError, UpstreamLLMError
 from lektor_gateway.core.logging import request_id_ctx
 from lektor_gateway.domain.models import (
     FormalityLevel,
     LanguageCode,
+    ProviderInfo,
     RewriteMode,
     RewriteRequest,
     RewriteResponse,
@@ -137,7 +138,11 @@ class RewriteService:
                     json=body,
                 )
             except httpx.HTTPError as exc:
-                raise UpstreamLLMError(f"DeepL request failed: {exc}") from exc
+                logger.warning(
+                    "deepl_request_error",
+                    extra={"extra_fields": {"error_type": type(exc).__name__}},
+                )
+                raise UpstreamLLMError("Failed to reach DeepL API.") from None
             if resp.status_code >= 400:
                 raise UpstreamLLMError(f"DeepL returned HTTP {resp.status_code}")
             try:
@@ -197,31 +202,78 @@ class RewriteService:
         except Exception:
             return None
 
+    def list_providers(self) -> list[ProviderInfo]:
+        """Return all configured providers including DeepL when LEKTOR_DEEPL_API_KEY is set."""
+        items = self._registry.list_info()
+        deepl_secret = self._settings.deepl_api_key
+        deepl_key = deepl_secret.get_secret_value().strip() if deepl_secret else ""
+        if deepl_key and not any(p.id == "deepl" for p in items):
+            items.append(
+                ProviderInfo(
+                    id="deepl",
+                    label="DeepL API",
+                    model="deepl-free" if deepl_key.endswith(":fx") else "deepl-pro",
+                    is_default=False,
+                    translate_only=True,
+                )
+            )
+        return items
+
+    def _resolve_deepl_or_fallback(
+        self, req: RewriteRequest, resolved_id: str | None
+    ) -> tuple[bool, str | None]:
+        """Validate DeepL mode compatibility and handle unsupported-language fallback."""
+        if resolved_id != "deepl":
+            return False, None
+        if req.mode != RewriteMode.TRANSLATE:
+            raise LektorError(
+                detail="DeepL API only supports translation mode (mode=translate).",
+                status_code=400,
+                error_type="urn:lektor:error:invalid-provider-mode",
+                title="Invalid Provider For Mode",
+            )
+        p1, p2 = normalize_language_pair(req.language_pair)
+        target = resolve_translation_target(req.text, req.language, req.language_pair)
+        if target == LanguageCode.AUTO:
+            target = p2
+        pair_unsupported = not LANGUAGE_META[target].deepl_target or (
+            req.language == LanguageCode.AUTO
+            and (not LANGUAGE_META[p1].deepl_target or not LANGUAGE_META[p2].deepl_target)
+        )
+        if pair_unsupported and not req.provider:
+            return False, "deepl"
+        return True, None
+
     def validate_stream_request(self, req: RewriteRequest) -> None:
         """Validate input bounds & provider before opening an SSE StreamingResponse."""
         if len(req.text) > self._settings.max_input_chars:
             raise InputTooLongError(self._settings.max_input_chars)
         resolved_id = self._resolve_provider_id(req)
-        if resolved_id != "deepl":
-            self._registry.get(resolved_id)
+        use_deepl, _ = self._resolve_deepl_or_fallback(req, resolved_id)
+        if use_deepl:
+            secret = self._settings.deepl_api_key
+            if not secret or not secret.get_secret_value().strip():
+                raise UpstreamLLMError("DeepL API key is not configured on this gateway.")
+            target = resolve_translation_target(req.text, req.language, req.language_pair)
+            if target == LanguageCode.AUTO:
+                _, target = normalize_language_pair(req.language_pair)
+            if not LANGUAGE_META[target].deepl_target:
+                raise UpstreamLLMError(
+                    f"DeepL API does not support {LANGUAGE_META[target].name} yet."
+                )
+        else:
+            self._registry.get(None if resolved_id == "deepl" else resolved_id)
 
     async def rewrite(self, req: RewriteRequest) -> RewriteResponse:
         if len(req.text) > self._settings.max_input_chars:
             raise InputTooLongError(self._settings.max_input_chars)
 
         resolved_id = self._resolve_provider_id(req)
-        fallback_from: str | None = None
-        if resolved_id == "deepl":
-            target = resolve_translation_target(req.text, req.language, req.language_pair)
-            if target == LanguageCode.AUTO:
-                _, target = normalize_language_pair(req.language_pair)
-            if not LANGUAGE_META[target].deepl_target and not req.provider:
-                # Server-routed DeepL doesn't support this language (e.g. Bengali) ->
-                # gracefully fall back to the default AI engine with a clear badge.
-                fallback_from = "deepl"
-                resolved_id = None
-            else:
-                return await self._translate_deepl(req)
+        use_deepl, fallback_from = self._resolve_deepl_or_fallback(req, resolved_id)
+        if use_deepl:
+            return await self._translate_deepl(req)
+        if fallback_from == "deepl":
+            resolved_id = None
 
         provider = self._registry.get(resolved_id)
         system_prompt, temperature = build_system_prompt(
@@ -333,14 +385,24 @@ class RewriteService:
             raise InputTooLongError(self._settings.max_input_chars)
 
         resolved_id = self._resolve_provider_id(req)
-        if resolved_id == "deepl":
-            final_payload = await self._translate_deepl(req)
+        use_deepl, fallback_from = self._resolve_deepl_or_fallback(req, resolved_id)
+        if use_deepl:
+            try:
+                final_payload = await self._translate_deepl(req)
+            except LektorError as exc:
+                yield (
+                    f"event: error\ndata: "
+                    f"{json.dumps({'detail': exc.detail, 'status': exc.status_code})}\n\n"
+                )
+                return
             yield (
                 f"event: delta\ndata: "
                 f"{json.dumps({'delta': final_payload.rewritten_text}, ensure_ascii=False)}\n\n"
             )
             yield f"event: done\ndata: {final_payload.model_dump_json()}\n\n"
             return
+        if fallback_from == "deepl":
+            resolved_id = None
 
         provider = self._registry.get(resolved_id)
         system_prompt, temperature = build_system_prompt(
@@ -363,7 +425,6 @@ class RewriteService:
         )
         start = time.perf_counter()
         chunks: list[str] = []
-        fallback_from: str | None = None
 
         try:
             async for delta in provider.stream_complete(

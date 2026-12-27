@@ -36,11 +36,11 @@ def test_ios_shortcut_builder_has_all_modes_preview_and_zero_secrets() -> None:
     actions = data["WFWorkflowActions"]
     ids = [a["WFWorkflowActionIdentifier"] for a in actions]
 
-    # Auto-sanitizers for trailing '/' and accidental 'Bearer ' prefix
+    # Auto-sanitizers for trailing '/', accidental 'Bearer ' prefix & whitespace in Language Pair
     replaces = [
         a for a in actions if a["WFWorkflowActionIdentifier"] == "is.workflow.actions.text.replace"
     ]
-    assert len(replaces) == 2
+    assert len(replaces) == 3
     find_patterns = {a["WFWorkflowActionParameters"]["WFReplaceTextFind"] for a in replaces}
     assert r"/+$" in find_patterns
     assert r"^Bearer\s+" in find_patterns

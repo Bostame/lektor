@@ -28,8 +28,8 @@
 		max_size 64KB
 	}
 
-	# Hide root landing probe & Swagger/OpenAPI schemas from internet scanners
-	@blocked path / /docs /docs/* /redoc /redoc/* /openapi.json
+	# Hide root landing probe, readiness probe & Swagger/OpenAPI schemas from internet scanners
+	@blocked path / /readyz /docs /docs/* /redoc /redoc/* /openapi.json
 	respond @blocked 404
 
 	# Proxy authenticated Lektor API (/v1/*), MCP (/mcp), health (/health), and PWA (/app)

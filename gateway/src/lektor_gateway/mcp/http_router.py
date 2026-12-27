@@ -2,7 +2,7 @@
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Request, Response, status
+from fastapi import APIRouter, Body, Depends, Request, Response, status
 from fastapi.responses import JSONResponse
 
 from lektor_gateway.api.deps import verify_api_key
@@ -17,10 +17,18 @@ def get_mcp_server(request: Request) -> LektorMCPServer:
 
 @router.post("/mcp")
 async def mcp_http_endpoint(
-    payload: dict[str, Any],
+    payload: Annotated[Any, Body()],
     mcp: Annotated[LektorMCPServer, Depends(get_mcp_server)],
 ) -> Response:
     """Streamable HTTP JSON-RPC 2.0 endpoint for remote MCP clients and self-hosted aggregators."""
+    if not isinstance(payload, dict):
+        return JSONResponse(
+            content={
+                "jsonrpc": "2.0",
+                "id": None,
+                "error": {"code": -32600, "message": "Invalid Request"},
+            }
+        )
     reply = await mcp.handle_message(payload)
     if reply is None:
         return Response(status_code=status.HTTP_202_ACCEPTED)

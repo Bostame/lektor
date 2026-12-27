@@ -1,4 +1,5 @@
 import logging
+import re
 import time
 import uuid
 from collections import defaultdict
@@ -7,11 +8,13 @@ from dataclasses import dataclass
 
 from fastapi import Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.requests import ClientDisconnect
 from starlette.responses import JSONResponse
 
 from lektor_gateway.core.logging import request_id_ctx
 
 logger = logging.getLogger("lektor.http")
+_REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 
 
 @dataclass
@@ -36,6 +39,10 @@ class TokenBucketRateLimiter:
             stale_keys = [k for k, b in self._buckets.items() if (now - b.last_refill) > 120.0]
             for k in stale_keys:
                 del self._buckets[k]
+            if len(self._buckets) > 4096:
+                oldest = sorted(self._buckets.items(), key=lambda kv: kv[1].last_refill)
+                for k, _ in oldest[: len(self._buckets) - 2048]:
+                    del self._buckets[k]
         bucket = self._buckets[client_key]
         elapsed = max(0.0, now - bucket.last_refill)
         bucket.tokens = min(self.capacity, bucket.tokens + elapsed * self.refill_per_sec)
@@ -65,9 +72,12 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         if self.trust_proxy:
             xff = request.headers.get("x-forwarded-for", "").strip()
             if xff:
-                first_hop = xff.split(",")[0].strip()
-                if first_hop:
-                    return first_hop
+                last_hop = xff.split(",")[-1].strip()
+                if last_hop:
+                    return last_hop
+            x_real = request.headers.get("x-real-ip", "").strip()
+            if x_real:
+                return x_real
         return request.client.host if request.client else "unknown"
 
     async def dispatch(
@@ -75,12 +85,13 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         request: Request,
         call_next: Callable[[Request], Awaitable[Response]],
     ) -> Response:
-        req_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex
+        raw_req_id = (request.headers.get("X-Request-ID") or "").strip()
+        req_id = raw_req_id if _REQUEST_ID_RE.match(raw_req_id) else uuid.uuid4().hex
         token = request_id_ctx.set(req_id)
         start = time.perf_counter()
 
         try:
-            # Pre-parse Content-Length cap to prevent oversized JSON body memory allocation.
+            # Pre-parse Content-Length cap + chunked body guard to prevent oversized allocations.
             raw_len = request.headers.get("content-length")
             if raw_len and raw_len.isdigit() and int(raw_len) > self.max_request_body_bytes:
                 return JSONResponse(
@@ -98,9 +109,39 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
                         "request_id": req_id,
                     },
                 )
+            if request.method in {"POST", "PUT", "PATCH"} and (
+                not raw_len or not raw_len.isdigit()
+            ):
+                total = 0
+                chunks: list[bytes] = []
+                try:
+                    async for chunk in request.stream():
+                        total += len(chunk)
+                        if total > self.max_request_body_bytes:
+                            return JSONResponse(
+                                status_code=413,
+                                media_type="application/problem+json",
+                                headers={"X-Request-ID": req_id},
+                                content={
+                                    "type": "urn:lektor:error:payload-too-large",
+                                    "title": "Payload Too Large",
+                                    "status": 413,
+                                    "detail": (
+                                        f"Request body exceeds maximum allowed size of "
+                                        f"{self.max_request_body_bytes} bytes."
+                                    ),
+                                    "request_id": req_id,
+                                },
+                            )
+                        chunks.append(chunk)
+                except ClientDisconnect:
+                    return Response(status_code=499, headers={"X-Request-ID": req_id})
+                request._body = b"".join(chunks)
 
-            # Rate-limit all authenticated AI & MCP endpoints (skip health probes & static /app)
-            if request.url.path.startswith("/v1/") or request.url.path == "/mcp":
+            # Rate-limit authenticated AI & MCP endpoints (skip CORS OPTIONS, health probes & /app)
+            if request.method != "OPTIONS" and (
+                request.url.path.startswith("/v1/") or request.url.path == "/mcp"
+            ):
                 client_ip = self._client_key(request)
                 if not self.limiter.allow(client_ip):
                     return JSONResponse(

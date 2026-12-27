@@ -5,6 +5,26 @@ All notable changes to **Lektor** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.0] - 2026-12-27
+
+### Added
+- **Native Windows & Linux Desktop App (`clients/desktop/`, Rust + Tauri v2):** First-class native companion apps for **Windows x64** (`.msi` & NSIS `.exe` installer) and **Linux x86_64** (`.AppImage`, `.deb`, `.rpm`, and Flathub manifest `io.github.bostame.lektor`) built on a `#![forbid(unsafe_code)]` zero-I/O `lektor-core` Rust crate with **embedded offline `harper-core`**, **zero `node_modules`**, pooled `OnceLock` TLS clients, OS Credential Vault storage (Windows Credential Manager + uninstall cleanup / Linux Secret Service) with `zeroize` memory scrubbing, live `/v1/rewrite/stream` SSE streaming, 2-step validated onboarding, opt-in **Launch at login** (XDG autostart / `HKCU\...\Run` / macOS `SMAppService`), global `Ctrl+Alt+L/R/T` 1-step capture & Apply paste (Windows & X11), and 1-click **Ubuntu GNOME Wayland Shortcuts** (`Alt+Shift+L/R/T`) + CLI flags (`lektor-desktop --toggle`, `--summon fix|rewrite|translate`).
+- **Session-Only HUD Engine Switcher with `Auto (Default)` Parity (macOS, Windows, Linux, Browser Extension, `/app` PWA):** Switching engines directly from the HUD header dropdown now overrides only the active tab/session without mutating saved Settings or `Per-Action Routing` defaults, with an explicit `Auto (Default)` reset entry at the top across all clients.
+- **Automated 3-Store Browser Extension Publishing (`scripts/publish-browser-stores.py`, `.github/workflows/release.yml`):** Tag releases now automatically build, sign/verify, and publish Lektor's MV3 Browser Extension to **Chrome Web Store API v2**, **Firefox Add-ons (AMO v5)**, and **Microsoft Edge Add-ons API v1.1** alongside native macOS, Windows, and Linux installers + unified `SHA256SUMS.txt`.
+- **3-Platform Website & Documentation Overhaul (`site/index.html`, `README.md`, `docs/CODE_SIGNING_POLICY.md`):** Upgraded the website with an OS auto-detecting Hero download CTA, interactive **`[ macOS | Windows | Linux ]`** download switcher, 4-column Engineering & Security Trust Strip, 6-card (`3 × 2`) Ecosystem grid, full Windows/Linux X11 & Wayland shortcut table, and SignPath Windows code-signing governance documentation.
+
+### Changed
+- **Cross-Surface Editorial Ink & Teal Light-Mode & Bilingual `DE` Parity:** Upgraded Browser Extension hover quick-fix card (`showWordFixCard`), `✓ Fixed` pill, corner badge `.preview`, HUD scrollbars/focus rings, popup WCAG status contrast, Desktop Light-mode menu hover / `.kicker` uppercase / `.result-footer` wrap / `:focus-visible`, macOS Settings footer (`Check updates` / `Updates prüfen`) + Per-Action Routing DE labels, and Mobile `/app` PWA button hover/focus + DE CTA/hints localization.
+- **Anthropic Native SSE Streaming & OpenAI Reasoning Model Parity (`llm_client.py`, `GatewayClient.swift`, `client.rs`):** Implemented true SSE streaming and `httpx.Limits` keepalive pooling in Gateway `AnthropicProvider`, omitted unsupported `temperature` on OpenAI reasoning models (`o1`/`o3`/`o4`/`gpt-5`/`gpt-6`), evicted stale cached `reasoning_effort` probes on HTTP 400 across all clients, and parallelized Desktop `detect_local_ai()` probes with `tokio::join!`.
+
+### Security & Fixed
+- **6-Specialist Pre-Release Hardening (Security, Architecture, Gateway, UI, Functional HITL, Release Readiness):**
+  - Closed unauthenticated public LanguageTool port `8010` in `deploy/caddy/docker-compose.self-hosted.yml` (`ports: !reset []`) and enabled `LEKTOR_TRUST_PROXY=true`.
+  - Added `</text>` breakout escaping (`wrap_user_text`) and LAN/WireGuard/Tailscale private-host allowance (`is_private_or_local_host`) in Rust `lektor-core`, plus Layer-3 `isHijackedOutput` and `validateEndpointURL` enforcement across macOS & Browser direct/streaming calls.
+  - Hardened GitHub Actions (`ci.yml`, `release.yml`, `pages.yml`) with `env:`-scoped expressions, SemVer tag validation, least-privilege job permissions, and Node-24 actions.
+  - Fixed mid-stream cancellation races across all 4 clients: Mobile `/app` PWA duplicate `cancelInFlightAI()` button-lockup fix, macOS `activeRewriteGeneration` + Rewrite/Translate→Fix cancellation, Desktop request-ID-matched `lektor_cancel_rewrite` + mid-stream edit guard, and Browser `openLocalFixInPopover` sequence guard.
+  - Fixed `/v1/rewrite/plain` BOM-less UTF-16 mojibake, MCP boolean coercion, Gateway `/v1/routing` default provider, Desktop atomic unique-temp settings writes, prefix/suffix trimming before the `250k`-cell LCS diff budget, language-gated German Duden / macOS Harper checks, and bundled Apache-2.0 `NOTICE` into `Lektor.app/Contents/Resources/NOTICE`.
+
 ## [0.7.6] - 2026-12-23
 
 ### Changed

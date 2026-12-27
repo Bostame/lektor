@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import PlainTextResponse, StreamingResponse
 
-from lektor_gateway.api.deps import get_provider_registry, get_rewrite_service, verify_api_key
+from lektor_gateway.api.deps import get_rewrite_service, verify_api_key
 from lektor_gateway.domain.models import (
     FormalityLevel,
     LanguageCode,
@@ -15,7 +15,6 @@ from lektor_gateway.domain.models import (
     RewriteResponse,
 )
 from lektor_gateway.domain.prompts import LANGUAGE_META, list_mode_info
-from lektor_gateway.services.llm_client import ProviderRegistry
 from lektor_gateway.services.rewriter import RewriteService
 
 router = APIRouter(prefix="/v1", tags=["rewrite"], dependencies=[Depends(verify_api_key)])
@@ -46,24 +45,10 @@ async def get_languages() -> list[LanguageInfo]:
 
 @router.get("/providers", response_model=list[ProviderInfo])
 async def get_providers(
-    registry: Annotated[ProviderRegistry, Depends(get_provider_registry)],
     service: Annotated[RewriteService, Depends(get_rewrite_service)],
 ) -> list[ProviderInfo]:
     """List configured AI providers (self-hosted, gemini, openai, claude, mistral, deepl)."""
-    items = registry.list_info()
-    deepl_secret = service._settings.deepl_api_key
-    deepl_key = deepl_secret.get_secret_value().strip() if deepl_secret else ""
-    if deepl_key and not any(p.id == "deepl" for p in items):
-        items.append(
-            ProviderInfo(
-                id="deepl",
-                label="DeepL API",
-                model="deepl-free" if deepl_key.endswith(":fx") else "deepl-pro",
-                is_default=False,
-                translate_only=True,
-            )
-        )
-    return items
+    return service.list_providers()
 
 
 @router.post("/rewrite", response_model=RewriteResponse)
@@ -82,7 +67,7 @@ async def get_routing(
     """Expose non-secret active server-side Per-Action Routing for /app PWA settings."""
     s = service._settings
     return {
-        "default_provider": s.default_provider,
+        "default_provider": service._registry.default_id,
         "fix_provider": s.fix_provider,
         "rewrite_provider": s.rewrite_provider,
         "translate_provider": s.translate_provider,
@@ -120,7 +105,12 @@ def _decode_plain_body(raw: bytes) -> tuple[str | None, str | None]:
         return None, "Clipboard is empty — copy text first."
     if raw.startswith(_BINARY_PREFIXES) or (len(raw) >= 12 and raw[4:8] == b"ftyp"):
         return None, "Clipboard contains an image or file — copy text first."
-    for encoding in ("utf-8-sig", "utf-16", "cp1252"):
+    encodings = (
+        ("utf-16",)
+        if raw.startswith((b"\xff\xfe", b"\xfe\xff"))
+        else ("utf-8-sig", "cp1252")
+    )
+    for encoding in encodings:
         try:
             text = raw.decode(encoding)
             if "\x00" in text:

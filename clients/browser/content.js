@@ -95,9 +95,9 @@
     svg.appendChild(defs);
 
     const shapes = [
-      ["path", { d: "M16 3.5L23 15.2L19.4 23.8H12.6L9 15.2L16 3.5Z", fill: "#F8FAFC" }],
-      ["path", { d: "M16 3.5V14.2", stroke: "#14161A", "stroke-width": "1.7", "stroke-linecap": "round" }],
-      ["circle", { cx: "16", cy: "15.2", r: "1.8", fill: "#14161A" }],
+      ["path", { d: "M16 3.5L23 15.2L19.4 23.8H12.6L9 15.2L16 3.5Z", fill: "currentColor" }],
+      ["path", { d: "M16 3.5V14.2", stroke: "var(--lk-nib-cut, #14161A)", "stroke-width": "1.7", "stroke-linecap": "round" }],
+      ["circle", { cx: "16", cy: "15.2", r: "1.8", fill: "var(--lk-nib-cut, #14161A)" }],
       ["rect", { x: "7.5", y: "26.3", width: "17", height: "2.4", rx: "1.2", fill: `url(#${gid})` }],
     ];
     for (const [tag, attrs] of shapes) {
@@ -183,6 +183,19 @@
       "local.hintsEngine": "Instant Hints (Local + {engine})",
       "local.clean": "Local · No local issues",
       "local.cleanEngine": "Local + {engine} · No local issues",
+      "engine.autoDefault": "Auto (Default)",
+      "status.translating": "Translating…",
+      "status.polishing": "Polishing…",
+      "status.copied": "Copied!",
+      "status.fixed": "Fixed",
+      "kind.spelling": "Spelling",
+      "kind.grammar": "Grammar",
+      "kind.formatting": "Formatting",
+      "btn.remove": "Remove",
+      "badge.fix": "Fix ({count})",
+      "badge.instantOne": "1 instant fix",
+      "badge.instantMany": "{count} instant fixes",
+      "badge.more": "+{count} more",
     },
     de: {
       "tab.fix": "Prüfen",
@@ -212,8 +225,23 @@
       "local.hintsEngine": "Sofort-Hinweise (Lokal + {engine})",
       "local.clean": "Lokal · Keine lokalen Fehler",
       "local.cleanEngine": "Lokal + {engine} · Keine lokalen Fehler",
+      "engine.autoDefault": "Auto (Standard)",
+      "status.translating": "Übersetzt…",
+      "status.polishing": "Formuliert…",
+      "status.copied": "Kopiert!",
+      "status.fixed": "Korrigiert",
+      "kind.spelling": "Rechtschreibung",
+      "kind.grammar": "Grammatik",
+      "kind.formatting": "Formatierung",
+      "btn.remove": "Entfernen",
+      "badge.fix": "Prüfen ({count})",
+      "badge.instantOne": "1 Sofort-Korrektur",
+      "badge.instantMany": "{count} Sofort-Korrekturen",
+      "badge.more": "+{count} weitere",
     },
   };
+
+  let sessionTabOverride = { fix: null, rewrite: null, translate: null };
 
   function uiT(key, params = null) {
     const code =
@@ -299,6 +327,9 @@
           if (resp.profile.formality) uiTranslateTone = resp.profile.formality;
           if (resp.profile.rewriteStyle) uiRewriteStyle = resp.profile.rewriteStyle;
         }
+        if (uiTranslateLang !== "auto" && !uiLanguagePair.includes(uiTranslateLang)) {
+          uiTranslateLang = "auto";
+        }
       });
     } catch {
       // Ignore invalidated extension context
@@ -342,6 +373,7 @@
     popoverAnchor = null;
     activeTarget = null;
     uiExplain = false;
+    uiCustomInstruction = "";
     engineMenuOpen = false;
     lastAIParams = null;
   }
@@ -415,6 +447,7 @@
       document.documentElement.appendChild(selectionBtnHost);
     }
 
+    const lightSel = isHudLightMode();
     const selStyle = styleNode(`
       * { box-sizing: border-box; }
       @keyframes selIn {
@@ -429,11 +462,13 @@
         height: ${size}px;
         padding: 0;
         border-radius: 7px;
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        background: rgba(20, 22, 26, 0.95);
+        color: ${lightSel ? "#14161a" : "#f8fafc"};
+        --lk-nib-cut: ${lightSel ? "#f7f7f5" : "#14161a"};
+        border: 1px solid ${lightSel ? "rgba(15, 23, 42, 0.16)" : "rgba(255, 255, 255, 0.14)"};
+        background: ${lightSel ? "rgba(247, 247, 245, 0.96)" : "rgba(20, 22, 26, 0.95)"};
         backdrop-filter: blur(14px);
         -webkit-backdrop-filter: blur(14px);
-        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        box-shadow: ${lightSel ? "0 6px 18px rgba(15, 23, 42, 0.16)" : "0 6px 18px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.06)"};
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -444,8 +479,8 @@
         transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
       }
       .sel-btn:hover {
-        background: rgba(28, 31, 37, 0.98);
-        border-color: rgba(45, 212, 191, 0.45);
+        background: ${lightSel ? "#ffffff" : "rgba(28, 31, 37, 0.98)"};
+        border-color: rgba(13, 148, 136, 0.55);
         transform: translateY(-1px);
       }
       .sel-btn:focus-visible {
@@ -692,7 +727,12 @@
     hoveredUnderlineIdx = itemIdx;
     const h = item.hint;
     const cls = item.kind === "spelling" ? "sp" : item.kind === "format" || item.kind === "formatting" ? "fm" : "gr";
-    const kindLabel = cls === "sp" ? "Spelling" : cls === "fm" ? "Formatting" : "Grammar";
+    const kindLabel =
+      cls === "sp"
+        ? uiT("kind.spelling")
+        : cls === "fm"
+          ? uiT("kind.formatting")
+          : uiT("kind.grammar");
 
     // Render soft Grammarly-style background tint behind the hovered word
     if (underlineHost?.shadowRoot) {
@@ -720,8 +760,9 @@
     const left = Math.max(8, Math.min(window.innerWidth - cardWidth - 8, item.left - 4));
     const showAbove = item.bottom + 84 > window.innerHeight && item.boxTop > 90;
     const top = showAbove ? Math.max(8, item.boxTop - 74) : Math.min(window.innerHeight - 76, item.bottom + 6);
-    const suggDisplay = displayHintToken(h.suggestion) || "Remove";
+    const suggDisplay = displayHintToken(h.suggestion) || uiT("btn.remove");
     const origDisplay = displayHintToken(h.original);
+    const lightWf = isHudLightMode();
 
     const wfStyle = styleNode(`
       * { box-sizing: border-box; }
@@ -738,13 +779,13 @@
         max-width: 248px;
         padding: 8px 9px;
         border-radius: 10px;
-        background: rgba(20, 22, 26, 0.97);
+        background: ${lightWf ? "rgba(247, 247, 245, 0.98)" : "rgba(20, 22, 26, 0.97)"};
         backdrop-filter: blur(18px);
         -webkit-backdrop-filter: blur(18px);
-        border: 1px solid rgba(255, 255, 255, 0.13);
-        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        border: 1px solid ${lightWf ? "rgba(15, 23, 42, 0.14)" : "rgba(255, 255, 255, 0.13)"};
+        box-shadow: ${lightWf ? "0 12px 28px rgba(15, 23, 42, 0.16)" : "0 12px 30px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.06)"};
         font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
-        color: #f4f5f7;
+        color: ${lightWf ? "#14161a" : "#f4f5f7"};
         animation: wfIn 0.12s cubic-bezier(0.22, 1, 0.36, 1) forwards;
       }
       .wf-head {
@@ -753,7 +794,7 @@
         gap: 6px;
         font-size: 10.5px;
         font-weight: 600;
-        color: #9ca3af;
+        color: ${lightWf ? "#5c6370" : "#9ca3af"};
         margin-bottom: 6px;
       }
       .wf-dot {
@@ -762,14 +803,14 @@
         border-radius: 50%;
         flex-shrink: 0;
       }
-      .wf-dot.sp { background: #f87171; }
-      .wf-dot.gr { background: #fbbf24; }
-      .wf-dot.fm { background: #38bdf8; }
+      .wf-dot.sp { background: ${lightWf ? "#b91c1c" : "#f87171"}; }
+      .wf-dot.gr { background: ${lightWf ? "#b45309" : "#fbbf24"}; }
+      .wf-dot.fm { background: ${lightWf ? "#0369a1" : "#38bdf8"}; }
       .wf-btn {
         width: 100%;
-        border: 1px solid rgba(45, 212, 191, 0.34);
-        background: rgba(255, 255, 255, 0.085);
-        color: #34d399;
+        border: 1px solid ${lightWf ? "rgba(13, 148, 136, 0.38)" : "rgba(45, 212, 191, 0.34)"};
+        background: ${lightWf ? "#ffffff" : "rgba(255, 255, 255, 0.085)"};
+        color: ${lightWf ? "#047857" : "#34d399"};
         border-radius: 7px;
         min-height: 28px;
         padding: 4px 10px;
@@ -782,10 +823,10 @@
         justify-content: space-between;
         gap: 8px;
         text-align: left;
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        box-shadow: ${lightWf ? "0 1px 2px rgba(15, 23, 42, 0.06)" : "inset 0 1px 0 rgba(255, 255, 255, 0.08)"};
         transition: background 0.12s ease, border-color 0.12s ease;
       }
-      .wf-btn:hover { background: rgba(255, 255, 255, 0.14); border-color: rgba(45, 212, 191, 0.55); }
+      .wf-btn:hover { background: ${lightWf ? "rgba(15, 23, 42, 0.05)" : "rgba(255, 255, 255, 0.14)"}; border-color: ${lightWf ? "rgba(13, 148, 136, 0.6)" : "rgba(45, 212, 191, 0.55)"}; }
       .wf-orig {
         font-size: 11px;
         font-weight: 500;
@@ -1224,10 +1265,7 @@
       const text = sel.toString();
       if (text.trim()) {
         const container = range.commonAncestorContainer;
-        const editable =
-          container.nodeType === Node.ELEMENT_NODE
-            ? container.closest("[contenteditable='true']")
-            : container.parentElement?.closest("[contenteditable='true']");
+        const editable = resolveEditableRoot(container);
         return {
           kind: editable ? "contenteditable" : "readonly",
           range,
@@ -1356,10 +1394,22 @@
           --lk-spelling: #f87171;
           --lk-grammar: #fbbf24;
           --lk-format: #38bdf8;
+          --lk-nib-cut: #14161a;
+          --lk-menu-bg: #1b1f27;
+          --lk-explain-fg: #d1d5db;
+          --lk-card-shadow: 0 22px 54px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+          --lk-menu-shadow: 0 12px 28px rgba(0, 0, 0, 0.56);
+          --lk-hover: rgba(255, 255, 255, 0.095);
+          --lk-hover-border: rgba(255, 255, 255, 0.18);
+          --lk-active-pill: rgba(255, 255, 255, 0.14);
+          --lk-del-fg: #fca5a5;
+          --lk-ins-fg: #6ee7b7;
+          --lk-err-fg: #fca5a5;
         }
         ${
           isHudLightMode()
             ? `:host {
+          color-scheme: light;
           --lk-panel: rgba(247, 247, 245, 0.975);
           --lk-surface-quiet: rgba(15, 23, 42, 0.045);
           --lk-surface-elevated: #ffffff;
@@ -1374,10 +1424,18 @@
           --lk-spelling: #b91c1c;
           --lk-grammar: #b45309;
           --lk-format: #0369a1;
-        }
-        .card { box-shadow: 0 18px 44px rgba(15, 23, 42, 0.16), 0 1px 2px rgba(15, 23, 42, 0.06); }
-        .explain-card { color: #1f2937; }
-        .engine-menu { background: #ffffff; box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14); }`
+          --lk-nib-cut: #f7f7f5;
+          --lk-menu-bg: #ffffff;
+          --lk-explain-fg: #1f2937;
+          --lk-card-shadow: 0 18px 44px rgba(15, 23, 42, 0.16), 0 1px 2px rgba(15, 23, 42, 0.06);
+          --lk-menu-shadow: 0 12px 30px rgba(15, 23, 42, 0.14);
+          --lk-hover: rgba(15, 23, 42, 0.065);
+          --lk-hover-border: rgba(15, 23, 42, 0.20);
+          --lk-active-pill: #ffffff;
+          --lk-del-fg: #b91c1c;
+          --lk-ins-fg: #047857;
+          --lk-err-fg: #b91c1c;
+        }`
             : ""
         }
         @keyframes lektorPopIn {
@@ -1405,7 +1463,7 @@
           color: var(--lk-text);
           border: 1px solid var(--lk-border-control);
           border-radius: 14px;
-          box-shadow: 0 22px 54px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+          box-shadow: var(--lk-card-shadow);
           font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
           font-size: 13.5px;
           line-height: 1.5;
@@ -1470,8 +1528,8 @@
           transition: background 0.14s ease, border-color 0.14s ease;
         }
         .meta-btn:hover {
-          background: rgba(255, 255, 255, 0.095);
-          border-color: rgba(255, 255, 255, 0.18);
+          background: var(--lk-hover);
+          border-color: var(--lk-hover-border);
         }
         .meta-dot {
           width: 5.5px;
@@ -1488,18 +1546,19 @@
           right: 0;
           min-width: 195px;
           max-width: 250px;
-          background: #1b1f27;
+          background: var(--lk-menu-bg);
           backdrop-filter: blur(18px);
           -webkit-backdrop-filter: blur(18px);
           border: 1px solid var(--lk-border-control);
           border-radius: 9px;
           padding: 4px;
-          box-shadow: 0 12px 28px rgba(0, 0, 0, 0.56);
+          box-shadow: var(--lk-menu-shadow);
           z-index: 30;
           display: flex;
           flex-direction: column;
           gap: 2px;
         }
+        .engine-menu.hidden { display: none !important; }
         .engine-opt {
           border: none;
           background: transparent;
@@ -1517,7 +1576,7 @@
           gap: 8px;
           white-space: nowrap;
         }
-        .engine-opt:hover { background: rgba(255, 255, 255, 0.09); }
+        .engine-opt:hover { background: var(--lk-hover); }
         .engine-opt.active { color: var(--lk-accent-ink); font-weight: 600; }
         .meta.fallback {
           color: var(--lk-grammar);
@@ -1572,7 +1631,7 @@
           transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, padding 0.14s ease;
         }
         .why-btn svg { width: 11.5px; height: 11.5px; flex-shrink: 0; }
-        .why-btn:hover { background: rgba(255, 255, 255, 0.085); color: var(--lk-text); }
+        .why-btn:hover { background: var(--lk-hover); color: var(--lk-text); }
         .why-btn.active {
           padding: 0 8.5px;
           background: rgba(13, 148, 136, 0.16);
@@ -1588,7 +1647,7 @@
           margin-bottom: 10px;
           font-size: 12px;
           line-height: 1.5;
-          color: #d1d5db;
+          color: var(--lk-explain-fg);
           white-space: pre-wrap;
         }
         .explain-head {
@@ -1622,7 +1681,7 @@
           cursor: pointer;
           transition: all 0.15s ease;
         }
-        .pillar:hover { color: var(--lk-text); background: rgba(255, 255, 255, 0.045); }
+        .pillar:hover { color: var(--lk-text); background: var(--lk-hover); }
         .pillar.active {
           color: var(--lk-text);
           background: var(--lk-surface-elevated);
@@ -1642,7 +1701,7 @@
           grid-template-columns: repeat(6, 1fr);
           gap: 3px;
           padding: 2.5px;
-          background: rgba(255, 255, 255, 0.04);
+          background: var(--lk-surface-quiet);
           border-radius: 8px;
         }
         .sub-btn {
@@ -1660,8 +1719,8 @@
         .sub-btn.active {
           color: var(--lk-text);
           font-weight: 600;
-          background: rgba(255, 255, 255, 0.12);
-          border-color: rgba(255, 255, 255, 0.14);
+          background: var(--lk-active-pill);
+          border-color: var(--lk-border-control);
         }
         .inst-wrap {
           display: flex;
@@ -1715,7 +1774,7 @@
           flex-shrink: 0;
           transition: background 0.14s ease, border-color 0.14s ease;
         }
-        .inst-go:hover { filter: brightness(1.08); }
+        .inst-go:hover { background: var(--lk-hover); border-color: var(--lk-hover-border); }
         .pill-group {
           display: inline-flex;
           align-items: center;
@@ -1742,7 +1801,7 @@
         .mini-pill.active {
           color: var(--lk-text);
           font-weight: 600;
-          background: rgba(255, 255, 255, 0.14);
+          background: var(--lk-active-pill);
         }
         .shimmer {
           height: 3.5px;
@@ -1758,8 +1817,8 @@
           max-height: 220px;
           overflow-y: auto;
           scrollbar-width: thin;
-          scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
-          background: rgba(255, 255, 255, 0.035);
+          scrollbar-color: var(--lk-border-control) transparent;
+          background: var(--lk-surface-quiet);
           border: 1px solid var(--lk-border-subtle);
           border-radius: 9px;
           padding: 11px 12px;
@@ -1771,14 +1830,14 @@
         .diff::-webkit-scrollbar { width: 5px; }
         .diff::-webkit-scrollbar-track { background: transparent; }
         .diff::-webkit-scrollbar-thumb {
-          background: rgba(255, 255, 255, 0.18);
+          background: var(--lk-border-control);
           border-radius: 999px;
         }
         .diff::-webkit-scrollbar-thumb:hover {
-          background: rgba(255, 255, 255, 0.30);
+          background: var(--lk-muted);
         }
         .del {
-          color: #fca5a5;
+          color: var(--lk-del-fg);
           background: rgba(248, 113, 113, 0.13);
           text-decoration: line-through;
           padding: 0 3px;
@@ -1786,7 +1845,7 @@
           margin-right: 3px;
         }
         .ins {
-          color: #6ee7b7;
+          color: var(--lk-ins-fg);
           background: rgba(52, 211, 153, 0.13);
           font-weight: 560;
           padding: 0 3px;
@@ -1795,7 +1854,7 @@
         .err {
           background: rgba(248, 113, 113, 0.10);
           border: 1px solid rgba(248, 113, 113, 0.24);
-          color: #fca5a5;
+          color: var(--lk-err-fg);
           border-radius: 8px;
           padding: 9px 11px;
           font-size: 12.5px;
@@ -1821,22 +1880,22 @@
           outline: none;
           transition: opacity 0.14s ease, background 0.14s ease, border-color 0.14s ease;
         }
-        .btn:focus-visible { border-color: rgba(255, 255, 255, 0.34); }
+        .btn:focus-visible { outline: 2px solid var(--lk-accent-ink); outline-offset: 1px; }
         .btn-primary {
           background: var(--lk-surface-elevated);
           border-color: var(--lk-border-control);
           color: var(--lk-text);
           font-weight: 600;
         }
-        .btn-primary:hover { filter: brightness(1.08); }
+        .btn-primary:hover { background: var(--lk-hover); border-color: var(--lk-hover-border); }
         .btn-secondary {
-          background: rgba(255, 255, 255, 0.08);
+          background: var(--lk-surface-quiet);
           border-color: var(--lk-border-control);
           color: var(--lk-text);
         }
         .btn-secondary:hover {
-          background: rgba(255, 255, 255, 0.12);
-          border-color: rgba(255, 255, 255, 0.18);
+          background: var(--lk-hover);
+          border-color: var(--lk-hover-border);
         }
         .seg {
           display: inline-flex;
@@ -1861,7 +1920,7 @@
           transition: background 0.14s ease, color 0.14s ease;
         }
         .seg-btn:hover { color: var(--lk-text); }
-        .seg-btn.active { background: rgba(255, 255, 255, 0.14); color: var(--lk-text); font-weight: 600; }
+        .seg-btn.active { background: var(--lk-active-pill); color: var(--lk-text); font-weight: 600; }
         .pillar svg, .btn svg {
           width: 12.5px;
           height: 12.5px;
@@ -1965,7 +2024,7 @@
           ["path", { d: "M6 13.4h4M6.6 11.4h2.8" }],
         ]
       ),
-      uiExplain ? "Why" : null
+      uiExplain ? uiT("btn.why") : null
     );
     const closeBtn = dom(
       "button",
@@ -1975,9 +2034,11 @@
         [["path", { d: "M4 4l8 8M12 4l-8 8" }]]
       )
     );
-    const activeEngineMeta = tabEngines[uiPillar] || state.meta || "";
+    const sessionOv = sessionTabOverride[uiPillar] || null;
+    const activeEngineMeta = (sessionOv && sessionOv.label) || tabEngines[uiPillar] || state.meta || "";
     const curOptions = tabEngineOptions[uiPillar] || [];
     const isOfflineEngine = activeEngineMeta.toLowerCase().startsWith("offline");
+    const isAutoSelected = !sessionOv;
     const engineControlEl = activeEngineMeta
       ? curOptions.length > 0
         ? dom(
@@ -2002,19 +2063,36 @@
               ? dom(
                   "div",
                   { class: "engine-menu", id: "lektor-engine-menu" },
-                  ...curOptions.map((opt) =>
-                    dom(
+                  dom(
+                    "button",
+                    {
+                      class: `engine-opt${isAutoSelected ? " active" : ""}`,
+                      type: "button",
+                      "data-route": "default",
+                      "data-model": "",
+                      "data-label": "",
+                    },
+                    dom("span", null, uiT("engine.autoDefault")),
+                    isAutoSelected ? dom("span", null, "✓") : null
+                  ),
+                  ...curOptions.map((opt) => {
+                    const isOptActive =
+                      !isAutoSelected &&
+                      sessionOv.route === opt.route &&
+                      (sessionOv.model || "") === (opt.model || "");
+                    return dom(
                       "button",
                       {
-                        class: `engine-opt${opt.active ? " active" : ""}`,
+                        class: `engine-opt${isOptActive ? " active" : ""}`,
                         type: "button",
                         "data-route": opt.route,
                         "data-model": opt.model || "",
+                        "data-label": opt.label || "",
                       },
                       dom("span", null, opt.label),
-                      opt.active ? dom("span", null, "✓") : null
-                    )
-                  )
+                      isOptActive ? dom("span", null, "✓") : null
+                    );
+                  })
                 )
               : null
           )
@@ -2289,28 +2367,19 @@
         e.stopPropagation();
         const route = btn.getAttribute("data-route") || "default";
         const model = btn.getAttribute("data-model") || "";
+        const label = btn.getAttribute("data-label") || "";
         engineMenuOpen = false;
-        if (!isRuntimeAlive()) return;
-        chrome.runtime.sendMessage(
-          { type: "LEKTOR_SET_TAB_ROUTE", pillar: uiPillar, route, model },
-          (resp) => {
-            if (chrome.runtime.lastError || !resp || !resp.ok) {
-              renderPopover(rect, state);
-              return;
-            }
-            if (resp.tabEngines) tabEngines = resp.tabEngines;
-            if (resp.engineOptions) tabEngineOptions = resp.engineOptions;
-            if (uiPillar === "rewrite") {
-              runAIRewriteForActiveTarget(uiRewriteStyle || "rephrase", uiTranslateLang);
-            } else if (uiPillar === "translate") {
-              runAIRewriteForActiveTarget("translate", uiTranslateLang, uiTranslateTone);
-            } else if (state.rewrittenText !== undefined && route !== "offline") {
-              runAIRewriteForActiveTarget("fix_grammar", uiTranslateLang);
-            } else {
-              renderPopover(rect, { ...state, meta: tabEngines[uiPillar] || "" });
-            }
-          }
-        );
+        // Session-only HUD engine override: never mutate saved extension defaults in storage
+        sessionTabOverride[uiPillar] = route === "default" ? null : { route, model, label };
+        if (uiPillar === "rewrite") {
+          runAIRewriteForActiveTarget(uiRewriteStyle || "rephrase", uiTranslateLang);
+        } else if (uiPillar === "translate") {
+          runAIRewriteForActiveTarget("translate", uiTranslateLang, uiTranslateTone);
+        } else if (state.rewrittenText !== undefined && route !== "offline") {
+          runAIRewriteForActiveTarget("fix_grammar", uiTranslateLang);
+        } else {
+          renderPopover(rect, { ...state, meta: label || tabEngines[uiPillar] || "" });
+        }
       });
     });
 
@@ -2407,11 +2476,17 @@
       });
       instInput.addEventListener("keydown", (e) => {
         e.stopPropagation();
-        if (e.key === "Enter") {
+        if (e.key === "Enter" && !e.isComposing) {
           e.preventDefault();
           uiCustomInstruction = instInput.value;
           runAIRewriteForActiveTarget(uiRewriteStyle || "rephrase", uiTranslateLang);
         } else if (e.key === "Escape") {
+          if (engineMenuOpen) {
+            engineMenuOpen = false;
+            const menuEl = popoverHost?.shadowRoot?.getElementById("lektor-engine-menu");
+            if (menuEl) menuEl.classList.add("hidden");
+            return;
+          }
           removePopover();
         }
       });
@@ -2543,15 +2618,16 @@
       clearTimeout(deepCheckTimer);
       deepCheckTimer = null;
     }
+    const activeLang = uiTranslateLang || "auto";
     if (!text || text.trim().length < 8 || text.length > 8000) return;
-    if (cachedDeepCheck.text === text) return;
+    if (cachedDeepCheck.text === text && cachedDeepCheck.lang === activeLang) return;
 
     deepCheckTimer = setTimeout(() => {
       deepCheckTimer = null;
       if (focusedEditable !== el || getElementText(el) !== text) return;
       try {
         chrome.runtime.sendMessage(
-          { type: "LEKTOR_DEEP_CHECK", text, language: "auto" },
+          { type: "LEKTOR_DEEP_CHECK", text, language: activeLang },
           (resp) => {
             if (chrome.runtime.lastError || !resp || !resp.ok || !resp.data) return;
             const data = resp.data;
@@ -2562,11 +2638,12 @@
                 end: h.utf16_offset + h.utf16_length,
                 original: h.original,
                 suggestion: h.suggestion,
-                kind: h.kind || "grammar",
+                kind: h.kind === "formatting" ? "format" : (h.kind || "grammar"),
                 reason: h.message || "",
               }));
             cachedDeepCheck = {
               text,
+              lang: activeLang,
               engine: data.engine || "none",
               hints: mapped,
             };
@@ -2601,6 +2678,7 @@
       return;
     }
     clearBadgeTimers();
+    removeUnderlines();
     badgeShowingConfirmation = true;
     badgePillWidth = 76;
     if (!badgeHost) {
@@ -2610,6 +2688,7 @@
       document.documentElement.appendChild(badgeHost);
     }
     const { top, left } = computeBadgePosition(rect, badgePillWidth);
+    const lightDone = isHudLightMode();
     const doneStyle = styleNode(`
       @keyframes lektorDoneIn {
         from { opacity: 0; transform: translateY(3px) scale(0.95); }
@@ -2622,17 +2701,17 @@
         display: inline-flex;
         align-items: center;
         gap: 5px;
-        background: rgba(20, 22, 26, 0.955);
+        background: ${lightDone ? "rgba(247, 247, 245, 0.97)" : "rgba(20, 22, 26, 0.955)"};
         backdrop-filter: blur(14px);
         -webkit-backdrop-filter: blur(14px);
-        color: #34d399;
-        border: 1px solid rgba(52, 211, 153, 0.36);
+        color: ${lightDone ? "#047857" : "#34d399"};
+        border: 1px solid ${lightDone ? "rgba(4, 120, 87, 0.34)" : "rgba(52, 211, 153, 0.36)"};
         border-radius: 8px;
         padding: 4px 10px 4px 8px;
         font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
         font-size: 11.5px;
         font-weight: 600;
-        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.36);
+        box-shadow: ${lightDone ? "0 4px 14px rgba(15, 23, 42, 0.14)" : "0 4px 14px rgba(0, 0, 0, 0.36)"};
         z-index: 2147483646;
         pointer-events: none;
         animation: lektorDoneIn 0.14s ease-out forwards;
@@ -2656,7 +2735,7 @@
         { class: "check", viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", "stroke-width": "2.1", "stroke-linecap": "round", "stroke-linejoin": "round" },
         [["path", { d: "M3.2 8.4l3.1 3.1 6.5-6.8" }]]
       ),
-      dom("span", null, "Fixed")
+      dom("span", null, uiT("status.fixed"))
     );
     badgeHost.shadowRoot.replaceChildren(doneStyle, donePill);
     badgeFadeTimer = setTimeout(() => {
@@ -2734,6 +2813,7 @@
       );
     });
 
+    const lightBadge = isHudLightMode();
     const badgeStyle = styleNode(`
         * { box-sizing: border-box; }
         .badge-wrap {
@@ -2747,21 +2827,22 @@
           display: inline-flex;
           align-items: center;
           gap: 6px;
-          background: rgba(20, 22, 26, 0.955);
+          background: ${lightBadge ? "rgba(247, 247, 245, 0.97)" : "rgba(20, 22, 26, 0.955)"};
           backdrop-filter: blur(14px);
           -webkit-backdrop-filter: blur(14px);
-          color: #f4f5f7;
-          border: 1px solid rgba(255,255,255,0.16);
+          color: ${lightBadge ? "#14161a" : "#f4f5f7"};
+          --lk-nib-cut: ${lightBadge ? "#f7f7f5" : "#14161a"};
+          border: 1px solid ${lightBadge ? "rgba(15, 23, 42, 0.16)" : "rgba(255,255,255,0.16)"};
           border-radius: 8px;
           padding: 3.5px 8px 3.5px 9px;
           font-size: 11.5px;
           font-weight: 600;
-          box-shadow: 0 4px 14px rgba(0,0,0,0.38);
+          box-shadow: ${lightBadge ? "0 4px 14px rgba(15, 23, 42, 0.14)" : "0 4px 14px rgba(0,0,0,0.38)"};
         }
         .fix {
           background: transparent;
           border: none;
-          color: #34d399;
+          color: ${lightBadge ? "#047857" : "#34d399"};
           font-weight: 600;
           font-size: 11.5px;
           cursor: pointer;
@@ -2771,6 +2852,8 @@
         .ai {
           background: transparent;
           border: none;
+          color: ${lightBadge ? "#14161a" : "#f8fafc"};
+          --lk-nib-cut: ${lightBadge ? "#f7f7f5" : "#14161a"};
           display: inline-flex;
           align-items: center;
           justify-content: center;
@@ -2789,14 +2872,14 @@
           ${alignLeft ? "left: 0;" : "right: 0;"}
           width: 296px;
           max-width: calc(100vw - 24px);
-          background: rgba(20, 22, 26, 0.96);
+          background: ${lightBadge ? "rgba(247, 247, 245, 0.98)" : "rgba(20, 22, 26, 0.96)"};
           backdrop-filter: blur(20px);
           -webkit-backdrop-filter: blur(20px);
-          color: #f4f5f7;
-          border: 1px solid rgba(255, 255, 255, 0.10);
+          color: ${lightBadge ? "#14161a" : "#f4f5f7"};
+          border: 1px solid ${lightBadge ? "rgba(15, 23, 42, 0.14)" : "rgba(255, 255, 255, 0.10)"};
           border-radius: 12px;
           padding: 10px 11px;
-          box-shadow: 0 16px 40px rgba(0, 0, 0, 0.50), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+          box-shadow: ${lightBadge ? "0 16px 36px rgba(15, 23, 42, 0.16)" : "0 16px 40px rgba(0, 0, 0, 0.50), inset 0 1px 0 rgba(255, 255, 255, 0.06)"};
           opacity: 0;
           pointer-events: none;
           transform: translateY(${openBelow ? "-4px" : "4px"}) scale(0.98);
@@ -2822,7 +2905,7 @@
           gap: 6px;
           font-size: 11px;
           font-weight: 600;
-          color: #9ca3af;
+          color: ${lightBadge ? "#5c6370" : "#9ca3af"};
           margin-bottom: 8px;
         }
         .pv-head-left {
@@ -2830,7 +2913,7 @@
           align-items: center;
           gap: 5px;
         }
-        .bolt { width: 11.5px; height: 11.5px; color: #fbbf24; flex-shrink: 0; }
+        .bolt { width: 11.5px; height: 11.5px; color: ${lightBadge ? "#b45309" : "#fbbf24"}; flex-shrink: 0; }
         .pv-list {
           display: flex;
           flex-wrap: wrap;
@@ -2841,9 +2924,9 @@
           display: inline-flex;
           align-items: center;
           gap: 4px;
-          border: 1px solid rgba(255, 255, 255, 0.08);
-          background: rgba(255, 255, 255, 0.045);
-          color: #f4f5f7;
+          border: 1px solid ${lightBadge ? "rgba(15, 23, 42, 0.12)" : "rgba(255, 255, 255, 0.08)"};
+          background: ${lightBadge ? "#ffffff" : "rgba(255, 255, 255, 0.045)"};
+          color: ${lightBadge ? "#14161a" : "#f4f5f7"};
           border-radius: 7px;
           padding: 3px 8px;
           font-size: 11.5px;
@@ -2852,17 +2935,17 @@
           transition: background 0.12s ease, border-color 0.12s ease;
         }
         .pv-chip:hover {
-          background: rgba(255, 255, 255, 0.10);
-          border-color: rgba(255, 255, 255, 0.16);
+          background: ${lightBadge ? "rgba(15, 23, 42, 0.06)" : "rgba(255, 255, 255, 0.10)"};
+          border-color: ${lightBadge ? "rgba(15, 23, 42, 0.22)" : "rgba(255, 255, 255, 0.16)"};
         }
-        .pv-orig { color: #fbbf24; text-decoration: line-through; }
-        .pv-orig.spelling { color: #f87171; }
-        .pv-orig.format { color: #38bdf8; }
-        .pv-arr { color: #9ca3af; }
-        .pv-sugg { color: #34d399; font-weight: 600; }
+        .pv-orig { color: ${lightBadge ? "#b45309" : "#fbbf24"}; text-decoration: line-through; }
+        .pv-orig.spelling { color: ${lightBadge ? "#b91c1c" : "#f87171"}; }
+        .pv-orig.format { color: ${lightBadge ? "#0369a1" : "#38bdf8"}; }
+        .pv-arr { color: ${lightBadge ? "#5c6370" : "#9ca3af"}; }
+        .pv-sugg { color: ${lightBadge ? "#047857" : "#34d399"}; font-weight: 600; }
         .pv-more {
           font-size: 11px;
-          color: #9ca3af;
+          color: ${lightBadge ? "#5c6370" : "#9ca3af"};
           align-self: center;
           padding: 0 3px;
         }
@@ -2889,23 +2972,26 @@
           transition: background 0.14s ease, border-color 0.14s ease;
         }
         .pv-btn-primary {
-          background: rgba(255, 255, 255, 0.13);
-          border-color: rgba(255, 255, 255, 0.18);
-          color: #f4f5f7;
+          background: ${lightBadge ? "#ffffff" : "rgba(255, 255, 255, 0.13)"};
+          border-color: ${lightBadge ? "rgba(15, 23, 42, 0.16)" : "rgba(255, 255, 255, 0.18)"};
+          color: ${lightBadge ? "#14161a" : "#f4f5f7"};
           font-weight: 600;
         }
-        .pv-btn-primary:hover { background: rgba(255, 255, 255, 0.18); }
+        .pv-btn-primary:hover { background: ${lightBadge ? "rgba(15, 23, 42, 0.06)" : "rgba(255, 255, 255, 0.18)"}; }
         .pv-btn-secondary {
-          background: rgba(255, 255, 255, 0.08);
-          border-color: rgba(255, 255, 255, 0.12);
-          color: #f4f5f7;
+          background: ${lightBadge ? "rgba(15, 23, 42, 0.04)" : "rgba(255, 255, 255, 0.08)"};
+          border-color: ${lightBadge ? "rgba(15, 23, 42, 0.12)" : "rgba(255, 255, 255, 0.12)"};
+          color: ${lightBadge ? "#14161a" : "#f4f5f7"};
         }
         .pv-btn-secondary:hover {
-          background: rgba(255, 255, 255, 0.14);
-          border-color: rgba(255, 255, 255, 0.18);
+          background: ${lightBadge ? "rgba(15, 23, 42, 0.08)" : "rgba(255, 255, 255, 0.14)"};
+          border-color: ${lightBadge ? "rgba(15, 23, 42, 0.2)" : "rgba(255, 255, 255, 0.18)"};
         }
     `);
 
+    const instantSummary = hints.length === 1
+      ? uiT("badge.instantOne")
+      : uiT("badge.instantMany", { count: hints.length });
     const badgeWrapEl = dom(
       "div",
       { class: "badge-wrap", id: "lektor-badge-wrap" },
@@ -2919,14 +3005,14 @@
             "span",
             { class: "pv-head-left" },
             boltSvg(null, "bolt"),
-            dom("span", null, `${hints.length} instant fix${hints.length === 1 ? "" : "es"} · Local${engineSuffix}`)
+            dom("span", null, `${instantSummary} · Local${engineSuffix}`)
           )
         ),
         dom(
           "div",
           { class: "pv-list" },
           previewChips,
-          overflowCount > 0 ? dom("span", { class: "pv-more" }, `+${overflowCount} more`) : null
+          overflowCount > 0 ? dom("span", { class: "pv-more" }, uiT("badge.more", { count: overflowCount })) : null
         ),
         dom(
           "div",
@@ -2938,7 +3024,7 @@
       dom(
         "div",
         { class: "pill" },
-        dom("button", { class: "fix", id: "lektor-fix-local" }, `Fix (${hints.length})`),
+        dom("button", { class: "fix", id: "lektor-fix-local" }, uiT("badge.fix", { count: hints.length })),
         dom(
           "button",
           { class: "ai", id: "lektor-ai-btn", title: "Open Lektor (Option+Shift+L)" },
@@ -3040,7 +3126,7 @@
     const reqId = ++aiRequestSeq;
     renderPopover(target.rect, {
       loading: true,
-      meta: mode === "translate" ? "Translating…" : "Polishing…",
+      meta: mode === "translate" ? uiT("status.translating") : uiT("status.polishing"),
     });
 
     if (!isRuntimeAlive()) {
@@ -3050,6 +3136,7 @@
       return;
     }
     try {
+      const ov = sessionTabOverride[uiPillar];
       chrome.runtime.sendMessage(
         {
           type: "LEKTOR_REWRITE",
@@ -3059,6 +3146,7 @@
           formality,
           explain: uiExplain,
           instruction: uiPillar === "rewrite" ? uiCustomInstruction : "",
+          engineOverride: ov ? { route: ov.route, model: ov.model || "" } : null,
         },
         (resp) => {
           if (reqId !== aiRequestSeq || !popoverHost) return;
@@ -3202,16 +3290,22 @@
   function openLocalFixInPopover() {
     const target = activeTarget;
     if (!target) return;
+    aiRequestSeq += 1;
     uiPillar = "fix";
     const text = target.text || "";
     const activeLang = uiTranslateLang || "auto";
     const baseHints = filterProtectedHints(
       window.__lektorLocal ? window.__lektorLocal.checkLocalText(text, activeLang) : []
     );
-    const cachedDeep = filterProtectedHints(cachedDeepCheck.text === text ? cachedDeepCheck.hints : []);
+    const cachedDeep = filterProtectedHints(
+      cachedDeepCheck.text === text && cachedDeepCheck.lang === activeLang ? cachedDeepCheck.hints : []
+    );
     const merged = mergeDeepHints(baseHints, cachedDeep);
     const cachedEngine =
-      cachedDeepCheck.text === text && cachedDeepCheck.engine && cachedDeepCheck.engine !== "none"
+      cachedDeepCheck.text === text &&
+      cachedDeepCheck.lang === activeLang &&
+      cachedDeepCheck.engine &&
+      cachedDeepCheck.engine !== "none"
         ? cachedDeepCheck.engine === "languagetool" ? "LanguageTool" : "Harper"
         : "";
 
@@ -3222,10 +3316,14 @@
     });
 
     // Asynchronously enrich with Gateway /v1/check (Harper / LanguageTool) if not cached yet
-    if (text.trim().length >= 8 && text.length <= 8000 && cachedDeepCheck.text !== text) {
+    if (
+      text.trim().length >= 8 &&
+      text.length <= 8000 &&
+      (cachedDeepCheck.text !== text || cachedDeepCheck.lang !== activeLang)
+    ) {
       try {
         chrome.runtime.sendMessage(
-          { type: "LEKTOR_DEEP_CHECK", text, language: "auto" },
+          { type: "LEKTOR_DEEP_CHECK", text, language: activeLang },
           (resp) => {
             if (chrome.runtime.lastError || !resp || !resp.ok || !resp.data) return;
             const data = resp.data;
@@ -3239,7 +3337,7 @@
                 kind: h.kind === "formatting" || h.rule === "Spaces" ? "format" : (h.kind || "grammar"),
                 reason: h.message || "",
               }));
-            cachedDeepCheck = { text, engine: data.engine || "none", hints: mapped };
+            cachedDeepCheck = { text, lang: activeLang, engine: data.engine || "none", hints: mapped };
             if (popoverHost && uiPillar === "fix" && activeTarget?.text === text && data.engine !== "none") {
               const engLabel = data.engine === "languagetool" ? "LanguageTool" : "Harper";
               const nextMerged = mergeDeepHints(baseHints, mapped);
@@ -3464,6 +3562,14 @@
     if (e.key === "Escape") {
       if (selectionBtnHost) removeSelectionButton();
       if (popoverHost) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (engineMenuOpen) {
+          engineMenuOpen = false;
+          const menuEl = popoverHost.shadowRoot?.getElementById("lektor-engine-menu");
+          if (menuEl) menuEl.classList.add("hidden");
+          return;
+        }
         removePopover();
         return;
       }
@@ -3559,7 +3665,30 @@
           uiTranslateLang = "auto";
         }
       }
-      if (changes.pausedAll || changes.pausedSites || changes.inlineUnderlines || changes.protectedTerms) {
+      if (
+        changes.connectionMode ||
+        changes.directPreset ||
+        changes.directModel ||
+        changes.provider ||
+        changes.gatewayUrl ||
+        changes.gatewayProviders ||
+        changes.fixRoute ||
+        changes.rewriteRoute ||
+        changes.translateRoute ||
+        changes.routeModels ||
+        changes.providerKeys ||
+        changes.deeplApiKey
+      ) {
+        loadSiteContext();
+      }
+      if (
+        changes.pausedAll ||
+        changes.pausedSites ||
+        changes.inlineUnderlines ||
+        changes.protectedTerms ||
+        changes.themeMode ||
+        changes.uiLanguage
+      ) {
         if (isCheckingPaused()) {
           removeBadge();
           removeSelectionButton();

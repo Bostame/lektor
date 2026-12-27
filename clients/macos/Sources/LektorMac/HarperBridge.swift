@@ -27,9 +27,18 @@ enum HarperBridge {
         ignoredWords: Set<String> = []
     ) async -> [LocalHint] {
         guard let bin = binaryPath, text.count >= 6 else { return [] }
-        // Harper is an English grammar & spell engine — skip when German is selected or clearly detected.
-        if language == .de { return [] }
-        if language == .auto && HarperOutputParser.looksLikelyGerman(text) { return [] }
+        // Harper is an English grammar & spell engine — skip explicit non-English, German, and non-Latin scripts.
+        if language != .auto && language != .en { return [] }
+        if language == .auto {
+            if HarperOutputParser.looksLikelyGerman(text) { return [] }
+            let hasNonLatin = text.unicodeScalars.contains { s in
+                (0x0980...0x09FF).contains(s.value)
+                    || (0x0400...0x04FF).contains(s.value)
+                    || (0x0600...0x06FF).contains(s.value)
+                    || (0x4E00...0x9FFF).contains(s.value)
+            }
+            if hasNonLatin { return [] }
+        }
 
         return await Task.detached(priority: .utility) {
             let proc = Process()

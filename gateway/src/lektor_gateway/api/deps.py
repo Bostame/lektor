@@ -36,7 +36,7 @@ async def verify_api_key(
     if settings.api_key is None:
         return  # Auth explicitly disabled for local development
 
-    expected = settings.api_key.get_secret_value()
+    expected = settings.api_key.get_secret_value().strip()
     if not expected:
         return
 
@@ -47,7 +47,10 @@ async def verify_api_key(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    if not hmac.compare_digest(credentials.credentials, expected):
+    if not hmac.compare_digest(
+        credentials.credentials.encode("utf-8"),
+        expected.encode("utf-8"),
+    ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid API key.",

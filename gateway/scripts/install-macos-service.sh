@@ -38,6 +38,7 @@ cat > "${PLIST_PATH}" << EOF
         <string>127.0.0.1</string>
         <string>--port</string>
         <string>8090</string>
+        <string>--no-access-log</string>
     </array>
     <key>WorkingDirectory</key>
     <string>${REPO_ROOT}</string>

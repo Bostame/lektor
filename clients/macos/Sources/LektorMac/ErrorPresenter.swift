@@ -21,9 +21,11 @@ enum ErrorPresenter {
     static func describe(
         _ error: Error,
         connectionMode: ConnectionMode,
-        directPreset: DirectProviderPreset
+        directPreset: DirectProviderPreset,
+        providerOverride: String? = nil
     ) -> String {
         let providerName: String = {
+            if let override = providerOverride, !override.isEmpty { return override }
             switch connectionMode {
             case .direct: return directPreset.label
             case .gateway: return "Lektor Gateway"

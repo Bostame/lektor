@@ -6,8 +6,8 @@
       const LAST_PREFS_KEY = "lektor_pwa_last_prefs";
       const LANG_PAIR_KEY = "lektor_pwa_lang_pair";
       const MAX_CHARS = 8000;
-      const VALID_LANGS = new Set(["auto", "en", "de", "fr", "es", "it", "nl", "pt", "pl", "sv", "tr"]);
       const CONCRETE_LANGS = new Set(["en", "de", "fr", "es", "it", "nl", "pt", "pl", "sv", "tr", "bn"]);
+      const VALID_LANGS = new Set(["auto", ...CONCRETE_LANGS]);
       const VALID_TONES = new Set(["auto", "formal", "informal"]);
       const VALID_STYLES = new Set(["rephrase", "improve_clarity", "concise", "professional", "casual", "academic"]);
       const STYLE_SHORT = {
@@ -118,16 +118,20 @@
         if (resetBtn) resetBtn.classList.toggle("hidden", !hasSaved);
       }
 
-      const styleLabels = {
-        fix_grammar: "AI Fix",
-        rephrase: "AI Rephrase",
-        improve_clarity: "AI Clarity",
-        concise: "AI Concise",
-        professional: "AI Formal",
-        casual: "AI Casual",
-        academic: "AI Academic",
-        translate: "Translate",
-      };
+      function pwaCtaLabel(mode) {
+        const keyMap = {
+          fix_grammar: ["cta.fix", "AI Fix"],
+          rephrase: ["cta.rephrase", "AI Rephrase"],
+          improve_clarity: ["cta.clarity", "AI Clarity"],
+          concise: ["cta.concise", "AI Concise"],
+          professional: ["cta.formal", "AI Formal"],
+          casual: ["cta.casual", "AI Casual"],
+          academic: ["cta.academic", "AI Academic"],
+          translate: ["tab.translate", "Translate"],
+        };
+        const pair = keyMap[mode];
+        return pair ? pwaT(pair[0], pair[1]) : pwaT("cta.rephrase", "AI Rephrase");
+      }
 
       function activeMode() {
         if (state.pillar === "fix") return "fix_grammar";
@@ -201,7 +205,7 @@
         const mode = activeMode();
         const runBtn = $("runBtn");
         runBtn.className = state.lastResult ? "btn" : "btn primary";
-        runBtn.innerHTML = `${mode === "translate" ? ICON_TRANSLATE : ICON_SPARKLES} ${styleLabels[mode] || "AI Fix"}`;
+        runBtn.innerHTML = `${mode === "translate" ? ICON_TRANSLATE : ICON_SPARKLES} ${escapeHtml(pwaCtaLabel(mode))}`;
 
         const text = $("inputText").value;
         const words = text.trim() ? text.trim().split(/\s+/).length : 0;
@@ -232,6 +236,35 @@
         $("settingsError").classList.remove("hidden");
       }
 
+      function pwaT(key, fallback) {
+        const pref = $("uiLangSelect")?.value || localStorage.getItem("lektor_pwa_ui_lang") || "auto";
+        const loc = typeof resolvePwaLocale === "function" ? resolvePwaLocale(pref) : "en";
+        const dict = (typeof PWA_I18N !== "undefined" && (PWA_I18N[loc] || PWA_I18N.en)) || {};
+        return dict[key] || fallback || key;
+      }
+
+      function cancelInFlightAI() {
+        if (state.autoTimer) {
+          clearTimeout(state.autoTimer);
+          state.autoTimer = null;
+        }
+        if (state.abortController) {
+          try { state.abortController.abort(); } catch {}
+          state.abortController = null;
+        }
+        state.streaming = false;
+        ["copyBtn", "shareBtn", "useAsInputBtn", "diffTab", "cleanTab", "instructionRunBtn"].forEach((id) => {
+          const el = $(id);
+          if (el) el.disabled = false;
+        });
+        const bar = $("loadingBar");
+        if (bar) bar.classList.add("hidden");
+        if (!state.lastResult) {
+          $("resultCard")?.classList.add("hidden");
+        }
+        syncUI();
+      }
+
       function syncSettingsView() {
         const locked = !state.connected;
         const showingSettings = locked || state.showSettings;
@@ -242,11 +275,13 @@
         const btn = $("settingsBtn");
         btn.classList.toggle("hidden", locked);
         btn.innerHTML = showingSettings ? ICON_DONE : ICON_GEAR;
-        btn.title = showingSettings ? "Done" : "Settings";
+        btn.title = showingSettings ? pwaT("btn.done", "Done") : pwaT("settings.title", "Settings");
 
         const pill = $("connStatusPill");
         pill.classList.toggle("connected", state.connected);
-        $("connStatusText").textContent = state.connected ? "Connected" : "Not connected";
+        $("connStatusText").textContent = state.connected
+          ? pwaT("status.connected", "Connected")
+          : pwaT("status.notConnected", "Not connected");
         $("disconnectBtn").classList.toggle("hidden", !state.connected && !state.apiKey);
         $("providerSection").classList.toggle("hidden", !state.connected);
         const topWrap = $("topbarProviderWrap");
@@ -260,7 +295,10 @@
         const keyDirty = $("apiKeyInput").value.trim() !== state.apiKey;
         const showSave = !state.connected || keyDirty;
         $("saveKeyBtn").classList.toggle("hidden", !showSave);
-        $("saveKeyBtn").textContent = state.connected && keyDirty ? "Update & Connect" : "Save & Connect";
+        $("saveKeyBtn").textContent =
+          state.connected && keyDirty
+            ? pwaT("btn.updateConnect", "Update & Connect")
+            : pwaT("btn.saveConnect", "Save & Connect");
       }
 
       function setSettingsOpen(open, errorMsg = "", userInitiated = false) {
@@ -370,8 +408,8 @@
           return;
         }
         const engName = engine === "languagetool" ? "LanguageTool" : "Harper";
-        $("hintsTitle").textContent = `Instant Hints (Local + ${engName})`;
-        $("fixAllBtn").textContent = `Fix All (${state.hints.length})`;
+        $("hintsTitle").textContent = `${pwaT("hints.prefix", "Instant Hints")} (Local + ${engName})`;
+        $("fixAllBtn").textContent = `${pwaT("btn.fixAll", "Fix All")} (${state.hints.length})`;
         $("hintsRow").innerHTML = state.hints
           .map((h, i) => {
             const cls = h.kind === "spelling" ? "spelling" : (h.kind === "formatting" || h.rule === "Spaces") ? "format" : "";
@@ -440,6 +478,7 @@
       function scheduleAutoRunOnControlChange() {
         clearTimeout(state.autoTimer);
         if (state.pillar === "fix") {
+          cancelInFlightAI();
           if (state.lastResult && state.lastResult.mode !== "fix_grammar") {
             state.lastResult = null;
             renderResult();
@@ -466,8 +505,10 @@
         $("resultCard").classList.remove("hidden");
         $("resultTitle").textContent =
           res.mode === "translate"
-            ? `Translation (${(state.languagePair[0] || "en").toUpperCase()} ⇄ ${(state.languagePair[1] || "de").toUpperCase()})`
-            : (res.changed ? "Suggested Changes" : "Looks great — no changes needed");
+            ? `${pwaT("result.translation", "Translation")} (${(state.languagePair[0] || "en").toUpperCase()} ⇄ ${(state.languagePair[1] || "de").toUpperCase()})`
+            : (res.changed
+                ? pwaT("result.suggestedChanges", "Suggested Changes")
+                : pwaT("result.noChanges", "Looks great — no changes needed"));
         $("copyBtn").className = "btn primary";
         $("diffTab").classList.toggle("active", state.viewMode === "diff");
         $("cleanTab").classList.toggle("active", state.viewMode === "clean");
@@ -532,6 +573,7 @@
         $("loadingBar").classList.remove("hidden");
         $("runBtn").disabled = true;
 
+        let controller = null;
         try {
           const payload = {
             text,
@@ -543,7 +585,10 @@
             preserve_formatting: true,
           };
           const quickSel = $("quickProviderSelect");
-          const prov = (quickSel && quickSel.value) || $("providerSelect").value;
+          const prov =
+            state.sessionProvider !== undefined && state.sessionProvider !== null
+              ? state.sessionProvider
+              : ((quickSel && quickSel.value) || $("providerSelect").value);
           if (prov && !(prov === "deepl" && state.pillar !== "translate")) payload.provider = prov;
           if (state.pillar === "rewrite") {
             const inst = $("instructionInput").value.trim();
@@ -552,10 +597,17 @@
           const terms = parseGlossary(localStorage.getItem(GLOSSARY_STORAGE_KEY) || "");
           if (terms.length) payload.protected_terms = terms;
 
-          const resp = await fetch("/v1/rewrite", {
+          if (state.abortController) {
+            try { state.abortController.abort(); } catch {}
+          }
+          controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+          state.abortController = controller;
+
+          const resp = await fetch("/v1/rewrite/stream", {
             method: "POST",
             headers: headers(),
             body: JSON.stringify(payload),
+            signal: controller ? controller.signal : undefined,
           });
           if (resp.status === 401) {
             state.connected = false;
@@ -576,18 +628,117 @@
                 : (err.detail || `Gateway returned an error (HTTP ${resp.status}).`)
             );
           }
-          state.lastResult = await resp.json();
+
+          let finalPayload = null;
+          let streamed = "";
+          if (resp.body && typeof resp.body.getReader === "function") {
+            const reader = resp.body.getReader();
+            const decoder = new TextDecoder("utf-8");
+            let buf = "";
+            let evType = "";
+            state.streaming = true;
+            state.lastResult = null;
+            ["copyBtn", "shareBtn", "useAsInputBtn", "diffTab", "cleanTab", "instructionRunBtn"].forEach((id) => {
+              const el = $(id);
+              if (el) el.disabled = true;
+            });
+            const card = $("resultCard");
+            const outEl = $("outputBox");
+            const metaEl = $("metaPill");
+            if (card && !state.showSettings) card.classList.remove("hidden");
+            const whyEl = $("whyBox");
+            if (whyEl) whyEl.classList.add("hidden");
+            if (metaEl) metaEl.textContent = pwaT("status.streaming", "● Streaming…");
+            if (outEl) outEl.textContent = "…";
+
+            try {
+              while (true) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                buf += decoder.decode(value, { stream: true });
+                let nl;
+                while ((nl = buf.indexOf("\n")) !== -1) {
+                  const line = buf.slice(0, nl).replace(/\r$/, "").trim();
+                  buf = buf.slice(nl + 1);
+                  if (!line) {
+                    evType = "";
+                    continue;
+                  }
+                  if (line.startsWith("event:")) {
+                    evType = line.slice(6).trim();
+                    continue;
+                  }
+                  if (!line.startsWith("data:")) continue;
+                  const raw = line.slice(5).trim();
+                  if (!raw) continue;
+                  let parsed = null;
+                  try { parsed = JSON.parse(raw); } catch { continue; }
+                  if (evType === "done") {
+                    finalPayload = parsed;
+                  } else if (evType === "error") {
+                    throw new Error(parsed.detail || "Gateway streaming error.");
+                  } else if (parsed && typeof parsed.delta === "string") {
+                    streamed += parsed.delta;
+                    const visible = streamed.split("---EXPLAIN---")[0].trimEnd();
+                    if (outEl) outEl.textContent = visible || "…";
+                  }
+                }
+              }
+            } finally {
+              await reader.cancel().catch(() => {});
+            }
+          }
+
+          if (controller && state.abortController !== controller) return;
+
+          if (!finalPayload && !streamed) {
+            const fallback = await fetch("/v1/rewrite", {
+              method: "POST",
+              headers: headers(),
+              body: JSON.stringify(payload),
+              signal: controller ? controller.signal : undefined,
+            });
+            if (fallback.status === 401) {
+              state.connected = false;
+              setSettingsOpen(true, "Gateway rejected your API key. Enter LEKTOR_API_KEY and tap Save & Connect.");
+              return;
+            }
+            if (!fallback.ok) throw new Error(`Gateway returned HTTP ${fallback.status}.`);
+            finalPayload = await fallback.json();
+          } else if (!finalPayload && streamed) {
+            throw new Error("Stream ended before completion. Please try again.");
+          }
+          if (controller && state.abortController !== controller) return;
+          if ($("inputText").value !== text) return;
+          state.lastResult = finalPayload;
           state.viewMode = activeMode() === "translate" ? "clean" : "diff";
           renderResult();
         } catch (err) {
+          if (err && err.name === "AbortError") return;
+          renderResult();
           showError(err.message || "Could not reach Lektor Gateway.");
         } finally {
-          $("loadingBar").classList.add("hidden");
-          syncUI();
+          if (!controller || state.abortController === controller) {
+            state.abortController = null;
+            state.streaming = false;
+            ["copyBtn", "shareBtn", "useAsInputBtn", "diffTab", "cleanTab", "instructionRunBtn"].forEach((id) => {
+              const el = $(id);
+              if (el) el.disabled = false;
+            });
+            $("loadingBar").classList.add("hidden");
+            syncUI();
+          }
         }
       }
 
       function onInputChanged() {
+        if (state.streaming || state.abortController) {
+          cancelInFlightAI();
+        }
+        if (!$("inputText").value.trim()) {
+          state.lastResult = null;
+          renderResult();
+        }
         syncUI();
         scheduleCheck();
       }
@@ -610,13 +761,16 @@
       $("whyBtn").addEventListener("click", () => {
         state.explain = !state.explain;
         syncUI();
+        if (!state.explain && $("whyBox")) {
+          $("whyBox").classList.add("hidden");
+        }
         if (
           state.explain &&
           state.lastResult &&
           (!state.lastResult.explanations || !state.lastResult.explanations.length) &&
           $("inputText").value.trim()
         ) {
-          runRewrite();
+          runAI();
         }
       });
       function persistGlossaryInput() {
@@ -705,6 +859,7 @@
       });
       $("providerSelect").addEventListener("change", () => {
         const val = $("providerSelect").value;
+        state.sessionProvider = null;
         const quick = $("quickProviderSelect");
         if (quick && quick.value !== val) quick.value = val;
         if (val) {
@@ -715,13 +870,9 @@
         syncLangCapabilityHint();
       });
       $("quickProviderSelect").addEventListener("change", () => {
+        // Session-only override: never mutate saved default provider in Settings/localStorage
         const val = $("quickProviderSelect").value;
-        $("providerSelect").value = val;
-        if (val) {
-          localStorage.setItem(PROVIDER_STORAGE_KEY, val);
-        } else {
-          localStorage.removeItem(PROVIDER_STORAGE_KEY);
-        }
+        state.sessionProvider = val;
         if ($("inputText").value.trim() && (state.lastResult || state.pillar !== "fix")) {
           runAI();
         }
@@ -791,6 +942,7 @@
       });
       $("instructionRunBtn").addEventListener("click", runAI);
       $("disconnectBtn").addEventListener("click", () => {
+        cancelInFlightAI();
         state.apiKey = "";
         state.connected = false;
         state.lastResult = null;
@@ -830,6 +982,7 @@
         } catch { showError("Clipboard paste blocked by browser — tap inside the box and Paste."); }
       });
       $("clearBtn").addEventListener("click", () => {
+        cancelInFlightAI();
         $("inputText").value = "";
         state.lastResult = null;
         renderResult();
@@ -839,6 +992,7 @@
       $("diffTab").addEventListener("click", () => { state.viewMode = "diff"; renderResult(); });
       $("cleanTab").addEventListener("click", () => { state.viewMode = "clean"; renderResult(); });
       $("dismissResultBtn").addEventListener("click", () => {
+        cancelInFlightAI();
         state.lastResult = null;
         renderResult();
         onInputChanged();
@@ -847,8 +1001,12 @@
         if (!state.lastResult) return;
         try {
           await navigator.clipboard.writeText(state.lastResult.rewritten_text);
-          $("copyBtn").textContent = "Copied";
-          setTimeout(() => { $("copyBtn").textContent = "Copy Result"; }, 1200);
+          if (state.copyTimer) clearTimeout(state.copyTimer);
+          $("copyBtn").textContent = pwaT("btn.copied", "Copied");
+          state.copyTimer = setTimeout(() => {
+            $("copyBtn").textContent = pwaT("btn.copyResult", "Copy Result");
+            state.copyTimer = null;
+          }, 1200);
         } catch {
           showError("Clipboard copy blocked by browser — select the result text and copy manually.");
         }
@@ -968,7 +1126,28 @@
           "settings.theme": "Theme",
           "settings.protectedTerms": "Protected Terms (comma-separated)",
           "btn.saveConnect": "Save & Connect",
+          "btn.updateConnect": "Update & Connect",
           "btn.disconnect": "Disconnect",
+          "btn.done": "Done",
+          "btn.copied": "Copied",
+          "status.connected": "Connected",
+          "status.notConnected": "Not connected",
+          "status.streaming": "● Streaming…",
+          "settings.localStorageNote": "Key is stored only in this browser's local storage.",
+          "btn.key": "Key",
+          "btn.fixAll": "Fix All",
+          "hints.prefix": "Instant Hints",
+          "hints.title": "Instant Hints (Local • 0 ms)",
+          "result.suggestedChanges": "Suggested Changes",
+          "result.noChanges": "Looks great — no changes needed",
+          "result.translation": "Translation",
+          "cta.fix": "AI Fix",
+          "cta.rephrase": "AI Rephrase",
+          "cta.clarity": "AI Clarity",
+          "cta.concise": "AI Concise",
+          "cta.formal": "AI Formal",
+          "cta.casual": "AI Casual",
+          "cta.academic": "AI Academic",
           "placeholder.ask": 'Optional instruction (e.g. "turn into 3 bullets")…',
           "placeholder.input": "Paste or type text to proofread, rewrite, or translate…",
         },
@@ -1003,7 +1182,28 @@
           "settings.theme": "Design",
           "settings.protectedTerms": "Geschützte Begriffe (kommagetrennt)",
           "btn.saveConnect": "Speichern & Verbinden",
+          "btn.updateConnect": "Aktualisieren & Verbinden",
           "btn.disconnect": "Trennen",
+          "btn.done": "Fertig",
+          "btn.copied": "Kopiert",
+          "status.connected": "Verbunden",
+          "status.notConnected": "Nicht verbunden",
+          "status.streaming": "● Übertragung…",
+          "settings.localStorageNote": "Schlüssel wird nur im lokalen Speicher dieses Browsers abgelegt.",
+          "btn.key": "Schlüssel",
+          "btn.fixAll": "Alle",
+          "hints.prefix": "Sofort-Hinweise",
+          "hints.title": "Sofort-Hinweise (Lokal • 0 ms)",
+          "result.suggestedChanges": "Vorschlag",
+          "result.noChanges": "Sieht gut aus — keine Änderungen nötig",
+          "result.translation": "Übersetzung",
+          "cta.fix": "KI Prüfen",
+          "cta.rephrase": "KI Neu",
+          "cta.clarity": "KI Klarer",
+          "cta.concise": "KI Kürzer",
+          "cta.formal": "KI Formell",
+          "cta.casual": "KI Locker",
+          "cta.academic": "KI Akademisch",
           "placeholder.ask": "Optionale Anweisung (z. B. ‚3 Stichpunkte‘)…",
           "placeholder.input": "Text eingeben oder einfügen zum Prüfen, Umformulieren oder Übersetzen…",
         },
@@ -1024,6 +1224,8 @@
           const key = el.getAttribute("data-i18n-placeholder");
           if (key && dict[key]) el.setAttribute("placeholder", dict[key]);
         });
+        syncUI();
+        if (state.lastResult) renderResult();
       }
 
       const THEME_STORAGE_KEY = "lektor_pwa_theme";
@@ -1070,6 +1272,9 @@
           if ($("uiLangSelect")) $("uiLangSelect").value = next;
           applyPwaI18n(next);
           syncPwaPrefSegs(next, $("themeModeSelect")?.value || "auto");
+          syncUI();
+          syncSettingsView();
+          renderResult();
         });
       });
 

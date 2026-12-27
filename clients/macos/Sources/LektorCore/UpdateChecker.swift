@@ -119,6 +119,7 @@ public enum UpdateChecker {
         var checksumsURL: URL?
         for asset in payload.assets ?? [] {
             guard let name = asset.name?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !name.contains("/"), !name.contains(".."),
                   let dlStr = asset.browser_download_url?.trimmingCharacters(in: .whitespacesAndNewlines),
                   dlStr.hasPrefix(trustedDownloadPrefix),
                   let dlURL = URL(string: dlStr) else {

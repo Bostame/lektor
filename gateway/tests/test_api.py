@@ -416,3 +416,62 @@ def test_mcp_and_rest_support_configurable_language_pairs(
     codes = [item["code"] for item in r_langs.json()]
     assert "en" in codes and "de" in codes and "fr" in codes and "tr" in codes and "bn" in codes
     assert len(codes) == 11
+
+
+def test_zero_pii_validation_error_and_deepl_mode_guard(client) -> None:
+    private_draft = "PRIVATE_DRAFT_TEXT_998877"
+    r_422 = client.post(
+        "/v1/rewrite",
+        headers=AUTH_HEADERS,
+        json={"text": private_draft, "mode": "invalid_mode_xyz"},
+    )
+    assert r_422.status_code == 422
+    assert private_draft not in r_422.text
+    assert "request_id" in r_422.json()
+
+    r_deepl = client.post(
+        "/v1/rewrite",
+        headers=AUTH_HEADERS,
+        json={"text": "Fix this text.", "mode": "fix_grammar", "provider": "deepl"},
+    )
+    assert r_deepl.status_code == 400
+    assert "translation mode" in r_deepl.json()["detail"].lower()
+
+
+def test_mcp_zero_pii_validation_and_jsonrpc_edge_cases(client) -> None:
+    private_inst = "MY_PRIVATE_TEXT_" + ("x" * 260)
+    r_val = client.post(
+        "/mcp",
+        headers=AUTH_HEADERS,
+        json={
+            "jsonrpc": "2.0",
+            "id": 99,
+            "method": "tools/call",
+            "params": {
+                "name": "lektor_rewrite",
+                "arguments": {"text": "Hello", "instruction": private_inst},
+            },
+        },
+    )
+    assert r_val.status_code == 200
+    assert r_val.json()["error"]["code"] == -32602
+    assert "MY_PRIVATE_TEXT_" not in r_val.text
+
+    r_non_dict = client.post("/mcp", headers=AUTH_HEADERS, json=[1, 2, 3])
+    assert r_non_dict.status_code == 200
+    assert r_non_dict.json()["error"]["code"] == -32600
+
+    r_notif = client.post(
+        "/mcp",
+        headers=AUTH_HEADERS,
+        json={"jsonrpc": "2.0", "method": "notifications/initialized"},
+    )
+    assert r_notif.status_code == 202
+
+    r_null_id = client.post(
+        "/mcp",
+        headers=AUTH_HEADERS,
+        json={"jsonrpc": "2.0", "id": None, "method": "ping"},
+    )
+    assert r_null_id.status_code == 200
+    assert r_null_id.json()["result"] == {}

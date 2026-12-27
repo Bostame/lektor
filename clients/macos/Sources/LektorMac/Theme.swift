@@ -16,14 +16,34 @@ enum LektorTheme {
             ? NSColor(red: 0.176, green: 0.831, blue: 0.749, alpha: 1.0)
             : NSColor(red: 0.059, green: 0.463, blue: 0.431, alpha: 1.0)
     })
-    /// Editorial Emerald (#34D399) for suggestions, insertions & connected status (matches logo).
-    static let suggestion = Color(red: 0.204, green: 0.827, blue: 0.600)
-    /// Muted Editorial Coral (#F87171) for spelling hints & diff deletions.
-    static let spelling = Color(red: 0.973, green: 0.443, blue: 0.443)
-    /// Warm Editorial Ochre (#FBBF24) for grammar hints & fallback indicators.
-    static let grammar = Color(red: 0.984, green: 0.749, blue: 0.141)
-    /// Calm Editorial Sky (#38BDF8) for whitespace/formatting hints (matches logo).
-    static let format = Color(red: 0.220, green: 0.741, blue: 0.973)
+    /// Adaptive Editorial Emerald (#34D399 dark / #047857 light) for suggestions, insertions & connected status.
+    static let suggestion = Color(nsColor: NSColor(name: nil) { appearance in
+        let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        return isDark
+            ? NSColor(red: 0.204, green: 0.827, blue: 0.600, alpha: 1.0)
+            : NSColor(red: 0.016, green: 0.471, blue: 0.341, alpha: 1.0)
+    })
+    /// Adaptive Editorial Coral/Crimson (#F87171 dark / #B91C1C light) for spelling hints & diff deletions.
+    static let spelling = Color(nsColor: NSColor(name: nil) { appearance in
+        let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        return isDark
+            ? NSColor(red: 0.973, green: 0.443, blue: 0.443, alpha: 1.0)
+            : NSColor(red: 0.725, green: 0.110, blue: 0.110, alpha: 1.0)
+    })
+    /// Adaptive Editorial Ochre (#FBBF24 dark / #B45309 light) for grammar hints & fallback indicators.
+    static let grammar = Color(nsColor: NSColor(name: nil) { appearance in
+        let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        return isDark
+            ? NSColor(red: 0.984, green: 0.749, blue: 0.141, alpha: 1.0)
+            : NSColor(red: 0.706, green: 0.325, blue: 0.035, alpha: 1.0)
+    })
+    /// Adaptive Editorial Sky (#38BDF8 dark / #0369A1 light) for whitespace/formatting hints.
+    static let format = Color(nsColor: NSColor(name: nil) { appearance in
+        let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        return isDark
+            ? NSColor(red: 0.220, green: 0.741, blue: 0.973, alpha: 1.0)
+            : NSColor(red: 0.012, green: 0.412, blue: 0.631, alpha: 1.0)
+    })
 
     /// Natural hairline borders (quiet containers vs tactile interactive elements).
     static let borderSubtle = Color.primary.opacity(0.08)

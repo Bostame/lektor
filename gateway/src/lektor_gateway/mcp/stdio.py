@@ -10,13 +10,17 @@ import sys
 
 from lektor_gateway.config import get_settings
 from lektor_gateway.mcp.server import LektorMCPServer
-from lektor_gateway.services.llm_client import build_provider_registry
+from lektor_gateway.services.llm_client import (
+    auto_discover_self_hosted_models,
+    build_provider_registry,
+)
 from lektor_gateway.services.rewriter import RewriteService
 
 
 async def _serve_stdio() -> None:
     settings = get_settings()
     registry = build_provider_registry(settings)
+    await auto_discover_self_hosted_models(settings, registry)
     rewriter = RewriteService(registry=registry, settings=settings)
     server = LektorMCPServer(rewriter=rewriter, registry=registry)
 
@@ -56,6 +60,7 @@ async def _serve_stdio() -> None:
                 sys.stdout.write(json.dumps(reply, ensure_ascii=False) + "\n")
                 sys.stdout.flush()
     finally:
+        await rewriter.close()
         await registry.close_all()
 
 

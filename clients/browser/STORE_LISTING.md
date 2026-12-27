@@ -62,7 +62,7 @@ Complete, review-ready metadata, permission justifications, privacy declarations
 | `scripting` | Injects `local_checker.js` and `content.js` on demand into tabs that were already open prior to extension install/update so users do not have to refresh tabs to invoke Lektor. |
 | `content_scripts` (`<all_urls>`) | Required for a general-purpose browser writing assistant so offline `0 ms` checks, inline underlines, and the Shadow DOM HUD work inside editable text fields on any website (Gmail, GitHub, Slack, Notion, webmail, forums). |
 | `host_permissions` (`localhost`, `127.0.0.1`, `generativelanguage.googleapis.com`, `api.anthropic.com`, `api.openai.com`, `api.mistral.ai`) | Least-privilege endpoints allowing the MV3 background service worker to send strictly user-triggered AI rewrite requests to the user's local Ollama/Gateway or chosen AI provider without exposing API keys to host pages. |
-| `optional_host_permissions` (`https://*/*`, `http://*/*`) | Requested strictly on demand for a single specific origin when a user explicitly configures a custom self-hosted Gateway or OpenAI-compatible LAN/VPN server URL in Settings and clicks Save. |
+| `optional_host_permissions` (`https://*/*`, `http://*/*`) | Requested strictly on demand for a single specific origin when a user explicitly configures a custom self-hosted Gateway, DeepL API (`api-free.deepl.com` / `api.deepl.com`), or OpenAI-compatible LAN/VPN server URL in Settings and clicks Save. |
 | `content_security_policy` (`'wasm-unsafe-eval'`) | Required exclusively to instantiate the bundled offline **Harper** WebAssembly grammar engine (`vendor/harper/harper_wasm_slim_bg.wasm`, Apache-2.0) inside the extension's background worker with zero remote code execution. |
 
 ### Remote Code Certification (Chrome Web Store)
@@ -134,3 +134,17 @@ make browser-package-firefox   # -> dist/lektor-browser-extension-firefox.zip (F
    - Paste Section 1 copy & Section 4 **Notes to Reviewer** → **Submit** (often approved in hours!).
 3. **Microsoft Edge Add-ons** (100% free forever):
    - Go to https://partner.microsoft.com/dashboard/microsoftedge → upload the exact same `dist/lektor-browser-extension.zip` + screenshots!
+
+---
+
+## Automated Store Updates on Every Release (Free)
+
+[`.github/workflows/release.yml`](../../.github/workflows/release.yml) automatically runs [`scripts/publish-browser-stores.py`](../../scripts/publish-browser-stores.py) (zero third-party dependencies) after every `v*` tag release. Each store is **independently opt-in** — add only the GitHub Repository Secrets (**Settings → Secrets and variables → Actions**) for the stores you want automated; unconfigured stores are skipped cleanly.
+
+All three store publishing APIs are **100% free**:
+
+| Store | Required GitHub Repository Secrets | Where to Generate |
+| :--- | :--- | :--- |
+| **Chrome Web Store** (API v2) | `CHROME_PUBLISHER_ID`, `CHROME_EXTENSION_ID`, `CHROME_CLIENT_ID`, `CHROME_CLIENT_SECRET`, `CHROME_REFRESH_TOKEN` | Chrome Developer Dashboard → Account (Publisher ID) + Google Cloud Console OAuth2 (`https://www.googleapis.com/auth/chromewebstore`) |
+| **Firefox Add-ons** (AMO API v5) | `FIREFOX_ADDON_ID`, `FIREFOX_JWT_ISSUER`, `FIREFOX_JWT_SECRET` | `https://addons.mozilla.org/developers/addon/api/key/` (`FIREFOX_ADDON_ID` is `lektor@bostame.github.io` from `manifest.firefox.json`) |
+| **Microsoft Edge Add-ons** (API v1.1) | `EDGE_PRODUCT_ID`, `EDGE_CLIENT_ID`, `EDGE_API_KEY` | Microsoft Partner Center → Edge Add-ons → Publish API → Create API credentials |

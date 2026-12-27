@@ -54,7 +54,7 @@
       hints.push({
         start: m.index,
         end: m.index + m[0].length,
-        original: "␣␣",
+        original: m[0],
         suggestion: " ",
         kind: "format",
         reason: "Extra spaces",
@@ -67,7 +67,7 @@
       hints.push({
         start: m.index,
         end: m.index + m[0].length,
-        original: "␣ before punct",
+        original: m[0],
         suggestion: "",
         kind: "format",
         reason: "Extra space before punctuation",
@@ -107,24 +107,26 @@
       }
     }
 
-    // 6. German Duden spacing & frequent traps (0 ms)
-    const deRules = [
-      { re: /\bz\.B\./gi, rep: "z. B.", kind: "format", reason: "Duden spacing: 'z. B.'" },
-      { re: /\bd\.h\./gi, rep: "d. h.", kind: "format", reason: "Duden spacing: 'd. h.'" },
-      { re: /\bu\.a\./gi, rep: "u. a.", kind: "format", reason: "Duden spacing: 'u. a.'" },
-      { re: /\bein bischen\b/gi, rep: "ein bisschen", kind: "grammar", reason: "Rechtschreibung: 'ein bisschen'" },
-      { re: /\bim vorraus\b/gi, rep: "im Voraus", kind: "grammar", reason: "Rechtschreibung: 'im Voraus'" },
-    ];
-    for (const rule of deRules) {
-      while ((m = rule.re.exec(text)) !== null) {
-        hints.push({
-          start: m.index,
-          end: m.index + m[0].length,
-          original: m[0],
-          suggestion: rule.rep,
-          kind: rule.kind,
-          reason: rule.reason,
-        });
+    // 6. German Duden spacing & frequent traps (0 ms — only for German or Auto)
+    if (language === "de" || language === "auto") {
+      const deRules = [
+        { re: /\bz\.B\./gi, rep: "z. B.", kind: "format", reason: "Duden spacing: 'z. B.'" },
+        { re: /\bd\.h\./gi, rep: "d. h.", kind: "format", reason: "Duden spacing: 'd. h.'" },
+        { re: /\bu\.a\./gi, rep: "u. a.", kind: "format", reason: "Duden spacing: 'u. a.'" },
+        { re: /\bein bischen\b/gi, rep: "ein bisschen", kind: "grammar", reason: "Rechtschreibung: 'ein bisschen'" },
+        { re: /\bim vorraus\b/gi, rep: "im Voraus", kind: "grammar", reason: "Rechtschreibung: 'im Voraus'" },
+      ];
+      for (const rule of deRules) {
+        while ((m = rule.re.exec(text)) !== null) {
+          hints.push({
+            start: m.index,
+            end: m.index + m[0].length,
+            original: m[0],
+            suggestion: rule.rep,
+            kind: rule.kind,
+            reason: rule.reason,
+          });
+        }
       }
     }
 
@@ -217,33 +219,35 @@
     }
 
     // 9. High-frequency German spelling typos (0 ms offline)
-    const deSpelling = {
-      vieleicht: "vielleicht",
-      standart: "Standard",
-      nähmlich: "nämlich",
-      algemein: "allgemein",
-      warscheinlich: "wahrscheinlich",
-      maschiene: "Maschine",
-    };
-    const deWordRe = /\b([A-Za-zÄÖÜäöüß]+)\b/g;
-    while ((m = deWordRe.exec(text)) !== null) {
-      const orig = m[1];
-      const fix = deSpelling[orig.toLowerCase()];
-      if (fix) {
-        const isSentenceStart =
-          m.index === 0 || /(?:^\s*|[A-Za-zÄÖÜäöüß]{2,}[.!?]\s+)$/.test(text.slice(0, m.index));
-        const rep =
-          orig[0] === orig[0].toUpperCase() || isSentenceStart
-            ? fix[0].toUpperCase() + fix.slice(1)
-            : fix;
-        hints.push({
-          start: m.index,
-          end: m.index + orig.length,
-          original: orig,
-          suggestion: rep,
-          kind: "spelling",
-          reason: "Rechtschreibung",
-        });
+    if (language === "de" || language === "auto") {
+      const deSpelling = {
+        vieleicht: "vielleicht",
+        standart: "Standard",
+        nähmlich: "nämlich",
+        algemein: "allgemein",
+        warscheinlich: "wahrscheinlich",
+        maschiene: "Maschine",
+      };
+      const deWordRe = /\b([A-Za-zÄÖÜäöüß]+)\b/g;
+      while ((m = deWordRe.exec(text)) !== null) {
+        const orig = m[1];
+        const fix = deSpelling[orig.toLowerCase()];
+        if (fix) {
+          const isSentenceStart =
+            m.index === 0 || /(?:^\s*|[A-Za-zÄÖÜäöüß]{2,}[.!?]\s+)$/.test(text.slice(0, m.index));
+          const rep =
+            orig[0] === orig[0].toUpperCase() || isSentenceStart
+              ? fix[0].toUpperCase() + fix.slice(1)
+              : fix;
+          hints.push({
+            start: m.index,
+            end: m.index + orig.length,
+            original: orig,
+            suggestion: rep,
+            kind: "spelling",
+            reason: "Rechtschreibung",
+          });
+        }
       }
     }
 

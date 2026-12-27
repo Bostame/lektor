@@ -139,6 +139,7 @@ All four surfaces (`Lektor.app`, Browser Extension popup + Shadow DOM HUD, Phone
 | **REL-03** | **Local-First HITL Sign-Off Gate:** All automated suites pass locally, Universal `dist/Lektor.app` is rebuilt & visually verified, unpacked `clients/browser/` is reloaded & visually verified, and the maintainer signs off before `git push`, PR squash-merge into `main`, and tagging a release. | Maintainer approval |
 | **REL-04** | **Mandatory Website Update Gate (`site/index.html`):** Before cutting any version tag, verify `site/index.html` reflects the new version, download CTA, feature highlights, and any UI/copy/screenshot changes shipped in that release. | Local browser preview + diff audit |
 | **REL-05** | **Conventional PR & Commit Title Parity:** PR titles and squash-merge commit titles on `main` must use the exact same clean Conventional Commits format (`feat(scope): ...`, `fix(scope): ...`, `docs(scope): ...`, `chore(release): vX.Y.Z — ...`) with zero mismatched or ad-hoc titles. | PR creation & merge check |
+| **REL-06** | **Continuous Dependency & Supply-Chain Routine:** Grouped weekly Dependabot PRs (`.github/dependabot.yml` — Cargo `/clients/desktop`, pip `/gateway`, GitHub Actions `/`) must pass full CI before squash-merge; any new direct dependency must be permissive-licensed (checked against `clients/desktop/deny.toml`) and documented in `THIRD_PARTY_LICENSES.md`. | Dependabot CI + `deny.toml` + `THIRD_PARTY_LICENSES.md` |
 
 ---
 
@@ -161,7 +162,13 @@ node --test clients/browser/local_checker.test.mjs
 swift run --disable-sandbox --package-path clients/macos LektorCoreTests
 bash clients/macos/scripts/bundle-app.sh --disable-sandbox
 
-# 4. Security, Architecture & Legal invariants (must return 0 matches)
+# 4. Windows & Linux Desktop security, Clippy (pedantic) & Rust unit tests
+node --test clients/desktop/ui_security.test.mjs
+cargo clippy --workspace --all-targets --manifest-path clients/desktop/Cargo.toml -- -D warnings
+cargo test --workspace --manifest-path clients/desktop/Cargo.toml
+
+# 5. Security, Architecture & Legal invariants (must return 0 matches)
 ! grep -nE 'innerHTML|outerHTML|insertAdjacentHTML|document\.write|DOMParser' clients/browser/*.js
+! grep -nE 'innerHTML|outerHTML|insertAdjacentHTML|document\.write|DOMParser' clients/desktop/ui/*.js
 ! grep -nE '@State\b' clients/macos/Sources/LektorMac/*.swift
 ```
