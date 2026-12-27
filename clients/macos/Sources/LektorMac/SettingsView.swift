@@ -3,6 +3,14 @@ import SwiftUI
 private final class GlossaryDraftBox: ObservableObject {
     @Published var text = ""
     @Published var inlineSaveFlash = false
+    @Published var cardsContentHeight: CGFloat = 0
+}
+
+private struct SettingsBodyHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
 }
 
 struct SettingsView: View {
@@ -68,15 +76,34 @@ struct SettingsView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
             }
 
-            // Scrollable cards + footer start below the pinned Settings header
-            let maxCardsHeight = max(420, (NSScreen.main?.visibleFrame.height ?? 820) - 175)
-            ViewThatFits(in: .vertical) {
+            // Bounded scrollable cards region between pinned Settings header & pinned footer.
+            // Shrinks tightly to content when compact; scrolls cleanly above the macOS Dock when expanded.
+            let maxCardsHeight = state.settingsScrollMaxHeight
+            let measured = glossaryDraft.cardsContentHeight
+            let needsScroll = measured > maxCardsHeight + 2
+            let resolvedScrollHeight = measured > 40 ? min(ceil(measured), maxCardsHeight) : min(460, maxCardsHeight)
+
+            ScrollView(.vertical, showsIndicators: needsScroll) {
                 settingsCardsBody
-                ScrollView(.vertical, showsIndicators: false) {
-                    settingsCardsBody
-                }
-                .frame(maxHeight: maxCardsHeight)
+                    .padding(.trailing, needsScroll ? 6 : 0)
+                    .background(
+                        GeometryReader { geo in
+                            Color.clear.preference(key: SettingsBodyHeightKey.self, value: geo.size.height)
+                        }
+                    )
             }
+            .frame(height: resolvedScrollHeight)
+            .onPreferenceChange(SettingsBodyHeightKey.self) { height in
+                guard height > 40, abs(glossaryDraft.cardsContentHeight - height) > 1.0 else { return }
+                glossaryDraft.cardsContentHeight = height
+            }
+
+            if needsScroll {
+                Divider()
+                    .opacity(0.45)
+            }
+
+            settingsFooterBar
         }
     }
 
@@ -709,9 +736,12 @@ struct SettingsView: View {
                     }
                 }
             }
+        }
+    }
 
-            // Dedicated Quiet Footer Bar (or first-run Start Writing CTA)
-            HStack(alignment: .bottom, spacing: 8) {
+    private var settingsFooterBar: some View {
+        // Dedicated Quiet Footer Bar (always pinned below the scrollable Settings cards)
+        HStack(alignment: .bottom, spacing: 8) {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 5) {
                         Image(systemName: "lock.shield")
@@ -769,13 +799,12 @@ struct SettingsView: View {
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
                             .stroke(LektorTheme.borderSubtle, lineWidth: 0.75)
                     )
-                    Text("v\(appVersion)")
-                        .font(.system(size: 11, weight: .medium).monospacedDigit())
-                        .foregroundColor(.secondary.opacity(0.75))
-                }
-            }
-            .padding(.top, 2)
+            Text("v\(appVersion)")
+                .font(.system(size: 11, weight: .medium).monospacedDigit())
+                .foregroundColor(.secondary.opacity(0.75))
         }
+        }
+        .padding(.top, 2)
     }
 
     @ViewBuilder

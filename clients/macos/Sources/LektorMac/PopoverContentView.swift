@@ -1420,7 +1420,7 @@ private struct AutoSizingWindowBridge: NSViewRepresentable {
             return
         }
         var frame = window.frame
-        let topY = frame.maxY
+        let topY = min(frame.maxY, visibleFrame.maxY - 6)
         frame.size = neededFrame.size
         frame.origin.x = min(max(frame.origin.x, visibleFrame.minX + 10), visibleFrame.maxX - neededFrame.width - 10)
         frame.origin.y = max(visibleFrame.minY + 12, topY - neededFrame.height)
