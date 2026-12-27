@@ -20,7 +20,11 @@ verify_file_sha256() {
   local expected="$2"
   [[ -f "${file}" ]] || return 1
   local actual
-  actual="$(shasum -a 256 "${file}" | awk '{print $1}')"
+  if command -v shasum >/dev/null 2>&1; then
+    actual="$(shasum -a 256 "${file}" | awk '{print $1}')"
+  else
+    actual="$(sha256sum "${file}" | awk '{print $1}')"
+  fi
   [[ "${actual}" == "${expected}" ]]
 }
 

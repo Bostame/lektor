@@ -20,6 +20,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -294,6 +295,17 @@ def main(argv: list[str] | None = None) -> int:
     if not args.firefox_zip.is_file():
         print(f"[error] Firefox zip not found: {args.firefox_zip}", file=sys.stderr)
         return 1
+
+    for label, zpath in [("Chromium", args.chromium_zip), ("Firefox", args.firefox_zip)]:
+        with zipfile.ZipFile(zpath, "r") as zf:
+            manifest = json.loads(zf.read("manifest.json").decode("utf-8"))
+        manifest_ver = str(manifest.get("version", "")).strip()
+        if manifest_ver != args.version:
+            print(
+                f"[error] {label} manifest.json version ({manifest_ver}) does not match release version ({args.version})",
+                file=sys.stderr,
+            )
+            return 1
 
     results: list[tuple[str, str]] = []
     failures: list[str] = []

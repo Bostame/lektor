@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import shutil
 import time
 from typing import Any, Literal
@@ -19,6 +20,9 @@ _CANDIDATE_HARPER_PATHS = (
     "/opt/homebrew/bin/harper-cli",
     "/usr/local/bin/harper-cli",
 )
+
+
+_NON_LATIN_SCRIPT_RE = re.compile(r"[\u0980-\u09FF\u0400-\u04FF\u0600-\u06FF\u4E00-\u9FFF]")
 
 
 def looks_likely_german(text: str) -> bool:
@@ -226,7 +230,13 @@ class GrammarCheckService:
         if (
             self._harper_bin
             and req.language in (LanguageCode.EN, LanguageCode.AUTO)
-            and (req.language == LanguageCode.EN or not looks_likely_german(req.text))
+            and (
+                req.language == LanguageCode.EN
+                or (
+                    not looks_likely_german(req.text)
+                    and not _NON_LATIN_SCRIPT_RE.search(req.text)
+                )
+            )
         ):
             harper_hints = await self._check_harper(req.text)
             if ignored_lower:

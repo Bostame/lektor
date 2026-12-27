@@ -1254,6 +1254,10 @@ function saveSettings(andTest = false) {
                 return opt;
               });
               detectedModelSelect.replaceChildren(...opts);
+              const curModel = (document.getElementById("directModel")?.value || "").trim();
+              if (curModel && resp.models.includes(curModel)) {
+                detectedModelSelect.value = `${preset}|${resolvedUrl}|${curModel}`;
+              }
               detectedModelsWrap.classList.remove("hidden");
             }
           }
@@ -1560,10 +1564,8 @@ detectLocalBtn?.addEventListener("click", () => {
     if (directModelInput && primary.recommendedModel) directModelInput.value = primary.recommendedModel;
     currentRouteBaseUrls[primary.preset] = primary.baseUrl;
     if (primary.recommendedModel) currentRouteModels[primary.preset] = primary.recommendedModel;
-    for (const srv of servers) {
-      if (Array.isArray(srv.models) && srv.models.length) {
-        fetchedModelsByRoute[srv.preset] = srv.models;
-      }
+    if (Array.isArray(primary.models) && primary.models.length) {
+      fetchedModelsByRoute[primary.preset] = primary.models;
     }
     saveFetchedModelsToStorage();
     const count = primary.models.length;
@@ -1581,6 +1583,9 @@ detectLocalBtn?.addEventListener("click", () => {
         }
       }
       detectedModelSelect.replaceChildren(...opts);
+      if (primary.recommendedModel) {
+        detectedModelSelect.value = `${primary.preset}|${primary.baseUrl}|${primary.recommendedModel}`;
+      }
       detectedModelsWrap.classList.toggle("hidden", opts.length === 0);
     }
     setStatus(
@@ -1599,6 +1604,8 @@ detectedModelSelect?.addEventListener("change", () => {
     if (presetEl) presetEl.value = preset;
     if (urlEl) urlEl.value = baseUrl;
     if (modelEl) modelEl.value = model;
+    currentRouteBaseUrls[preset] = baseUrl;
+    currentRouteModels[preset] = model;
     syncVisibility();
   }
 });

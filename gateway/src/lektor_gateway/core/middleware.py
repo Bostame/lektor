@@ -39,6 +39,10 @@ class TokenBucketRateLimiter:
             stale_keys = [k for k, b in self._buckets.items() if (now - b.last_refill) > 120.0]
             for k in stale_keys:
                 del self._buckets[k]
+            if len(self._buckets) > 4096:
+                oldest = sorted(self._buckets.items(), key=lambda kv: kv[1].last_refill)
+                for k, _ in oldest[: len(self._buckets) - 2048]:
+                    del self._buckets[k]
         bucket = self._buckets[client_key]
         elapsed = max(0.0, now - bucket.last_refill)
         bucket.tokens = min(self.capacity, bucket.tokens + elapsed * self.refill_per_sec)

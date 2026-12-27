@@ -42,6 +42,8 @@ struct AppState {
     has_tray: AtomicBool,
     shortcuts_registered: AtomicBool,
     last_summon_ms: AtomicU64,
+    #[cfg(target_os = "linux")]
+    resize_gen: AtomicU64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -121,6 +123,13 @@ fn format_desktop_autostart_entry(exe_path: &str) -> String {
 fn apply_launch_at_login(enabled: bool) -> Result<(), String> {
     use std::os::unix::fs::PermissionsExt as _;
 
+    if std::env::var("FLATPAK_ID").is_ok_and(|v| !v.trim().is_empty()) {
+        return Err(
+            "In Flatpak, manage autostart from your desktop's Startup Applications settings."
+                .to_owned(),
+        );
+    }
+
     let autostart_dir = std::env::var_os("XDG_CONFIG_HOME")
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
@@ -157,13 +166,23 @@ fn apply_launch_at_login(enabled: bool) -> Result<(), String> {
 }
 
 #[cfg(target_os = "windows")]
+fn resolve_windows_reg_exe() -> PathBuf {
+    std::env::var_os("SystemRoot")
+        .filter(|v| !v.is_empty())
+        .map(|root| PathBuf::from(root).join("System32").join("reg.exe"))
+        .filter(|p| p.is_file())
+        .unwrap_or_else(|| PathBuf::from("reg.exe"))
+}
+
+#[cfg(target_os = "windows")]
 fn apply_launch_at_login(enabled: bool) -> Result<(), String> {
     use std::os::windows::process::CommandExt as _;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     const RUN_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+    let reg_exe = resolve_windows_reg_exe();
 
     if !enabled {
-        let _ = std::process::Command::new("reg.exe")
+        let _ = std::process::Command::new(&reg_exe)
             .args(["delete", RUN_KEY, "/v", "Lektor", "/f"])
             .creation_flags(CREATE_NO_WINDOW)
             .output();
@@ -173,7 +192,7 @@ fn apply_launch_at_login(enabled: bool) -> Result<(), String> {
     let exe_path = std::env::current_exe()
         .map_err(|_| "Could not resolve Lektor executable path for startup.".to_owned())?;
     let value = format!("\"{}\" --autostart", exe_path.display());
-    let out = std::process::Command::new("reg.exe")
+    let out = std::process::Command::new(&reg_exe)
         .args([
             "add", RUN_KEY, "/v", "Lektor", "/t", "REG_SZ", "/d", &value, "/f",
         ])
@@ -206,6 +225,17 @@ fn resolve_cli_command() -> String {
             } else {
                 trimmed.to_owned()
             };
+        }
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(s) = exe.to_str() {
+            if s != "/usr/bin/lektor-desktop" && s != "/usr/local/bin/lektor-desktop" {
+                return if s.contains(' ') {
+                    format!("\"{s}\"")
+                } else {
+                    s.to_owned()
+                };
+            }
         }
     }
     "lektor-desktop".to_owned()
@@ -302,22 +332,14 @@ fn configure_gnome_shortcuts(enable: bool) -> Result<bool, String> {
         .args(["get", GNOME_MEDIA_KEYS_SCHEMA, "custom-keybindings"])
         .output()
         .map_err(|_| "Failed to read GNOME custom keyboard shortcuts.".to_owned())?;
+    if !cur_out.status.success() {
+        return Err("Could not read existing GNOME custom keyboard shortcuts.".to_owned());
+    }
     let current = String::from_utf8_lossy(&cur_out.stdout);
     let updated = merge_gsettings_keybinding_list(&current, &GNOME_LEKTOR_SLOTS, enable);
 
-    let set_list = std::process::Command::new("gsettings")
-        .args([
-            "set",
-            GNOME_MEDIA_KEYS_SCHEMA,
-            "custom-keybindings",
-            &updated,
-        ])
-        .output()
-        .map_err(|_| "Failed to update GNOME custom keyboard shortcuts.".to_owned())?;
-    if !set_list.status.success() {
-        return Err("GNOME rejected the keyboard shortcuts update.".to_owned());
-    }
-
+    // Populate relocatable keybinding entries BEFORE appending them to `custom-keybindings`
+    // so `gsd-media-keys` never observes half-configured slots.
     if enable {
         let cli = resolve_cli_command();
         let specs = [
@@ -355,6 +377,28 @@ fn configure_gnome_shortcuts(enable: bool) -> Result<bool, String> {
                     return Err("GNOME rejected one of the Lektor shortcut entries.".to_owned());
                 }
             }
+        }
+    }
+
+    let set_list = std::process::Command::new("gsettings")
+        .args([
+            "set",
+            GNOME_MEDIA_KEYS_SCHEMA,
+            "custom-keybindings",
+            &updated,
+        ])
+        .output()
+        .map_err(|_| "Failed to update GNOME custom keyboard shortcuts.".to_owned())?;
+    if !set_list.status.success() {
+        return Err("GNOME rejected the keyboard shortcuts update.".to_owned());
+    }
+
+    if !enable {
+        for slot in GNOME_LEKTOR_SLOTS {
+            let schema_path = format!("{GNOME_CUSTOM_KEYBINDING_SCHEMA}:{slot}");
+            let _ = std::process::Command::new("gsettings")
+                .args(["reset-recursively", &schema_path])
+                .output();
         }
     }
     Ok(enable)
@@ -712,14 +756,46 @@ fn lektor_resize_window(app: AppHandle, height: f64) {
             (logical_h - 90.0).clamp(420.0, 740.0)
         });
         let clamped_h = height.clamp(270.0, max_h);
-        let current_w = win
-            .inner_size()
-            .ok()
-            .zip(win.scale_factor().ok())
-            .map_or(588.0, |(sz, scale)| {
-                (f64::from(sz.width) / scale).clamp(520.0, 960.0)
-            });
+        let (current_w, current_h) = win.inner_size().ok().zip(win.scale_factor().ok()).map_or(
+            (588.0, clamped_h),
+            |(sz, scale)| {
+                (
+                    (f64::from(sz.width) / scale).clamp(520.0, 960.0),
+                    f64::from(sz.height) / scale,
+                )
+            },
+        );
+        let _ = win.set_min_size(Some(tauri::LogicalSize::new(520.0, 270.0)));
+        // On Linux GTK3/Wayland, WebKitGTK can hold onto its previous expanded height;
+        // briefly applying a max_size hint forces Mutter to commit the shrink configure cycle,
+        // then releases max_size ~65 ms later (guarded by a generation counter).
+        #[cfg(target_os = "linux")]
+        let shrinking = clamped_h + 4.0 < current_h;
+        #[cfg(target_os = "linux")]
+        let resize_gen = {
+            let state = app.state::<AppState>();
+            state.resize_gen.fetch_add(1, Ordering::Relaxed) + 1
+        };
+        #[cfg(target_os = "linux")]
+        if shrinking {
+            let _ = win.set_max_size(Some(tauri::LogicalSize::new(960.0, clamped_h)));
+        }
+        #[cfg(not(target_os = "linux"))]
+        let _ = current_h;
         let _ = win.set_size(tauri::LogicalSize::new(current_w, clamped_h));
+        #[cfg(target_os = "linux")]
+        if shrinking {
+            let app_release = app.clone();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(std::time::Duration::from_millis(65)).await;
+                let state = app_release.state::<AppState>();
+                if state.resize_gen.load(Ordering::Relaxed) == resize_gen {
+                    if let Some(w) = app_release.get_webview_window("main") {
+                        let _ = w.set_max_size(None::<tauri::LogicalSize<f64>>);
+                    }
+                }
+            });
+        }
     }
 }
 
@@ -907,14 +983,24 @@ fn send_shortcut_combo(ch: char) {
     let Ok(mut enigo) = Enigo::new(&Settings::default()) else {
         return;
     };
-    // Release all global-hotkey modifiers (Windows Ctrl+Alt / Linux Alt+Shift / AltGr) first
+    // Release both left and right global-hotkey modifiers (Windows Ctrl+Alt/AltGr, Linux Alt+Shift)
     let _ = enigo.key(Key::Shift, Direction::Release);
+    let _ = enigo.key(Key::RShift, Direction::Release);
     let _ = enigo.key(Key::Alt, Direction::Release);
     let _ = enigo.key(Key::Control, Direction::Release);
+    let _ = enigo.key(Key::RControl, Direction::Release);
     let _ = enigo.key(Key::Meta, Direction::Release);
     std::thread::sleep(std::time::Duration::from_millis(25));
     let _ = enigo.key(Key::Control, Direction::Press);
-    let _ = enigo.key(Key::Unicode(ch), Direction::Click);
+    #[cfg(target_os = "windows")]
+    let target_key = match ch.to_ascii_lowercase() {
+        'c' => Key::C,
+        'v' => Key::V,
+        _ => Key::Unicode(ch),
+    };
+    #[cfg(not(target_os = "windows"))]
+    let target_key = Key::Unicode(ch);
+    let _ = enigo.key(target_key, Direction::Click);
     let _ = enigo.key(Key::Control, Direction::Release);
 }
 
@@ -982,6 +1068,20 @@ fn present_and_emit_summon(
         state.last_summon_ms.store(now, Ordering::Relaxed);
         let was_visible = win.is_visible().unwrap_or(false);
         let was_focused = win.is_focused().unwrap_or(false);
+        let has_clip = clipboard_text.is_some();
+        let defer_wayland = is_wayland_session() && !has_clip && !was_focused;
+        let payload = SummonPayload {
+            pillar,
+            auto_run,
+            clipboard_text,
+        };
+        // Arm `pending_wayland_summon` BEFORE show/set_focus so `WindowEvent::Focused(true)`
+        // can never race ahead of storing the deferred Wayland clipboard summon.
+        if defer_wayland {
+            if let Ok(mut pending) = state.pending_wayland_summon.lock() {
+                *pending = Some((payload.clone(), now));
+            }
+        }
         // On Wayland, re-mapping an unfocused visible window via hide+show creates a fresh
         // xdg_toplevel surface so GNOME Mutter brings Lektor forward instead of leaving it behind.
         if is_wayland_session() && was_visible && !was_focused {
@@ -990,20 +1090,18 @@ fn present_and_emit_summon(
         let _ = win.unminimize();
         let _ = win.show();
         let _ = win.set_focus();
-        let has_clip = clipboard_text.is_some();
-        let payload = SummonPayload {
-            pillar,
-            auto_run,
-            clipboard_text,
-        };
-        // On GNOME Wayland, clipboard reads are denied until the window holds keyboard focus.
-        // If empty right now, re-read on the incoming `WindowEvent::Focused(true)` event.
-        if is_wayland_session() && !has_clip && !was_focused {
-            if let Ok(mut pending) = state.pending_wayland_summon.lock() {
-                *pending = Some((payload.clone(), now));
-            }
+        if defer_wayland {
+            let _ = win.emit(
+                "lektor:summon",
+                SummonPayload {
+                    pillar,
+                    auto_run: false,
+                    clipboard_text: None,
+                },
+            );
+        } else {
+            let _ = win.emit("lektor:summon", payload);
         }
-        let _ = win.emit("lektor:summon", payload);
     }
 }
 
@@ -1106,10 +1204,30 @@ pub fn run() -> Result<(), tauri::Error> {
             let startup_args: Vec<String> = std::env::args().collect();
             let launched_autostart = startup_args.iter().any(|a| a == "--autostart");
             let startup_summon = parse_summon_args(&startup_args);
-            let initial_summon = startup_summon.map(|(pillar, auto_run)| SummonPayload {
-                pillar,
-                auto_run,
-                clipboard_text: read_clipboard_snapshot(app.handle()),
+            let boot_clip = read_clipboard_snapshot(app.handle());
+            let mut pending_boot_wayland = None;
+            let initial_summon = startup_summon.map(|(pillar, auto_run)| {
+                if is_wayland_session() && boot_clip.is_none() {
+                    pending_boot_wayland = Some((
+                        SummonPayload {
+                            pillar,
+                            auto_run,
+                            clipboard_text: None,
+                        },
+                        now_epoch_ms(),
+                    ));
+                    SummonPayload {
+                        pillar,
+                        auto_run: false,
+                        clipboard_text: None,
+                    }
+                } else {
+                    SummonPayload {
+                        pillar,
+                        auto_run,
+                        clipboard_text: boot_clip.clone(),
+                    }
+                }
             });
 
             app.manage(AppState {
@@ -1117,13 +1235,15 @@ pub fn run() -> Result<(), tauri::Error> {
                 gateway_providers: Mutex::new(Vec::new()),
                 secret_presence: Mutex::new(HashMap::new()),
                 initial_summon: Mutex::new(initial_summon),
-                pending_wayland_summon: Mutex::new(None),
+                pending_wayland_summon: Mutex::new(pending_boot_wayland),
                 config_path,
                 is_pinned: AtomicBool::new(initial_pinned),
                 is_modal_open: AtomicBool::new(false),
                 has_tray: AtomicBool::new(false),
                 shortcuts_registered: AtomicBool::new(false),
                 last_summon_ms: AtomicU64::new(now_epoch_ms()),
+                #[cfg(target_os = "linux")]
+                resize_gen: AtomicU64::new(0),
             });
 
             let (tray_ok, shortcuts_ok) = setup_tray_and_shortcuts(app)?;
@@ -1187,10 +1307,8 @@ pub fn run() -> Result<(), tauri::Error> {
                         .and_then(|mut g| g.take());
                     if let Some((mut payload, ts)) = pending {
                         if now_epoch_ms().saturating_sub(ts) <= 3500 {
-                            if let Some(clip) = read_clipboard_snapshot(window.app_handle()) {
-                                payload.clipboard_text = Some(clip);
-                                let _ = window.emit("lektor:summon", payload);
-                            }
+                            payload.clipboard_text = read_clipboard_snapshot(window.app_handle());
+                            let _ = window.emit("lektor:summon", payload);
                         }
                     }
                 }

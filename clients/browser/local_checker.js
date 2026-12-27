@@ -219,33 +219,35 @@
     }
 
     // 9. High-frequency German spelling typos (0 ms offline)
-    const deSpelling = {
-      vieleicht: "vielleicht",
-      standart: "Standard",
-      nähmlich: "nämlich",
-      algemein: "allgemein",
-      warscheinlich: "wahrscheinlich",
-      maschiene: "Maschine",
-    };
-    const deWordRe = /\b([A-Za-zÄÖÜäöüß]+)\b/g;
-    while ((m = deWordRe.exec(text)) !== null) {
-      const orig = m[1];
-      const fix = deSpelling[orig.toLowerCase()];
-      if (fix) {
-        const isSentenceStart =
-          m.index === 0 || /(?:^\s*|[A-Za-zÄÖÜäöüß]{2,}[.!?]\s+)$/.test(text.slice(0, m.index));
-        const rep =
-          orig[0] === orig[0].toUpperCase() || isSentenceStart
-            ? fix[0].toUpperCase() + fix.slice(1)
-            : fix;
-        hints.push({
-          start: m.index,
-          end: m.index + orig.length,
-          original: orig,
-          suggestion: rep,
-          kind: "spelling",
-          reason: "Rechtschreibung",
-        });
+    if (language === "de" || language === "auto") {
+      const deSpelling = {
+        vieleicht: "vielleicht",
+        standart: "Standard",
+        nähmlich: "nämlich",
+        algemein: "allgemein",
+        warscheinlich: "wahrscheinlich",
+        maschiene: "Maschine",
+      };
+      const deWordRe = /\b([A-Za-zÄÖÜäöüß]+)\b/g;
+      while ((m = deWordRe.exec(text)) !== null) {
+        const orig = m[1];
+        const fix = deSpelling[orig.toLowerCase()];
+        if (fix) {
+          const isSentenceStart =
+            m.index === 0 || /(?:^\s*|[A-Za-zÄÖÜäöüß]{2,}[.!?]\s+)$/.test(text.slice(0, m.index));
+          const rep =
+            orig[0] === orig[0].toUpperCase() || isSentenceStart
+              ? fix[0].toUpperCase() + fix.slice(1)
+              : fix;
+          hints.push({
+            start: m.index,
+            end: m.index + orig.length,
+            original: orig,
+            suggestion: rep,
+            kind: "spelling",
+            reason: "Rechtschreibung",
+          });
+        }
       }
     }
 

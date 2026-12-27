@@ -106,7 +106,7 @@ if [[ "${WRITE_ENV}" == true ]]; then
       read -r -s -p "Google AI Studio API key: " api_secret; echo ""
       EXTRA_KEY_NAME="LEKTOR_GEMINI_API_KEY"
       EXTRA_KEY_VALUE="${api_secret}"
-      EXTRA_MODEL_LINE="LEKTOR_GEMINI_MODEL=gemini-3.5-flash-lite"
+      EXTRA_MODEL_LINE="LEKTOR_GEMINI_MODEL=gemini-flash-lite-latest"
       ;;
     3)
       DEFAULT_PROVIDER="openai"
@@ -218,7 +218,7 @@ echo ""
 bold "=================================================================="
 ok "Lektor setup complete!"
 echo "  • Gateway health:  http://127.0.0.1:8090/healthz"
-echo "  • API Docs:        http://127.0.0.1:8090/docs"
+echo "  • Web App (PWA):   http://127.0.0.1:8090/app"
 echo "  • iOS Shortcuts:   clients/ios-shortcuts/README.md"
 echo "  • Privacy policy:  PRIVACY.md"
 bold "=================================================================="

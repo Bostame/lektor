@@ -52,6 +52,7 @@ html[data-theme="light"] {
     --lk-bg: #f4f3ef;
     --lk-menu-bg: #ffffff;
     --lk-card: rgba(15, 23, 42, 0.036);
+    --lk-subcard: rgba(15, 23, 42, 0.026);
     --lk-elevated: #ffffff;
     --lk-input: #ffffff;
     --lk-border: rgba(15, 23, 42, 0.1);
@@ -100,7 +101,7 @@ body::-webkit-scrollbar {
 }
 
 .shell {
-  height: 100vh;
+  min-height: 0;
   max-height: 100vh;
   overflow: hidden;
   display: flex;
@@ -198,6 +199,11 @@ body::-webkit-scrollbar {
   display: flex;
   flex-direction: column;
   gap: 9px;
+}
+
+.panel > *,
+.settings-scroll > * {
+  flex-shrink: 0;
 }
 
 #settingsView {
@@ -590,6 +596,7 @@ button.hint-item:hover {
 }
 
 .result-body {
+  flex-shrink: 0;
   background: var(--lk-input);
   border: 1px solid var(--lk-border);
   border-radius: 7px;

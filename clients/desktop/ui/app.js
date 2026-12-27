@@ -32,6 +32,7 @@ const state = {
   languages: [],
   availableEngines: [],
   gatewayProviders: [],
+  savedGatewayProviders: null,
   engineOverride: { fix: null, rewrite: null, translate: null },
   platform: {
     os: "linux",
@@ -396,7 +397,7 @@ function updateCapabilityNotice() {
     notice.classList.remove("hidden");
     return;
   }
-  const usesDeepL = state.pillar === "translate" && engine === "deepl";
+  const usesDeepL = state.pillar === "translate" && (engine === "deepl" || engine === "gateway:deepl");
   if (usesDeepL) {
     const targetLangs = [
       state.settings?.primary_language,
@@ -490,12 +491,14 @@ function renderLocalHints(hints) {
 }
 
 let localScanTimer = null;
+let localScanSeq = 0;
 function scheduleLocalScan() {
   if (localScanTimer) clearTimeout(localScanTimer);
+  const seq = ++localScanSeq;
   localScanTimer = setTimeout(async () => {
     const text = $("draftInput").value;
     if (!text.trim() || state.pillar !== "fix") {
-      renderLocalHints([]);
+      if (seq === localScanSeq) renderLocalHints([]);
       return;
     }
     try {
@@ -503,9 +506,12 @@ function scheduleLocalScan() {
         text,
         language: state.language,
       });
+      if (seq !== localScanSeq || $("draftInput").value !== text || state.pillar !== "fix") {
+        return;
+      }
       renderLocalHints(out.hints || []);
     } catch {
-      renderLocalHints([]);
+      if (seq === localScanSeq) renderLocalHints([]);
     }
   }, 140);
 }
@@ -542,7 +548,8 @@ function renderStreamingPreview() {
   }
   const body = $("resultBody");
   body.replaceChildren();
-  const textNode = document.createTextNode(state.streamingText || "…");
+  const visibleStream = (state.streamingText || "").split("---EXPLAIN---")[0].trimEnd();
+  const textNode = document.createTextNode(visibleStream || "…");
   const caret = document.createElement("span");
   caret.className = "streaming-caret";
   body.append(textNode, caret);
@@ -559,6 +566,7 @@ function renderResult() {
   if (!res) {
     sec.classList.add("hidden");
     resizeWindowImmediate();
+    scheduleWindowResize();
     return;
   }
   meta.textContent = `${res.provider_label} · ${res.latency_ms} ms`;
@@ -795,7 +803,7 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const ROUTE_PROVIDER_META = {
   gateway: {
     label: "Self-Hosted Gateway",
-    defaultUrl: "http://127.0.0.1:8090",
+    defaultUrl: "",
     defaultModel: "",
     urlField: "gateway_url",
     modelField: null,
@@ -808,8 +816,8 @@ const ROUTE_PROVIDER_META = {
   },
   local: {
     label: "Local AI",
-    defaultUrl: "http://127.0.0.1:11434/v1",
-    defaultModel: "qwen2.5:7b-instruct",
+    defaultUrl: "",
+    defaultModel: "",
     urlField: "local_base_url",
     modelField: "local_model",
     slot: null,
@@ -1656,6 +1664,7 @@ function syncOnboardingInlineSetup() {
 }
 
 function openOnboarding() {
+  state.savedGatewayProviders = structuredClone(state.gatewayProviders);
   state.onboardStep = 0;
   state.onboardChoice = state.settings?.default_engine || "offline";
   if (!["offline", "local", "gateway"].includes(state.onboardChoice)) {
@@ -1768,11 +1777,25 @@ function syncRoutingGatewayOptions() {
 function discardSettingsDraft() {
   state.pendingRouteKeys = {};
   state.routeTestResults = {};
+  if (state.savedGatewayProviders !== null) {
+    state.gatewayProviders = state.savedGatewayProviders;
+    state.savedGatewayProviders = null;
+  }
   const gwKeyEl = $("gatewayKey");
   const cloudKeyEl = $("cloudKey");
   if (gwKeyEl) gwKeyEl.value = "";
   if (cloudKeyEl) cloudKeyEl.value = "";
   if (state.settings?.theme) applyTheme(state.settings.theme);
+}
+
+function syncAutoUpdatesButton() {
+  const enabled = state.draftSettings
+    ? state.draftSettings.check_updates_auto !== false
+    : state.settings?.check_updates_auto !== false;
+  const dot = $("autoUpdatesDot");
+  const btn = $("autoUpdatesToggleBtn");
+  if (dot) dot.classList.toggle("dot-offline", !enabled);
+  if (btn) btn.setAttribute("aria-pressed", String(enabled));
 }
 
 function pruneAbandonedPendingKeys() {
@@ -1782,9 +1805,13 @@ function pruneAbandonedPendingKeys() {
   Object.keys(state.pendingRouteKeys).forEach((k) => {
     if (!active.has(k)) delete state.pendingRouteKeys[k];
   });
+  if (!active.has("gateway") && $("gatewayKey")) {
+    $("gatewayKey").value = "";
+  }
 }
 
 function openSettings() {
+  state.savedGatewayProviders = structuredClone(state.gatewayProviders);
   state.draftSettings = structuredClone(state.settings);
   if (!state.draftSettings.verified_statuses) state.draftSettings.verified_statuses = {};
   if (!state.draftSettings.fetched_models) state.draftSettings.fetched_models = {};
@@ -1835,6 +1862,7 @@ function openSettings() {
   updateEngineFieldVisibility(state.draftSettings.default_engine);
   updateRoutingBadges();
   updateLangPairSubtitle();
+  syncAutoUpdatesButton();
   renderRememberedToneChip();
   renderProtectedTerms(state.draftSettings.protected_terms);
   const scroller = $("settingsScroll");
@@ -1900,8 +1928,10 @@ async function saveSettingsForm({ closeAfter = true } = {}) {
       if (cloudKey) state.pendingRouteKeys[s.default_engine] = cloudKey;
     }
 
-    const gwKey = $("gatewayKey").value.trim();
-    if (gwKey) state.pendingRouteKeys.gateway = gwKey;
+    if (s.default_engine === "gateway") {
+      const gwKey = $("gatewayKey").value.trim();
+      if (gwKey) state.pendingRouteKeys.gateway = gwKey;
+    }
 
     for (const [routeKey, rawVal] of Object.entries(state.pendingRouteKeys)) {
       const slot = ROUTE_PROVIDER_META[routeKey]?.slot;
@@ -1919,6 +1949,16 @@ async function saveSettingsForm({ closeAfter = true } = {}) {
 
     state.settings = await invoke("lektor_save_settings", { nextSettings: s });
     state.draftSettings = structuredClone(state.settings);
+    state.savedGatewayProviders = null;
+    $("primaryLangSelect").value = state.settings.primary_language;
+    $("secondaryLangSelect").value = state.settings.secondary_language;
+    if (
+      state.language !== "auto" &&
+      state.language !== state.settings.primary_language &&
+      state.language !== state.settings.secondary_language
+    ) {
+      state.language = "auto";
+    }
     if (state.settings.gateway_url) {
       try {
         state.gatewayProviders = await invoke("lektor_fetch_gateway_providers", {
@@ -1936,13 +1976,26 @@ async function saveSettingsForm({ closeAfter = true } = {}) {
     applyTheme(state.settings.theme);
     await loadAndApplyLocale(state.settings.ui_language);
     syncGnomeShortcutsUI();
+    syncAutoUpdatesButton();
     syncRoutingGatewayOptions();
     syncPinButton();
     updateLangPairSubtitle();
     renderRememberedToneChip();
     renderProtectedTerms(state.draftSettings.protected_terms);
     updateLanguagePairButtons();
+    syncControlSelections();
     updatePillarUI();
+    if (state.lastResult) renderResult();
+    const prefix = state.platform.shortcut_prefix || (state.platform.os === "linux" ? "Alt+Shift" : "Ctrl+Alt");
+    setText(
+      "onboardPlatformNote",
+      state.platform.is_wayland
+        ? t("onboarding.waylandNote", "Wayland active: copy text first, then summon Lektor via Ubuntu Shortcuts (Alt+Shift+L / R / T).")
+        : t("onboarding.shortcutsReady", "Select text in any app and press Ctrl+Alt+L / R / T").replace(
+            /(Ctrl\+Alt|Strg\+Alt)/g,
+            prefix
+          )
+    );
     if (closeAfter) {
       showView("hudView");
       showSaveFeedback(true);
@@ -2079,7 +2132,9 @@ function wireEvents() {
       ev.preventDefault();
       if (ev.shiftKey) {
         if (state.lastResult && !state.isLoading) {
-          invoke("lektor_apply_result", { text: state.lastResult.rewritten_text }).catch(showError);
+          const appliedText = state.lastResult.rewritten_text;
+          state.lastSummonClipboard = appliedText.trim();
+          invoke("lektor_apply_result", { text: appliedText }).catch(showError);
         }
       } else {
         resetInFlightRequest();
@@ -2230,12 +2285,20 @@ function wireEvents() {
     const val = $("draftInput").value;
     if (!val.trim()) {
       resetInFlightRequest();
+      localScanSeq += 1;
       state.lastResult = null;
       state.undoStack = [];
       renderResult();
       renderLocalHints([]);
       showError("");
       updatePillarUI();
+      invoke("lektor_read_clipboard")
+        .then((clip) => {
+          if (typeof clip === "string" && clip.trim()) {
+            state.lastSummonClipboard = clip.trim();
+          }
+        })
+        .catch(() => {});
       return;
     }
     if (state.lastResult && val !== state.lastResult.rewritten_text) {
@@ -2256,20 +2319,25 @@ function wireEvents() {
   });
 
   $("localFixBtn").addEventListener("click", async () => {
-    const out = await invoke("lektor_check_local", {
-      text: $("draftInput").value,
-      language: state.language,
-    });
-    $("draftInput").value = out.fixed_text;
-    state.lastResult = null;
-    renderResult();
-    updateCounter();
-    renderLocalHints([]);
-    scheduleLiveAi();
+    try {
+      const out = await invoke("lektor_check_local", {
+        text: $("draftInput").value,
+        language: state.language,
+      });
+      $("draftInput").value = out.fixed_text;
+      state.lastResult = null;
+      renderResult();
+      updateCounter();
+      renderLocalHints([]);
+      scheduleLiveAi();
+    } catch (err) {
+      showError(err);
+    }
   });
 
   $("clearBtn").addEventListener("click", () => {
     resetInFlightRequest();
+    localScanSeq += 1;
     $("draftInput").value = "";
     state.lastResult = null;
     state.undoStack = [];
@@ -2278,6 +2346,14 @@ function wireEvents() {
     renderLocalHints([]);
     showError("");
     updatePillarUI();
+    // Remember current clipboard so re-summoning Lektor never resurrects cleared text
+    invoke("lektor_read_clipboard")
+      .then((clip) => {
+        if (typeof clip === "string" && clip.trim()) {
+          state.lastSummonClipboard = clip.trim();
+        }
+      })
+      .catch(() => {});
   });
 
   $("pasteBtn").addEventListener("click", async () => {
@@ -2327,7 +2403,9 @@ function wireEvents() {
   $("applyResultBtn").addEventListener("click", async () => {
     if (!state.lastResult || state.isLoading) return;
     try {
-      await invoke("lektor_apply_result", { text: state.lastResult.rewritten_text });
+      const appliedText = state.lastResult.rewritten_text;
+      state.lastSummonClipboard = appliedText.trim();
+      await invoke("lektor_apply_result", { text: appliedText });
     } catch (err) {
       showError(err);
     }
@@ -2336,7 +2414,9 @@ function wireEvents() {
   $("copyResultBtn").addEventListener("click", async () => {
     if (!state.lastResult) return;
     try {
-      await invoke("lektor_write_clipboard", { text: state.lastResult.rewritten_text });
+      const copiedText = state.lastResult.rewritten_text;
+      state.lastSummonClipboard = copiedText.trim();
+      await invoke("lektor_write_clipboard", { text: copiedText });
     } catch {
       return;
     }
@@ -2617,6 +2697,12 @@ function wireEvents() {
       }
       const first = found[0];
       $("engineSelect").value = "local";
+      if (state.draftSettings) {
+        state.draftSettings.default_engine = "local";
+        state.draftSettings.local_base_url = first.base_url;
+        if (first.recommended_model) state.draftSettings.local_model = first.recommended_model;
+      }
+      recordVerifiedStatus("local", formatLocalModels(first.name, first.models.length), first.models);
       updateEngineFieldVisibility("local");
       $("localBaseUrl").value = first.base_url;
       if (first.recommended_model) $("localModel").value = first.recommended_model;
@@ -2632,7 +2718,7 @@ function wireEvents() {
       if (first.recommended_model) sel.value = first.recommended_model;
       toggleHidden("localModelsRow", first.models.length === 0);
 
-      setStatus("testStatusLabel", formatLocalModels(first.name, first.models.length), "ok");
+      refreshDefaultEngineStatusBadge();
       scheduleWindowResize();
     } catch (err) {
       setStatus("testStatusLabel", String(err), "err");
@@ -2669,6 +2755,12 @@ function wireEvents() {
       ev.preventDefault();
       $("addTermBtn").click();
     }
+  });
+
+  $("autoUpdatesToggleBtn")?.addEventListener("click", () => {
+    if (!state.draftSettings) return;
+    state.draftSettings.check_updates_auto = !(state.draftSettings.check_updates_auto !== false);
+    syncAutoUpdatesButton();
   });
 
   $("checkUpdatesBtn").addEventListener("click", async () => {
@@ -2777,37 +2869,52 @@ function wireEvents() {
     }
   });
 
-  async function completeOnboarding() {
-    const next = structuredClone(state.settings);
-    next.default_engine = state.onboardChoice;
-    next.onboarding_completed = true;
-    if (state.onboardChoice === "local") {
-      const u = $("onboardLocalUrl").value.trim();
-      const m = $("onboardLocalModel").value.trim();
-      if (u) next.local_base_url = u;
-      if (m) next.local_model = m;
-    } else if (state.onboardChoice === "gateway") {
-      const u = $("onboardGatewayUrl").value.trim();
-      const k = $("onboardGatewayKey").value.trim();
-      const p = $("onboardGatewayModelSelect").value;
-      if (u) next.gateway_url = u;
-      next.gateway_provider = p || "";
-      if (k) {
-        state.hasKeys.gateway = await invoke("lektor_save_secret", { slot: "gateway", value: k });
+  async function completeOnboarding({ skipped = false } = {}) {
+    try {
+      const next = structuredClone(state.settings);
+      next.onboarding_completed = true;
+      if (!skipped) {
+        next.default_engine = state.onboardChoice;
+        if (state.onboardChoice === "local") {
+          const u = $("onboardLocalUrl").value.trim();
+          const m = $("onboardLocalModel").value.trim();
+          if (u) next.local_base_url = u;
+          if (m) next.local_model = m;
+        } else if (state.onboardChoice === "gateway") {
+          const u = $("onboardGatewayUrl").value.trim();
+          const k = $("onboardGatewayKey").value.trim();
+          const p = $("onboardGatewayModelSelect").value;
+          if (u) next.gateway_url = u;
+          next.gateway_provider = p || "";
+          if (k) {
+            state.hasKeys.gateway = await invoke("lektor_save_secret", { slot: "gateway", value: k });
+          }
+          $("onboardGatewayKey").value = "";
+        }
+      } else if (state.savedGatewayProviders !== null) {
+        state.gatewayProviders = state.savedGatewayProviders;
       }
-      $("onboardGatewayKey").value = "";
-    }
-    state.settings = await invoke("lektor_save_settings", { nextSettings: next });
-    if (state.settings.gateway_url) {
-      try {
-        state.gatewayProviders = await invoke("lektor_fetch_gateway_providers", { draftUrl: null, draftKey: null });
-      } catch {
-        state.gatewayProviders = [];
+      state.savedGatewayProviders = null;
+      state.settings = await invoke("lektor_save_settings", { nextSettings: next });
+      if (state.settings.gateway_url) {
+        try {
+          state.gatewayProviders = await invoke("lektor_fetch_gateway_providers", { draftUrl: null, draftKey: null });
+        } catch {
+          state.gatewayProviders = [];
+        }
+      }
+      state.availableEngines = await invoke("lektor_list_available_engines");
+      updatePillarUI();
+      showView("hudView");
+    } catch (err) {
+      if (state.onboardChoice === "gateway") {
+        setStatus("onboardGatewayStatus", String(err), "err");
+      } else if (state.onboardChoice === "local") {
+        setStatus("onboardLocalStatus", String(err), "err");
+      } else {
+        setText("onboardPlatformNote", String(err));
       }
     }
-    state.availableEngines = await invoke("lektor_list_available_engines");
-    updatePillarUI();
-    showView("hudView");
   }
 
   async function toggleGnomeShortcuts() {
@@ -2847,7 +2954,7 @@ function wireEvents() {
     }).catch(() => {});
   });
 
-  $("skipOnboardBtn").addEventListener("click", () => completeOnboarding());
+  $("skipOnboardBtn").addEventListener("click", () => completeOnboarding({ skipped: true }));
   $("backOnboardBtn").addEventListener("click", () => {
     if (state.onboardStep > 0) {
       state.onboardStep -= 1;
@@ -2926,6 +3033,7 @@ function applySummonPayload(payload) {
       : "";
 
   const prevPillar = state.pillar;
+  lastWindowHeight = 0;
   if (state.activeView === "settingsView") discardSettingsDraft();
   showView("hudView");
   showError("");
@@ -2935,13 +3043,15 @@ function applySummonPayload(payload) {
   }
   const pillarChanged = state.pillar !== prevPillar;
   const draftEl = $("draftInput");
-  if (clip && (!draftEl.value.trim() || clip !== state.lastSummonClipboard)) {
+  if (clip && clip !== state.lastSummonClipboard) {
     resetInFlightRequest();
+    localScanSeq += 1;
     draftEl.value = clip;
     state.lastSummonClipboard = clip;
     state.lastResult = null;
     state.undoStack = [];
     renderResult();
+    renderLocalHints([]);
     updateCounter();
     updatePillarUI();
   } else if (pillarChanged) {
@@ -2999,6 +3109,7 @@ async function bootstrap() {
         } catch {}
       });
       listen("lektor:stream_delta", (ev) => {
+        if (!state.isLoading) return;
         const payload = ev?.payload;
         if (payload && typeof payload === "object") {
           if (payload.request_id !== state.activeRequestId) return;

@@ -226,10 +226,17 @@ class OpenAICompatibleProvider(LLMProvider):
                             break
                         try:
                             chunk = json.loads(raw)
-                            delta = chunk["choices"][0]["delta"].get("content")
+                            choices = chunk.get("choices")
+                            if not isinstance(choices, list) or not choices:
+                                continue
+                            first = choices[0]
+                            delta_obj = first.get("delta") if isinstance(first, dict) else None
+                            delta = (
+                                delta_obj.get("content") if isinstance(delta_obj, dict) else None
+                            )
                             if isinstance(delta, str) and delta:
                                 yield delta
-                        except (KeyError, IndexError, ValueError):
+                        except (KeyError, IndexError, ValueError, TypeError, AttributeError):
                             continue
                     return
         except (httpx.TimeoutException, httpx.TransportError, httpx.HTTPStatusError) as exc:

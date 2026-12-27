@@ -563,7 +563,7 @@ where
         .await
         {
             Ok(out) => Ok(out),
-            Err(err) if !emitted && is_stream_unsupported_error(&err) => {
+            Err(err) if !emitted && is_direct_stream_unsupported_error(&err) => {
                 call_claude(settings, input, &clean_instruction, pair, &terms).await
             }
             Err(err) => Err(err),
@@ -591,7 +591,7 @@ where
         .await
         {
             Ok(out) => Ok(out),
-            Err(err) if !emitted && is_stream_unsupported_error(&err) => {
+            Err(err) if !emitted && is_direct_stream_unsupported_error(&err) => {
                 run_rewrite(settings, input).await
             }
             Err(err) => Err(err),
@@ -602,6 +602,10 @@ where
 
 fn is_stream_unsupported_error(err: &str) -> bool {
     err.contains("HTTP 404") || err.contains("HTTP 405") || err.contains("HTTP 501")
+}
+
+fn is_direct_stream_unsupported_error(err: &str) -> bool {
+    err.contains("HTTP 405") || err.contains("HTTP 501")
 }
 
 fn resolve_openai_compat_target(

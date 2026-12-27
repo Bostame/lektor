@@ -2594,7 +2594,7 @@
                 end: h.utf16_offset + h.utf16_length,
                 original: h.original,
                 suggestion: h.suggestion,
-                kind: h.kind || "grammar",
+                kind: h.kind === "formatting" ? "format" : (h.kind || "grammar"),
                 reason: h.message || "",
               }));
             cachedDeepCheck = {

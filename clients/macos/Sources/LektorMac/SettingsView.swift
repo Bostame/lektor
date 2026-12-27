@@ -70,13 +70,12 @@ struct SettingsView: View {
 
             // Scrollable cards + footer start below the pinned Settings header
             let maxCardsHeight = max(420, (NSScreen.main?.visibleFrame.height ?? 820) - 175)
-            if state.showPerActionRouting {
+            ViewThatFits(in: .vertical) {
+                settingsCardsBody
                 ScrollView(.vertical, showsIndicators: false) {
                     settingsCardsBody
                 }
                 .frame(maxHeight: maxCardsHeight)
-            } else {
-                settingsCardsBody
             }
         }
     }
@@ -1211,7 +1210,7 @@ struct SettingsView: View {
                             modelPickerField(
                                 placeholder: route.directPreset?.defaultModel ?? "qwen2.5:7b-instruct",
                                 text: Binding(
-                                    get: { state.model(for: .ollama) },
+                                    get: { state.displayModel(for: .ollama) },
                                     set: { state.setModel($0, for: .ollama) }
                                 ),
                                 models: liveModels

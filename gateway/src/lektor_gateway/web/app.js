@@ -557,6 +557,7 @@
         $("loadingBar").classList.remove("hidden");
         $("runBtn").disabled = true;
 
+        let controller = null;
         try {
           const payload = {
             text,
@@ -580,7 +581,7 @@
           if (state.abortController) {
             try { state.abortController.abort(); } catch {}
           }
-          const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+          controller = typeof AbortController !== "undefined" ? new AbortController() : null;
           state.abortController = controller;
 
           const resp = await fetch("/v1/rewrite/stream", {

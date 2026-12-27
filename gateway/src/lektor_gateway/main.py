@@ -56,6 +56,10 @@ def create_app(
             yield
         finally:
             warmup_task.cancel()
+            try:
+                await warmup_task
+            except asyncio.CancelledError:
+                pass
             await rewriter.close()
             await checker.close()
             await reg.close_all()

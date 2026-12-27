@@ -141,7 +141,7 @@ final class AppState: ObservableObject {
     }
 
     private func saveVerifiedStatuses() {
-        if let data = try? JSONEncoder().encode(verifiedStatuses) {
+        if !isEditingSettings, let data = try? JSONEncoder().encode(verifiedStatuses) {
             UserDefaults.standard.set(data, forKey: "lektor.verifiedStatuses")
         }
     }
@@ -236,13 +236,16 @@ final class AppState: ObservableObject {
     }
 
     private func saveFetchedModels() {
-        if let data = try? JSONEncoder().encode(fetchedModelsByProvider) {
+        if !isEditingSettings, let data = try? JSONEncoder().encode(fetchedModelsByProvider) {
             UserDefaults.standard.set(data, forKey: "lektor.fetchedModels")
         }
     }
 
     /// True when a Per-Action Route points to the exact same engine already shown in the Default Engine block above.
     func isSameAsDefaultEngine(_ route: ActionRoute) -> Bool {
+        if route == .offline {
+            return connectionMode == .offline
+        }
         if route == .gateway {
             return connectionMode == .gateway
         }
@@ -690,10 +693,19 @@ final class AppState: ObservableObject {
         let launchAtLogin: Bool
         let primaryLanguage: LanguageCode
         let secondaryLanguage: LanguageCode
+        let verifiedStatuses: [String: VerifiedConnectionRecord]
+        let fetchedModelsByProvider: [String: [String]]
     }
     private var settingsSnapshot: SettingsSnapshot?
 
     func beginEditingSettings() {
+        // Re-sync actual macOS Login Items status in case it changed in System Settings
+        let osLoginEnabled = SMAppService.mainApp.status == .enabled
+        if launchAtLogin != osLoginEnabled {
+            isRestoringSettings = true
+            launchAtLogin = osLoginEnabled
+            isRestoringSettings = false
+        }
         if !isEditingSettings {
             settingsSnapshot = SettingsSnapshot(
                 connectionMode: connectionMode,
@@ -719,13 +731,16 @@ final class AppState: ObservableObject {
                 selectionQuickButtonEnabled: selectionQuickButtonEnabled,
                 launchAtLogin: launchAtLogin,
                 primaryLanguage: primaryLanguage,
-                secondaryLanguage: secondaryLanguage
+                secondaryLanguage: secondaryLanguage,
+                verifiedStatuses: verifiedStatuses,
+                fetchedModelsByProvider: fetchedModelsByProvider
             )
             isEditingSettings = true
         }
         routeTestStatus = [:]
         gatewayTestStatus = .idle
         settingsSaveFeedback = .none
+        showOnboarding = false
         showShortcutGuide = false
         showPerActionRouting = false
         hydrateAllVerifiedStatuses()
@@ -759,6 +774,8 @@ final class AppState: ObservableObject {
             launchAtLogin = snap.launchAtLogin
             primaryLanguage = snap.primaryLanguage
             secondaryLanguage = snap.secondaryLanguage
+            verifiedStatuses = snap.verifiedStatuses
+            fetchedModelsByProvider = snap.fetchedModelsByProvider
             isRestoringSettings = false
         }
         settingsSnapshot = nil
@@ -827,6 +844,12 @@ final class AppState: ObservableObject {
         if let data = try? JSONEncoder().encode(routeModels) {
             UserDefaults.standard.set(data, forKey: "lektor.routeModels")
         }
+        if let data = try? JSONEncoder().encode(verifiedStatuses) {
+            UserDefaults.standard.set(data, forKey: "lektor.verifiedStatuses")
+        }
+        if let data = try? JSONEncoder().encode(fetchedModelsByProvider) {
+            UserDefaults.standard.set(data, forKey: "lektor.fetchedModels")
+        }
 
         flushSecretsNow()
         if closeAfter {
@@ -860,7 +883,9 @@ final class AppState: ObservableObject {
                 selectionQuickButtonEnabled: selectionQuickButtonEnabled,
                 launchAtLogin: launchAtLogin,
                 primaryLanguage: primaryLanguage,
-                secondaryLanguage: secondaryLanguage
+                secondaryLanguage: secondaryLanguage,
+                verifiedStatuses: verifiedStatuses,
+                fetchedModelsByProvider: fetchedModelsByProvider
             )
         }
         return nil
@@ -965,16 +990,13 @@ final class AppState: ObservableObject {
         }
     }
 
-    /// Display value for Model input fields: never pre-fills a hardcoded cloud model before an API key is configured.
+    /// Display value for Model input fields: never pre-fills a hardcoded model when empty.
     func displayModel(for route: ActionRoute) -> String {
         if let custom = routeModels[route.rawValue], !custom.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return custom
         }
         if route.directPreset == directPreset && !directModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return directModel
-        }
-        if route == .ollama {
-            return route.directPreset?.defaultModel ?? ""
         }
         return ""
     }
@@ -1271,7 +1293,7 @@ final class AppState: ObservableObject {
                let mode = ConnectionMode(rawValue: rawMode) {
                 return mode
             }
-            return .gateway
+            return .offline
         }()
         self.connectionMode = savedMode
 
@@ -1284,13 +1306,20 @@ final class AppState: ObservableObject {
             }
             return [:]
         }()
-        let loadedModels: [String: String] = {
+        let retiredGemini: Set<String> = [
+            "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash", "gemini-1.5-flash"
+        ]
+        var loadedModels: [String: String] = {
             if let modelData = UserDefaults.standard.data(forKey: "lektor.routeModels"),
                let decodedModels = try? JSONDecoder().decode([String: String].self, from: modelData) {
                 return decodedModels
             }
             return [:]
         }()
+        if let gm = loadedModels["gemini"]?.trimmingCharacters(in: .whitespacesAndNewlines),
+           retiredGemini.contains(gm) {
+            loadedModels["gemini"] = "gemini-flash-lite-latest"
+        }
         let rawDirectBase = UserDefaults.standard.string(forKey: "lektor.directBaseURL") ?? ""
         let rawDirectModel = UserDefaults.standard.string(forKey: "lektor.directModel") ?? ""
         self.directBaseURL = rawDirectBase.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -1300,6 +1329,8 @@ final class AppState: ObservableObject {
         let cleanedDirectModel = rawDirectModel.trimmingCharacters(in: .whitespacesAndNewlines)
         if cleanedDirectModel.isEmpty {
             self.directModel = loadedModels[savedPreset.rawValue] ?? ""
+        } else if savedPreset == .gemini && retiredGemini.contains(cleanedDirectModel) {
+            self.directModel = "gemini-flash-lite-latest"
         } else if savedPreset == .ollama && savedMode != .direct && cleanedDirectModel == DirectProviderPreset.ollama.defaultModel {
             self.directModel = ""
         } else {
@@ -1381,6 +1412,23 @@ final class AppState: ObservableObject {
         hydrateAllVerifiedStatuses()
     }
 
+    func toggleExplainChanges() {
+        explainChanges.toggle()
+        guard explainChanges,
+              !inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              !isOverAILimit,
+              !needsAIConnectionNotice else {
+            return
+        }
+        let activeRoute = routeForTab(activePrimaryTab)
+        let usesOffline = activeRoute == .offline || (activeRoute == .inherit && connectionMode == .offline)
+        let usesDeepL = activeRoute == .deepl
+        guard !usesOffline, !usesDeepL else { return }
+        if activePrimaryTab != .fix || (lastResult != nil && (lastResult?.explanations?.isEmpty ?? true)) {
+            triggerImmediateAI()
+        }
+    }
+
     private func applyLaunchAtLogin(_ enabled: Bool) {
         do {
             if enabled {
@@ -1388,7 +1436,7 @@ final class AppState: ObservableObject {
                     try SMAppService.mainApp.register()
                 }
             } else {
-                if SMAppService.mainApp.status == .enabled {
+                if SMAppService.mainApp.status != .notRegistered {
                     try SMAppService.mainApp.unregister()
                 }
             }
@@ -1400,6 +1448,7 @@ final class AppState: ObservableObject {
                 launchAtLogin = actual
                 isRestoringSettings = false
             }
+            errorMessage = "Move Lektor.app to /Applications to enable Launch at login."
         }
     }
 

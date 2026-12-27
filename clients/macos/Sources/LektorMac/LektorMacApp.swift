@@ -512,7 +512,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     return true
                 }
                 if ch == "e" {
-                    self.state.explainChanges.toggle()
+                    self.state.toggleExplainChanges()
                     return true
                 }
                 if ch == "[" || ch == "]" {

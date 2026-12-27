@@ -83,6 +83,7 @@ const MENU_MODES = [
 ];
 
 chrome.runtime.onInstalled.addListener(() => {
+  if (!chrome.contextMenus?.removeAll) return;
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
       id: "lektor-root",
@@ -535,6 +536,10 @@ async function callDirectRewrite(
   const language = langOverride || cfg.language || "auto";
   const token = cfg.directApiKey || "ollama";
   const requiresKey = !["ollama", "custom"].includes(cfg.directPreset);
+  const directUrlErr = validateEndpointUrl(baseUrl, requiresKey);
+  if (directUrlErr) {
+    throw new Error(`Invalid provider URL: ${directUrlErr}`);
+  }
   if (requiresKey && !(cfg.directApiKey || "").trim()) {
     throw new Error(
       `Add your ${cfg.directPreset} API key in Lektor extension Settings to use AI Rewrite & Translate (0 ms local Fix still works offline).`
@@ -745,9 +750,11 @@ function validateEndpointUrl(raw, requireHttpsForPublicHost = false) {
   return "";
 }
 
-function parseLiveModelIds(data, isClaude = false) {
+function parseLiveModelIds(data, isClaude = false, route = "") {
   const list = Array.isArray(data?.data) ? data.data : [];
   const skipRe = /(?:embed|bge-|minilm|rerank|whisper|(?:^|[-_])tts(?:$|[-_])|dall-e|imagen|veo|lyria|sora|moderation|audio|realtime|transcribe|text-embedding|image-generation|-image(?:-|$)|computer-use|robotics|deep-research|aqa)/i;
+  const retiredGeminiRe = /^(?:gemini-[12]\.|gemma-)/i;
+  const isGemini = route === "gemini";
   const seen = new Set();
   const out = [];
   for (const item of list) {
@@ -755,6 +762,7 @@ function parseLiveModelIds(data, isClaude = false) {
     if (id.startsWith("models/")) id = id.slice("models/".length);
     if (!id) continue;
     if (!isClaude && skipRe.test(id)) continue;
+    if (isGemini && retiredGeminiRe.test(id)) continue;
     if (!seen.has(id)) {
       seen.add(id);
       out.push(id);
@@ -1273,6 +1281,11 @@ async function callGatewayRewrite(
     body.protected_terms = cleanTerms;
   }
 
+  const gwUrlErr = validateEndpointUrl(baseUrl, false);
+  if (gwUrlErr) {
+    throw new Error(`Invalid Gateway URL: ${gwUrlErr}`);
+  }
+
   let resp;
   try {
     resp = await fetch(`${baseUrl}/v1/rewrite`, {
@@ -1326,11 +1339,19 @@ function mapHarperLintKind(kindStr) {
   return "grammar";
 }
 
-async function runEmbeddedHarperCheck(text, language = "auto", protectedTerms = []) {
+async function runEmbeddedHarperCheck(text, language = "auto", protectedTerms = [], pair = ["en", "de"]) {
   if (!text || text.trim().length < 3 || text.length > 12000) return null;
-  // Harper is English-only; skip German drafts so we never flag German words as English typos.
-  if (language === "de" || (language === "auto" && looksLikelyGerman(text))) {
+  // Harper is English-only; skip non-English explicit selections, non-Latin scripts, and non-EN drafts.
+  if (language !== "auto" && language !== "en") {
     return null;
+  }
+  if (language === "auto") {
+    if (/[\u0980-\u09FF\u0400-\u04FF\u0600-\u06FF\u4E00-\u9FFF]/.test(text)) return null;
+    if (looksLikelyGerman(text)) return null;
+    if (typeof detectLanguageFromPair === "function") {
+      const detected = detectLanguageFromPair(text, pair);
+      if (detected && detected !== "en") return null;
+    }
   }
   const linter = await getEmbeddedHarperLinter();
   if (!linter) return null;
@@ -1385,22 +1406,26 @@ async function callGatewayCheck(text, language = "auto") {
   const cfg = await getConfig();
   const effectiveLang = language || cfg.language || "auto";
   const cleanTerms = sanitizeProtectedTerms(cfg.protectedTerms);
+  const pair = normalizeLanguagePair(cfg);
   const isDirect = cfg.connectionMode === "direct";
 
   // Direct Mode: strictly offline embedded Harper WASM (~4 ms, zero server calls).
   // Never probe or transmit drafts to a Gateway endpoint when the user selected Direct Mode.
   if (isDirect) {
-    const embedded = await runEmbeddedHarperCheck(text, effectiveLang, cleanTerms);
+    const embedded = await runEmbeddedHarperCheck(text, effectiveLang, cleanTerms, pair);
     return embedded || { engine: "none", hints: [] };
   }
 
   const baseUrl = (cfg.gatewayUrl || DEFAULTS.gatewayUrl).replace(/\/+$/, "");
+  if (validateEndpointUrl(baseUrl, false)) {
+    return (await runEmbeddedHarperCheck(text, effectiveLang, cleanTerms, pair)) || { engine: "none", hints: [] };
+  }
   const headers = { "Content-Type": "application/json" };
   if (cfg.apiKey) {
     headers["Authorization"] = `Bearer ${cfg.apiKey}`;
   }
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), isDirect ? 900 : 3000);
+  const timeoutId = setTimeout(() => controller.abort(), 3000);
   try {
     const checkPayload = { text, language: effectiveLang };
     if (cleanTerms.length) checkPayload.protected_terms = cleanTerms;
@@ -1411,18 +1436,15 @@ async function callGatewayCheck(text, language = "auto") {
       signal: controller.signal,
     });
     if (!resp.ok) {
-      if (isDirect) gatewayCheckUnavailableUntil = Date.now() + 30000;
-      return (await runEmbeddedHarperCheck(text, effectiveLang, cleanTerms)) || { engine: "none", hints: [] };
+      return (await runEmbeddedHarperCheck(text, effectiveLang, cleanTerms, pair)) || { engine: "none", hints: [] };
     }
-    gatewayCheckUnavailableUntil = 0;
     const gwData = await resp.json();
     if (gwData && gwData.engine && gwData.engine !== "none") {
       return gwData;
     }
-    return (await runEmbeddedHarperCheck(text, effectiveLang, cleanTerms)) || gwData;
+    return (await runEmbeddedHarperCheck(text, effectiveLang, cleanTerms, pair)) || gwData;
   } catch {
-    if (isDirect) gatewayCheckUnavailableUntil = Date.now() + 30000;
-    return (await runEmbeddedHarperCheck(text, effectiveLang, cleanTerms)) || { engine: "none", hints: [] };
+    return (await runEmbeddedHarperCheck(text, effectiveLang, cleanTerms, pair)) || { engine: "none", hints: [] };
   } finally {
     clearTimeout(timeoutId);
   }
@@ -1435,6 +1457,10 @@ async function fetchProviders() {
     return [{ id: cfg.directPreset, label: `Direct (${cfg.directPreset})`, model: cfg.directModel || p.model, is_default: true }];
   }
   const baseUrl = (cfg.gatewayUrl || DEFAULTS.gatewayUrl).replace(/\/+$/, "");
+  const gwUrlErr = validateEndpointUrl(baseUrl, false);
+  if (gwUrlErr) {
+    throw new Error(`Invalid Gateway URL: ${gwUrlErr}`);
+  }
   const headers = {};
   if (cfg.apiKey) {
     headers["Authorization"] = `Bearer ${cfg.apiKey}`;
@@ -1465,14 +1491,14 @@ async function triggerTabSafely(tabId, mode) {
   }
 }
 
-chrome.contextMenus.onClicked.addListener((info, tab) => {
+chrome.contextMenus?.onClicked?.addListener((info, tab) => {
   if (!tab?.id) return;
   const matched = MENU_MODES.find((m) => m.id === info.menuItemId);
   if (!matched) return;
   triggerTabSafely(tab.id, matched.mode);
 });
 
-chrome.commands.onCommand.addListener(async (command) => {
+chrome.commands?.onCommand?.addListener(async (command) => {
   if (command !== "lektor-rewrite") return;
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (tab?.id) {
@@ -1592,7 +1618,11 @@ async function testRouteProvider(route, apiKey = "", baseUrl = "") {
     try {
       const resp = await fetch(`${resolvedBase}/v1/models`, {
         method: "GET",
-        headers: { "x-api-key": key, "anthropic-version": "2023-06-01" },
+        headers: {
+          "x-api-key": key,
+          "anthropic-version": "2023-06-01",
+          "anthropic-dangerous-direct-browser-access": "true",
+        },
         signal: AbortSignal.timeout(8000),
       });
       if (resp.ok) {
@@ -1620,10 +1650,7 @@ async function testRouteProvider(route, apiKey = "", baseUrl = "") {
     });
     if (resp.ok) {
       const data = await resp.json().catch(() => ({}));
-      let models = parseLiveModelIds(data, false);
-      if (route === "gemini") {
-        models = models.filter((m) => !/^(?:gemini-[12]\.|gemma-)/i.test(m));
-      }
+      const models = parseLiveModelIds(data, false, route);
       return {
         ok: true,
         message: models.length ? `Connected (${models.length} ${models.length === 1 ? "model" : "models"})` : "Connected",
@@ -1638,7 +1665,20 @@ async function testRouteProvider(route, apiKey = "", baseUrl = "") {
 }
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (sender?.id && sender.id !== chrome.runtime.id) {
+    sendResponse({ ok: false, error: "Untrusted sender" });
+    return false;
+  }
+  const isExtPage =
+    !sender?.tab &&
+    typeof sender?.url === "string" &&
+    sender.url.startsWith(chrome.runtime.getURL(""));
+
   if (msg.type === "LEKTOR_TEST_ROUTE") {
+    if (!isExtPage) {
+      sendResponse({ ok: false, message: "Forbidden" });
+      return false;
+    }
     testRouteProvider(msg.route, msg.apiKey, msg.baseUrl)
       .then((res) => sendResponse(res))
       .catch(() => sendResponse({ ok: false, message: "Test failed" }));
@@ -1658,12 +1698,20 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true;
   }
   if (msg.type === "LEKTOR_FETCH_PROVIDERS") {
+    if (!isExtPage) {
+      sendResponse({ ok: false, error: "Forbidden" });
+      return false;
+    }
     fetchProviders()
       .then((data) => sendResponse({ ok: true, data }))
       .catch((err) => sendResponse({ ok: false, error: err.message }));
     return true;
   }
   if (msg.type === "LEKTOR_DETECT_LOCAL_AI") {
+    if (!isExtPage) {
+      sendResponse({ ok: false, servers: [] });
+      return false;
+    }
     detectLocalAIServers()
       .then((servers) => sendResponse({ ok: true, servers }))
       .catch(() => sendResponse({ ok: true, servers: [] }));
@@ -1676,6 +1724,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true;
   }
   if (msg.type === "LEKTOR_SYNC_BADGE") {
+    if (!isExtPage) {
+      sendResponse({ ok: false });
+      return false;
+    }
     syncActiveTabPauseBadge()
       .then(() => sendResponse({ ok: true }))
       .catch(() => sendResponse({ ok: false }));

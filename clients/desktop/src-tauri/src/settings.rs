@@ -112,6 +112,14 @@ impl DesktopSettings {
         let (p, s) = normalize_language_pair((self.primary_language, self.secondary_language));
         self.primary_language = p;
         self.secondary_language = s;
+        let p_code = format!("{p:?}").to_ascii_lowercase();
+        let s_code = format!("{s:?}").to_ascii_lowercase();
+        if self.last_language != "auto"
+            && self.last_language != p_code
+            && self.last_language != s_code
+        {
+            "auto".clone_into(&mut self.last_language);
+        }
         self.protected_terms = sanitize_protected_terms(&self.protected_terms);
         if !matches!(self.theme.as_str(), "auto" | "dark" | "light") {
             "auto".clone_into(&mut self.theme);

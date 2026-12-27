@@ -33,11 +33,24 @@ _APP_SECURITY_HEADERS = {
 }
 
 
+def _etag_matches(header_value: str | None, expected: str) -> bool:
+    if not header_value:
+        return False
+    norm_expected = expected.strip().removeprefix("W/").strip()
+    for raw in header_value.split(","):
+        etag = raw.strip()
+        if etag == "*":
+            return True
+        if etag.removeprefix("W/").strip() == norm_expected:
+            return True
+    return False
+
+
 @router.get("/app", response_class=HTMLResponse)
 async def mobile_pwa(request: Request) -> Response:
     """Zero-dependency Mobile & Cross-Platform Web App (PWA) for iOS, Android, Linux & Windows."""
     headers = {**_APP_SECURITY_HEADERS, "ETag": _APP_HTML_ETAG}
-    if request.headers.get("if-none-match") == _APP_HTML_ETAG:
+    if _etag_matches(request.headers.get("if-none-match"), _APP_HTML_ETAG):
         return Response(status_code=304, headers=headers)
     return HTMLResponse(
         content=_APP_HTML,
@@ -77,7 +90,7 @@ async def pwa_script(request: Request) -> Response:
         "X-Content-Type-Options": "nosniff",
         "ETag": _APP_JS_ETAG,
     }
-    if request.headers.get("if-none-match") == _APP_JS_ETAG:
+    if _etag_matches(request.headers.get("if-none-match"), _APP_JS_ETAG):
         return Response(status_code=304, headers=headers)
     return Response(
         content=_APP_JS,

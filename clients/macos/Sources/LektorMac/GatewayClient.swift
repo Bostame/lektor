@@ -18,17 +18,38 @@ enum GatewayError: LocalizedError {
     }
 }
 
+private final class NoRedirectSessionDelegate: NSObject, URLSessionTaskDelegate {
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        completionHandler(nil)
+    }
+}
+
 final class GatewayClient {
     private let session: URLSession
+    private let noRedirectDelegate = NoRedirectSessionDelegate()
 
     init() {
-        let cfg = URLSessionConfiguration.default
+        let cfg = URLSessionConfiguration.ephemeral
+        cfg.urlCache = nil
+        cfg.requestCachePolicy = .reloadIgnoringLocalCacheData
+        cfg.httpCookieAcceptPolicy = .never
+        cfg.httpShouldSetCookies = false
         cfg.timeoutIntervalForRequest = 30
-        self.session = URLSession(configuration: cfg)
+        self.session = URLSession(configuration: cfg, delegate: noRedirectDelegate, delegateQueue: nil)
     }
 
     func fetchProviders(baseURL: String, apiKey: String) async throws -> [ProviderInfo] {
-        guard let url = URL(string: "\(baseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/")))/v1/providers") else {
+        let cleanBase = baseURL.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        if Self.validateEndpointURL(cleanBase, requireHTTPSForPublicHost: !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) != nil {
+            throw GatewayError.invalidURL
+        }
+        guard let url = URL(string: "\(cleanBase)/v1/providers") else {
             throw GatewayError.invalidURL
         }
         var req = URLRequest(url: url)
@@ -74,7 +95,9 @@ final class GatewayClient {
         language: LanguageCode,
         ignoredWords: Set<String>
     ) async -> (engine: String, hints: [LocalHint])? {
-        guard let url = URL(string: "\(baseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/")))/v1/check") else {
+        let cleanBase = baseURL.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        guard Self.validateEndpointURL(cleanBase, requireHTTPSForPublicHost: !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) == nil,
+              let url = URL(string: "\(cleanBase)/v1/check") else {
             return nil
         }
         var req = URLRequest(url: url)
@@ -1076,6 +1099,9 @@ final class GatewayClient {
         if comps.user != nil || comps.password != nil {
             return "Credentials inside URLs (user:pass@host) are not allowed."
         }
+        if comps.query != nil || comps.fragment != nil {
+            return "Endpoint URLs cannot include query strings or fragments."
+        }
         if requireHTTPSForPublicHost && scheme == "http" && !isPrivateOrLocalHost(host) {
             return "Use https:// when sending API keys to a public host."
         }
@@ -1152,9 +1178,24 @@ final class GatewayClient {
             if seen.insert(clean).inserted {
                 result.append(clean)
             }
-            if result.count >= 40 { break }
         }
-        return result
+        if isGemini {
+            result.sort { a, b in
+                let la = a.lowercased()
+                let lb = b.lowercased()
+                let rank: (String) -> Int = { m in
+                    if m == "gemini-flash-lite-latest" { return 0 }
+                    if m.contains("flash-lite") { return 1 }
+                    if m == "gemini-flash-latest" { return 2 }
+                    if m.contains("flash") { return 3 }
+                    return 4
+                }
+                let ra = rank(la)
+                let rb = rank(lb)
+                return ra == rb ? la < lb : ra < rb
+            }
+        }
+        return Array(result.prefix(40))
     }
 
     /// Native DeepL API v2 translation supporting Free (`:fx` key) & Pro endpoints,
