@@ -2,13 +2,12 @@
 
 This document defines the **Code signing policy**, build provenance, team roles, and verification policy for **Lektor** (`https://github.com/Bostame/lektor`), licensed under the **Apache License 2.0**.
 
-## 1. Windows Code Signing (SignPath Foundation)
+## 1. Current Signing Status & Windows Code Signing Roadmap
 
-Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+- **Current Status:** Official release installers on GitHub Releases are compiled exclusively on public GitHub Actions runners from immutable Git tags (`v*`) and verified via unified `SHA256SUMS.txt` digests. macOS binaries are currently **ad-hoc signed** (`--identifier dev.lektor.mac`), and Windows/Linux installers are currently **unsigned** open-source builds.
+- **Planned Windows Signing:** Automated signing integration (via [SignPath Foundation](https://signpath.org/) or Microsoft Store distribution) is pre-wired in `.github/workflows/release.yml` (disabled until an official signing certificate/organization is enrolled once community adoption thresholds are met).
 
-*(Active once SignPath Foundation enrollment is approved and `SIGNPATH_ORGANIZATION_ID` is configured in GitHub Actions.)*
-
-### Scope of Signed Artifacts
+### Scope When Code Signing Is Enabled
 - **Signed:** Official Windows installers (`Lektor_*_x64_en-US.msi`, `Lektor_*_x64-setup.exe`) and the bundled `lektor-desktop.exe` binary built from tagged releases (`v*`) on `Bostame/lektor`.
 - **Not Signed by SignPath:**
   - Third-party system runtimes not shipped inside the Lektor binary (for example, Microsoft Edge WebView2 Runtime, which is signed by Microsoft).
@@ -40,5 +39,5 @@ All team members holding commit, review, or signing-approval privileges MUST enf
 
 ## 5. Verifying Signatures & Reporting Issues
 
-- **Verify Windows signature:** Right-click the downloaded `.msi` or `.exe` → **Properties** → **Digital Signatures** and verify the signer is **SignPath Foundation** and the digest matches `SHA256SUMS.txt` from the official [GitHub Releases](https://github.com/Bostame/lektor/releases) page.
+- **Verify release integrity:** Compare the SHA-256 digest of any downloaded installer against `SHA256SUMS.txt` from the official [GitHub Releases](https://github.com/Bostame/lektor/releases) page (`shasum -a 256` on macOS/Linux, `Get-FileHash -Algorithm SHA256` in Windows PowerShell). Once Windows Authenticode signing is active, also inspect **Properties → Digital Signatures**.
 - **Report vulnerabilities, tampering, or antivirus false positives:** Follow [SECURITY.md](../SECURITY.md) and report privately via GitHub **Security Advisories** (`https://github.com/Bostame/lektor/security/advisories`).

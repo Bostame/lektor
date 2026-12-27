@@ -66,6 +66,7 @@ Instant `0 ms` offline spelling & grammar · On-demand AI rewriting & translatio
 > xattr -dr com.apple.quarantine /Applications/Lektor.app
 > ```
 > *(Homebrew users can also pass `brew install --cask --no-quarantine lektor`.)*
+> **First launch on Windows (SmartScreen):** Windows installers from GitHub Releases are currently unsigned open-source builds verified via `SHA256SUMS.txt`. If Windows SmartScreen prompts *"Windows protected your PC"*, click **More info** → **Run anyway**.
 
 ### Browsers, iPhone / iPad & Self-Hosted
 
@@ -195,9 +196,9 @@ flowchart LR
 
 ---
 
-## Code signing policy
+## Code signing & release provenance
 
-Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/). This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. See our full [Code signing policy](docs/CODE_SIGNING_POLICY.md) (team roles: Authors, Reviewers, Approvers) and [Privacy Policy](PRIVACY.md).
+All macOS, Windows, and Linux installers are built exclusively on public GitHub Actions runners from immutable Git tags (`v*`) and published with unified `SHA256SUMS.txt` checksums (currently ad-hoc signed on macOS and unsigned on Windows/Linux until free open-source code signing or store distribution is enabled). This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. See our [Code signing policy](docs/CODE_SIGNING_POLICY.md) and [Privacy Policy](PRIVACY.md).
 
 ---
 
