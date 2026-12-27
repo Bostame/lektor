@@ -2,8 +2,10 @@ import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from lektor_gateway import __version__
 from lektor_gateway.api.routes_check import router as check_router
@@ -13,7 +15,7 @@ from lektor_gateway.api.routes_rewrite import router as rewrite_router
 from lektor_gateway.api.routes_web import router as web_router
 from lektor_gateway.config import Settings, get_settings
 from lektor_gateway.core.errors import LektorError, lektor_error_handler
-from lektor_gateway.core.logging import configure_logging
+from lektor_gateway.core.logging import configure_logging, request_id_ctx
 from lektor_gateway.core.middleware import RequestContextMiddleware
 from lektor_gateway.mcp.http_router import router as mcp_router
 from lektor_gateway.mcp.server import LektorMCPServer
@@ -70,6 +72,14 @@ def create_app(
         lifespan=lifespan,
     )
 
+    # Register RequestContextMiddleware before CORSMiddleware so CORS runs outermost
+    # (ensuring 413/429 responses carry Access-Control-Allow-Origin headers).
+    app.add_middleware(
+        RequestContextMiddleware,
+        rate_limit_rpm=cfg.rate_limit_rpm,
+        trust_proxy=cfg.trust_proxy,
+        max_request_body_bytes=cfg.max_request_body_bytes,
+    )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=cfg.cors_allow_origins,
@@ -77,13 +87,29 @@ def create_app(
         allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
     )
-    app.add_middleware(
-        RequestContextMiddleware,
-        rate_limit_rpm=cfg.rate_limit_rpm,
-        trust_proxy=cfg.trust_proxy,
-        max_request_body_bytes=cfg.max_request_body_bytes,
-    )
     app.add_exception_handler(LektorError, lektor_error_handler)  # type: ignore[arg-type]
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error_handler(
+        _request: Request, exc: RequestValidationError
+    ) -> JSONResponse:
+        """Zero-PII 422 handler: never echo raw user input back in validation errors (SEC-03)."""
+        sanitized = [
+            {"loc": err.get("loc"), "msg": err.get("msg"), "type": err.get("type")}
+            for err in exc.errors()
+        ]
+        return JSONResponse(
+            status_code=422,
+            media_type="application/problem+json",
+            content={
+                "type": "urn:lektor:error:validation-error",
+                "title": "Validation Error",
+                "status": 422,
+                "detail": "Request payload failed validation.",
+                "request_id": request_id_ctx.get(),
+                "errors": sanitized,
+            },
+        )
 
     app.include_router(health_router)
     app.include_router(web_router)

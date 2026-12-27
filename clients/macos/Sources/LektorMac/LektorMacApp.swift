@@ -89,6 +89,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
+    func applicationWillTerminate(_ notification: Notification) {
+        if !state.isEditingSettings {
+            state.flushSecretsNow()
+        }
+    }
+
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         showFloatingPanel()
         return true
@@ -339,8 +345,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             state.selectedMode = .translate
         }
 
-        if let captured, !captured.isEmpty,
-           captured.trimmingCharacters(in: .whitespacesAndNewlines) != state.apiKey {
+        if let captured, !captured.isEmpty, !state.isStoredSecret(captured) {
             if captured != state.inputText {
                 state.archiveAndClearLastResult()
             }
@@ -431,9 +436,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         panel.isFloatingPanel = true
         panel.level = .floating
 
-        let dismissAction: () -> Void = { [weak self] in
-            self?.dismissFloatingPanel(immediate: false)
-        }
         let immediateDismissAction: () -> Void = { [weak self] in
             self?.dismissFloatingPanel(immediate: true)
         }
@@ -441,7 +443,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             guard let self, let panel = self.floatingWindow else { return }
             self.positionPanelForCurrentMode(panel, preferredScreen: self.activeDisplayScreen())
         }
-        panel.onEscape = dismissAction
+        panel.onEscape = { [weak self] in
+            guard let self else { return }
+            if self.state.showSettings {
+                self.state.cancelSettings()
+            } else if self.state.showShortcutGuide {
+                self.state.showShortcutGuide = false
+            } else if !self.state.showOnboarding {
+                self.dismissFloatingPanel(immediate: false)
+            }
+        }
 
         let hostingView = NSHostingView(
             rootView: PopoverContentView(

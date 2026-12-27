@@ -2,6 +2,7 @@ import AppKit
 import CryptoKit
 import Foundation
 import LektorCore
+import ServiceManagement
 
 @MainActor
 final class AppState: ObservableObject {
@@ -13,9 +14,8 @@ final class AppState: ObservableObject {
             if !isRestoringSettings {
                 isRestoringSettings = true
                 directAPIKey = providerKeys[directPreset.rawValue] ?? ""
-                directBaseURL = routeBaseURLs[directPreset.rawValue] ?? directPreset.defaultBaseURL
-                let hasKey = !directPreset.showsAPIKeyInput || directPreset == .custom || !directAPIKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                directModel = routeModels[directPreset.rawValue] ?? (hasKey && directPreset == .ollama ? directPreset.defaultModel : "")
+                directBaseURL = routeBaseURLs[directPreset.rawValue] ?? (directPreset == .ollama ? "" : directPreset.defaultBaseURL)
+                directModel = routeModels[directPreset.rawValue] ?? ""
                 isRestoringSettings = false
                 hydrateVerifiedStatus(for: "direct")
             }
@@ -432,7 +432,13 @@ final class AppState: ObservableObject {
         if abs(editorHeight - targetEditor) > 1 { editorHeight = targetEditor }
         if abs(resultMaxHeight - targetResultMax) > 1 { resultMaxHeight = targetResultMax }
     }
-    @Published var selectedProvider: String = ""
+    @Published var selectedProvider: String = "" {
+        didSet {
+            if !isEditingSettings {
+                UserDefaults.standard.set(selectedProvider, forKey: "lektor.selectedProvider")
+            }
+        }
+    }
 
     enum SaveFeedback: Equatable {
         case none, saved, failed
@@ -604,6 +610,14 @@ final class AppState: ObservableObject {
     @Published var selectionQuickButtonEnabled: Bool {
         didSet { if !isEditingSettings { UserDefaults.standard.set(selectionQuickButtonEnabled, forKey: "lektor.selectionQuickButtonEnabled") } }
     }
+    /// Opt-in Launch at login via native macOS SMAppService (zero third-party helpers).
+    @Published var launchAtLogin: Bool {
+        didSet {
+            if !isEditingSettings && !isRestoringSettings && launchAtLogin != oldValue {
+                applyLaunchAtLogin(launchAtLogin)
+            }
+        }
+    }
     @Published var primaryLanguage: LanguageCode {
         didSet {
             guard primaryLanguage != oldValue else { return }
@@ -655,6 +669,7 @@ final class AppState: ObservableObject {
         let connectionMode: ConnectionMode
         let gatewayURL: String
         let apiKey: String
+        let selectedProvider: String
         let directPreset: DirectProviderPreset
         let directAPIKey: String
         let directBaseURL: String
@@ -672,6 +687,7 @@ final class AppState: ObservableObject {
         let themeMode: ThemeMode
         let rememberPerAppTone: Bool
         let selectionQuickButtonEnabled: Bool
+        let launchAtLogin: Bool
         let primaryLanguage: LanguageCode
         let secondaryLanguage: LanguageCode
     }
@@ -683,6 +699,7 @@ final class AppState: ObservableObject {
                 connectionMode: connectionMode,
                 gatewayURL: gatewayURL,
                 apiKey: apiKey,
+                selectedProvider: selectedProvider,
                 directPreset: directPreset,
                 directAPIKey: directAPIKey,
                 directBaseURL: directBaseURL,
@@ -700,6 +717,7 @@ final class AppState: ObservableObject {
                 themeMode: themeMode,
                 rememberPerAppTone: rememberPerAppTone,
                 selectionQuickButtonEnabled: selectionQuickButtonEnabled,
+                launchAtLogin: launchAtLogin,
                 primaryLanguage: primaryLanguage,
                 secondaryLanguage: secondaryLanguage
             )
@@ -720,6 +738,7 @@ final class AppState: ObservableObject {
             connectionMode = snap.connectionMode
             gatewayURL = snap.gatewayURL
             apiKey = snap.apiKey
+            selectedProvider = snap.selectedProvider
             directPreset = snap.directPreset
             directAPIKey = snap.directAPIKey
             directBaseURL = snap.directBaseURL
@@ -737,6 +756,7 @@ final class AppState: ObservableObject {
             themeMode = snap.themeMode
             rememberPerAppTone = snap.rememberPerAppTone
             selectionQuickButtonEnabled = snap.selectionQuickButtonEnabled
+            launchAtLogin = snap.launchAtLogin
             primaryLanguage = snap.primaryLanguage
             secondaryLanguage = snap.secondaryLanguage
             isRestoringSettings = false
@@ -750,7 +770,7 @@ final class AppState: ObservableObject {
         showOnboarding = false
     }
 
-    func commitSettings() -> String? {
+    func commitSettings(closeAfter: Bool = true) -> String? {
         if connectionMode == .gateway {
             if let err = GatewayClient.validateEndpointURL(gatewayURL, requireHTTPSForPublicHost: false) {
                 return "Gateway URL: \(err)"
@@ -783,6 +803,7 @@ final class AppState: ObservableObject {
         // Persist all Settings values atomically to UserDefaults + single Keychain bundle
         UserDefaults.standard.set(connectionMode.rawValue, forKey: "lektor.connectionMode")
         UserDefaults.standard.set(gatewayURL, forKey: "lektor.gatewayURL")
+        UserDefaults.standard.set(selectedProvider, forKey: "lektor.selectedProvider")
         UserDefaults.standard.set(directPreset.rawValue, forKey: "lektor.directPreset")
         UserDefaults.standard.set(directBaseURL, forKey: "lektor.directBaseURL")
         UserDefaults.standard.set(directModel, forKey: "lektor.directModel")
@@ -795,6 +816,9 @@ final class AppState: ObservableObject {
         UserDefaults.standard.set(themeMode.rawValue, forKey: "lektor.themeMode")
         UserDefaults.standard.set(rememberPerAppTone, forKey: "lektor.rememberPerAppTone")
         UserDefaults.standard.set(selectionQuickButtonEnabled, forKey: "lektor.selectionQuickButtonEnabled")
+        if let snap = settingsSnapshot, snap.launchAtLogin != launchAtLogin {
+            applyLaunchAtLogin(launchAtLogin)
+        }
         UserDefaults.standard.set(primaryLanguage.rawValue, forKey: "lektor.primaryLanguage")
         UserDefaults.standard.set(secondaryLanguage.rawValue, forKey: "lektor.secondaryLanguage")
         if let data = try? JSONEncoder().encode(routeBaseURLs) {
@@ -804,11 +828,41 @@ final class AppState: ObservableObject {
             UserDefaults.standard.set(data, forKey: "lektor.routeModels")
         }
 
-        settingsSnapshot = nil
-        isEditingSettings = false
         flushSecretsNow()
-        showSettings = false
-        showOnboarding = false
+        if closeAfter {
+            settingsSnapshot = nil
+            isEditingSettings = false
+            showSettings = false
+            showOnboarding = false
+        } else {
+            // Refresh draft snapshot so subsequent Cancel reverts only edits after this Save
+            settingsSnapshot = SettingsSnapshot(
+                connectionMode: connectionMode,
+                gatewayURL: gatewayURL,
+                apiKey: apiKey,
+                selectedProvider: selectedProvider,
+                directPreset: directPreset,
+                directAPIKey: directAPIKey,
+                directBaseURL: directBaseURL,
+                directModel: directModel,
+                fixRoute: fixRoute,
+                rewriteRoute: rewriteRoute,
+                translateRoute: translateRoute,
+                deeplAPIKey: deeplAPIKey,
+                providerKeys: providerKeys,
+                routeBaseURLs: routeBaseURLs,
+                routeModels: routeModels,
+                liveAIEnabled: liveAIEnabled,
+                autoCheckUpdates: autoCheckUpdates,
+                uiLanguage: uiLanguage,
+                themeMode: themeMode,
+                rememberPerAppTone: rememberPerAppTone,
+                selectionQuickButtonEnabled: selectionQuickButtonEnabled,
+                launchAtLogin: launchAtLogin,
+                primaryLanguage: primaryLanguage,
+                secondaryLanguage: secondaryLanguage
+            )
+        }
         return nil
     }
 
@@ -973,8 +1027,8 @@ final class AppState: ObservableObject {
     func resetDirectProviderSettings() {
         let pid = directPreset.rawValue
         isRestoringSettings = true
-        directBaseURL = directPreset.defaultBaseURL
-        directModel = directPreset.defaultModel
+        directBaseURL = directPreset == .ollama ? "" : directPreset.defaultBaseURL
+        directModel = ""
         directAPIKey = ""
         routeBaseURLs.removeValue(forKey: pid)
         routeModels.removeValue(forKey: pid)
@@ -1000,8 +1054,8 @@ final class AppState: ObservableObject {
         } else if route.directPreset == directPreset {
             isRestoringSettings = true
             directAPIKey = ""
-            directBaseURL = directPreset.defaultBaseURL
-            directModel = directPreset.defaultModel
+            directBaseURL = directPreset == .ollama ? "" : directPreset.defaultBaseURL
+            directModel = ""
             isRestoringSettings = false
         }
         clearVerified(for: rid)
@@ -1212,12 +1266,14 @@ final class AppState: ObservableObject {
         self.gatewayURL = savedGatewayURL
         self.apiKey = savedAPIKey
 
-        if let rawMode = UserDefaults.standard.string(forKey: "lektor.connectionMode"),
-           let mode = ConnectionMode(rawValue: rawMode) {
-            self.connectionMode = mode
-        } else {
-            self.connectionMode = .gateway
-        }
+        let savedMode: ConnectionMode = {
+            if let rawMode = UserDefaults.standard.string(forKey: "lektor.connectionMode"),
+               let mode = ConnectionMode(rawValue: rawMode) {
+                return mode
+            }
+            return .gateway
+        }()
+        self.connectionMode = savedMode
 
         self.directPreset = savedPreset
         self.directAPIKey = savedDirectKey
@@ -1238,11 +1294,18 @@ final class AppState: ObservableObject {
         let rawDirectBase = UserDefaults.standard.string(forKey: "lektor.directBaseURL") ?? ""
         let rawDirectModel = UserDefaults.standard.string(forKey: "lektor.directModel") ?? ""
         self.directBaseURL = rawDirectBase.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            ? (loadedURLs[savedPreset.rawValue] ?? savedPreset.defaultBaseURL)
+            ? (loadedURLs[savedPreset.rawValue] ?? (savedPreset == .ollama ? "" : savedPreset.defaultBaseURL))
             : rawDirectBase
-        self.directModel = rawDirectModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            ? (loadedModels[savedPreset.rawValue] ?? savedPreset.defaultModel)
-            : rawDirectModel
+        // Never pre-populate a hardcoded Ollama model name (`qwen2.5:7b-instruct`) unless explicitly configured or detected.
+        let cleanedDirectModel = rawDirectModel.trimmingCharacters(in: .whitespacesAndNewlines)
+        if cleanedDirectModel.isEmpty {
+            self.directModel = loadedModels[savedPreset.rawValue] ?? ""
+        } else if savedPreset == .ollama && savedMode != .direct && cleanedDirectModel == DirectProviderPreset.ollama.defaultModel {
+            self.directModel = ""
+        } else {
+            self.directModel = rawDirectModel
+        }
+        self.selectedProvider = UserDefaults.standard.string(forKey: "lektor.selectedProvider") ?? ""
         self.fixRoute = ActionRoute(rawValue: UserDefaults.standard.string(forKey: "lektor.route.fix") ?? "") ?? .inherit
         self.rewriteRoute = ActionRoute(rawValue: UserDefaults.standard.string(forKey: "lektor.route.rewrite") ?? "") ?? .inherit
         self.translateRoute = ActionRoute(rawValue: UserDefaults.standard.string(forKey: "lektor.route.translate") ?? "") ?? .inherit
@@ -1292,6 +1355,7 @@ final class AppState: ObservableObject {
         } else {
             self.selectionQuickButtonEnabled = UserDefaults.standard.bool(forKey: "lektor.selectionQuickButtonEnabled")
         }
+        self.launchAtLogin = SMAppService.mainApp.status == .enabled
         let savedPrimary = LanguageCode(rawValue: UserDefaults.standard.string(forKey: "lektor.primaryLanguage") ?? "") ?? .en
         let savedSecondary = LanguageCode(rawValue: UserDefaults.standard.string(forKey: "lektor.secondaryLanguage") ?? "") ?? .de
         let resolvedPrimary: LanguageCode = savedPrimary == .auto ? .en : savedPrimary
@@ -1317,6 +1381,28 @@ final class AppState: ObservableObject {
         hydrateAllVerifiedStatuses()
     }
 
+    private func applyLaunchAtLogin(_ enabled: Bool) {
+        do {
+            if enabled {
+                if SMAppService.mainApp.status != .enabled {
+                    try SMAppService.mainApp.register()
+                }
+            } else {
+                if SMAppService.mainApp.status == .enabled {
+                    try SMAppService.mainApp.unregister()
+                }
+            }
+        } catch {
+            // Sync back actual OS state if running outside a signed .app bundle or denied in System Settings
+            let actual = SMAppService.mainApp.status == .enabled
+            if actual != launchAtLogin {
+                isRestoringSettings = true
+                launchAtLogin = actual
+                isRestoringSettings = false
+            }
+        }
+    }
+
     func refreshProviders(userInitiated: Bool = false) async {
         let usesGateway = connectionMode == .gateway || activeRoutedProviders.contains(.gateway)
         guard usesGateway || userInitiated else {
@@ -1337,8 +1423,8 @@ final class AppState: ObservableObject {
         do {
             let fetched = try await client.fetchProviders(baseURL: gatewayURL, apiKey: apiKey)
             providers = fetched
-            if selectedProvider.isEmpty, let def = fetched.first(where: { $0.isDefault }) {
-                selectedProvider = def.id
+            if !selectedProvider.isEmpty && !fetched.contains(where: { $0.id == selectedProvider }) {
+                selectedProvider = ""
             }
             errorMessage = nil
             let countMsg = "Connected · \(fetched.count) \(fetched.count == 1 ? "provider" : "providers")"
@@ -1383,6 +1469,10 @@ final class AppState: ObservableObject {
 
         let trimmed = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
+            activeRewriteTask?.cancel()
+            activeRewriteTask = nil
+            streamingText = ""
+            isLoading = false
             archiveAndClearLastResult()
             errorMessage = nil
             lastRewrittenInput = ""
@@ -1591,10 +1681,28 @@ final class AppState: ObservableObject {
 
     func removeAppProfile(bundleId: String) {
         appProfiles.removeValue(forKey: bundleId)
+        if sourceApp?.bundleIdentifier == bundleId {
+            selectedLanguage = .auto
+            selectedFormality = .auto
+            lastRewriteStyle = .rephrase
+        }
     }
 
     func clearAppProfiles() {
         appProfiles.removeAll()
+        selectedLanguage = .auto
+        selectedFormality = .auto
+        lastRewriteStyle = .rephrase
+    }
+
+    func isStoredSecret(_ candidate: String) -> Bool {
+        let trimmed = candidate.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return false }
+        let keys = [apiKey, directAPIKey, deeplAPIKey] + Array(providerKeys.values)
+        return keys.contains { raw in
+            let k = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            return !k.isEmpty && trimmed == k
+        }
     }
 
     func ignoreWord(_ word: String) {
@@ -1638,8 +1746,8 @@ final class AppState: ObservableObject {
             errorMessage = "Clipboard is empty. Copy text first (⌘C) and try again."
             return
         }
-        if !apiKey.isEmpty && clip.trimmingCharacters(in: .whitespacesAndNewlines) == apiKey {
-            errorMessage = "Your clipboard still holds your Lektor API key. Copy some text you want to rewrite first (⌘C)!"
+        if isStoredSecret(clip) {
+            errorMessage = "Your clipboard still holds a Lektor API key. Copy some text you want to rewrite first (⌘C)!"
             return
         }
         debounceTask?.cancel()
@@ -1984,7 +2092,12 @@ final class AppState: ObservableObject {
                     return
                 }
                 clearVerified(for: "deepl")
-                errorMessage = "DeepL translation failed (\(error.localizedDescription)). Check your DeepL API key."
+                errorMessage = ErrorPresenter.describe(
+                    error,
+                    connectionMode: .direct,
+                    directPreset: .custom,
+                    providerOverride: "DeepL API"
+                )
             }
             return
         }

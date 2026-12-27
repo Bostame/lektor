@@ -2,6 +2,7 @@ import SwiftUI
 
 private final class GlossaryDraftBox: ObservableObject {
     @Published var text = ""
+    @Published var inlineSaveFlash = false
 }
 
 struct SettingsView: View {
@@ -21,6 +22,33 @@ struct SettingsView: View {
                 }
                 .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
                 .help("Discard unsaved changes and return")
+
+                Button {
+                    if let err = state.commitSettings(closeAfter: false) {
+                        state.errorMessage = err
+                    } else {
+                        state.errorMessage = nil
+                        glossaryDraft.inlineSaveFlash = true
+                        Task { await state.refreshProviders() }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
+                            glossaryDraft.inlineSaveFlash = false
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        if glossaryDraft.inlineSaveFlash {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundColor(LektorTheme.suggestion)
+                            Text(state.t("btn.saved"))
+                                .foregroundColor(LektorTheme.suggestion)
+                        } else {
+                            Text(state.t("btn.save"))
+                        }
+                    }
+                }
+                .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
+                .help("Save changes and stay in Settings")
             }
 
             if let err = state.errorMessage, !err.isEmpty {
@@ -40,6 +68,21 @@ struct SettingsView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
             }
 
+            // Scrollable cards + footer start below the pinned Settings header
+            let maxCardsHeight = max(420, (NSScreen.main?.visibleFrame.height ?? 820) - 175)
+            if state.showPerActionRouting {
+                ScrollView(.vertical, showsIndicators: false) {
+                    settingsCardsBody
+                }
+                .frame(maxHeight: maxCardsHeight)
+            } else {
+                settingsCardsBody
+            }
+        }
+    }
+
+    private var settingsCardsBody: some View {
+        VStack(alignment: .leading, spacing: 11) {
             // Card 1: Unified Default Engine & Per-Action Routing
             settingsCard {
                 VStack(alignment: .leading, spacing: 10) {
@@ -118,22 +161,24 @@ struct SettingsView: View {
                                 .stroke(LektorTheme.borderControl, lineWidth: 0.75)
                         )
 
-                        Button {
-                            state.detectLocalAI(autoApply: true)
-                        } label: {
-                            HStack(spacing: 5) {
-                                if state.isDetectingLocalAI {
-                                    ProgressView().controlSize(.mini).scaleEffect(0.7)
-                                } else {
-                                    Image(systemName: "magnifyingglass")
-                                        .font(.system(size: 10.5, weight: .medium))
+                        if state.defaultEngineChoice == .ollama {
+                            Button {
+                                state.detectLocalAI(autoApply: true)
+                            } label: {
+                                HStack(spacing: 5) {
+                                    if state.isDetectingLocalAI {
+                                        ProgressView().controlSize(.mini).scaleEffect(0.7)
+                                    } else {
+                                        Image(systemName: "magnifyingglass")
+                                            .font(.system(size: 10.5, weight: .medium))
+                                    }
+                                    Text(state.isDetectingLocalAI ? state.t("btn.scanning") : state.t("btn.detectLocal"))
                                 }
-                                Text(state.isDetectingLocalAI ? state.t("btn.scanning") : state.t("btn.detectLocal"))
                             }
+                            .buttonStyle(LektorActionButtonStyle(variant: .secondary))
+                            .disabled(state.isDetectingLocalAI)
+                            .help("Auto-detect local Ollama, LM Studio, or MLX on 127.0.0.1")
                         }
-                        .buttonStyle(LektorActionButtonStyle(variant: .secondary))
-                        .disabled(state.isDetectingLocalAI)
-                        .help("Auto-detect local Ollama, LM Studio, or MLX on 127.0.0.1")
                     }
 
                     if state.connectionMode == .direct {
@@ -192,6 +237,70 @@ struct SettingsView: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 fieldLabel("Bearer API Key")
                                 styledSecureField("Paste LEKTOR_API_KEY…", text: $state.apiKey)
+                            }
+                        }
+
+                        if !state.providers.isEmpty {
+                            VStack(alignment: .leading, spacing: 4) {
+                                fieldLabel("Gateway Provider / Model")
+                                ZStack(alignment: .trailing) {
+                                    Menu {
+                                        Button {
+                                            state.selectedProvider = ""
+                                        } label: {
+                                            if state.selectedProvider.isEmpty {
+                                                Label("Auto (Server Default)", systemImage: "checkmark")
+                                            } else {
+                                                Text("Auto (Server Default)")
+                                            }
+                                        }
+                                        ForEach(state.providers) { p in
+                                            let display = p.model.isEmpty || p.label.localizedCaseInsensitiveContains(p.model)
+                                                ? p.label
+                                                : "\(p.label) (\(p.model))"
+                                            Button {
+                                                state.selectedProvider = p.id
+                                            } label: {
+                                                if state.selectedProvider == p.id {
+                                                    Label(display, systemImage: "checkmark")
+                                                } else {
+                                                    Text(display)
+                                                }
+                                            }
+                                        }
+                                    } label: {
+                                        let activeLabel: String = {
+                                            if let p = state.providers.first(where: { $0.id == state.selectedProvider }) {
+                                                return p.model.isEmpty || p.label.localizedCaseInsensitiveContains(p.model)
+                                                    ? p.label
+                                                    : "\(p.label) (\(p.model))"
+                                            }
+                                            return "Auto (Server Default)"
+                                        }()
+                                        Text(activeLabel)
+                                            .font(.system(size: 12, weight: .medium))
+                                            .foregroundColor(.primary)
+                                            .lineLimit(1)
+                                    }
+                                    .menuStyle(.borderlessButton)
+                                    .menuIndicator(.hidden)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.leading, 10)
+                                    .padding(.trailing, 26)
+                                    .frame(height: 29)
+
+                                    Image(systemName: "chevron.up.chevron.down")
+                                        .font(.system(size: 10, weight: .semibold))
+                                        .foregroundColor(.secondary)
+                                        .padding(.trailing, 10)
+                                        .allowsHitTesting(false)
+                                }
+                                .background(Color(nsColor: .textBackgroundColor).opacity(0.52))
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .stroke(LektorTheme.borderControl, lineWidth: 0.75)
+                                )
                             }
                         }
                     } else {
@@ -418,7 +527,7 @@ struct SettingsView: View {
                                 .foregroundColor(.secondary)
                             }
                             Spacer()
-                            if !state.appProfiles.isEmpty {
+                            if state.rememberPerAppTone && !state.appProfiles.isEmpty {
                                 resetIconButton(helpText: "Forget all remembered app preferences") {
                                     state.clearAppProfiles()
                                 }
@@ -430,7 +539,7 @@ struct SettingsView: View {
                                 .tint(LektorTheme.accent)
                         }
 
-                        if !state.appProfiles.isEmpty {
+                        if state.rememberPerAppTone && !state.appProfiles.isEmpty {
                             FlowWrapLayout(horizontalSpacing: 5, verticalSpacing: 5) {
                                 ForEach(state.appProfiles.keys.sorted(), id: \.self) { bundleId in
                                     if let prof = state.appProfiles[bundleId] {
@@ -465,6 +574,27 @@ struct SettingsView: View {
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                         }
+                    }
+
+                    Rectangle()
+                        .fill(LektorTheme.borderSubtle)
+                        .frame(height: 0.75)
+
+                    HStack(alignment: .center, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(state.t("settings.launchAtLogin"))
+                                .font(.system(size: 12.5, weight: .medium))
+                                .foregroundColor(.primary)
+                            Text(state.t("settings.launchAtLoginSub"))
+                                .font(.system(size: 11))
+                                .foregroundColor(.secondary)
+                        }
+                        Spacer()
+                        Toggle("", isOn: $state.launchAtLogin)
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                            .tint(LektorTheme.accent)
                     }
 
                     Rectangle()

@@ -54,6 +54,7 @@ def build_shortcut_dict() -> dict:
     pair_uuid = _deterministic_uuid("language-pair")
     clean_gw_uuid = _deterministic_uuid("clean-gateway-url")
     clean_key_uuid = _deterministic_uuid("clean-api-key")
+    clean_pair_uuid = _deterministic_uuid("clean-language-pair")
     menu_group = _deterministic_uuid("menu-group")
     menu_end_uuid = _deterministic_uuid("menu-end")
     ask_uuid = _deterministic_uuid("ask-input")
@@ -133,6 +134,31 @@ def build_shortcut_dict() -> dict:
                     "WFSerializationType": "WFTextTokenString",
                 },
                 "WFReplaceTextFind": r"^Bearer\s+",
+                "WFReplaceTextReplace": "",
+                "WFReplaceTextRegularExpression": True,
+                "WFReplaceTextCaseSensitive": False,
+            },
+        },
+        # Normalize Language Pair: strip whitespace (iOS keyboard auto-spaces after commas)
+        {
+            "WFWorkflowActionIdentifier": "is.workflow.actions.text.replace",
+            "WFWorkflowActionParameters": {
+                "UUID": clean_pair_uuid,
+                "CustomOutputName": "Clean Language Pair",
+                "WFInput": {
+                    "Value": {
+                        "attachmentsByRange": {
+                            "{0, 1}": {
+                                "OutputName": "Language Pair",
+                                "OutputUUID": pair_uuid,
+                                "Type": "ActionOutput",
+                            }
+                        },
+                        "string": "\ufffc",
+                    },
+                    "WFSerializationType": "WFTextTokenString",
+                },
+                "WFReplaceTextFind": r"\s+",
                 "WFReplaceTextReplace": "",
                 "WFReplaceTextRegularExpression": True,
                 "WFReplaceTextCaseSensitive": False,
@@ -240,10 +266,8 @@ def build_shortcut_dict() -> dict:
     )
 
     url_mid = "/v1/rewrite/plain?mode="
-    url_tail = "&language=auto"
-    url_string = f"\ufffc{url_mid}\ufffc{url_tail}"
     second_token_pos = 1 + len(url_mid)
-    pair_suffix = "&pair="
+    pair_suffix = "&language=auto&pair="
     third_token_pos = second_token_pos + 1 + len(pair_suffix)
     url_string = f"\ufffc{url_mid}\ufffc{pair_suffix}\ufffc"
 
@@ -266,8 +290,8 @@ def build_shortcut_dict() -> dict:
                                 "Type": "ActionOutput",
                             },
                             f"{{{third_token_pos}, 1}}": {
-                                "OutputName": "Language Pair",
-                                "OutputUUID": pair_uuid,
+                                "OutputName": "Clean Language Pair",
+                                "OutputUUID": clean_pair_uuid,
                                 "Type": "ActionOutput",
                             },
                         },
@@ -314,7 +338,7 @@ def build_shortcut_dict() -> dict:
                                     "WFSerializationType": "WFTextTokenString",
                                 },
                                 "WFValue": {
-                                    "Value": {"string": "text/plain"},
+                                    "Value": {"string": "text/plain; charset=utf-8"},
                                     "WFSerializationType": "WFTextTokenString",
                                 },
                             },
@@ -645,7 +669,7 @@ def main() -> None:
         unsigned_path = Path(tmpdir) / "Lektor-unsigned.shortcut"
         with unsigned_path.open("wb") as f:
             plistlib.dump(shortcut_data, f, fmt=plistlib.FMT_BINARY)
-        subprocess.run(  # noqa: S603
+        subprocess.run(
             [
                 "/usr/bin/shortcuts",
                 "sign",

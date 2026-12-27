@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="en" data-theme="auto">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lektor</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div id="shell" class="shell">
+      <header class="topbar" data-tauri-drag-region>
+        <div id="brandHomeBtn" class="brand" data-tauri-drag-region>
+          <img class="brand-icon" src="icon.png" alt="" width="19" height="19" />
+          <span class="brand-title">Lektor</span>
+        </div>
+        <div class="top-actions">
+          <div id="engineSwitcherWrap" class="dropdown-anchor">
+            <button id="engineSwitcherBtn" class="engine-pill" type="button" aria-haspopup="menu" aria-expanded="false">
+              <span class="status-dot"></span>
+              <span id="engineBadge">Offline (0 ms)</span>
+              <svg class="ico ico-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <div id="engineMenu" class="popover-menu hidden" role="menu"></div>
+          </div>
+          <span id="topbarSep" class="topbar-sep" aria-hidden="true"></span>
+          <button id="homeBtn" class="icon-btn hidden" type="button" title="Back to Lektor HUD" data-i18n-title="tooltip.home">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2.5 7.5 8 3l5.5 4.5M4 6.8v6.2h3v-3.5h2V13h3V6.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button id="pinBtn" class="icon-btn active-accent" type="button" aria-pressed="true" title="Pinned on top">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5.5 2.5h5l-.8 4.2 1.8 1.8v1H4.5v-1l1.8-1.8-.8-4.2ZM8 9.5v4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button id="shortcutsBtn" class="icon-btn" type="button" title="Keyboard Shortcuts" data-i18n-title="tooltip.shortcuts">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M6.4 6.3a1.7 1.7 0 0 1 3.2.7c0 1.1-1.6 1.3-1.6 2.3M8 11.7h.01" stroke-linecap="round"/></svg>
+          </button>
+          <button id="settingsBtn" class="icon-btn" type="button" title="Settings" data-i18n-title="tooltip.settings">
+            <svg id="settingsGearIcon" class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+            <svg id="settingsCheckIcon" class="ico hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>
+          </button>
+          <button id="quitBtn" class="icon-btn icon-btn-close" type="button" title="Quit Lektor" data-i18n-title="tooltip.quit">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 2.2v5.3M5 3.8a5 5 0 1 0 6 0" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <main id="hudView" class="panel">
+        <div class="pillars" role="tablist" aria-label="Writing mode">
+          <button class="pillar active" data-pillar="fix" type="button" role="tab" aria-selected="true">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="5.8"/><path d="M5.6 8.2 7.2 9.8 10.6 6.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span data-i18n="tab.fix">Fix</span>
+          </button>
+          <button class="pillar" data-pillar="rewrite" type="button" role="tab" aria-selected="false">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M11.3 2.5a1.5 1.5 0 0 1 2.2 2.2L5.6 12.6 2.5 13.5l.9-3.1 7.9-7.9Z" stroke-linejoin="round"/></svg>
+            <span data-i18n="tab.rewrite">Rewrite</span>
+          </button>
+          <button class="pillar" data-pillar="translate" type="button" role="tab" aria-selected="false">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 5.2h9M9 2.8l2.6 2.4L9 7.6M13.5 10.8h-9M7 8.4l-2.6 2.4L7 13.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span data-i18n="tab.translate">Translate</span>
+          </button>
+        </div>
+
+        <div id="rewriteTones" class="substrip hidden" role="group" aria-label="Rewrite styles">
+          <button class="subpill active" data-tone="rephrase" data-i18n="style.rephrase" type="button">Rephrase</button>
+          <button class="subpill" data-tone="improve_clarity" data-i18n="style.clarity" type="button">Clarity</button>
+          <button class="subpill" data-tone="concise" data-i18n="style.concise" type="button">Concise</button>
+          <button class="subpill" data-tone="professional" data-i18n="style.formal" type="button">Formal</button>
+          <button class="subpill" data-tone="casual" data-i18n="style.casual" type="button">Casual</button>
+          <button class="subpill" data-tone="academic" data-i18n="style.academic" type="button">Academic</button>
+        </div>
+
+        <div id="instructionRow" class="instruction-row hidden">
+          <input id="instructionInput" class="text-input" type="text" maxlength="240" placeholder="Ask Lektor (e.g. 'make it 3 bullets', 'keep it warm')…" />
+          <button id="runInstructionBtn" class="glass-btn" data-i18n="btn.run" type="button">Run</button>
+        </div>
+
+        <div class="controls-row">
+          <div id="langSeg" class="seg-group" role="group" aria-label="Language">
+            <button class="seg active" data-lang="auto" type="button">
+              <svg class="ico ico-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M2.5 8h11M8 2.5c1.8 1.8 1.8 9.2 0 11M8 2.5c-1.8 1.8-1.8 9.2 0 11"/></svg>
+              <span data-i18n="lang.auto">Auto</span>
+            </button>
+            <button id="langPrimaryBtn" class="seg" data-lang="en" type="button">EN</button>
+            <button id="langSecondaryBtn" class="seg" data-lang="de" type="button">DE</button>
+          </div>
+          <div id="formalitySeg" class="seg-group" role="group" aria-label="Register">
+            <button class="seg active" data-formality="auto" data-i18n="tone.auto" type="button">Auto</button>
+            <button class="seg" data-formality="formal" data-i18n="tone.formal" type="button">Formal</button>
+            <button class="seg" data-formality="informal" data-i18n="tone.casual" type="button">Casual</button>
+          </div>
+          <div class="controls-spacer"></div>
+          <div class="dropdown-anchor">
+            <button id="presetsBtn" class="glass-btn mini-btn icon-only-btn" type="button" title="Saved Styles" data-i18n-title="tooltip.savedStyles" aria-haspopup="menu" aria-expanded="false">
+              <svg class="ico ico-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 2.5h8v11l-4-2.8-4 2.8v-11Z" stroke-linejoin="round"/></svg>
+            </button>
+            <div id="presetsMenu" class="popover-menu hidden" role="menu"></div>
+          </div>
+          <button id="explainBtn" class="glass-btn mini-btn" type="button" aria-pressed="false" title="Explain why Lektor made each change" data-i18n-title="tooltip.explain">
+            <svg class="ico ico-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 12h4M6.5 13.8h3M8 2.2a4 4 0 0 0-2.3 7.2c.4.3.7.8.8 1.4h3c.1-.6.4-1.1.8-1.4A4 4 0 0 0 8 2.2Z" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span id="explainLabel" class="hidden" data-i18n="btn.why">Why</span>
+          </button>
+        </div>
+
+        <div id="capabilityNotice" class="notice hidden" role="status"></div>
+
+        <textarea id="draftInput" class="draft-area" rows="5" spellcheck="false" placeholder="Type, paste, or select text to fix, rewrite, or translate…"></textarea>
+
+        <div class="action-bar">
+          <div class="left-meta">
+            <button id="pasteBtn" class="quiet-link" data-i18n="btn.paste" type="button">Paste</button>
+            <button id="clearBtn" class="quiet-link" data-i18n="btn.clear" type="button">Clear</button>
+            <span id="counterLabel" class="muted">0w · 0c</span>
+          </div>
+          <div class="right-actions">
+            <button id="localFixBtn" class="glass-btn hidden" type="button">Fix All (0)</button>
+            <button id="primaryActionBtn" class="glass-btn primary-cta" type="button">Fix</button>
+          </div>
+        </div>
+
+        <div id="localHintsBox" class="hints-box hidden"></div>
+
+        <section id="resultSection" class="result-card hidden" aria-live="polite">
+          <div class="result-header">
+            <span id="resultTitle" class="result-title" data-i18n="result.suggestedChanges">Suggested Changes</span>
+            <div class="result-header-right">
+              <div class="seg-group seg-compact">
+                <button id="diffViewBtn" class="seg active" data-i18n="btn.diff" type="button">Diff</button>
+                <button id="cleanViewBtn" class="seg" data-i18n="btn.clean" type="button">Clean</button>
+              </div>
+              <span id="resultMeta" class="meta-pill"></span>
+              <button id="dismissResultBtn" class="icon-btn icon-btn-sm" type="button" aria-label="Dismiss result">✕</button>
+            </div>
+          </div>
+          <div id="resultBody" class="result-body"></div>
+          <ul id="explainList" class="explain-list hidden"></ul>
+          <div class="result-footer">
+            <div class="left-meta">
+              <button id="applyResultBtn" class="glass-btn apply-btn" type="button" title="Paste directly back into your active app (Ctrl+Shift+Enter)" data-i18n-title="tooltip.applyResult">
+                <span class="apply-glyph" aria-hidden="true">↵</span>
+                <span data-i18n="btn.apply">Apply</span>
+              </button>
+              <button id="copyResultBtn" class="glass-btn" data-i18n="btn.copyResult" type="button">Copy Result</button>
+              <button id="useAsInputBtn" class="glass-btn" data-i18n="btn.useAsInput" type="button">Use as Input</button>
+              <button id="undoBtn" class="quiet-link nowrap-link hidden" type="button">← <span data-i18n="btn.prev">Prev</span></button>
+            </div>
+            <span id="shortcutFooterHint" class="shortcut-hint">Ctrl+Shift+↵ Apply · Ctrl+↵ AI</span>
+          </div>
+        </section>
+
+        <div id="errorBanner" class="error-banner hidden" role="alert"></div>
+      </main>
+
+      <section id="shortcutsView" class="panel hidden" aria-label="Keyboard Shortcuts">
+        <div class="settings-header">
+          <h2 class="settings-title" data-i18n="tooltip.shortcuts">Keyboard Shortcuts</h2>
+          <div class="settings-header-actions">
+            <button id="replayOnboardingBtn" class="glass-btn" data-i18n="btn.welcomeGuide" type="button">Welcome Guide</button>
+            <button id="closeShortcutsBtn" class="glass-btn" data-i18n="btn.done" type="button">Done</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="shortcut-row"><span data-i18n="shortcut.summonFix">Fix / Toggle Lektor</span><kbd data-global-key="L">Ctrl+Alt+L</kbd></div>
+          <div class="shortcut-row"><span data-i18n="shortcut.rewrite">Rewrite (6 styles + Ask Lektor)</span><kbd data-global-key="R">Ctrl+Alt+R</kbd></div>
+          <div class="shortcut-row"><span data-i18n="shortcut.translate">Translate (11 languages)</span><kbd data-global-key="T">Ctrl+Alt+T</kbd></div>
+          <div class="shortcut-row"><span data-i18n="shortcut.switchPillars">Switch Fix · Rewrite · Translate</span><kbd>Ctrl+1 / 2 / 3</kbd></div>
+          <div class="shortcut-row"><span data-i18n="shortcut.runAi">Run AI Rewrite / Translate</span><kbd>Ctrl+Enter</kbd></div>
+          <div class="shortcut-row"><span data-i18n="shortcut.applyResult">Apply to app (Copy &amp; Paste)</span><kbd>Ctrl+Shift+Enter</kbd></div>
+          <div class="shortcut-row"><span data-i18n="shortcut.toggleWhy">Toggle Why explanations</span><kbd>Ctrl+E</kbd></div>
+          <div class="shortcut-row"><span data-i18n="shortcut.openSettings">Open Settings</span><kbd>Ctrl+,</kbd></div>
+          <div class="shortcut-row"><span data-i18n="shortcut.hideTray">Hide to System Tray</span><kbd>Esc</kbd></div>
+        </div>
+        <div id="waylandShortcutsCard" class="card hidden">
+          <div class="card-head">
+            <span class="kicker" data-i18n="shortcut.waylandTitle">WAYLAND GLOBAL SHORTCUTS</span>
+          </div>
+          <p class="muted" data-i18n="shortcut.waylandSub">Wayland blocks app-grabbed hotkeys. Bind these commands in System Settings → Keyboard → Custom Shortcuts:</p>
+          <div class="shortcut-row"><span data-i18n="shortcut.summonFix">Fix / Toggle Lektor</span><kbd>lektor-desktop --summon fix</kbd></div>
+          <div class="shortcut-row"><span data-i18n="tab.rewrite">Rewrite</span><kbd>lektor-desktop --summon rewrite</kbd></div>
+          <div class="shortcut-row"><span data-i18n="tab.translate">Translate</span><kbd>lektor-desktop --summon translate</kbd></div>
+        </div>
+      </section>
+
+      <section id="settingsView" class="panel hidden" aria-label="Settings">
+        <div class="settings-header">
+          <div class="settings-title-group">
+            <h2 class="settings-title" data-i18n="settings.title">Settings</h2>
+            <span id="connectedEnginesPill" class="meta-pill status-ok hidden"></span>
+          </div>
+          <div class="settings-header-actions">
+            <button id="cancelSettingsBtn" class="glass-btn" data-i18n="btn.cancel" type="button">Cancel</button>
+            <button id="saveSettingsBtn" class="glass-btn" data-i18n="btn.save" type="button">Save</button>
+          </div>
+        </div>
+
+        <div id="settingsScroll" class="settings-scroll">
+        <div class="card">
+          <div class="card-head">
+            <span class="kicker" data-i18n="settings.defaultEngine">DEFAULT ENGINE</span>
+            <div class="settings-header-actions">
+              <span id="testStatusLabel" class="muted status-ellipsis"></span>
+              <button id="testEngineBtn" class="glass-btn mini-btn" data-i18n="btn.test" type="button">Test</button>
+              <button id="resetEngineBtn" class="icon-btn icon-btn-sm" type="button" title="Reset engine fields to defaults">
+                <svg class="ico ico-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3.5 8a4.5 4.5 0 1 0 1.2-3.1L3 6.5M3 3.5v3h3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </div>
+          </div>
+          <div id="engineSelectRow" class="engine-select-row single-col">
+            <select id="engineSelect" class="select-input" aria-label="Default Engine">
+              <option value="offline" data-i18n="onboarding.optOfflineTitle">Offline Only (0 ms + Harper)</option>
+              <option value="local" data-i18n="onboarding.optLocalTitle">Local AI</option>
+              <option value="gateway" data-i18n="onboarding.optGatewayTitle">Self-Hosted Gateway</option>
+              <option value="gemini">Google Gemini API</option>
+              <option value="claude">Anthropic Claude API</option>
+              <option value="openai">OpenAI API</option>
+              <option value="mistral">Mistral API</option>
+              <option value="custom">Custom OpenAI-Compatible</option>
+            </select>
+            <button id="detectLocalBtn" class="glass-btn hidden" type="button">
+              <svg class="ico ico-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3" stroke-linecap="round"/></svg>
+              <span data-i18n="btn.detectLocal">Detect Local</span>
+            </button>
+          </div>
+          <div id="localFields" class="stack hidden">
+            <div class="field-grid">
+              <label class="small-field">
+                <span>Base URL</span>
+                <input id="localBaseUrl" class="text-input" type="url" placeholder="http://127.0.0.1:11434/v1" />
+              </label>
+              <label class="small-field">
+                <span>Model</span>
+                <input id="localModel" class="text-input" type="text" placeholder="qwen2.5:7b-instruct" />
+              </label>
+            </div>
+            <label id="localModelsRow" class="small-field hidden">
+              <span data-i18n="settings.detectedModels">Detected Local Models</span>
+              <select id="localModelSelect" class="select-input"></select>
+            </label>
+          </div>
+          <div id="gatewayFields" class="stack hidden">
+            <div class="field-grid">
+              <label class="small-field">
+                <span>Gateway URL</span>
+                <input id="gatewayUrl" class="text-input" type="url" placeholder="https://your-gateway.example.com" />
+              </label>
+              <label class="small-field">
+                <span>Bearer API Key</span>
+                <input id="gatewayKey" class="text-input" type="password" autocomplete="off" placeholder="Paste LEKTOR_API_KEY…" />
+              </label>
+            </div>
+            <label id="gatewayProviderRow" class="small-field hidden">
+              <span data-i18n="settings.gatewayModel">Gateway Provider / Model</span>
+              <select id="gatewayProviderSelect" class="select-input">
+                <option value="">Auto (Server Default)</option>
+              </select>
+            </label>
+            <div class="key-status-row">
+              <span id="gatewayKeyStatus" class="muted"></span>
+              <button id="clearGatewayKeyBtn" class="quiet-link hidden" data-i18n="btn.clearKey" type="button">Clear key</button>
+            </div>
+          </div>
+          <div id="cloudFields" class="stack hidden">
+            <div class="field-grid">
+              <label class="small-field">
+                <span>Base URL</span>
+                <input id="cloudBaseUrl" class="text-input" type="url" placeholder="https://api.example.com/v1" />
+              </label>
+              <label class="small-field">
+                <span>Model</span>
+                <input id="cloudModel" class="text-input" type="text" placeholder="Model ID" />
+              </label>
+            </div>
+            <label id="cloudModelsRow" class="small-field hidden">
+              <span data-i18n="settings.liveModels">Live Models</span>
+              <select id="cloudModelSelect" class="select-input"></select>
+            </label>
+            <label class="small-field">
+              <span id="cloudKeyLabel">API Key</span>
+              <input id="cloudKey" class="text-input" type="password" autocomplete="off" placeholder="Paste API key…" />
+            </label>
+            <div class="key-status-row">
+              <span id="cloudKeyStatus" class="muted"></span>
+              <button id="clearCloudKeyBtn" class="quiet-link hidden" data-i18n="btn.clearKey" type="button">Clear key</button>
+            </div>
+          </div>
+          <details id="routingDetails" class="routing-details">
+            <summary class="routing-summary">
+              <svg class="ico ico-xs routing-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 4l4 4-4 4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span data-i18n="settings.perActionRouting">Per-Action Routing</span>
+              <span id="routingCustomBadge" class="accent-badge hidden" data-i18n="settings.custom">Custom</span>
+              <span id="routingOptionalLabel" class="muted" data-i18n="settings.optional">Optional</span>
+              <button id="resetRoutingBtn" class="icon-btn icon-btn-sm routing-reset hidden" type="button" title="Reset routing to Default" data-i18n-title="tooltip.resetRouting">
+                <svg class="ico ico-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3.5 8a4.5 4.5 0 1 0 1.2-3.1L3 6.5M3 3.5v3h3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </summary>
+            <div class="routing-grid">
+              <label class="small-field">
+                <span data-i18n="tab.fix">Fix</span>
+                <select id="routeFix" class="select-input">
+                  <option value="default" data-i18n="route.default">Default</option>
+                  <option value="offline" data-i18n="route.offlineOnly">Offline Only</option>
+                  <option value="local" data-i18n="onboarding.optLocalTitle">Local AI</option>
+                  <option value="gateway" data-i18n="route.gateway">Self-Hosted Gateway</option>
+                  <option value="gemini">Gemini</option>
+                  <option value="claude">Claude</option>
+                  <option value="openai">OpenAI</option>
+                  <option value="mistral">Mistral</option>
+                  <option value="custom" data-i18n="route.custom">Custom API</option>
+                </select>
+              </label>
+              <label class="small-field">
+                <span data-i18n="tab.rewrite">Rewrite</span>
+                <select id="routeRewrite" class="select-input">
+                  <option value="default" data-i18n="route.default">Default</option>
+                  <option value="local" data-i18n="onboarding.optLocalTitle">Local AI</option>
+                  <option value="gateway" data-i18n="route.gateway">Self-Hosted Gateway</option>
+                  <option value="gemini">Gemini</option>
+                  <option value="claude">Claude</option>
+                  <option value="openai">OpenAI</option>
+                  <option value="mistral">Mistral</option>
+                  <option value="custom" data-i18n="route.custom">Custom API</option>
+                </select>
+              </label>
+              <label class="small-field">
+                <span data-i18n="tab.translate">Translate</span>
+                <select id="routeTranslate" class="select-input">
+                  <option value="default" data-i18n="route.default">Default</option>
+                  <option value="deepl">DeepL API</option>
+                  <option value="local" data-i18n="onboarding.optLocalTitle">Local AI</option>
+                  <option value="gateway" data-i18n="route.gateway">Self-Hosted Gateway</option>
+                  <option value="gemini">Gemini</option>
+                  <option value="claude">Claude</option>
+                  <option value="openai">OpenAI</option>
+                  <option value="mistral">Mistral</option>
+                  <option value="custom" data-i18n="route.custom">Custom API</option>
+                </select>
+              </label>
+            </div>
+            <div id="routedCredentialsWrap" class="route-creds-wrap hidden"></div>
+          </details>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span class="kicker" data-i18n="settings.languageAppearance">LANGUAGE &amp; APPEARANCE</span>
+          </div>
+          <div class="small-field">
+            <span data-i18n="settings.languagePair">Language Pair</span>
+            <span id="langPairSubLabel" class="muted">Sets the 3-slot HUD switcher (Auto · EN · DE) and Auto Translate direction</span>
+          </div>
+          <div class="lang-pair-row">
+            <select id="primaryLangSelect" class="select-input" aria-label="Primary language"></select>
+            <button id="swapLangPairBtn" class="icon-btn" type="button" title="Swap primary and secondary language" data-i18n-title="tooltip.swapPair">
+              <svg class="ico ico-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 5.2h9M9 2.8l2.6 2.4L9 7.6M13.5 10.8h-9M7 8.4l-2.6 2.4L7 13.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <select id="secondaryLangSelect" class="select-input" aria-label="Secondary language"></select>
+          </div>
+          <div class="seg-settings-grid">
+            <div class="small-field">
+              <span data-i18n="settings.uiLanguage">Interface Language</span>
+              <div id="uiLangSeg" class="seg-group" role="group">
+                <button class="seg active" data-uilang="auto" data-i18n="btn.auto" type="button">Auto</button>
+                <button class="seg" data-uilang="en" type="button">English</button>
+                <button class="seg" data-uilang="de" type="button">Deutsch</button>
+              </div>
+            </div>
+            <div class="small-field">
+              <span data-i18n="settings.theme">Theme</span>
+              <div id="themeSeg" class="seg-group" role="group">
+                <button class="seg active" data-theme-choice="auto" data-i18n="btn.auto" type="button">Auto</button>
+                <button class="seg" data-theme-choice="dark" data-i18n="theme.dark" type="button">Dark</button>
+                <button class="seg" data-theme-choice="light" data-i18n="theme.light" type="button">Light</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span class="kicker" data-i18n="settings.writingShortcuts">WRITING &amp; SHORTCUTS</span>
+          </div>
+          <label class="toggle-row">
+            <div class="toggle-copy">
+              <span class="toggle-title" data-i18n="settings.liveAI">Live AI while typing</span>
+              <span class="muted" data-i18n="settings.liveAISub">Auto-run AI ~0.45s after pausing (best with free local models)</span>
+            </div>
+            <span class="toggle-switch">
+              <input id="liveAiToggle" type="checkbox" />
+              <span class="toggle-track"></span>
+            </span>
+          </label>
+          <label class="toggle-row">
+            <div class="toggle-copy">
+              <span class="toggle-title" data-i18n="settings.rememberToneMobile">Remember last tone &amp; language</span>
+              <span class="muted" data-i18n="settings.rememberToneDesktopSub">Auto-recalls your last Rewrite style, tone, and language</span>
+            </div>
+            <span class="toggle-switch">
+              <input id="rememberToneToggle" type="checkbox" />
+              <span class="toggle-track"></span>
+            </span>
+          </label>
+          <div id="rememberedToneWrap" class="chips-wrap hidden"></div>
+          <label class="toggle-row">
+            <div class="toggle-copy">
+              <span class="toggle-title" data-i18n="settings.launchAtLogin">Launch at login</span>
+              <span class="muted" data-i18n="settings.launchAtLoginSub">Start Lektor quietly in the system tray when you sign in</span>
+            </div>
+            <span class="toggle-switch">
+              <input id="launchAtLoginToggle" type="checkbox" />
+              <span class="toggle-track"></span>
+            </span>
+          </label>
+          <div class="card-divider"></div>
+          <div class="small-field">
+            <span class="toggle-title" data-i18n="settings.protectedTerms">Protected Terms (Glossary)</span>
+            <span id="termsSubLabel" class="muted">Never flagged locally or altered/translated by AI (0/50)</span>
+          </div>
+          <div class="instruction-row">
+            <input id="termInput" class="text-input" type="text" maxlength="64" placeholder="Add brand or term (e.g. Ollama, WireGuard)…" />
+            <button id="addTermBtn" class="glass-btn" data-i18n="btn.add" type="button">Add</button>
+          </div>
+          <div id="termsChips" class="chips-wrap"></div>
+        </div>
+
+        <footer class="settings-footer">
+          <div class="stack footer-meta">
+            <span class="muted" data-i18n="settings.vaultFooter">Encrypted in OS Credential Vault</span>
+            <span class="muted" data-i18n="settings.grammarFooter">Offline: LektorCore + Harper (EN)</span>
+          </div>
+          <div class="footer-right">
+            <div class="update-pill-group">
+              <button id="checkUpdatesBtn" class="quiet-link" data-i18n="btn.checkUpdatesShort" type="button">Check updates</button>
+              <span class="topbar-sep" aria-hidden="true"></span>
+              <span class="auto-dot-label"><span class="status-dot"></span>Auto</span>
+            </div>
+            <span id="versionLabel" class="muted">v0.7.6</span>
+          </div>
+        </footer>
+        </div>
+      </section>
+
+      <section id="onboardingView" class="panel hidden" aria-label="Welcome to Lektor">
+        <div class="onboarding-card">
+          <div class="onboard-top">
+            <div class="step-dots" aria-hidden="true">
+              <span class="step-dot active" data-step-dot="0"></span>
+              <span class="step-dot" data-step-dot="1"></span>
+            </div>
+            <span id="onboardStepLabel" class="muted">1 / 2</span>
+            <div class="controls-spacer"></div>
+            <button id="skipOnboardBtn" class="quiet-link" data-i18n="onboarding.skip" type="button">Skip</button>
+          </div>
+
+          <div id="onboardStep0" class="onboard-stage">
+            <div class="onboarding-head">
+              <img src="icon.png" alt="" width="38" height="38" />
+              <h2 data-i18n="onboarding.welcomeTitle">Welcome to Lektor</h2>
+              <p class="muted" data-i18n="onboarding.welcomeSub">Private, local-first writing studio. Pick your starting engine:</p>
+            </div>
+            <div class="onboarding-options">
+              <button class="onboard-opt selected" data-onboard="offline" type="button">
+                <strong data-i18n="onboarding.optOfflineTitle">Offline Only (0 ms + Harper)</strong>
+                <span class="muted" data-i18n="onboarding.optOfflineSub">Instant local grammar &amp; formatting — zero network calls</span>
+              </button>
+              <button class="onboard-opt" data-onboard="local" type="button">
+                <div class="opt-row"><strong data-i18n="onboarding.optLocalTitle">Local AI</strong><span id="onboardLocalPill" class="meta-pill hidden"></span></div>
+                <span class="muted" data-i18n="onboarding.optLocalSub">Private models running on 127.0.0.1</span>
+              </button>
+              <button class="onboard-opt" data-onboard="gateway" type="button">
+                <strong data-i18n="onboarding.optGatewayTitle">Self-Hosted Lektor Gateway</strong>
+                <span class="muted" data-i18n="onboarding.optGatewaySub">Connect your own Gateway URL &amp; Bearer key</span>
+              </button>
+            </div>
+            <div id="onboardLocalSetup" class="onboard-inline-setup hidden">
+              <div class="card-head">
+                <span class="subcard-title" data-i18n="onboarding.optLocalTitle">Local AI</span>
+                <div class="settings-header-actions">
+                  <span id="onboardLocalStatus" class="muted"></span>
+                  <button id="onboardDetectLocalBtn" class="glass-btn mini-btn" data-i18n="btn.detectLocal" type="button">Detect Local</button>
+                </div>
+              </div>
+              <div class="field-grid">
+                <label class="small-field">
+                  <span>Base URL</span>
+                  <input id="onboardLocalUrl" class="text-input" type="url" placeholder="http://127.0.0.1:11434/v1" />
+                </label>
+                <label class="small-field">
+                  <span>Model</span>
+                  <input id="onboardLocalModel" class="text-input" type="text" placeholder="qwen2.5:7b-instruct" />
+                </label>
+              </div>
+            </div>
+            <div id="onboardGatewaySetup" class="onboard-inline-setup hidden">
+              <div class="card-head">
+                <span class="subcard-title" data-i18n="onboarding.optGatewayTitle">Self-Hosted Lektor Gateway</span>
+                <div class="settings-header-actions">
+                  <span id="onboardGatewayStatus" class="muted"></span>
+                  <button id="onboardTestGatewayBtn" class="glass-btn mini-btn" data-i18n="btn.test" type="button">Test</button>
+                </div>
+              </div>
+              <div class="field-grid">
+                <label class="small-field">
+                  <span>Gateway URL</span>
+                  <input id="onboardGatewayUrl" class="text-input" type="url" placeholder="https://your-gateway.example.com" />
+                </label>
+                <label class="small-field">
+                  <span>Bearer API Key</span>
+                  <input id="onboardGatewayKey" class="text-input" type="password" autocomplete="off" placeholder="Paste LEKTOR_API_KEY…" />
+                </label>
+              </div>
+              <div id="onboardGatewayKeyRow" class="key-status-row hidden">
+                <span id="onboardGatewayKeyStatus" class="muted"></span>
+                <button id="onboardClearGatewayKeyBtn" class="quiet-link" data-i18n="btn.clearKey" type="button">Clear key</button>
+              </div>
+              <label id="onboardGatewayModelRow" class="small-field hidden">
+                <span data-i18n="settings.gatewayModel">Gateway Provider / Model</span>
+                <select id="onboardGatewayModelSelect" class="select-input">
+                  <option value="">Auto (Server Default)</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <div id="onboardStep1" class="onboard-stage hidden">
+            <div class="onboarding-head">
+              <h2 data-i18n="onboarding.readyTitle">You're ready to write</h2>
+              <p class="muted" data-i18n="onboarding.readySub">Zero telemetry. Keys stay encrypted in your OS Credential Vault.</p>
+            </div>
+            <div class="card">
+              <div class="shortcut-row"><span data-i18n="shortcut.summonFix">Fix / Toggle Lektor</span><kbd data-global-key="L">Ctrl+Alt+L</kbd></div>
+              <div class="shortcut-row"><span data-i18n="shortcut.rewrite">Rewrite (6 styles + Ask Lektor)</span><kbd data-global-key="R">Ctrl+Alt+R</kbd></div>
+              <div class="shortcut-row"><span data-i18n="shortcut.translate">Translate (11 languages)</span><kbd data-global-key="T">Ctrl+Alt+T</kbd></div>
+              <div class="shortcut-row"><span data-i18n="shortcut.runAi">Run AI Rewrite / Translate</span><kbd>Ctrl+Enter</kbd></div>
+              <div class="shortcut-row"><span data-i18n="shortcut.applyResult">Apply to app (Copy &amp; Paste)</span><kbd>Ctrl+Shift+Enter</kbd></div>
+              <div class="shortcut-row">
+                <span data-i18n="onboarding.browserUnderlines">Browser inline underlines</span>
+                <span class="store-links">
+                  <button id="openChromeStoreBtn" class="accent-link" type="button">Chrome Web Store</button>
+                  <span class="muted">·</span>
+                  <button id="openFirefoxStoreBtn" class="accent-link" type="button">Firefox Add-ons</button>
+                </span>
+              </div>
+            </div>
+            <p id="onboardPlatformNote" class="muted"></p>
+          </div>
+
+          <div class="onboarding-footer">
+            <button id="backOnboardBtn" class="glass-btn hidden" data-i18n="onboarding.back" type="button">Back</button>
+            <div class="controls-spacer"></div>
+            <button id="nextOnboardBtn" class="glass-btn" data-i18n="onboarding.continue" type="button">Continue</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

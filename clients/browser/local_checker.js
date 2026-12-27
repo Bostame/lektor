@@ -54,7 +54,7 @@
       hints.push({
         start: m.index,
         end: m.index + m[0].length,
-        original: "␣␣",
+        original: m[0],
         suggestion: " ",
         kind: "format",
         reason: "Extra spaces",
@@ -67,7 +67,7 @@
       hints.push({
         start: m.index,
         end: m.index + m[0].length,
-        original: "␣ before punct",
+        original: m[0],
         suggestion: "",
         kind: "format",
         reason: "Extra space before punctuation",
@@ -107,24 +107,26 @@
       }
     }
 
-    // 6. German Duden spacing & frequent traps (0 ms)
-    const deRules = [
-      { re: /\bz\.B\./gi, rep: "z. B.", kind: "format", reason: "Duden spacing: 'z. B.'" },
-      { re: /\bd\.h\./gi, rep: "d. h.", kind: "format", reason: "Duden spacing: 'd. h.'" },
-      { re: /\bu\.a\./gi, rep: "u. a.", kind: "format", reason: "Duden spacing: 'u. a.'" },
-      { re: /\bein bischen\b/gi, rep: "ein bisschen", kind: "grammar", reason: "Rechtschreibung: 'ein bisschen'" },
-      { re: /\bim vorraus\b/gi, rep: "im Voraus", kind: "grammar", reason: "Rechtschreibung: 'im Voraus'" },
-    ];
-    for (const rule of deRules) {
-      while ((m = rule.re.exec(text)) !== null) {
-        hints.push({
-          start: m.index,
-          end: m.index + m[0].length,
-          original: m[0],
-          suggestion: rule.rep,
-          kind: rule.kind,
-          reason: rule.reason,
-        });
+    // 6. German Duden spacing & frequent traps (0 ms — only for German or Auto)
+    if (language === "de" || language === "auto") {
+      const deRules = [
+        { re: /\bz\.B\./gi, rep: "z. B.", kind: "format", reason: "Duden spacing: 'z. B.'" },
+        { re: /\bd\.h\./gi, rep: "d. h.", kind: "format", reason: "Duden spacing: 'd. h.'" },
+        { re: /\bu\.a\./gi, rep: "u. a.", kind: "format", reason: "Duden spacing: 'u. a.'" },
+        { re: /\bein bischen\b/gi, rep: "ein bisschen", kind: "grammar", reason: "Rechtschreibung: 'ein bisschen'" },
+        { re: /\bim vorraus\b/gi, rep: "im Voraus", kind: "grammar", reason: "Rechtschreibung: 'im Voraus'" },
+      ];
+      for (const rule of deRules) {
+        while ((m = rule.re.exec(text)) !== null) {
+          hints.push({
+            start: m.index,
+            end: m.index + m[0].length,
+            original: m[0],
+            suggestion: rule.rep,
+            kind: rule.kind,
+            reason: rule.reason,
+          });
+        }
       }
     }
 

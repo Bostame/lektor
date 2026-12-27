@@ -4,19 +4,19 @@
 
 | Version | Supported |
 | --- | --- |
-| `0.6.x` | Yes |
-| `< 0.6.0` | Upgrade to latest `0.6.x` |
+| `0.7.x` / `0.8.x` | Yes |
+| `< 0.7.0` | Upgrade to latest release |
 
 ## Security & Privacy Guarantees
 - **Zero Telemetry & Zero User-Text Logging:** Lektor never logs user input or LLM responses.
 - **Constant-Time Auth & Rate Limiting:** All gateway `/v1/*` and `/mcp` endpoints verify `LEKTOR_API_KEY` via `hmac.compare_digest` and enforce per-client token-bucket rate limits.
-- **Encrypted macOS Keychain:** `Lektor.app` stores Gateway, Direct AI, and DeepL API keys inside a single encrypted Apple Keychain item (`"Lektor API Keys"`, `Security.framework`), automatically purging any legacy plaintext entries.
+- **Encrypted OS Credential Storage:** `Lektor.app` stores Gateway, Direct AI, and DeepL API keys inside a single encrypted Apple Keychain item (`"Lektor API Keys"`, `Security.framework`). The Windows & Linux desktop app (`clients/desktop/`) stores keys write-only in the OS Credential Vault (Windows Credential Manager / Linux Secret Service) with `zeroize` memory scrubbing and `#![forbid(unsafe_code)]`.
 - **Browser Isolation & Pure DOM:** All authenticated requests run exclusively inside the Manifest V3 background service worker with least-privilege `host_permissions` and zero `.innerHTML` / `DOMParser` sinks.
-- **Prompt-Injection Defense (3-Layer Multilingual):** Fail-closed multilingual OWASP LLM01 & off-topic/code-generation sanitization (EN, DE, FR, ES, IT, NL, PT, PL, SV, TR) on custom `<style_hint>` instructions and protected terms, `<text>` delimiter neutralization across Python, Swift, and JavaScript, and Layer-3 output drift fallback across JSON, plain-text, and SSE streaming.
+- **Prompt-Injection Defense (3-Layer Multilingual):** Fail-closed multilingual OWASP LLM01 & off-topic/code-generation sanitization (11 languages: EN, DE, FR, ES, IT, NL, PT, PL, SV, TR, BN) on custom `<style_hint>` instructions and protected terms, `<text>` delimiter neutralization across Python, Swift, Rust, and JavaScript, and Layer-3 output drift fallback across JSON, plain-text, and SSE streaming.
 - **Production Schema Hardening:** Interactive FastAPI `/docs`, `/redoc`, and `/openapi.json` routes are automatically disabled (`404`) whenever `LEKTOR_API_KEY` is configured.
-- **Verified Self-Updates & Supply Chain:** `Lektor.app` verifies CryptoKit SHA-256 digests against `SHA256SUMS.txt` before applying updates; Harper WASM & JS glue files are SHA-256 pinned in `scripts/fetch-harper-wasm.sh`.
+- **Verified Self-Updates, Code Signing & Supply Chain:** `Lektor.app` verifies CryptoKit SHA-256 digests against `SHA256SUMS.txt` before applying updates; Harper WASM & JS glue files are SHA-256 pinned in `scripts/fetch-harper-wasm.sh`; see [docs/CODE_SIGNING_POLICY.md](docs/CODE_SIGNING_POLICY.md) for Windows SignPath Foundation signing and Linux Flathub distribution governance.
 - **Hardened Container & Web Headers:** Non-root (`uid 10001`), read-only root filesystem, `cap_drop: [ALL]`, `no-new-privileges:true`, and strict CSP / `X-Frame-Options: DENY` headers on `/app`.
 
 ## Reporting a Vulnerability
-Please **do not** open a public GitHub issue for security vulnerabilities.
+Please **do not** open a public GitHub issue for security vulnerabilities, suspected binary tampering, or code-signing issues.
 Use GitHub's private **Security Advisories** tab on `Bostame/lektor` (Security → Report a vulnerability) and include reproduction steps and impact. We aim to acknowledge reports within 72 hours.

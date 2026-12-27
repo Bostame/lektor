@@ -16,19 +16,12 @@ struct PopoverContentView: View {
                     OnboardingView(state: state)
                         .transition(.opacity)
                 } else if state.showSettings {
-                    let maxSettingsHeight = max(480, (NSScreen.main?.visibleFrame.height ?? 820) - 110)
-                    if state.showPerActionRouting {
-                        ScrollView(.vertical, showsIndicators: false) {
-                            SettingsView(state: state)
-                        }
-                        .frame(maxHeight: maxSettingsHeight)
+                    SettingsView(state: state)
                         .transition(.opacity)
-                    } else {
-                        SettingsView(state: state)
-                            .transition(.opacity)
-                    }
                 } else if state.showShortcutGuide {
                     ShortcutGuideView(
+                        isGerman: state.uiLanguage == .de
+                            || (state.uiLanguage == .auto && (Locale.preferredLanguages.first?.lowercased().hasPrefix("de") ?? false)),
                         onOpenWelcomeGuide: {
                             state.showShortcutGuide = false
                             state.onboardingStep = 0
@@ -119,11 +112,23 @@ struct PopoverContentView: View {
     private var headerBar: some View {
         HStack(spacing: 8) {
             HStack(spacing: 7) {
-                LektorBrandMark()
-                    .frame(width: 19, height: 19)
-                Text("Lektor")
-                    .font(.system(size: 15.5, weight: .semibold))
-                    .foregroundColor(.primary)
+                Button {
+                    if state.showSettings {
+                        state.cancelSettings()
+                    } else if state.showShortcutGuide {
+                        state.showShortcutGuide = false
+                    }
+                } label: {
+                    HStack(spacing: 7) {
+                        LektorBrandMark()
+                            .frame(width: 19, height: 19)
+                        Text("Lektor")
+                            .font(.system(size: 15.5, weight: .semibold))
+                            .foregroundColor(.primary)
+                    }
+                }
+                .buttonStyle(.plain)
+                .disabled(!(state.showSettings || state.showShortcutGuide))
                 if let release = state.availableUpdate, !(state.showSettings || state.showOnboarding) {
                     Button {
                         state.beginEditingSettings()
@@ -164,6 +169,20 @@ struct PopoverContentView: View {
 
             HStack(spacing: 2) {
                 if !state.showOnboarding {
+                if state.showSettings || state.showShortcutGuide {
+                    LektorToolbarIconButton(
+                        systemName: "house",
+                        isActive: false,
+                        helpText: state.t("tooltip.home")
+                    ) {
+                        if state.showSettings {
+                            state.cancelSettings()
+                        } else {
+                            state.showShortcutGuide = false
+                        }
+                    }
+                }
+
                 LektorToolbarIconButton(
                     systemName: state.isPinned ? "pin.fill" : "pin",
                     isActive: state.isPinned,
@@ -190,6 +209,7 @@ struct PopoverContentView: View {
 
                 let isSettingsOpen = state.showSettings || state.showOnboarding
                 let settingsIcon: String = {
+                    if state.settingsSaveFeedback == .failed { return "xmark.circle.fill" }
                     if isSettingsOpen { return "checkmark.circle" }
                     switch state.settingsSaveFeedback {
                     case .saved: return "checkmark.circle.fill"
@@ -198,6 +218,7 @@ struct PopoverContentView: View {
                     }
                 }()
                 let settingsTint: Color? = {
+                    if state.settingsSaveFeedback == .failed { return LektorTheme.spelling }
                     if isSettingsOpen { return nil }
                     switch state.settingsSaveFeedback {
                     case .saved: return LektorTheme.suggestion
@@ -206,6 +227,9 @@ struct PopoverContentView: View {
                     }
                 }()
                 let settingsHelpText: String = {
+                    if state.settingsSaveFeedback == .failed {
+                        return state.errorMessage ?? "Settings could not be saved — check URL"
+                    }
                     if isSettingsOpen { return state.t("tooltip.saveDone") }
                     switch state.settingsSaveFeedback {
                     case .saved: return "Settings saved"
@@ -293,7 +317,10 @@ struct PopoverContentView: View {
         let isReady: Bool = {
             switch effRoute {
             case .offline: return false
-            case .gateway: return !state.providers.isEmpty || state.gatewayTestStatus != .idle
+            case .gateway:
+                if case .failed = state.gatewayTestStatus { return false }
+                if case .ok = state.gatewayTestStatus { return true }
+                return !state.providers.isEmpty
             case .deepl: return !state.deeplAPIKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             case .ollama, .custom: return !state.baseURL(for: effRoute).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             default: return !state.apiKey(for: effRoute).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -520,9 +547,7 @@ struct PopoverContentView: View {
                 let isSelected = state.selectedLanguage == lang
                 let label = lang.shortCode
                 Button {
-                    withAnimation(.spring(response: 0.22, dampingFraction: 0.86)) {
-                        state.selectedLanguage = lang
-                    }
+                    state.selectedLanguage = lang
                 } label: {
                     HStack(spacing: 4) {
                         if lang == .auto {
@@ -567,9 +592,7 @@ struct PopoverContentView: View {
             ForEach(items, id: \.0) { formality, title in
                 let isSelected = state.selectedFormality == formality
                 Button {
-                    withAnimation(.spring(response: 0.22, dampingFraction: 0.86)) {
-                        state.selectedFormality = formality
-                    }
+                    state.selectedFormality = formality
                 } label: {
                     HStack(spacing: 4) {
                         if formality == .auto {
@@ -657,7 +680,7 @@ struct PopoverContentView: View {
                     Image(systemName: state.explainChanges ? "lightbulb.fill" : "lightbulb")
                         .font(.system(size: 10.5))
                     if state.explainChanges {
-                        Text("Why")
+                        Text(state.t("btn.why"))
                             .font(.system(size: 11, weight: .semibold))
                     }
                 }
@@ -757,7 +780,7 @@ struct PopoverContentView: View {
                     onDismissPanel?()
                     _ = state.applyToSourceApp(text: targetText)
                 },
-                onSubmit: { Task { await state.runRewrite() } },
+                onSubmit: { state.triggerImmediateAI() },
                 onSelectModeIndex: { idx in
                     let tabs = PrimaryTab.allCases
                     guard idx >= 0, idx < tabs.count else { return }
@@ -843,9 +866,9 @@ struct PopoverContentView: View {
 
                 if !state.inputText.isEmpty {
                     Button(state.t("btn.clear")) {
+                        state.archiveAndClearLastResult()
                         state.inputText = ""
                         state.localHints = []
-                        state.lastResult = nil
                         state.errorMessage = nil
                     }
                     .buttonStyle(.borderless)
@@ -871,7 +894,7 @@ struct PopoverContentView: View {
                 }
 
                 Button {
-                    Task { await state.runRewrite() }
+                    state.triggerImmediateAI()
                 } label: {
                     if state.selectedMode == .translate {
                         Label(state.t("btn.translate"), systemImage: "arrow.left.arrow.right")
@@ -1076,7 +1099,7 @@ struct PopoverContentView: View {
                     }
                     .buttonStyle(LektorActionButtonStyle(variant: .primary, compact: true))
                 }
-                Button("Open Settings") {
+                Button(state.t("btn.openSettings")) {
                     state.beginEditingSettings()
                 }
                 .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
@@ -1109,7 +1132,16 @@ struct PopoverContentView: View {
                 Text(state.t("result.streaming"))
                     .font(.headline)
                 Spacer()
-                Text(state.connectionMode == .direct ? state.directPreset.shortLabel : activeProviderLabel)
+                let streamRoute = state.effectiveRoute(for: state.activePrimaryTab)
+                let streamLabel: String = {
+                    switch streamRoute {
+                    case .gateway: return activeProviderLabel
+                    case .deepl: return "DeepL API"
+                    case .ollama: return DirectProviderPreset.localRuntimeLabel(for: state.baseURL(for: .ollama))
+                    default: return streamRoute.directPreset?.shortLabel ?? streamRoute.label
+                    }
+                }()
+                Text(streamLabel)
                     .font(.caption2.weight(.medium))
                     .foregroundColor(.secondary)
                     .padding(.horizontal, 7)
@@ -1202,9 +1234,7 @@ struct PopoverContentView: View {
                     .help(isFallback ? "Automatically fell back from \(result.fallbackFrom ?? "primary")" : result.model)
 
                 Button {
-                    withAnimation(.easeOut(duration: 0.16)) {
-                        state.archiveAndClearLastResult()
-                    }
+                    state.archiveAndClearLastResult()
                 } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 10, weight: .semibold))

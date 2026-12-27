@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.bostame.lektor</id>
+  <name>Lektor</name>
+  <summary>Private, local-first multilingual writing assistant</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Apache-2.0</project_license>
+  <developer id="io.github.bostame">
+    <name>Md Bayazid Bostame</name>
+  </developer>
+  <launchable type="desktop-id">io.github.bostame.lektor.desktop</launchable>
+  <description>
+    <p>
+      Lektor is a privacy-first, local-first writing studio with instant 0 ms offline
+      spelling, grammar, and formatting checks powered by LektorCore and embedded
+      Harper, plus on-demand AI rewriting and translation across 11 languages.
+    </p>
+    <ul>
+      <li>Instant offline spelling, whitespace, repeated-word, English, and German Duden rules with zero network calls</li>
+      <li>3-pillar HUD (Fix, Rewrite, Translate) with word-level diffs, 6 rewrite styles, and custom instructions</li>
+      <li>Per-Action Routing across local Ollama / LM Studio, DeepL API, Gemini, Claude, OpenAI, Mistral, or your self-hosted Lektor Gateway</li>
+      <li>Encrypted OS Credential Vault storage, zero telemetry, zero analytics, and zero data retention</li>
+    </ul>
+  </description>
+  <url type="homepage">https://bostame.github.io/lektor/</url>
+  <url type="bugtracker">https://github.com/Bostame/lektor/issues</url>
+  <url type="vcs-browser">https://github.com/Bostame/lektor</url>
+  <url type="help">https://github.com/Bostame/lektor/tree/main/docs</url>
+  <branding>
+    <color type="primary" scheme_preference="light">#0F766E</color>
+    <color type="primary" scheme_preference="dark">#0D9488</color>
+  </branding>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Lektor 3-pillar writing studio across desktop, browser, and mobile</caption>
+      <image>https://raw.githubusercontent.com/Bostame/lektor/main/site/assets/00-hero-ecosystem.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>11 configurable languages with register control and Light/Dark themes</caption>
+      <image>https://raw.githubusercontent.com/Bostame/lektor/main/site/assets/10-multilingual-phone-light.png</image>
+    </screenshot>
+  </screenshots>
+  <categories>
+    <category>Office</category>
+    <category>Utility</category>
+  </categories>
+  <keywords>
+    <keyword>grammar</keyword>
+    <keyword>spelling</keyword>
+    <keyword>writing</keyword>
+    <keyword>translation</keyword>
+    <keyword>ollama</keyword>
+    <keyword>privacy</keyword>
+  </keywords>
+  <content_rating type="oars-1.1" />
+  <releases>
+    <release version="0.8.0" date="2026-12-30">
+      <description>
+        <p>Initial native Linux and Windows desktop release powered by Rust, Tauri v2, and embedded Harper grammar checking.</p>
+      </description>
+    </release>
+  </releases>
+</component>

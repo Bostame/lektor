@@ -6,5 +6,13 @@
   "extDescription": {
     "message": "Minimalistische, lokale Grammarly-Alternative für mehrsprachiges Schreiben — mit eigenem Modell, Server oder Lektor Gateway.",
     "description": "Kurzbeschreibung der Erweiterung in Browser-Stores"
+  },
+  "actionTitle": {
+    "message": "Lektor-Einstellungen",
+    "description": "Tooltip des Symbolleisten-Icons"
+  },
+  "commandRewriteDesc": {
+    "message": "Markierten Text mit Lektor überarbeiten",
+    "description": "Beschreibung des Tastenkürzels"
   }
 }

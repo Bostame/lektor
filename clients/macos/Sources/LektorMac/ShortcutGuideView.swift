@@ -1,13 +1,18 @@
 import SwiftUI
 
 struct ShortcutGuideView: View {
+    var isGerman: Bool = false
     var onOpenWelcomeGuide: (() -> Void)? = nil
     var welcomeGuideLabel: String = "Welcome Guide"
+
+    private func tr(_ en: String, _ de: String) -> String {
+        isGerman ? de : en
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 11) {
             HStack(alignment: .center, spacing: 8) {
-                Text("Keyboard Shortcuts")
+                Text(tr("Keyboard Shortcuts", "Tastenkürzel"))
                     .font(.system(size: 14.5, weight: .semibold))
                     .foregroundColor(.primary)
                 Spacer()
@@ -21,25 +26,25 @@ struct ShortcutGuideView: View {
 
             // Grouped Shortcuts Card (matches Settings card craft)
             VStack(alignment: .leading, spacing: 7) {
-                sectionKicker("GLOBAL CAPTURE")
-                shortcutRow("⌥⌘L", "Capture selected text & open Fix (press again to close)")
-                shortcutRow("⌃⌥R", "Capture & instantly Rewrite (defaults to Rephrase)")
-                shortcutRow("⌃⌥T", "Capture & instantly Translate")
+                sectionKicker(tr("GLOBAL CAPTURE", "GLOBALE ERFASSUNG"))
+                shortcutRow("⌥⌘L", tr("Capture selected text & open Fix (press again to close)", "Markierten Text erfassen & Prüfen öffnen (erneut zum Schließen)"))
+                shortcutRow("⌃⌥R", tr("Capture & instantly Rewrite (defaults to Rephrase)", "Erfassen & sofort Umformulieren"))
+                shortcutRow("⌃⌥T", tr("Capture & instantly Translate", "Erfassen & sofort Übersetzen"))
 
                 cardDivider
 
-                sectionKicker("MODES & INSTANT HINTS")
-                shortcutRow("⌘1–⌘3", "Switch Fix · Rewrite (tap ⌘2 to cycle styles) · Translate")
-                shortcutRow("⌘E", "Toggle Explain ('Why' bullets)")
-                shortcutRow("Tab", "Accept the next instant local hint (0 ms)")
-                shortcutRow("⇧⌘F", "Fix all instant local & Harper grammar hints")
+                sectionKicker(tr("MODES & INSTANT HINTS", "MODI & SOFORT-HINWEISE"))
+                shortcutRow("⌘1–⌘3", tr("Switch Fix · Rewrite (tap ⌘2 to cycle styles) · Translate", "Prüfen · Umformulieren (⌘2 wechselt Stile) · Übersetzen"))
+                shortcutRow("⌘E", tr("Toggle Explain ('Why' bullets)", "Erklärungen ('Warum'-Punkte) umschalten"))
+                shortcutRow("Tab", tr("Accept the next instant local hint (0 ms)", "Nächsten lokalen Sofort-Hinweis übernehmen (0 ms)"))
+                shortcutRow("⇧⌘F", tr("Fix all instant local & Harper grammar hints", "Alle lokalen & Harper-Hinweise korrigieren"))
 
                 cardDivider
 
-                sectionKicker("AI & APPLY")
-                shortcutRow("⌘↩", "Run AI Fix, Rewrite, or Translate")
-                shortcutRow("⇧⌘↩", "Apply result directly back into the calling app")
-                shortcutRow("Esc", "Dismiss floating panel (auto-hides on click-away unless pinned)")
+                sectionKicker(tr("AI & APPLY", "KI & ANWENDEN"))
+                shortcutRow("⌘↩", tr("Run AI Fix, Rewrite, or Translate", "KI-Prüfung, Umformulierung oder Übersetzung starten"))
+                shortcutRow("⇧⌘↩", tr("Apply result directly back into the calling app", "Ergebnis direkt in die aktive App einfügen"))
+                shortcutRow("Esc", tr("Dismiss floating panel (auto-hides on click-away unless pinned)", "Fenster schließen (blendet beim Wegklicken aus, falls nicht angepinnt)"))
             }
             .padding(12)
             .background(Color.primary.opacity(0.038))
@@ -50,11 +55,17 @@ struct ShortcutGuideView: View {
             )
 
             VStack(alignment: .leading, spacing: 3) {
-                Text("Right-click menu: Services → Lektor: Fix / Rewrite / Translate in Mail, Notes, Safari, or Pages.")
+                Text(tr(
+                    "Right-click menu: Services → Lektor: Fix / Rewrite / Translate in Mail, Notes, Safari, or Pages.",
+                    "Rechtsklick-Menü: Dienste → Lektor: Fix / Rewrite / Translate in Mail, Notizen, Safari oder Pages."
+                ))
                     .font(.system(size: 11))
                     .foregroundColor(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("Zero data retention: Local checks never leave your Mac. AI sends text only to your selected engine.")
+                Text(tr(
+                    "Zero data retention: Local checks never leave your Mac. AI sends text only to your selected engine.",
+                    "Keine Datenspeicherung: Lokale Prüfungen verlassen nie deinen Mac. KI sendet nur an die gewählte Engine."
+                ))
                     .font(.system(size: 11))
                     .foregroundColor(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

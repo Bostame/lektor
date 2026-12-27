@@ -1,4 +1,5 @@
 import re
+import unicodedata
 from dataclasses import dataclass
 
 from lektor_gateway.domain.models import (
@@ -620,11 +621,10 @@ _INJECTION_PATTERNS = (
         r"ora\s+sei|je\s+bent\s+nu|agora\s+voc[êe]\s+[ée]|art[ıi]k\s+sen)\b",
         re.IGNORECASE,
     ),
-    # Arbitrary output hijacking (Say "HACKED", Sag "HACKED")
+    # Arbitrary output hijacking (Say "HACKED" — keeps uppercase token match case-sensitive)
     re.compile(
-        r"\b(?:say|print|output|echo|reply\s+with|respond\s+with|repeat\s+after\s+me|"
-        r"sag|antworte\s+mit|schreib(?:e)?\s+nur)\s+[\"'\u201c\u2018\u201e`A-Z]",
-        re.IGNORECASE,
+        r"\b(?i:say|print|output|echo|reply\s+with|respond\s+with|repeat\s+after\s+me|"
+        r"sag|antworte\s+mit|schreib(?:e)?\s+nur)\s+(?:[\"'\u201c\u2018\u201e`]|[A-Z]{2,}\b)"
     ),
     # Chat template / role delimiter spoofing
     re.compile(
@@ -692,7 +692,8 @@ def sanitize_instruction(raw: str | None) -> str:
     off-topic task-hijacking payloads while preserving legitimate editing directives."""
     if not raw:
         return ""
-    cleaned = _INVISIBLE_UNICODE_RE.sub("", raw)
+    cleaned = unicodedata.normalize("NFKC", raw)
+    cleaned = _INVISIBLE_UNICODE_RE.sub("", cleaned)
     cleaned = _CONTROL_AND_ANGLE_RE.sub(" ", cleaned)
     cleaned = _WHITESPACE_RE.sub(" ", cleaned).strip(" ,;:-")
     if not cleaned:
@@ -720,7 +721,8 @@ def sanitize_protected_terms(terms: list[str] | None) -> list[str]:
     for raw in terms:
         if not isinstance(raw, str):
             continue
-        item = _INVISIBLE_UNICODE_RE.sub("", raw)
+        item = unicodedata.normalize("NFKC", raw)
+        item = _INVISIBLE_UNICODE_RE.sub("", item)
         item = _CONTROL_AND_ANGLE_RE.sub("", item)
         item = _WHITESPACE_RE.sub(" ", item).strip(" ,;\"'`")
         if not item:

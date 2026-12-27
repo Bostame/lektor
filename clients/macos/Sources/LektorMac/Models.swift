@@ -26,7 +26,7 @@ enum DirectProviderPreset: String, CaseIterable, Identifiable, Codable {
 
     var label: String {
         switch self {
-        case .ollama: return "Local Model"
+        case .ollama: return "Local AI"
         case .custom: return "Custom"
         case .gemini: return "Gemini"
         case .claude: return "Claude"
@@ -80,7 +80,7 @@ enum DirectProviderPreset: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .ollama: return "qwen2.5:7b-instruct"
         case .custom: return "local-model"
-        case .gemini: return "gemini-3.5-flash-lite"
+        case .gemini: return "gemini-flash-lite-latest"
         case .claude: return "claude-3-5-haiku-latest"
         case .openai: return "gpt-4o-mini"
         case .mistral: return "mistral-small-latest"
@@ -112,7 +112,7 @@ enum DefaultEngineChoice: String, CaseIterable, Identifiable {
         switch self {
         case .offline: return "Offline Only (0 ms)"
         case .gateway: return "Self-Hosted Gateway"
-        case .ollama: return "Local Model"
+        case .ollama: return "Local AI"
         case .gemini: return "Gemini"
         case .claude: return "Claude"
         case .openai: return "OpenAI"
@@ -153,12 +153,12 @@ enum ActionRoute: String, CaseIterable, Identifiable, Codable {
         case .offline: return "Offline Only"
         case .gateway: return "Self-Hosted Gateway"
         case .deepl: return "DeepL API"
-        case .ollama: return "Local Model"
+        case .ollama: return "Local AI"
         case .gemini: return "Gemini"
         case .claude: return "Claude"
         case .openai: return "OpenAI"
         case .mistral: return "Mistral"
-        case .custom: return "Custom"
+        case .custom: return "Custom API"
         }
     }
 

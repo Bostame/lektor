@@ -89,20 +89,29 @@ struct OnboardingView: View {
             HStack(spacing: 8) {
                 if state.onboardingStep > 0 {
                     Button(state.t("onboarding.back")) {
-                        withAnimation(.easeInOut(duration: 0.22)) {
-                            state.goToOnboardingStep(state.onboardingStep - 1)
-                        }
+                        state.goToOnboardingStep(state.onboardingStep - 1)
                     }
                     .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
                 }
                 Spacer()
                 if state.onboardingStep < 2 {
-                    Button(state.t("onboarding.continue")) {
-                        withAnimation(.easeInOut(duration: 0.22)) {
-                            state.goToOnboardingStep(state.onboardingStep + 1)
+                    let step0Blocked: Bool = {
+                        guard state.onboardingStep == 0 else { return false }
+                        if state.defaultEngineChoice == .ollama {
+                            return state.directBaseURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                                || state.directModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                         }
+                        if state.defaultEngineChoice == .gateway {
+                            return state.gatewayURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        }
+                        return false
+                    }()
+                    Button(state.t("onboarding.continue")) {
+                        state.goToOnboardingStep(state.onboardingStep + 1)
                     }
                     .buttonStyle(LektorActionButtonStyle(variant: .primary, compact: true))
+                    .disabled(step0Blocked)
+                    .opacity(step0Blocked ? 0.5 : 1.0)
                 } else {
                     let needsCreds = !state.hasConfiguredCredentials(for: state.defaultEngineChoice)
                     if needsCreds {
@@ -206,6 +215,118 @@ struct OnboardingView: View {
                 ) {
                     state.defaultEngineChoice = .gateway
                 }
+            }
+
+            if state.defaultEngineChoice == .ollama {
+                VStack(alignment: .leading, spacing: 7) {
+                    HStack {
+                        Text(state.t("onboarding.engineLocalTitle"))
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .foregroundColor(.primary)
+                        Spacer()
+                        if !state.localAIStatusText.isEmpty {
+                            Text(state.localAIStatusText)
+                                .font(.system(size: 10.5, weight: .medium))
+                                .foregroundColor(
+                                    state.isDetectingLocalAI
+                                        ? .secondary
+                                        : (state.discoveredLocalServers.isEmpty ? LektorTheme.spelling : LektorTheme.suggestion)
+                                )
+                                .lineLimit(1)
+                        }
+                        Button(state.isDetectingLocalAI ? state.t("btn.scanning") : state.t("btn.detectLocal")) {
+                            state.detectLocalAI(autoApply: true)
+                        }
+                        .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
+                        .disabled(state.isDetectingLocalAI)
+                    }
+                    HStack(spacing: 8) {
+                        TextField("http://127.0.0.1:11434/v1", text: $state.directBaseURL)
+                            .textFieldStyle(.roundedBorder)
+                            .font(.system(size: 11.5))
+                        TextField("qwen2.5:7b-instruct", text: $state.directModel)
+                            .textFieldStyle(.roundedBorder)
+                            .font(.system(size: 11.5))
+                    }
+                }
+                .padding(9)
+                .background(LektorTheme.surfaceQuiet)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .stroke(LektorTheme.borderSubtle, lineWidth: 0.75)
+                )
+            } else if state.defaultEngineChoice == .gateway {
+                VStack(alignment: .leading, spacing: 7) {
+                    HStack {
+                        Text(state.t("onboarding.engineGatewayTitle"))
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .foregroundColor(.primary)
+                        Spacer()
+                        if case .ok(let msg) = state.gatewayTestStatus {
+                            Text("● \(msg)")
+                                .font(.system(size: 10.5, weight: .medium))
+                                .foregroundColor(LektorTheme.suggestion)
+                                .lineLimit(1)
+                        } else if case .failed(let msg) = state.gatewayTestStatus {
+                            Text(msg)
+                                .font(.system(size: 10.5, weight: .medium))
+                                .foregroundColor(LektorTheme.spelling)
+                                .lineLimit(1)
+                        }
+                        Button(state.gatewayTestStatus == .testing ? state.t("btn.testing") : state.t("btn.test")) {
+                            Task { await state.refreshProviders(userInitiated: true) }
+                        }
+                        .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
+                        .disabled(state.gatewayTestStatus == .testing)
+                    }
+                    HStack(spacing: 8) {
+                        TextField("https://your-gateway.example.com", text: $state.gatewayURL)
+                            .textFieldStyle(.roundedBorder)
+                            .font(.system(size: 11.5))
+                        SecureField("Paste LEKTOR_API_KEY…", text: $state.apiKey)
+                            .textFieldStyle(.roundedBorder)
+                            .font(.system(size: 11.5))
+                    }
+                    if !state.apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        HStack {
+                            Text("● \(state.t("settings.savedKeychain"))")
+                                .font(.system(size: 10.5))
+                                .foregroundColor(.secondary)
+                            Spacer()
+                            Button(state.t("btn.clearKey")) {
+                                state.apiKey = ""
+                                state.selectedProvider = ""
+                                state.providers = []
+                                state.gatewayTestStatus = .idle
+                                state.flushSecretsNow()
+                            }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundColor(.secondary)
+                        }
+                    }
+                    if !state.providers.isEmpty {
+                        Picker("Model", selection: $state.selectedProvider) {
+                            Text("Auto (Server Default)").tag("")
+                            ForEach(state.providers) { p in
+                                let display = p.model.isEmpty || p.label.localizedCaseInsensitiveContains(p.model)
+                                    ? p.label
+                                    : "\(p.label) (\(p.model))"
+                                Text(display).tag(p.id)
+                            }
+                        }
+                        .pickerStyle(.menu)
+                        .font(.system(size: 11.5))
+                    }
+                }
+                .padding(9)
+                .background(LektorTheme.surfaceQuiet)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .stroke(LektorTheme.borderSubtle, lineWidth: 0.75)
+                )
             }
         }
     }

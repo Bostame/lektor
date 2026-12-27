@@ -349,9 +349,43 @@ final class GatewayClient {
             // Keep local Ollama weights warm in VRAM for 15 minutes to avoid cold-start pauses.
             body["keep_alive"] = "15m"
         }
-        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let candidates: [String?] = {
+            let m = resolvedModel.lowercased()
+            if preset == .gemini {
+                return m.contains("flash-lite") ? ["none", "minimal", nil] : ["none", "minimal", "low", nil]
+            }
+            if preset == .openai && (m.hasPrefix("o1") || m.hasPrefix("o3") || m.hasPrefix("o4")
+                || m.hasPrefix("gpt-5") || m.hasPrefix("gpt-6")) {
+                return ["minimal", "low", nil]
+            }
+            return [nil]
+        }()
+        let effortCacheKey = "\(resolvedBase)|\(resolvedModel)"
+        let probeList: [String?] = {
+            if let cached = Self.cachedReasoningEffort(for: effortCacheKey) {
+                return [cached]
+            }
+            return candidates
+        }()
 
-        let (bytes, resp) = try await session.bytes(for: req)
+        var bytes: URLSession.AsyncBytes!
+        var resp: URLResponse!
+        for effort in probeList {
+            if let effort {
+                body["reasoning_effort"] = effort
+            } else {
+                body.removeValue(forKey: "reasoning_effort")
+            }
+            req.httpBody = try JSONSerialization.data(withJSONObject: body)
+            let pairResp = try await session.bytes(for: req)
+            bytes = pairResp.0
+            resp = pairResp.1
+            if let http = resp as? HTTPURLResponse, http.statusCode == 400, effort != nil {
+                continue
+            }
+            Self.storeReasoningEffort(effort, for: effortCacheKey)
+            break
+        }
         if let http = resp as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             var errBytes = Data()
             for try await byte in bytes {
@@ -481,7 +515,7 @@ final class GatewayClient {
             protectedTerms: protectedTerms
         )
         let wrappedUser = Self.wrapUserText(text, mode: mode, language: language, languagePair: languagePair, instruction: instruction)
-        let body: [String: Any] = [
+        var body: [String: Any] = [
             "model": resolvedModel,
             "temperature": mode == .fixGrammar ? 0.1 : 0.25,
             "messages": [
@@ -489,9 +523,43 @@ final class GatewayClient {
                 ["role": "user", "content": wrappedUser]
             ]
         ]
-        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let candidates: [String?] = {
+            let m = resolvedModel.lowercased()
+            if preset == .gemini {
+                return m.contains("flash-lite") ? ["none", "minimal", nil] : ["none", "minimal", "low", nil]
+            }
+            if preset == .openai && (m.hasPrefix("o1") || m.hasPrefix("o3") || m.hasPrefix("o4")
+                || m.hasPrefix("gpt-5") || m.hasPrefix("gpt-6")) {
+                return ["minimal", "low", nil]
+            }
+            return [nil]
+        }()
+        let effortCacheKey = "\(resolvedBase)|\(resolvedModel)"
+        let probeList: [String?] = {
+            if let cached = Self.cachedReasoningEffort(for: effortCacheKey) {
+                return [cached]
+            }
+            return candidates
+        }()
 
-        let (data, resp) = try await session.data(for: req)
+        var data = Data()
+        var resp: URLResponse!
+        for effort in probeList {
+            if let effort {
+                body["reasoning_effort"] = effort
+            } else {
+                body.removeValue(forKey: "reasoning_effort")
+            }
+            req.httpBody = try JSONSerialization.data(withJSONObject: body)
+            let pairResp = try await session.data(for: req)
+            data = pairResp.0
+            resp = pairResp.1
+            if let http = resp as? HTTPURLResponse, http.statusCode == 400, effort != nil {
+                continue
+            }
+            Self.storeReasoningEffort(effort, for: effortCacheKey)
+            break
+        }
         try validate(resp: resp, data: data)
 
         struct OpenAIChoice: Decodable {
@@ -1058,7 +1126,7 @@ final class GatewayClient {
         return String(singleLine.prefix(177)) + "…"
     }
 
-    private static func parseLiveModelIDs(from data: Data, isClaude: Bool = false) -> [String] {
+    private static func parseLiveModelIDs(from data: Data, isClaude: Bool = false, isGemini: Bool = false) -> [String] {
         guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let list = obj["data"] as? [[String: Any]] else {
             return []
@@ -1074,6 +1142,12 @@ final class GatewayClient {
             guard !clean.isEmpty else { continue }
             if !isClaude && LocalAIDiscovery.isNonChatModel(clean) {
                 continue
+            }
+            if isGemini {
+                let low = clean.lowercased()
+                if low.hasPrefix("gemini-1.") || low.hasPrefix("gemini-2.") || low.hasPrefix("gemma-") {
+                    continue
+                }
             }
             if seen.insert(clean).inserted {
                 result.append(clean)
@@ -1345,7 +1419,7 @@ final class GatewayClient {
             let (data, resp) = try await session.data(for: req)
             guard let http = resp as? HTTPURLResponse else { return (false, "No response", []) }
             if (200..<300).contains(http.statusCode) {
-                let models = Self.parseLiveModelIDs(from: data, isClaude: false)
+                let models = Self.parseLiveModelIDs(from: data, isClaude: false, isGemini: preset == .gemini)
                 let msg = models.isEmpty
                     ? "Connected"
                     : "Connected (\(models.count) \(models.count == 1 ? "model" : "models"))"
@@ -1360,11 +1434,28 @@ final class GatewayClient {
         }
     }
 
+    private static let effortCacheLock = NSLock()
+    private static var effortCache: [String: String?] = [:]
+
+    private static func cachedReasoningEffort(for key: String) -> String?? {
+        effortCacheLock.lock()
+        defer { effortCacheLock.unlock() }
+        return effortCache[key]
+    }
+
+    private static func storeReasoningEffort(_ effort: String?, for key: String) {
+        effortCacheLock.lock()
+        defer { effortCacheLock.unlock() }
+        if effortCache.count >= 128 { effortCache.removeAll() }
+        effortCache[key] = effort
+    }
+
     private func validate(resp: URLResponse, data: Data) throws {
         guard let http = resp as? HTTPURLResponse else { return }
         guard (200..<300).contains(http.statusCode) else {
-            let body = String(data: data, encoding: .utf8) ?? "Unknown error"
-            throw GatewayError.httpError(http.statusCode, body)
+            let extracted = Self.extractAPIErrorMessage(from: data)
+            let detail = extracted.isEmpty ? "HTTP \(http.statusCode)" : Self.sanitizeErrorDetail(extracted)
+            throw GatewayError.httpError(http.statusCode, detail)
         }
     }
 }

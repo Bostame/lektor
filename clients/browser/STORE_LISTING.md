@@ -134,3 +134,17 @@ make browser-package-firefox   # -> dist/lektor-browser-extension-firefox.zip (F
    - Paste Section 1 copy & Section 4 **Notes to Reviewer** → **Submit** (often approved in hours!).
 3. **Microsoft Edge Add-ons** (100% free forever):
    - Go to https://partner.microsoft.com/dashboard/microsoftedge → upload the exact same `dist/lektor-browser-extension.zip` + screenshots!
+
+---
+
+## Automated Store Updates on Every Release (Free)
+
+[`.github/workflows/release.yml`](../../.github/workflows/release.yml) automatically runs [`scripts/publish-browser-stores.py`](../../scripts/publish-browser-stores.py) (zero third-party dependencies) after every `v*` tag release. Each store is **independently opt-in** — add only the GitHub Repository Secrets (**Settings → Secrets and variables → Actions**) for the stores you want automated; unconfigured stores are skipped cleanly.
+
+All three store publishing APIs are **100% free**:
+
+| Store | Required GitHub Repository Secrets | Where to Generate |
+| :--- | :--- | :--- |
+| **Chrome Web Store** (API v2) | `CHROME_PUBLISHER_ID`, `CHROME_EXTENSION_ID`, `CHROME_CLIENT_ID`, `CHROME_CLIENT_SECRET`, `CHROME_REFRESH_TOKEN` | Chrome Developer Dashboard → Account (Publisher ID) + Google Cloud Console OAuth2 (`https://www.googleapis.com/auth/chromewebstore`) |
+| **Firefox Add-ons** (AMO API v5) | `FIREFOX_ADDON_ID`, `FIREFOX_JWT_ISSUER`, `FIREFOX_JWT_SECRET` | `https://addons.mozilla.org/developers/addon/api/key/` (`FIREFOX_ADDON_ID` is `lektor@bostame.github.io` from `manifest.firefox.json`) |
+| **Microsoft Edge Add-ons** (API v1.1) | `EDGE_PRODUCT_ID`, `EDGE_CLIENT_ID`, `EDGE_API_KEY` | Microsoft Partner Center → Edge Add-ons → Publish API → Create API credentials |

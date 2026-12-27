@@ -21,5 +21,10 @@ dist/
 # Browser vendored WASM (fetched deterministically via scripts/fetch-harper-wasm.sh)
 clients/browser/vendor/
 
+# Desktop (Rust / Tauri — isolated project toolchain & build artifacts)
+.rust/
+clients/desktop/target/
+clients/desktop/src-tauri/gen/
+
 # Docker / Logs
 *.log

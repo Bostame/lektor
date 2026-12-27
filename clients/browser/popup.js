@@ -39,7 +39,7 @@ const DEFAULTS = {
 const PRESET_DEFAULTS = {
   ollama: { baseUrl: "http://127.0.0.1:11434/v1", model: "qwen2.5:7b-instruct" },
   custom: { baseUrl: "http://127.0.0.1:1234/v1", model: "local-model" },
-  gemini: { baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-3.5-flash-lite" },
+  gemini: { baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-flash-lite-latest" },
   claude: { baseUrl: "https://api.anthropic.com", model: "claude-3-5-haiku-latest" },
   openai: { baseUrl: "https://api.openai.com/v1", model: "gpt-4o-mini" },
   mistral: { baseUrl: "https://api.mistral.ai/v1", model: "mistral-small-latest" },
@@ -52,7 +52,7 @@ const ROUTE_META = {
   claude: { label: "Claude", placeholder: "Paste Claude API key…", needsKey: true, needsUrl: false, defaultUrl: PRESET_DEFAULTS.claude.baseUrl, defaultModel: PRESET_DEFAULTS.claude.model },
   openai: { label: "OpenAI", placeholder: "Paste OpenAI API key…", needsKey: true, needsUrl: false, defaultUrl: PRESET_DEFAULTS.openai.baseUrl, defaultModel: PRESET_DEFAULTS.openai.model },
   mistral: { label: "Mistral", placeholder: "Paste Mistral API key…", needsKey: true, needsUrl: false, defaultUrl: PRESET_DEFAULTS.mistral.baseUrl, defaultModel: PRESET_DEFAULTS.mistral.model },
-  ollama: { label: "Local Model", placeholder: "http://127.0.0.1:11434/v1", needsKey: false, needsUrl: true, defaultUrl: PRESET_DEFAULTS.ollama.baseUrl, defaultModel: PRESET_DEFAULTS.ollama.model },
+  ollama: { label: "Local AI", placeholder: "http://127.0.0.1:11434/v1", needsKey: false, needsUrl: true, defaultUrl: PRESET_DEFAULTS.ollama.baseUrl, defaultModel: PRESET_DEFAULTS.ollama.model },
   custom: { label: "Custom Server", placeholder: "Optional Bearer key…", needsKey: true, needsUrl: true, defaultUrl: PRESET_DEFAULTS.custom.baseUrl, defaultModel: PRESET_DEFAULTS.custom.model },
 };
 
@@ -727,6 +727,9 @@ function syncVisibility() {
 
   const preset = directPresetSel?.value || "ollama";
   const showsApiKey = preset !== "ollama";
+  if (detectLocalBtn) {
+    detectLocalBtn.classList.toggle("hidden", !(isDirect && preset === "ollama"));
+  }
   // Always expose Base URL for every provider so endpoints are 100% dynamic
   directBaseUrlWrap?.classList.remove("hidden");
   if (directBaseUrlInput) {
@@ -738,7 +741,7 @@ function syncVisibility() {
   if (directModelInput) {
     directModelInput.placeholder = PRESET_DEFAULTS[preset]?.model || "Model ID";
     if (!directModelInput.value.trim()) {
-      directModelInput.value = currentRouteModels[preset] || PRESET_DEFAULTS[preset]?.model || "";
+      directModelInput.value = currentRouteModels[preset] || (preset === "ollama" ? "" : (PRESET_DEFAULTS[preset]?.model || ""));
     }
   }
   directApiKeyWrap?.classList.toggle("hidden", !showsApiKey);
@@ -800,7 +803,7 @@ function renderPauseUI() {
 
   if (quickPauseBtn && quickPauseLabel) {
     quickPauseBtn.classList.toggle("paused", isEffectivePaused);
-    quickPauseLabel.textContent = isEffectivePaused ? "Paused" : "Pause";
+    quickPauseLabel.textContent = isEffectivePaused ? popupT("btn.paused") : popupT("btn.pause");
     quickPauseBtn.title = currentPausedAll
       ? "Paused on all sites — click to resume"
       : isSitePaused
@@ -909,7 +912,9 @@ function persistProtectedTerms(message) {
 
 function renderProtectedTerms() {
   if (protectedTermsSub) {
-    protectedTermsSub.textContent = `Never flagged locally or altered/translated by AI (${currentProtectedTerms.length}/50)`;
+    protectedTermsSub.textContent = popupT("settings.protectedTermsCount", {
+      count: currentProtectedTerms.length,
+    });
   }
   clearTermsBtn?.classList.toggle("hidden", currentProtectedTerms.length === 0);
   if (!termsChipsRow) return;
@@ -1088,7 +1093,8 @@ function extractOriginPattern(rawUrl) {
     if (u.protocol !== "http:" && u.protocol !== "https:") return "";
     const baseOrigin = `${u.protocol}//${u.hostname}`;
     if (BUILTIN_HOST_ORIGINS.has(baseOrigin)) return "";
-    return `${u.origin}/*`;
+    // MV3 match patterns forbid ports (use hostname-only baseOrigin/*)
+    return `${baseOrigin}/*`;
   } catch {
     return "";
   }
@@ -1392,7 +1398,7 @@ defaultEngineSel?.addEventListener("change", () => {
     if (directModelInput) {
       const hasKey = val === "ollama" || val === "custom" || Boolean((currentProviderKeys[val] || "").trim());
       directModelInput.placeholder = hasKey ? (PRESET_DEFAULTS[val]?.model || "Model ID") : "Add API key & click Test…";
-      directModelInput.value = currentRouteModels[val] || (val === "ollama" ? (PRESET_DEFAULTS[val]?.model || "") : "");
+      directModelInput.value = currentRouteModels[val] || "";
     }
     detectedModelsWrap?.classList.add("hidden");
   }
@@ -1476,7 +1482,11 @@ document.addEventListener("click", (e) => {
 });
 
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") setPausePopoverOpen(false);
+  if (e.key === "Escape" && pausePopover && !pausePopover.classList.contains("hidden")) {
+    e.preventDefault();
+    e.stopPropagation();
+    setPausePopoverOpen(false);
+  }
 });
 
 pauseSiteToggle?.addEventListener("change", () => {
@@ -1519,6 +1529,15 @@ selectionQuickButton?.addEventListener("change", () => {
     setStatus(enabled ? "Selection button on" : "Selection button off");
   });
   notifyActiveTabSettings({ selectionQuickButton: enabled });
+});
+
+rememberPerSiteTone?.addEventListener("change", () => {
+  const enabled = Boolean(rememberPerSiteTone.checked);
+  chrome.storage.local.set({ rememberPerSiteTone: enabled }, () => {
+    if (chrome.runtime.lastError) return;
+    renderSiteProfiles();
+  });
+  notifyActiveTabSettings({ rememberPerSiteTone: enabled });
 });
 
 detectLocalBtn?.addEventListener("click", () => {
@@ -1595,7 +1614,7 @@ resetSitesBtn?.addEventListener("click", () => {
 
 addTermBtn?.addEventListener("click", addProtectedTermsFromInput);
 protectedTermsInput?.addEventListener("keydown", (e) => {
-  if (e.key === "Enter") {
+  if (e.key === "Enter" && !e.isComposing) {
     e.preventDefault();
     addProtectedTermsFromInput();
   }
@@ -1669,7 +1688,7 @@ function renderUpdateUI(state, info = null) {
   checkUpdateBtn.classList.remove("has-update", "up-to-date");
   if (state === "available" && info) {
     availableReleaseInfo = info;
-    checkUpdateBtn.textContent = `Update v${info.version}`;
+    checkUpdateBtn.textContent = popupT("btn.updateVersion", { version: info.version });
     checkUpdateBtn.classList.add("has-update");
     checkUpdateBtn.title = `Open Lektor v${info.version} on GitHub Releases`;
     if (updateHeaderPill) {
@@ -1683,16 +1702,16 @@ function renderUpdateUI(state, info = null) {
   availableReleaseInfo = null;
   updateHeaderPill?.classList.add("hidden");
   if (state === "checking") {
-    checkUpdateBtn.textContent = "Checking…";
+    checkUpdateBtn.textContent = popupT("btn.checking");
   } else if (state === "up-to-date") {
-    checkUpdateBtn.textContent = "Up to date";
+    checkUpdateBtn.textContent = popupT("btn.upToDate");
     checkUpdateBtn.classList.add("up-to-date");
     checkUpdateBtn.title = "You are on the latest Lektor release (click to re-check)";
   } else if (state === "error") {
-    checkUpdateBtn.textContent = "Retry update";
+    checkUpdateBtn.textContent = popupT("btn.retryUpdate");
     checkUpdateBtn.title = "Could not reach GitHub Releases (click to retry)";
   } else {
-    checkUpdateBtn.textContent = "Check updates";
+    checkUpdateBtn.textContent = popupT("btn.checkUpdatesShort");
     checkUpdateBtn.title = "Check GitHub Releases for a newer Lektor version (zero telemetry)";
   }
 }
@@ -1826,6 +1845,8 @@ const POPUP_I18N = {
     "btn.saveSettings": "Save Settings",
     "btn.test": "Test",
     "btn.checkUpdatesShort": "Check updates",
+    "btn.updateVersion": "Update v{version}",
+    "btn.retryUpdate": "Retry update",
     "btn.upToDate": "Up to date",
     "btn.checking": "Checking…",
     "btn.pause": "Pause",
@@ -1865,6 +1886,8 @@ const POPUP_I18N = {
     "btn.saveSettings": "Speichern",
     "btn.test": "Testen",
     "btn.checkUpdatesShort": "Updates prüfen",
+    "btn.updateVersion": "Update v{version}",
+    "btn.retryUpdate": "Erneut prüfen",
     "btn.upToDate": "Aktuell",
     "btn.checking": "Prüft…",
     "btn.pause": "Pause",
@@ -1883,7 +1906,7 @@ let activePopupLocale = "en";
 function popupT(key, params = null) {
   const dict = POPUP_I18N[activePopupLocale] || POPUP_I18N.en;
   let str = dict[key] || POPUP_I18N.en[key] || key;
-  if (params) {
+  if (params && typeof params === "object") {
     for (const [k, v] of Object.entries(params)) {
       str = str.replaceAll(`{${k}}`, String(v));
     }

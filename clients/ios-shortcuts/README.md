@@ -41,9 +41,9 @@ Triggering **Lektor** opens a single compact iOS menu with full desktop AI parit
 | **`✎ Rephrase`** | Fresh, natural wording keeping all facts (`rephrase`) |
 | **`✦ Clarity`** | Direct, smooth, easy-to-read flow (`improve_clarity`) |
 | **`⚡ Concise`** | Cuts filler and redundancy (~30–50% shorter) (`concise`) |
-| **`👔 Formal (Sie)`** | Polished workplace prose + German formal `Sie` (`professional`) |
-| **`💬 Casual (du)`** | Warm conversational tone + German informal `du` (`casual`) |
-| **`⇄ Translate (EN ⇄ DE)`** | Auto-detects English ↔ German translation (`translate`) |
+| **`👔 Formal`** | Polished workplace prose + formal register (`professional`) |
+| **`💬 Casual`** | Warm conversational tone + informal register (`casual`) |
+| **`⇄ Translate`** | Auto-detects translation across your configured language pair (`translate`, 11 languages) |
 | **`🎓 Academic`** | Objective, formal scholarly register (`academic`) |
 | **`✨ Ask Lektor…`** | Prompts for a 1-line custom instruction (e.g. *"turn into 3 bullets"*), URL-encoded safely and filtered by Lektor's OWASP LLM01 guard |
 
