@@ -9,9 +9,8 @@ services:
     env_file:
       - .env
     ports:
-      # Tip: In production, bind directly to your WireGuard interface IP,
-      # e.g., "10.8.0.1:8090:8090"
-      - "${LEKTOR_PORT:-8090}:8090"
+      # Default to loopback; set LEKTOR_BIND_IP (e.g. your WireGuard IP 10.8.0.1) to expose on a VPN interface
+      - "${LEKTOR_BIND_IP:-127.0.0.1}:${LEKTOR_PORT:-8090}:8090"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     read_only: true
@@ -42,7 +41,11 @@ services:
     container_name: lektor-languagetool
     restart: unless-stopped
     ports:
-      - "8010:8010"
+      - "127.0.0.1:8010:8010"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     environment:
       - Java_Xms=512m
       - Java_Xmx=1g

@@ -120,14 +120,35 @@ async fn read_secret_async(slot: SecretSlot) -> Result<Option<zeroize::Zeroizing
         .map_err(|_| "Secret vault task failed.".to_owned())?
 }
 
-async fn resolve_secret_or_draft(
+fn same_origin(a: &str, b: &str) -> bool {
+    let Ok(ua) = reqwest::Url::parse(a) else {
+        return false;
+    };
+    let Ok(ub) = reqwest::Url::parse(b) else {
+        return false;
+    };
+    ua.scheme().eq_ignore_ascii_case(ub.scheme())
+        && ua.host_str().map(str::to_ascii_lowercase) == ub.host_str().map(str::to_ascii_lowercase)
+        && ua.port_or_known_default() == ub.port_or_known_default()
+}
+
+/// Returns the user's explicit `draft_key` if provided; otherwise loads the stored vault secret
+/// ONLY when `target_url` matches the saved provider origin (prevents exfiltrating stored keys
+/// to an arbitrary unsaved `draft_url`).
+async fn resolve_secret_for_url(
     slot: SecretSlot,
     draft_key: Option<&str>,
+    target_url: &str,
+    saved_url: &str,
 ) -> Result<Option<zeroize::Zeroizing<String>>, String> {
     if let Some(k) = draft_key.map(str::trim).filter(|s| !s.is_empty()) {
         return Ok(Some(zeroize::Zeroizing::new(k.to_owned())));
     }
-    read_secret_async(slot).await
+    if same_origin(target_url, saved_url) {
+        read_secret_async(slot).await
+    } else {
+        Ok(None)
+    }
 }
 
 fn normalize_gateway_base(raw: &str) -> String {
@@ -1148,8 +1169,10 @@ async fn test_gateway(
     if base.is_empty() {
         return Err("Enter your Gateway URL first.".to_owned());
     }
+    let saved_base = normalize_gateway_base(&settings.gateway_url);
     let endpoint = format!("{base}/v1/providers");
-    let effective_key = resolve_secret_or_draft(SecretSlot::Gateway, draft_key).await?;
+    let effective_key =
+        resolve_secret_for_url(SecretSlot::Gateway, draft_key, &base, &saved_base).await?;
     validate_endpoint_url(&endpoint, effective_key.is_some())?;
     let mut req = client.get(&endpoint).timeout(Duration::from_secs(10));
     if let Some(key) = effective_key {
@@ -1174,12 +1197,30 @@ async fn test_deepl(
     draft_url: Option<&str>,
     draft_key: Option<&str>,
 ) -> Result<ProviderTestOutput, String> {
-    let key = resolve_secret_or_draft(SecretSlot::DeepL, draft_key)
-        .await?
-        .ok_or_else(|| "Enter or save a DeepL API key first.".to_owned())?;
     let custom_base = draft_url
         .unwrap_or(settings.deepl_base_url.trim())
         .trim_end_matches('/');
+    let saved_custom = settings.deepl_base_url.trim().trim_end_matches('/');
+    let key = if custom_base.is_empty() && saved_custom.is_empty() {
+        if let Some(k) = draft_key.map(str::trim).filter(|s| !s.is_empty()) {
+            Some(zeroize::Zeroizing::new(k.to_owned()))
+        } else {
+            read_secret_async(SecretSlot::DeepL).await?
+        }
+    } else {
+        let target_cmp = if custom_base.is_empty() {
+            "https://api.deepl.com"
+        } else {
+            custom_base
+        };
+        let saved_cmp = if saved_custom.is_empty() {
+            "https://api.deepl.com"
+        } else {
+            saved_custom
+        };
+        resolve_secret_for_url(SecretSlot::DeepL, draft_key, target_cmp, saved_cmp).await?
+    }
+    .ok_or_else(|| "Enter or save a DeepL API key first.".to_owned())?;
     let endpoint = if custom_base.is_empty() {
         if key.ends_with(":fx") {
             "https://api-free.deepl.com/v2/usage".to_owned()
@@ -1224,10 +1265,11 @@ async fn test_claude(
     draft_url: Option<&str>,
     draft_key: Option<&str>,
 ) -> Result<ProviderTestOutput, String> {
-    let key = resolve_secret_or_draft(SecretSlot::Claude, draft_key)
+    let root = normalize_claude_root(draft_url.unwrap_or(&settings.claude_base_url));
+    let saved_root = normalize_claude_root(&settings.claude_base_url);
+    let key = resolve_secret_for_url(SecretSlot::Claude, draft_key, &root, &saved_root)
         .await?
         .ok_or_else(|| "Enter or save a Claude API key first.".to_owned())?;
-    let root = normalize_claude_root(draft_url.unwrap_or(&settings.claude_base_url));
     let endpoint = format!("{root}/v1/models");
     validate_endpoint_url(&endpoint, true)?;
     let resp = client
@@ -1266,15 +1308,17 @@ async fn test_openai_compat(
     draft_url: Option<&str>,
     draft_key: Option<&str>,
 ) -> Result<ProviderTestOutput, String> {
-    let (base, slot, requires_key, display_name) = match engine {
+    let (base, saved_base, slot, requires_key, display_name) = match engine {
         "local" => (
             normalize_openai_compat_base(draft_url.unwrap_or(&settings.local_base_url), ""),
+            normalize_openai_compat_base(&settings.local_base_url, ""),
             None,
             false,
             "Local AI",
         ),
         "gemini" => (
             normalize_gemini_openai_base(draft_url.unwrap_or(&settings.gemini_base_url)),
+            normalize_gemini_openai_base(&settings.gemini_base_url),
             Some(SecretSlot::Gemini),
             true,
             "Gemini",
@@ -1284,6 +1328,7 @@ async fn test_openai_compat(
                 draft_url.unwrap_or(&settings.openai_base_url),
                 "https://api.openai.com/v1",
             ),
+            normalize_openai_compat_base(&settings.openai_base_url, "https://api.openai.com/v1"),
             Some(SecretSlot::OpenAI),
             true,
             "OpenAI",
@@ -1293,12 +1338,14 @@ async fn test_openai_compat(
                 draft_url.unwrap_or(&settings.mistral_base_url),
                 "https://api.mistral.ai/v1",
             ),
+            normalize_openai_compat_base(&settings.mistral_base_url, "https://api.mistral.ai/v1"),
             Some(SecretSlot::Mistral),
             true,
             "Mistral",
         ),
         _ => (
             normalize_openai_compat_base(draft_url.unwrap_or(&settings.custom_base_url), ""),
+            normalize_openai_compat_base(&settings.custom_base_url, ""),
             Some(SecretSlot::Custom),
             false,
             "Custom API",
@@ -1308,7 +1355,7 @@ async fn test_openai_compat(
         return Err(format!("Enter your {display_name} Base URL first."));
     }
     let effective_key = match slot {
-        Some(s) => resolve_secret_or_draft(s, draft_key).await?,
+        Some(s) => resolve_secret_for_url(s, draft_key, &base, &saved_base).await?,
         None => None,
     };
     if requires_key && effective_key.is_none() {
@@ -1668,8 +1715,10 @@ pub async fn fetch_gateway_providers(
     if base.is_empty() {
         return Ok(Vec::new());
     }
+    let saved_base = normalize_gateway_base(&settings.gateway_url);
     let endpoint = format!("{base}/v1/providers");
-    let effective_key = resolve_secret_or_draft(SecretSlot::Gateway, draft_key).await?;
+    let effective_key =
+        resolve_secret_for_url(SecretSlot::Gateway, draft_key, &base, &saved_base).await?;
     validate_endpoint_url(&endpoint, effective_key.is_some())?;
 
     let client = build_http_client(10)?;

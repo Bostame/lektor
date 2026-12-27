@@ -220,6 +220,21 @@ fn apply_launch_at_login(enabled: bool) -> Result<(), String> {
     Ok(())
 }
 
+fn shell_quote_cli_path(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.bytes().any(|b| b < 0x20 || b == 0x7f) {
+        return None;
+    }
+    let is_plain_safe = trimmed
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'/' | b'-' | b'_' | b'.' | b'+' | b':'));
+    if is_plain_safe {
+        Some(trimmed.to_owned())
+    } else {
+        Some(format!("'{}'", trimmed.replace('\'', "'\\''")))
+    }
+}
+
 fn resolve_cli_command() -> String {
     if std::env::var("FLATPAK_ID").is_ok_and(|v| !v.trim().is_empty()) {
         return "flatpak run io.github.bostame.lektor".to_owned();
@@ -227,21 +242,17 @@ fn resolve_cli_command() -> String {
     if let Ok(appimage) = std::env::var("APPIMAGE") {
         let trimmed = appimage.trim();
         if !trimmed.is_empty() && std::path::Path::new(trimmed).is_file() {
-            return if trimmed.contains(' ') {
-                format!("\"{trimmed}\"")
-            } else {
-                trimmed.to_owned()
-            };
+            if let Some(quoted) = shell_quote_cli_path(trimmed) {
+                return quoted;
+            }
         }
     }
     if let Ok(exe) = std::env::current_exe() {
         if let Some(s) = exe.to_str() {
             if s != "/usr/bin/lektor-desktop" && s != "/usr/local/bin/lektor-desktop" {
-                return if s.contains(' ') {
-                    format!("\"{s}\"")
-                } else {
-                    s.to_owned()
-                };
+                if let Some(quoted) = shell_quote_cli_path(s) {
+                    return quoted;
+                }
             }
         }
     }
