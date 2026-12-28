@@ -5,6 +5,18 @@ All notable changes to **Lektor** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.2] - 2026-12-28
+
+### Added
+- **Microsoft Store MSIX Packaging Pipeline (`clients/desktop/packaging/msix/`, `.github/workflows/ci.yml`, `release.yml`):** Automated Windows SDK `makeappx.exe` packaging producing `Lektor-Windows-x64-v0.8.2.msix` for **Lektor — Private AI Writing Assistant** (`Store ID: 9NNPRGX5RJ8S`) with full Store tile assets, EN/DE resources, `ShortName="Lektor"`, and ready-to-submit Partner Center kit (`STORE_LISTING.md`).
+- **macOS Top-Header Separator Parity (`PopoverContentView.swift`):** Added a crisp edge-to-edge `0.75 pt` hairline divider directly below the macOS HUD header bar matching Windows & Linux Desktop in both Light and Dark mode.
+
+### Fixed & Improved
+- **macOS Bounded Settings Scroll & Dock Clamping (`SettingsView.swift`, `AppState.swift`, `PopoverContentView.swift`):** Replaced `ViewThatFits` with a 3-zone pinned Settings layout (pinned `Cancel`/`Save` header, auto-fitting `ScrollView` capped to the active display's `visibleFrame`, pinned footer) and clamped top/bottom panel edges so expanding multiple Per-Action Routing providers never pushes Settings behind the macOS Dock on built-in displays.
+- **3-Platform Screen-Adaptive Sizing Parity (`clients/desktop/src-tauri/src/lib.rs`):** Unified Windows & Linux Desktop HUD default widths (`552` compact laptop / `588` standard / `640` large 27"–32" monitor) and `820` large-display max height with macOS while preserving manual drag-resize widths.
+- **Settings Completeness Validation Before Save (macOS, Windows, Linux, Browser Extension):** Blocked saving Settings when either Default Engine or any Per-Action Routing override (`Fix`, `Rewrite`, `Translate`) is missing a required API key, Base URL, or Model name, surfacing clear EN/DE inline feedback to complete credentials or switch back to **Default**.
+- **Release Provenance & Version-Sync Gate (`site/index.html`, `README.md`, `docs/CODE_SIGNING_POLICY.md`, `docs/AUDIT_PLAYBOOK.md`, `AGENTS.md`):** Clarified unsigned GitHub Release Windows provenance + SmartScreen tip and permanently codified the pre-release version-sync gate.
+
 ## [0.8.1] - 2026-12-27
 
 ### Security & Hardening

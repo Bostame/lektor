@@ -8,8 +8,14 @@ struct PopoverContentView: View {
     var onRepositionPanel: (() -> Void)? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            headerBar
+        VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 10) {
+                headerBar
+                Rectangle()
+                    .fill(LektorTheme.borderSubtle)
+                    .frame(height: 0.75)
+                    .padding(.horizontal, -16)
+            }
 
             Group {
                 if state.showOnboarding {
