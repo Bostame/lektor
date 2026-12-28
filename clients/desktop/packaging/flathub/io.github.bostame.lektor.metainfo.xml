@@ -54,6 +54,11 @@
   </keywords>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="0.8.2" date="2026-12-28">
+      <description>
+        <p>Unified screen-adaptive desktop sizing, Settings credential completeness validation before save, and Microsoft Store MSIX packaging.</p>
+      </description>
+    </release>
     <release version="0.8.1" date="2026-12-27">
       <description>
         <p>Security hardening, same-origin credential vault guards, Unicode NFKC normalization, and SSE stream safety limits across all platforms.</p>
