@@ -1196,6 +1196,100 @@ function saveSettings(andTest = false) {
       return;
     }
   }
+  const isDE = resolvePopupLocale(payload.uiLanguage || "auto") === "de";
+  const validateRouteComplete = (route, labelPrefix, isActionRoute) => {
+    if (!route || route === "default" || route === "offline") return "";
+    const meta = ROUTE_META[route];
+    const provLabel = meta?.label || route;
+    const suffix = isActionRoute
+      ? (isDE ? " oder Route auf Standard zurücksetzen." : ", or switch the route back to Default.")
+      : (isDE ? " oder Standard-Engine wechseln." : ", or switch Default Engine.");
+    if (route === "gateway") {
+      const gwUrl = String(payload.gatewayUrl || "").trim();
+      const gwKey = String(payload.apiKey || "").trim();
+      const gwErr = checkUrlValid(gwUrl, Boolean(gwKey));
+      return gwErr
+        ? `${labelPrefix} (${provLabel}): ${gwErr}${isActionRoute ? (isDE ? " Oder Route auf Standard zurücksetzen." : " Or switch the route back to Default.") : ""}`
+        : "";
+    }
+    if (route === "deepl") {
+      const key = String(cleanKeys.deepl || "").trim();
+      if (!key) {
+        return isDE
+          ? `${labelPrefix} (${provLabel}): API-Schlüssel eingeben${suffix}`
+          : `${labelPrefix} (${provLabel}): Enter an API key${suffix}`;
+      }
+      if (cleanUrls.deepl) {
+        const uErr = checkUrlValid(cleanUrls.deepl, true);
+        if (uErr) return `${labelPrefix} (${provLabel}): ${uErr}`;
+      }
+      return "";
+    }
+    const effectiveUrl = String(
+      (isActionRoute ? cleanUrls[route] : (payload.directBaseUrl || cleanUrls[route])) ||
+      PRESET_DEFAULTS[route]?.baseUrl ||
+      ""
+    ).trim();
+    const effectiveModel = String(
+      (isActionRoute ? cleanModels[route] : (payload.directModel || cleanModels[route])) ||
+      PRESET_DEFAULTS[route]?.model ||
+      ""
+    ).trim();
+    const key = String(
+      (isActionRoute ? cleanKeys[route] : (payload.directApiKey || cleanKeys[route])) || ""
+    ).trim();
+    const needsHttps = !["ollama", "custom"].includes(route) || Boolean(key);
+    const uErr = checkUrlValid(effectiveUrl, needsHttps);
+    if (uErr) {
+      return `${labelPrefix} (${provLabel}): ${uErr}${isActionRoute ? (isDE ? " Oder Route auf Standard zurücksetzen." : " Or switch the route back to Default.") : ""}`;
+    }
+    if (!effectiveModel) {
+      return isDE
+        ? `${labelPrefix} (${provLabel}): Modellname eingeben${suffix}`
+        : `${labelPrefix} (${provLabel}): Enter a Model name${suffix}`;
+    }
+    if (["gemini", "claude", "openai", "mistral"].includes(route) && !key) {
+      return isDE
+        ? `${labelPrefix} (${provLabel}): API-Schlüssel eingeben${suffix}`
+        : `${labelPrefix} (${provLabel}): Enter an API key${suffix}`;
+    }
+    return "";
+  };
+
+  const defaultEngineLabel = isDE ? "Standard-Engine" : "Default Engine";
+  if (payload.connectionMode === "gateway") {
+    const defErr = validateRouteComplete("gateway", defaultEngineLabel, false);
+    if (defErr) {
+      setStatus(defErr, true);
+      flashButtonState("saveBtn", "err", isDE ? "✕ Unvollständig" : "✕ Incomplete", popupT("btn.save"), 1500);
+      return;
+    }
+  } else if (payload.connectionMode === "direct") {
+    const defErr = validateRouteComplete(
+      payload.directPreset || "ollama",
+      defaultEngineLabel,
+      false
+    );
+    if (defErr) {
+      setStatus(defErr, true);
+      flashButtonState("saveBtn", "err", isDE ? "✕ Unvollständig" : "✕ Incomplete", popupT("btn.save"), 1500);
+      return;
+    }
+  }
+
+  for (const [rVal, rLabel] of [
+    [payload.fixRoute, isDE ? "Prüfen" : "Fix"],
+    [payload.rewriteRoute, isDE ? "Umformulieren" : "Rewrite"],
+    [payload.translateRoute, isDE ? "Übersetzen" : "Translate"],
+  ]) {
+    const rErr = validateRouteComplete(rVal, rLabel, true);
+    if (rErr) {
+      setStatus(rErr, true);
+      flashButtonState("saveBtn", "err", isDE ? "✕ Unvollständig" : "✕ Incomplete", popupT("btn.save"), 1500);
+      return;
+    }
+  }
+
   const customOrigins = [];
   const customOrigin = extractOriginPattern(activeUrl);
   if (customOrigin) customOrigins.push(customOrigin);
