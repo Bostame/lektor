@@ -202,13 +202,15 @@ jobs:
               Move-Item $_.FullName -Destination dist-windows/ -Force
             }
           }
+      - name: Include unsigned Microsoft Store MSIX in final Windows bundle
+        shell: pwsh
+        run: |
+          Copy-Item "dist-windows-msix/*.msix" "dist-windows/" -Force
       - name: Upload final Windows release artifacts (.msi, .exe & Microsoft Store .msix)
         uses: actions/upload-artifact@v7
         with:
           name: release-windows-desktop
-          path: |
-            dist-windows/*
-            dist-windows-msix/*.msix
+          path: dist-windows/*
           if-no-files-found: error
 
   publish-release:
@@ -228,6 +230,8 @@ jobs:
       - name: Generate unified SHA-256 checksums
         working-directory: dist
         run: |
+          find . -mindepth 2 -type f -exec mv -t . {} +
+          find . -mindepth 1 -type d -empty -delete
           sha256sum * | sort -k2 > SHA256SUMS.txt
           cat SHA256SUMS.txt
       - name: Create or update GitHub Release
