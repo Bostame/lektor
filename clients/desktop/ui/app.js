@@ -1927,6 +1927,124 @@ async function saveSettingsForm({ closeAfter = true } = {}) {
       if (gwKey) state.pendingRouteKeys.gateway = gwKey;
     }
 
+    const isDE =
+      s.ui_language === "de" ||
+      (s.ui_language === "auto" && (navigator.language || "").toLowerCase().startsWith("de"));
+    const validateUrlForSave = (raw, requireHttps) => {
+      const trimmed = String(raw || "").trim();
+      if (!trimmed) {
+        return isDE ? "Gültige http://- oder https://-URL eingeben." : "Enter a valid http:// or https:// URL.";
+      }
+      try {
+        const u = new URL(trimmed);
+        if (!["http:", "https:"].includes(u.protocol) || !u.hostname) {
+          return isDE ? "Gültige http://- oder https://-URL eingeben." : "Enter a valid http:// or https:// URL.";
+        }
+        if (u.username || u.password) {
+          return isDE ? "Zugangsdaten in der URL sind nicht erlaubt." : "Credentials inside URLs are not allowed.";
+        }
+        if (u.search || u.hash) {
+          return isDE ? "Endpunkt-URLs dürfen keine Query-Parameter enthalten." : "Endpoint URLs cannot include query parameters or fragments.";
+        }
+        if (requireHttps && u.protocol === "http:") {
+          const h = u.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+          const isLocal =
+            h === "localhost" ||
+            h === "127.0.0.1" ||
+            h === "::1" ||
+            h.endsWith(".local") ||
+            h.startsWith("192.168.") ||
+            h.startsWith("10.") ||
+            /^172\.(1[6-9]|2\d|3[0-1])\./.test(h) ||
+            /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(h);
+          if (!isLocal) {
+            return isDE
+              ? "Für öffentliche Hosts mit API-Schlüssel bitte https:// verwenden."
+              : "Use https:// when sending API keys to a public host.";
+          }
+        }
+        return "";
+      } catch {
+        return isDE ? "Gültige http://- oder https://-URL eingeben." : "Enter a valid http:// or https:// URL.";
+      }
+    };
+    const validateEngineComplete = (rawEngine, prefix, isRoute) => {
+      if (!rawEngine || rawEngine === "default" || rawEngine === "offline") return "";
+      const key = String(rawEngine).startsWith("gateway:") ? "gateway" : String(rawEngine);
+      const meta = ROUTE_PROVIDER_META[key];
+      const provLabel = meta?.label || key;
+      const suffix = isRoute
+        ? (isDE ? " oder Route auf Standard zurücksetzen." : ", or switch the route back to Default.")
+        : (isDE ? " oder Standard-Engine wechseln." : ", or switch Default Engine.");
+      const hasKey = Boolean(
+        (state.pendingRouteKeys[key] || "").trim() || (meta?.slot && state.hasKeys[meta.slot])
+      );
+      if (key === "gateway") {
+        const urlErr = validateUrlForSave(s.gateway_url, hasKey);
+        return urlErr ? `${prefix} (${provLabel}): ${urlErr}${isRoute ? (isDE ? " Oder Route auf Standard zurücksetzen." : " Or switch the route back to Default.") : ""}` : "";
+      }
+      if (key === "deepl") {
+        if (!hasKey) {
+          return isDE
+            ? `${prefix} (${provLabel}): API-Schlüssel eingeben${suffix}`
+            : `${prefix} (${provLabel}): Enter an API key${suffix}`;
+        }
+        const customUrl = String(s.deepl_base_url || "").trim();
+        if (customUrl) {
+          const urlErr = validateUrlForSave(customUrl, true);
+          if (urlErr) return `${prefix} (${provLabel}): ${urlErr}`;
+        }
+        return "";
+      }
+      if (key === "local" || key === "custom") {
+        const urlVal = meta?.urlField ? String(s[meta.urlField] || "").trim() : "";
+        const modelVal = meta?.modelField ? String(s[meta.modelField] || "").trim() : "";
+        const urlErr = validateUrlForSave(urlVal, hasKey);
+        if (urlErr) {
+          return `${prefix} (${provLabel}): ${urlErr}${isRoute ? (isDE ? " Oder Route auf Standard zurücksetzen." : " Or switch the route back to Default.") : ""}`;
+        }
+        if (!modelVal) {
+          return isDE
+            ? `${prefix} (${provLabel}): Modellname eingeben${suffix}`
+            : `${prefix} (${provLabel}): Enter a Model name${suffix}`;
+        }
+        return "";
+      }
+      if (["gemini", "claude", "openai", "mistral"].includes(key)) {
+        const urlVal = String((meta?.urlField && s[meta.urlField]) || meta?.defaultUrl || "").trim();
+        const modelVal = String((meta?.modelField && s[meta.modelField]) || meta?.defaultModel || "").trim();
+        const urlErr = validateUrlForSave(urlVal, true);
+        if (urlErr) return `${prefix} (${provLabel}): ${urlErr}`;
+        if (!modelVal) {
+          return isDE
+            ? `${prefix} (${provLabel}): Modellname eingeben${suffix}`
+            : `${prefix} (${provLabel}): Enter a Model name${suffix}`;
+        }
+        if (!hasKey) {
+          return isDE
+            ? `${prefix} (${provLabel}): API-Schlüssel eingeben${suffix}`
+            : `${prefix} (${provLabel}): Enter an API key${suffix}`;
+        }
+      }
+      return "";
+    };
+
+    const defaultErr = validateEngineComplete(
+      s.default_engine,
+      t("settings.defaultEngine", "Default Engine"),
+      false
+    );
+    if (defaultErr) throw new Error(defaultErr);
+    const routeChecks = [
+      [s.routing.fix, t("tab.fix", "Fix")],
+      [s.routing.rewrite, t("tab.rewrite", "Rewrite")],
+      [s.routing.translate, t("tab.translate", "Translate")],
+    ];
+    for (const [rVal, rLabel] of routeChecks) {
+      const rErr = validateEngineComplete(rVal, rLabel, true);
+      if (rErr) throw new Error(rErr);
+    }
+
     for (const [routeKey, rawVal] of Object.entries(state.pendingRouteKeys)) {
       const slot = ROUTE_PROVIDER_META[routeKey]?.slot;
       const trimmedVal = String(rawVal || "").trim();
@@ -2019,9 +2137,19 @@ async function saveSettingsForm({ closeAfter = true } = {}) {
       }
     }
   } catch (err) {
-    setStatus("testStatusLabel", String(err), "err");
-    showError(err);
-    $("settingsBody")?.scrollTo({ top: 0, behavior: "smooth" });
+    const msg = err instanceof Error ? err.message : String(err);
+    setStatus("testStatusLabel", msg, "err");
+    showError(msg);
+    $("settingsScroll")?.scrollTo({ top: 0, behavior: "smooth" });
+    const saveBtn = $("saveSettingsBtn");
+    if (saveBtn) {
+      saveBtn.textContent = `✕ ${t("btn.save", "Save")}`;
+      saveBtn.classList.add("flash-err");
+      setTimeout(() => {
+        saveBtn.textContent = t("btn.save", "Save");
+        saveBtn.classList.remove("flash-err");
+      }, 1500);
+    }
   }
 }
 
