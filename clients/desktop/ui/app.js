@@ -131,6 +131,20 @@ function showError(message) {
   scheduleWindowResize();
 }
 
+function showSettingsError(message) {
+  const banner = $("settingsErrorBanner");
+  if (!banner) return;
+  if (!message) {
+    banner.textContent = "";
+    banner.classList.add("hidden");
+    scheduleWindowResize();
+    return;
+  }
+  banner.textContent = String(message);
+  banner.classList.remove("hidden");
+  scheduleWindowResize();
+}
+
 function applyTheme(themeChoice) {
   const valid = themeChoice === "dark" || themeChoice === "light" ? themeChoice : "auto";
   document.documentElement.setAttribute("data-theme", valid);
@@ -1805,6 +1819,7 @@ function pruneAbandonedPendingKeys() {
 }
 
 function openSettings() {
+  showSettingsError("");
   state.savedGatewayProviders = structuredClone(state.gatewayProviders);
   state.draftSettings = structuredClone(state.settings);
   if (!state.draftSettings.verified_statuses) state.draftSettings.verified_statuses = {};
@@ -1881,6 +1896,7 @@ function openSettings() {
 
 async function saveSettingsForm({ closeAfter = true } = {}) {
   showError("");
+  showSettingsError("");
   try {
     const s = state.draftSettings;
     s.default_engine = $("engineSelect").value;
@@ -2138,9 +2154,7 @@ async function saveSettingsForm({ closeAfter = true } = {}) {
     }
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    setStatus("testStatusLabel", msg, "err");
-    showError(msg);
-    $("settingsScroll")?.scrollTo({ top: 0, behavior: "smooth" });
+    showSettingsError(msg);
     const saveBtn = $("saveSettingsBtn");
     if (saveBtn) {
       saveBtn.textContent = `✕ ${t("btn.save", "Save")}`;
@@ -2584,6 +2598,7 @@ function wireEvents() {
   });
   $("saveSettingsBtn").addEventListener("click", () => saveSettingsForm({ closeAfter: false }));
   $("cancelSettingsBtn").addEventListener("click", () => {
+    showSettingsError("");
     discardSettingsDraft();
     showView("hudView");
   });
@@ -3158,6 +3173,15 @@ function syncGnomeShortcutsUI() {
   setText("waylandCmdFix", `${cli} --toggle`);
   setText("waylandCmdRewrite", `${cli} --summon rewrite`);
   setText("waylandCmdTranslate", `${cli} --summon translate`);
+  if (!state.platform.can_configure_gnome_shortcuts) {
+    setText(
+      "waylandShortcutsSub",
+      t(
+        "shortcut.waylandSubManual",
+        "Wayland blocks app-grabbed hotkeys. Bind these commands in System Settings → Keyboard → Custom Shortcuts:"
+      )
+    );
+  }
 }
 
 function applySummonPayload(payload) {
