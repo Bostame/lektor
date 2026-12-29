@@ -1,3 +1,5 @@
+import plistlib
+import re
 from collections.abc import AsyncIterator
 from typing import Annotated
 
@@ -111,6 +113,189 @@ _BINARY_PREFIXES = (
     b"RIFF",  # WebP / WAV
 )
 
+_RTF_SKIP_DESTINATIONS = frozenset(
+    {
+        "fonttbl",
+        "colortbl",
+        "stylesheet",
+        "info",
+        "pict",
+        "object",
+        "header",
+        "footer",
+        "headerl",
+        "headerr",
+        "headerf",
+        "footerl",
+        "footerr",
+        "footerf",
+        "listtable",
+        "listoverridetable",
+        "expandedcolortbl",
+    }
+)
+
+
+def _is_clean_text(text: str) -> bool:
+    """Return True when decoded text contains no NULs and is overwhelmingly printable."""
+    if not text or "\x00" in text or not text.strip():
+        return False
+    printable = sum(1 for ch in text if ch.isprintable() or ch in "\r\n\t")
+    return (printable / len(text)) >= 0.90
+
+
+def _extract_text_from_bplist(raw: bytes) -> str | None:
+    """Extract plain text from Apple binary plist pasteboards (iOS Live Text / Rich Text)."""
+    try:
+        obj = plistlib.loads(raw)
+    except Exception:
+        return None
+    if isinstance(obj, str):
+        return obj if _is_clean_text(obj) else None
+    if isinstance(obj, list) and all(isinstance(x, str) for x in obj):
+        joined = "\n".join(x for x in obj if x.strip())
+        return joined if _is_clean_text(joined) else None
+    if isinstance(obj, dict):
+        # NSKeyedArchiver (NSAttributedString / NSMutableAttributedString from iOS Live Text)
+        objects = obj.get("$objects")
+        if isinstance(objects, list):
+            for entry in objects:
+                if isinstance(entry, dict):
+                    for key in ("NS.string", "NSString"):
+                        val = entry.get(key)
+                        if isinstance(val, str) and _is_clean_text(val):
+                            return val
+                        if isinstance(val, plistlib.UID):
+                            idx = val.data
+                            if 0 <= idx < len(objects) and isinstance(objects[idx], str):
+                                candidate = objects[idx]
+                                if _is_clean_text(candidate):
+                                    return candidate
+        direct = obj.get("NS.string") or obj.get("NSString")
+        if isinstance(direct, str) and _is_clean_text(direct):
+            return direct
+    return None
+
+
+def _strip_rtf(rtf: str) -> str:
+    """Minimal stdlib RTF-to-plain-text extractor for iOS Rich Text / Live Text pasteboards."""
+    out: list[str] = []
+    stack: list[tuple[int, bool]] = []
+    ucskip = 1
+    curskip = 0
+    ignorable = False
+    i = 0
+    n = len(rtf)
+    while i < n:
+        ch = rtf[i]
+        if ch == "{":
+            stack.append((ucskip, ignorable))
+            i += 1
+        elif ch == "}":
+            if stack:
+                ucskip, ignorable = stack.pop()
+            curskip = 0
+            i += 1
+        elif ch == "\\":
+            i += 1
+            if i >= n:
+                break
+            nxt = rtf[i]
+            if nxt in ("\\", "{", "}"):
+                if not ignorable and curskip == 0:
+                    out.append(nxt)
+                elif curskip > 0:
+                    curskip -= 1
+                i += 1
+            elif nxt == "*":
+                ignorable = True
+                i += 1
+            elif nxt == "~":
+                if not ignorable:
+                    out.append(" ")
+                i += 1
+            elif nxt in ("\r", "\n"):
+                if not ignorable:
+                    out.append("\n")
+                i += 1
+            elif nxt == "'" and i + 2 < n:
+                hex_part = rtf[i + 1 : i + 3]
+                if not ignorable and curskip == 0:
+                    try:
+                        out.append(bytes.fromhex(hex_part).decode("cp1252"))
+                    except ValueError:
+                        pass
+                elif curskip > 0:
+                    curskip -= 1
+                i += 3
+            elif nxt.isalpha():
+                start = i
+                while i < n and rtf[i].isalpha():
+                    i += 1
+                word = rtf[start:i]
+                num_start = i
+                if i < n and rtf[i] == "-":
+                    i += 1
+                while i < n and rtf[i].isdigit():
+                    i += 1
+                arg = rtf[num_start:i]
+                if i < n and rtf[i] == " ":
+                    i += 1
+                if word in _RTF_SKIP_DESTINATIONS:
+                    ignorable = True
+                elif word == "uc" and arg:
+                    try:
+                        ucskip = max(0, int(arg))
+                    except ValueError:
+                        pass
+                elif word == "u" and arg:
+                    if not ignorable:
+                        try:
+                            code = int(arg)
+                            if code < 0:
+                                code += 65536
+                            out.append(chr(code))
+                        except (ValueError, OverflowError):
+                            pass
+                    curskip = ucskip
+                elif not ignorable:
+                    if word in ("par", "line"):
+                        out.append("\n")
+                    elif word == "tab":
+                        out.append("\t")
+            else:
+                i += 1
+        elif ch in ("\r", "\n"):
+            i += 1
+        else:
+            if curskip > 0:
+                curskip -= 1
+            elif not ignorable:
+                out.append(ch)
+            i += 1
+    return re.sub(r"\n{3,}", "\n\n", "".join(out)).strip()
+
+
+def _try_decode_bomless_utf16(raw: bytes) -> str | None:
+    """Decode BOM-less UTF-16LE / UTF-16BE text commonly emitted by iOS Live Text pasteboards."""
+    if len(raw) < 2 or len(raw) % 2 != 0 or b"\x00" not in raw:
+        return None
+    half = len(raw) // 2
+    odd_null_ratio = raw[1::2].count(0) / half
+    even_null_ratio = raw[0::2].count(0) / half
+    encoding: str | None = None
+    if odd_null_ratio >= 0.4 and even_null_ratio < 0.1:
+        encoding = "utf-16-le"
+    elif even_null_ratio >= 0.4 and odd_null_ratio < 0.1:
+        encoding = "utf-16-be"
+    if not encoding:
+        return None
+    try:
+        text = raw.decode(encoding)
+    except UnicodeDecodeError:
+        return None
+    return text if _is_clean_text(text) else None
+
 
 def _decode_plain_body(raw: bytes) -> tuple[str | None, str | None]:
     """Decode raw bytes from iOS Shortcuts safely, rejecting images/binary files cleanly."""
@@ -118,6 +303,16 @@ def _decode_plain_body(raw: bytes) -> tuple[str | None, str | None]:
         return None, "Clipboard is empty — copy text first."
     if raw.startswith(_BINARY_PREFIXES) or (len(raw) >= 12 and raw[4:8] == b"ftyp"):
         return None, "Clipboard contains an image or file — copy text first."
+    # Apple binary plist (iOS Live Text / NSAttributedString clipboard payloads)
+    if raw.startswith(b"bplist00"):
+        extracted = _extract_text_from_bplist(raw)
+        if extracted is not None:
+            return extracted, None
+        return None, "Clipboard contains binary data — copy text first."
+    # BOM-less UTF-16LE / UTF-16BE (emitted by iOS Live Text / rich pasteboards)
+    utf16_text = _try_decode_bomless_utf16(raw)
+    if utf16_text is not None:
+        return utf16_text, None
     encodings = (
         ("utf-16",)
         if raw.startswith((b"\xff\xfe", b"\xfe\xff"))
@@ -126,10 +321,16 @@ def _decode_plain_body(raw: bytes) -> tuple[str | None, str | None]:
     for encoding in encodings:
         try:
             text = raw.decode(encoding)
-            if "\x00" in text:
+            if "\x00" in text or not _is_clean_text(text):
+                if not text.strip():
+                    return None, "Clipboard is empty — copy text first."
                 return None, "Clipboard contains binary data — copy text first."
-            if not text.strip():
-                return None, "Clipboard is empty — copy text first."
+            # RTF pasteboard payload (e.g. copied formatted text or Live Text RTF)
+            if text.lstrip().startswith("{\\rtf"):
+                stripped = _strip_rtf(text)
+                if not stripped:
+                    return None, "Clipboard is empty — copy text first."
+                return stripped, None
             return text, None
         except UnicodeDecodeError:
             continue

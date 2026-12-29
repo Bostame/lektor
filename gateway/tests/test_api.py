@@ -170,6 +170,68 @@ def test_rewrite_plain_handles_binary_image_and_empty_clipboard_gracefully(
     assert r_empty.status_code == 400
     assert "empty" in r_empty.text.lower()
 
+    # Arbitrary binary blob with NUL bytes must still be rejected cleanly
+    r_bin = client.post(
+        "/v1/rewrite/plain?mode=fix_grammar&language=auto",
+        headers={**AUTH_HEADERS, "Content-Type": "text/plain"},
+        content=b"\x01\x00\x02\x00\x03\x00\x04\x00\x05\x00",
+    )
+    assert r_bin.status_code == 400
+    assert "binary" in r_bin.text.lower()
+
+
+def test_rewrite_plain_decodes_ios_live_text_pasteboard_formats(
+    client: TestClient, fake_providers: dict[str, FakeLLMProvider]
+) -> None:
+    import plistlib
+
+    # 1. BOM-less UTF-16LE text (emitted by iOS Live Text / rich pasteboards)
+    utf16_le = "Hi Md Bayazid, thank you for submitting.".encode("utf-16-le")
+    r_u16 = client.post(
+        "/v1/rewrite/plain?mode=fix_grammar&language=auto",
+        headers={**AUTH_HEADERS, "Content-Type": "text/plain"},
+        content=utf16_le,
+    )
+    assert r_u16.status_code == 200
+    assert "Hi Md Bayazid" in (fake_providers["self-hosted"].last_user_text or "")
+
+    # 2. Apple NSKeyedArchiver binary plist (bplist00) wrapping NSAttributedString
+    archive = plistlib.dumps(
+        {
+            "$archiver": "NSKeyedArchiver",
+            "$version": 100000,
+            "$objects": [
+                "$null",
+                {"NS.string": plistlib.UID(2)},
+                "We received your application and will review it shortly.",
+            ],
+        },
+        fmt=plistlib.FMT_BINARY,
+    )
+    r_bplist = client.post(
+        "/v1/rewrite/plain?mode=fix_grammar&language=auto",
+        headers={**AUTH_HEADERS, "Content-Type": "text/plain"},
+        content=archive,
+    )
+    assert r_bplist.status_code == 200
+    assert "We received your application" in (fake_providers["self-hosted"].last_user_text or "")
+
+    # 3. RTF pasteboard payload (formatted text or Live Text RTF)
+    rtf_payload = (
+        rb"{\rtf1\ansi{\fonttbl\f0 Helvetica;}\f0 "
+        rb"Best regards,\par Your SignPath Foundation Team!}"
+    )
+    r_rtf = client.post(
+        "/v1/rewrite/plain?mode=fix_grammar&language=auto",
+        headers={**AUTH_HEADERS, "Content-Type": "text/plain"},
+        content=rtf_payload,
+    )
+    assert r_rtf.status_code == 200
+    last_sent = fake_providers["self-hosted"].last_user_text or ""
+    assert "Best regards," in last_sent
+    assert "Your SignPath Foundation Team!" in last_sent
+    assert r"\rtf1" not in last_sent
+
 
 class _OfflineLLMProvider(FakeLLMProvider):
     async def complete(self, *_: object, **__: object) -> str:
