@@ -1200,13 +1200,60 @@ fn present_and_emit_summon(
     }
 }
 
+/// Probes standard Linux dynamic-linker directories for `libayatana-appindicator3` or
+/// `libappindicator3` before touching `TrayIconBuilder`.
+///
+/// `libappindicator-sys` calls `panic!()` (which aborts under `panic = "abort"`) if neither
+/// shared library can be `dlopen`ed — e.g. inside Flatpak's `org.gnome.Platform` sandbox or
+/// minimal Fedora/Arch installations. Checking first in pure safe Rust keeps Lektor launching
+/// cleanly without a tray icon (`has_tray = false`).
+#[cfg(target_os = "linux")]
+fn linux_appindicator_available() -> bool {
+    const LIB_NAMES: &[&str] = &[
+        "libayatana-appindicator3.so.1",
+        "libappindicator3.so.1",
+        "libayatana-appindicator3.so",
+        "libappindicator3.so",
+    ];
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    if let Some(ld_path) = std::env::var_os("LD_LIBRARY_PATH") {
+        dirs.extend(std::env::split_paths(&ld_path));
+    }
+    dirs.extend(
+        [
+            "/app/lib",
+            "/app/lib64",
+            "/usr/lib/x86_64-linux-gnu",
+            "/usr/lib/aarch64-linux-gnu",
+            "/usr/lib64",
+            "/usr/lib",
+            "/lib/x86_64-linux-gnu",
+            "/lib/aarch64-linux-gnu",
+            "/lib64",
+            "/lib",
+        ]
+        .into_iter()
+        .map(PathBuf::from),
+    );
+    dirs.iter().any(|dir| LIB_NAMES.iter().any(|name| dir.join(name).exists()))
+}
+
+#[cfg(not(target_os = "linux"))]
+const fn linux_appindicator_available() -> bool {
+    true
+}
+
 fn setup_tray_and_shortcuts(app: &tauri::App) -> Result<(bool, bool), tauri::Error> {
     let open_item = MenuItem::with_id(app, "open", "Open Lektor", true, None::<&str>)?;
     let quit_item = MenuItem::with_id(app, "quit", "Quit Lektor", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open_item, &quit_item])?;
 
     let mut tray_ok = false;
-    if let Some(icon) = app.default_window_icon().cloned() {
+    if let Some(icon) = app
+        .default_window_icon()
+        .cloned()
+        .filter(|_| linux_appindicator_available())
+    {
         tray_ok = TrayIconBuilder::new()
             .icon(icon)
             .menu(&menu)
