@@ -175,7 +175,7 @@
               <button id="gnomeShortcutsBtn" class="glass-btn mini-btn" data-i18n="btn.enableUbuntuShortcuts" type="button">Enable Ubuntu Shortcuts</button>
             </div>
           </div>
-          <p class="muted" data-i18n="shortcut.waylandSub">Wayland blocks app-grabbed hotkeys. Enable Ubuntu Shortcuts above or bind these commands in System Settings → Keyboard → Custom Shortcuts:</p>
+          <p id="waylandShortcutsSub" class="muted" data-i18n="shortcut.waylandSub">Wayland blocks app-grabbed hotkeys. Enable Ubuntu Shortcuts above or bind these commands in System Settings → Keyboard → Custom Shortcuts:</p>
           <div class="shortcut-row"><span data-i18n="shortcut.summonFix">Fix / Toggle Lektor</span><kbd id="waylandCmdFix">lektor-desktop --toggle</kbd></div>
           <div class="shortcut-row"><span data-i18n="tab.rewrite">Rewrite</span><kbd id="waylandCmdRewrite">lektor-desktop --summon rewrite</kbd></div>
           <div class="shortcut-row"><span data-i18n="tab.translate">Translate</span><kbd id="waylandCmdTranslate">lektor-desktop --summon translate</kbd></div>
@@ -193,6 +193,8 @@
             <button id="saveSettingsBtn" class="glass-btn" data-i18n="btn.save" type="button">Save</button>
           </div>
         </div>
+
+        <div id="settingsErrorBanner" class="error-banner settings-error-banner hidden" role="alert"></div>
 
         <div id="settingsScroll" class="settings-scroll">
         <div class="card">
