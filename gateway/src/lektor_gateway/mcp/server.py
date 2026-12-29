@@ -62,7 +62,9 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                     "type": "string",
                     "enum": [f.value for f in FormalityLevel],
                     "default": FormalityLevel.AUTO.value,
-                    "description": "Register control (e.g. DE Sie/du, FR vous/tu, ES usted/tú).",
+                    "description": (
+                        "Register control (e.g. DE Sie/du, FR vous/tu, ES usted/tú, BN আপনি/তুমি)."
+                    ),
                 },
                 "provider": {
                     "type": "string",
@@ -106,8 +108,9 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
         "name": "lektor_list_languages",
         "description": (
-            "List supported Lektor writing/translation languages and whether DeepL "
-            "formality (Formal/Casual register) is supported for each language."
+            "List supported Lektor writing/translation languages with native names and "
+            "per-engine capability flags (supports_deepl, deepl_supports_formality, "
+            "supports_languagetool, supports_harper)."
         ),
         "inputSchema": {"type": "object", "properties": {}},
     },
