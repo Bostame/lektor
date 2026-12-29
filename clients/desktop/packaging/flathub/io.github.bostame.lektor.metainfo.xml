@@ -32,12 +32,20 @@
   </branding>
   <screenshots>
     <screenshot type="default">
-      <caption>Lektor 3-pillar writing studio across desktop, browser, and mobile</caption>
-      <image>https://raw.githubusercontent.com/Bostame/lektor/main/site/assets/00-hero-ecosystem.png</image>
+      <caption>Instant offline Harper fixes paired with on-demand word-level AI diff</caption>
+      <image>https://raw.githubusercontent.com/Bostame/lektor/main/clients/desktop/packaging/flathub/screenshots/01-fix.png</image>
     </screenshot>
     <screenshot>
-      <caption>11 configurable languages with register control and Light/Dark themes</caption>
-      <image>https://raw.githubusercontent.com/Bostame/lektor/main/site/assets/10-multilingual-phone-light.png</image>
+      <caption>Six rewrite styles with custom instructions and word-level diff</caption>
+      <image>https://raw.githubusercontent.com/Bostame/lektor/main/clients/desktop/packaging/flathub/screenshots/02-rewrite.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Multilingual translation with formal and casual register control</caption>
+      <image>https://raw.githubusercontent.com/Bostame/lektor/main/clients/desktop/packaging/flathub/screenshots/03-translate.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Zero-network offline grammar and spelling hints powered by embedded Harper</caption>
+      <image>https://raw.githubusercontent.com/Bostame/lektor/main/clients/desktop/packaging/flathub/screenshots/04-offline-hints.png</image>
     </screenshot>
   </screenshots>
   <categories>
