@@ -4,8 +4,10 @@ This document defines the **Code signing policy**, build provenance, team roles,
 
 ## 1. Current Signing Status & Windows Code Signing Roadmap
 
-- **Current Status:** Official release installers on GitHub Releases are compiled exclusively on public GitHub Actions runners from immutable Git tags (`v*`) and verified via unified `SHA256SUMS.txt` digests. macOS binaries are currently **ad-hoc signed** (`--identifier dev.lektor.mac`), and Windows/Linux installers are currently **unsigned** open-source builds.
-- **Planned Windows Signing:** Automated signing integration (via [SignPath Foundation](https://signpath.org/) or Microsoft Store distribution) is pre-wired in `.github/workflows/release.yml` (disabled until an official signing certificate/organization is enrolled once community adoption thresholds are met).
+- **Current Status:**
+  - **Windows (Microsoft Store — Recommended):** Official Windows packages (`Lektor-Windows-x64-v*.msix`) published to the [**Microsoft Store**](https://apps.microsoft.com/detail/9NNPRGX5RJ8S) (`winget install 9NNPRGX5RJ8S`) are **signed by Microsoft's Store certificate** upon certification, providing verified publisher trust, zero SmartScreen warnings, and automatic Store updates.
+  - **GitHub Releases (macOS, Windows direct `.msi`/`.exe`, Linux):** Official release installers on GitHub Releases are compiled exclusively on public GitHub Actions runners from immutable Git tags (`v*`) and verified via unified `SHA256SUMS.txt` digests. macOS binaries are **ad-hoc signed** (`--identifier dev.lektor.mac`), and direct GitHub Windows/Linux installers are currently **unsigned** open-source builds.
+- **Planned Direct-Download Windows Signing:** Automated Authenticode signing for standalone GitHub `.msi`/`.exe` installers (via [SignPath Foundation](https://signpath.org/)) is pre-wired in `.github/workflows/release.yml` (disabled until community adoption thresholds for SignPath Foundation enrollment are met).
 
 ### Scope When Code Signing Is Enabled
 - **Signed:** Official Windows installers (`Lektor_*_x64_en-US.msi`, `Lektor_*_x64-setup.exe`) and the bundled `lektor-desktop.exe` binary built from tagged releases (`v*`) on `Bostame/lektor`.

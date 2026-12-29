@@ -17,8 +17,8 @@ Instant `0 ms` offline spelling & grammar · On-demand AI rewriting & translatio
   <a href="https://github.com/Bostame/lektor/releases/latest">
     <img src="https://img.shields.io/badge/macOS-13%2B%20Universal-181B22?style=flat&logo=apple&logoColor=white" alt="macOS 13+ Universal" />
   </a>
-  <a href="https://github.com/Bostame/lektor/releases/latest">
-    <img src="https://img.shields.io/badge/Windows-x64%20MSI%20%2F%20EXE-181B22?style=flat&logo=windows&logoColor=white" alt="Windows x64" />
+  <a href="https://apps.microsoft.com/detail/9NNPRGX5RJ8S">
+    <img src="https://img.shields.io/badge/Windows-Microsoft%20Store-0D9488?style=flat&logo=windows&logoColor=white" alt="Microsoft Store" />
   </a>
   <a href="https://github.com/Bostame/lektor/releases/latest">
     <img src="https://img.shields.io/badge/Linux-AppImage%20%2F%20deb%20%2F%20rpm-181B22?style=flat&logo=linux&logoColor=white" alt="Linux x86_64" />
@@ -36,7 +36,8 @@ Instant `0 ms` offline spelling & grammar · On-demand AI rewriting & translatio
 
 <p>
   <a href="https://bostame.github.io/lektor/"><strong>Website</strong></a> ·
-  <a href="https://github.com/Bostame/lektor/releases/latest"><strong>Download (macOS · Windows · Linux)</strong></a> ·
+  <a href="https://apps.microsoft.com/detail/9NNPRGX5RJ8S"><strong>Microsoft Store</strong></a> ·
+  <a href="https://github.com/Bostame/lektor/releases/latest"><strong>GitHub Releases</strong></a> ·
   <a href="https://chromewebstore.google.com/detail/lektor/kiihcfacgomnimolaofkimicpfnnodjo"><strong>Chrome Web Store</strong></a> ·
   <a href="https://addons.mozilla.org/en-US/firefox/addon/lektor/"><strong>Firefox Add-ons</strong></a> ·
   <a href="ROADMAP.md"><strong>Roadmap</strong></a>
@@ -57,7 +58,7 @@ Instant `0 ms` offline spelling & grammar · On-demand AI rewriting & translatio
 | Platform | Install |
 | --- | --- |
 | **macOS** (Apple Silicon & Intel Universal) | `brew tap Bostame/lektor https://github.com/Bostame/lektor && brew install --cask lektor` (optional `brew install harper`) — or download **`Lektor-macOS-Universal-v0.8.2.dmg`** from [GitHub Releases](https://github.com/Bostame/lektor/releases/latest) |
-| **Windows** (x64 · Rust + Tauri v2) | Download **`Lektor-Windows-x64-v0.8.2.msi`**, **`Lektor-Windows-x64-v0.8.2-setup.exe`**, or Microsoft Store **`.msix`** from [GitHub Releases](https://github.com/Bostame/lektor/releases/latest) (embedded offline `harper-core`, zero `node_modules`) |
+| **Windows** (x64 · Rust + Tauri v2) | Install from the [**Microsoft Store**](https://apps.microsoft.com/detail/9NNPRGX5RJ8S) or run `winget install 9NNPRGX5RJ8S` (**Microsoft-signed, zero SmartScreen warning, automatic updates**) — or download direct **`Lektor-Windows-x64-v0.8.2.msi`** / **`-setup.exe`** from [GitHub Releases](https://github.com/Bostame/lektor/releases/latest) (embedded offline `harper-core`, zero `node_modules`) |
 | **Linux** (x86_64 · Wayland & X11) | Download **`Lektor-Linux-x86_64-v0.8.2.AppImage`**, **`.deb`** (Ubuntu/Debian), or **`.rpm`** (Fedora/RHEL) from [GitHub Releases](https://github.com/Bostame/lektor/releases/latest) (embedded `harper-core`, Flathub manifest `io.github.bostame.lektor`) |
 
 > [!NOTE]
@@ -66,7 +67,7 @@ Instant `0 ms` offline spelling & grammar · On-demand AI rewriting & translatio
 > xattr -dr com.apple.quarantine /Applications/Lektor.app
 > ```
 > *(Homebrew users can also pass `brew install --cask --no-quarantine lektor`.)*
-> **First launch on Windows (SmartScreen):** Windows installers from GitHub Releases are currently unsigned open-source builds verified via `SHA256SUMS.txt`. If Windows SmartScreen prompts *"Windows protected your PC"*, click **More info** → **Run anyway**.
+> **First launch on Windows:** Install from the [**Microsoft Store**](https://apps.microsoft.com/detail/9NNPRGX5RJ8S) (`winget install 9NNPRGX5RJ8S`) for a Microsoft-signed build with zero SmartScreen prompts and automatic updates. Direct `.msi`/`.exe` installers from GitHub Releases are unsigned open-source builds verified via `SHA256SUMS.txt` (if SmartScreen prompts *"Windows protected your PC"*, click **More info** → **Run anyway**).
 
 ### Browsers, iPhone / iPad & Self-Hosted
 

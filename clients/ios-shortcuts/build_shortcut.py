@@ -59,6 +59,7 @@ def build_shortcut_dict() -> dict:
     menu_end_uuid = _deterministic_uuid("menu-end")
     ask_uuid = _deterministic_uuid("ask-input")
     enc_uuid = _deterministic_uuid("url-encode")
+    plain_input_uuid = _deterministic_uuid("plain-input")
     url_uuid = _deterministic_uuid("download-url")
 
     actions: list[dict] = [
@@ -271,6 +272,23 @@ def build_shortcut_dict() -> dict:
     third_token_pos = second_token_pos + 1 + len(pair_suffix)
     url_string = f"\ufffc{url_mid}\ufffc{pair_suffix}\ufffc"
 
+    # Coerce clipboard / Share Sheet input (incl. iOS Live Text & Rich Text) to clean UTF-8 plain text
+    actions.append(
+        {
+            "WFWorkflowActionIdentifier": "is.workflow.actions.detect.text",
+            "WFWorkflowActionParameters": {
+                "UUID": plain_input_uuid,
+                "CustomOutputName": "Plain Input",
+                "WFInput": {
+                    "Value": {
+                        "Type": "ExtensionInput",
+                    },
+                    "WFSerializationType": "WFTextTokenAttachment",
+                },
+            },
+        }
+    )
+
     actions.append(
         {
             "WFWorkflowActionIdentifier": "is.workflow.actions.downloadurl",
@@ -303,7 +321,9 @@ def build_shortcut_dict() -> dict:
                 "WFHTTPBodyType": "File",
                 "WFRequestVariable": {
                     "Value": {
-                        "Type": "ExtensionInput",
+                        "OutputName": "Plain Input",
+                        "OutputUUID": plain_input_uuid,
+                        "Type": "ActionOutput",
                     },
                     "WFSerializationType": "WFTextTokenAttachment",
                 },
@@ -443,6 +463,7 @@ def build_quick_fix_dict() -> dict:
     key_uuid = _deterministic_uuid("qf-api-key")
     clean_gw_uuid = _deterministic_uuid("qf-clean-gateway-url")
     clean_key_uuid = _deterministic_uuid("qf-clean-api-key")
+    plain_input_uuid = _deterministic_uuid("qf-plain-input")
     url_uuid = _deterministic_uuid("qf-download-url")
 
     actions: list[dict] = [
@@ -511,6 +532,17 @@ def build_quick_fix_dict() -> dict:
             },
         },
         {
+            "WFWorkflowActionIdentifier": "is.workflow.actions.detect.text",
+            "WFWorkflowActionParameters": {
+                "UUID": plain_input_uuid,
+                "CustomOutputName": "Plain Input",
+                "WFInput": {
+                    "Value": {"Type": "ExtensionInput"},
+                    "WFSerializationType": "WFTextTokenAttachment",
+                },
+            },
+        },
+        {
             "WFWorkflowActionIdentifier": "is.workflow.actions.downloadurl",
             "WFWorkflowActionParameters": {
                 "UUID": url_uuid,
@@ -530,7 +562,11 @@ def build_quick_fix_dict() -> dict:
                 "WFHTTPMethod": "POST",
                 "WFHTTPBodyType": "File",
                 "WFRequestVariable": {
-                    "Value": {"Type": "ExtensionInput"},
+                    "Value": {
+                        "OutputName": "Plain Input",
+                        "OutputUUID": plain_input_uuid,
+                        "Type": "ActionOutput",
+                    },
                     "WFSerializationType": "WFTextTokenAttachment",
                 },
                 "ShowHeaders": True,

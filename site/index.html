@@ -1307,14 +1307,19 @@ brew install harper   # optional: deeper offline English grammar (0 AI tokens)</
 
         <div class="os-panel" id="os-windows" role="tabpanel" aria-labelledby="os-tab-windows" hidden>
           <div class="dl-row">
-            <a class="btn btn-primary" href="https://github.com/Bostame/lektor/releases/download/v0.8.2/Lektor-Windows-x64-v0.8.2.msi">
-              <svg class="icon-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.8 7.5 8 10.7l3.2-3.2M2.8 13h10.4"/></svg>
-              Download Windows x64 (.msi)
+            <a class="btn btn-primary" href="https://apps.microsoft.com/detail/9NNPRGX5RJ8S" rel="noopener noreferrer">
+              <svg class="icon-win" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1.5 2.6 7.4 1.8v5.6H1.5V2.6zm6.7-.9L14.5.8v6.6H8.2V1.7zM1.5 8.2h5.9v5.6l-5.9-.8V8.2zm6.7 0h6.3v6.6l-6.3-.9V8.2z"/></svg>
+              Get from Microsoft Store
             </a>
-            <a class="btn btn-ghost" href="https://github.com/Bostame/lektor/releases/download/v0.8.2/Lektor-Windows-x64-v0.8.2-setup.exe">Setup Installer (.exe)</a>
+            <a class="btn btn-ghost" href="https://github.com/Bostame/lektor/releases/download/v0.8.2/Lektor-Windows-x64-v0.8.2.msi">Direct .msi</a>
+            <a class="btn btn-ghost" href="https://github.com/Bostame/lektor/releases/download/v0.8.2/Lektor-Windows-x64-v0.8.2-setup.exe">Setup .exe</a>
+          </div>
+          <div class="code-wrap dl-code-wrap">
+            <button class="copy-btn" type="button" data-copy>Copy</button>
+            <pre><code>winget install 9NNPRGX5RJ8S   # official Microsoft Store build (Microsoft-signed, auto-updates)</code></pre>
           </div>
           <p class="dl-meta">
-            Windows 10/11 (x64, WebView2) · Native Rust + Tauri v2 (<code>#![forbid(unsafe_code)]</code>, zero <code>node_modules</code>) · Embedded offline <code>harper-core</code> · Global <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>L/R/T</kbd> 1-step capture &amp; Apply paste · Windows Credential Manager vault (auto-cleaned on uninstall). First launch (unsigned open-source build): Windows SmartScreen → More info → Run anyway.
+            Windows 10/11 (x64, WebView2) · Official Microsoft Store build is Microsoft-signed (zero SmartScreen warning, automatic updates) · Native Rust + Tauri v2 (<code>#![forbid(unsafe_code)]</code>, zero <code>node_modules</code>) · Embedded offline <code>harper-core</code> · Global <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>L/R/T</kbd> 1-step capture &amp; Apply paste · Windows Credential Manager vault (auto-cleaned on uninstall). Direct GitHub <code>.msi</code>/<code>.exe</code> builds are unsigned open-source releases (SmartScreen → More info → Run anyway).
           </p>
         </div>
 
@@ -1351,7 +1356,7 @@ brew install harper   # optional: deeper offline English grammar (0 AI tokens)</
           </div>
         </div>
         <p class="dl-meta dl-policy-note">
-          <strong>Release verification &amp; privacy:</strong> All macOS, Windows, and Linux binaries are built exclusively on public GitHub Actions runners from immutable Git tags and published with unified <a href="https://github.com/Bostame/lektor/releases/download/v0.8.2/SHA256SUMS.txt">SHA256SUMS.txt</a> digests (currently ad-hoc signed on macOS and unsigned on Windows/Linux). This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. See <a href="https://github.com/Bostame/lektor/blob/main/docs/CODE_SIGNING_POLICY.md">Code signing policy</a> &amp; <a href="https://github.com/Bostame/lektor/blob/main/PRIVACY.md">Privacy Policy</a>.
+          <strong>Release verification &amp; privacy:</strong> All macOS, Windows, and Linux binaries are built exclusively on public GitHub Actions runners from immutable Git tags and published with unified <a href="https://github.com/Bostame/lektor/releases/download/v0.8.2/SHA256SUMS.txt">SHA256SUMS.txt</a> digests (Windows <a href="https://apps.microsoft.com/detail/9NNPRGX5RJ8S" rel="noopener noreferrer">Microsoft Store</a> builds are Microsoft-signed; direct GitHub installers are ad-hoc signed on macOS and unsigned on Windows/Linux). This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. See <a href="https://github.com/Bostame/lektor/blob/main/docs/CODE_SIGNING_POLICY.md">Code signing policy</a> &amp; <a href="https://github.com/Bostame/lektor/blob/main/PRIVACY.md">Privacy Policy</a>.
         </p>
       </div>
     </section>
@@ -1752,7 +1757,8 @@ brew install --cask lektor &amp;&amp; brew install harper
 # First launch on macOS (if Gatekeeper prompts):
 # System Settings → Privacy &amp; Security → "Open Anyway", or: xattr -dr com.apple.quarantine /Applications/Lektor.app
 
-# Windows (x64): download Lektor-Windows-x64-v0.8.2.msi (harper-core embedded)
+# Windows (x64): Microsoft Store (signed, auto-updates) or GitHub .msi
+winget install 9NNPRGX5RJ8S
 # Linux (x86_64): download .AppImage, .deb, or .rpm (harper-core embedded)</code></pre>
         </div>
       </div>
@@ -1995,8 +2001,9 @@ https://github.com/Bostame/lektor/releases/latest
       if (!heroBtn || !heroLbl) return;
       if (plat.includes("win")) {
         selectOsTab("windows", false);
-        heroBtn.href = "https://github.com/Bostame/lektor/releases/download/v0.8.2/Lektor-Windows-x64-v0.8.2.msi";
-        heroLbl.textContent = "Download for Windows (v0.8.2)";
+        heroBtn.href = "https://apps.microsoft.com/detail/9NNPRGX5RJ8S";
+        heroBtn.rel = "noopener noreferrer";
+        heroLbl.textContent = "Get for Windows (Microsoft Store)";
       } else if (plat.includes("linux") && !plat.includes("android")) {
         selectOsTab("linux", false);
         heroBtn.href = "#download";

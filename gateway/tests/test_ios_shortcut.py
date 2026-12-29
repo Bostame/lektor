@@ -56,6 +56,15 @@ def test_ios_shortcut_builder_has_all_modes_preview_and_zero_secrets() -> None:
     assert "is.workflow.actions.ask" in ids
     assert "is.workflow.actions.urlencode" in ids
 
+    # Both shortcuts coerce clipboard/Live Text input to plain UTF-8 text before POST
+    assert ids.index("is.workflow.actions.detect.text") < ids.index(
+        "is.workflow.actions.downloadurl"
+    )
+    qf_ids = [a["WFWorkflowActionIdentifier"] for a in qf["WFWorkflowActions"]]
+    assert qf_ids.index("is.workflow.actions.detect.text") < qf_ids.index(
+        "is.workflow.actions.downloadurl"
+    )
+
     # Preview alert appears strictly before Copy to Clipboard
     assert ids.index("is.workflow.actions.alert") < ids.index("is.workflow.actions.setclipboard")
 
