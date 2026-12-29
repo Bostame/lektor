@@ -55,11 +55,11 @@ After Lektor finishes, a native scrollable **`Lektor Preview — Tap OK to Copy`
 
 ## Fastest Ways to Trigger Anywhere on iPhone / iPad
 
-The shortcut uses Apple's native *"Receive Text from Share Sheet — if no input, Get Clipboard"*, so **one shortcut** supports all four triggers automatically:
+The shortcut uses Apple's native *"Receive Text from Share Sheet — if no input, Get Clipboard"* and coerces input via **`Get Text from Input`** (`is.workflow.actions.detect.text`), so **iOS Live Text** (copying text directly out of Photos, Camera, or screenshots) and **Rich Text** from Mail/Safari work cleanly out of the box alongside plain text. *(If you imported an older version before Live Text coercion was added, re-download the updated `.shortcut` above — and updating your Lektor Gateway also adds server-side `bplist00` / RTF / UTF-16 pasteboard decoding.)*
 
 1. **Share Sheet (Zero Manual Copy):** In Mail, Notes, or Safari, highlight text → tap **Share… → Lektor** → preview → tap **OK** → Paste.
-2. **Action Button (Fastest on iPhone 15 Pro / 16+):** **Settings → Action Button → Shortcut → Lektor**. In WhatsApp/iMessage: Copy text → press Action Button → pick mode → **OK** → Paste.
-3. **Back Tap (All iPhones):** **Settings → Accessibility → Touch → Back Tap → Double Tap → Lektor**. Copy text → double-tap the back of your phone → pick mode → **OK** → Paste.
+2. **Action Button (Fastest on iPhone 15 Pro / 16+):** **Settings → Action Button → Shortcut → Lektor** *(or **`Lektor-Quick-Fix`** to skip the menu for instant 1-tap grammar fixes)*. In WhatsApp/iMessage: Copy text → press Action Button → pick mode → **OK** → Paste.
+3. **Back Tap (All iPhones):** **Settings → Accessibility → Touch → Back Tap → Double Tap → Lektor** *(or **`Lektor-Quick-Fix`**)*. Copy text → double-tap the back of your phone → pick mode → **OK** → Paste.
 4. **Control Center (iOS 18+):** Swipe down Control Center → **`+`** → add a **Shortcut** tile mapped to **Lektor** (great if you use a thick phone case).
 
 ---
