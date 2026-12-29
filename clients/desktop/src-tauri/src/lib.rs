@@ -1235,7 +1235,8 @@ fn linux_appindicator_available() -> bool {
         .into_iter()
         .map(PathBuf::from),
     );
-    dirs.iter().any(|dir| LIB_NAMES.iter().any(|name| dir.join(name).exists()))
+    dirs.iter()
+        .any(|dir| LIB_NAMES.iter().any(|name| dir.join(name).exists()))
 }
 
 #[cfg(not(target_os = "linux"))]
