@@ -24,10 +24,13 @@ Instant `0 ms` offline spelling & grammar · On-demand AI rewriting & translatio
     <img src="https://img.shields.io/badge/Linux-AppImage%20%2F%20deb%20%2F%20rpm-181B22?style=flat&logo=linux&logoColor=white" alt="Linux x86_64" />
   </a>
   <a href="https://chromewebstore.google.com/detail/lektor/kiihcfacgomnimolaofkimicpfnnodjo">
-    <img src="https://img.shields.io/badge/Chrome%20%2F%20Brave%20%2F%20Edge-Web%20Store-181B22?style=flat&logo=googlechrome&logoColor=white" alt="Chrome Web Store" />
+    <img src="https://img.shields.io/badge/Chrome%20%2F%20Brave-Web%20Store-181B22?style=flat&logo=googlechrome&logoColor=white" alt="Chrome Web Store" />
   </a>
   <a href="https://addons.mozilla.org/en-US/firefox/addon/lektor/">
     <img src="https://img.shields.io/badge/Firefox-Add--ons-181B22?style=flat&logo=firefox&logoColor=white" alt="Firefox Add-ons" />
+  </a>
+  <a href="https://microsoftedge.microsoft.com/addons/detail/cdjnkdcnhefhdiflpalkimlofkcmcfpm">
+    <img src="https://img.shields.io/badge/Edge-Add--ons-181B22?style=flat&logo=microsoftedge&logoColor=white" alt="Microsoft Edge Add-ons" />
   </a>
   <a href="PRIVACY.md">
     <img src="https://img.shields.io/badge/Telemetry-Zero-0D9488?style=flat" alt="Zero Telemetry" />
@@ -40,6 +43,7 @@ Instant `0 ms` offline spelling & grammar · On-demand AI rewriting & translatio
   <a href="https://github.com/Bostame/lektor/releases/latest"><strong>GitHub Releases</strong></a> ·
   <a href="https://chromewebstore.google.com/detail/lektor/kiihcfacgomnimolaofkimicpfnnodjo"><strong>Chrome Web Store</strong></a> ·
   <a href="https://addons.mozilla.org/en-US/firefox/addon/lektor/"><strong>Firefox Add-ons</strong></a> ·
+  <a href="https://microsoftedge.microsoft.com/addons/detail/cdjnkdcnhefhdiflpalkimlofkcmcfpm"><strong>Edge Add-ons</strong></a> ·
   <a href="ROADMAP.md"><strong>Roadmap</strong></a>
 </p>
 
@@ -75,7 +79,7 @@ Instant `0 ms` offline spelling & grammar · On-demand AI rewriting & translatio
 | --- | --- |
 | **Chrome, Brave, Arc** | Install from the [**Chrome Web Store**](https://chromewebstore.google.com/detail/lektor/kiihcfacgomnimolaofkimicpfnnodjo) (offline Harper WASM bundled) |
 | **Firefox** | Install from [**Firefox Add-ons (AMO)**](https://addons.mozilla.org/en-US/firefox/addon/lektor/) |
-| **Microsoft Edge** | Install from Chrome Web Store or Microsoft Edge Add-ons (automated store release; MV3 `.zip` also in [Releases](https://github.com/Bostame/lektor/releases/latest)) |
+| **Microsoft Edge** | Install from [**Microsoft Edge Add-ons**](https://microsoftedge.microsoft.com/addons/detail/cdjnkdcnhefhdiflpalkimlofkcmcfpm) (automated store updates; MV3 `.zip` also in [Releases](https://github.com/Bostame/lektor/releases/latest)) |
 | **iPhone & iPad** | Open `https://<your-gateway>/app` → **Add to Home Screen**, or install the 1-click Apple-signed [`Lektor.shortcut`](clients/ios-shortcuts/Lektor.shortcut) & [`Lektor-Quick-Fix.shortcut`](clients/ios-shortcuts/Lektor-Quick-Fix.shortcut) |
 | **Self-Hosted Gateway** | Run `make setup`, deploy with [Docker + HTTPS / Reverse Proxy](docs/SELF_HOSTED_DEPLOYMENT.md), or follow the [Private Network / VPN Guide](docs/HOMELAB_DEPLOYMENT.md) |
 
