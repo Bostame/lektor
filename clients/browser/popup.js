@@ -1,60 +1,25 @@
-const SVG_NS = "http://www.w3.org/2000/svg";
-
-const DEFAULTS = {
-  connectionMode: "direct",
-  gatewayUrl: "http://127.0.0.1:8090",
-  apiKey: "",
-  directPreset: "ollama",
-  directBaseUrl: "",
-  directApiKey: "",
-  directModel: "",
-  mode: "fix_grammar",
-  language: "auto",
-  primaryLanguage: "en",
-  secondaryLanguage: "de",
-  uiLanguage: "auto",
-  themeMode: "auto",
-  formality: "auto",
-  provider: "",
-  protectedTerms: [],
-  rememberPerSiteTone: true,
-  inlineUnderlines: true,
-  selectionQuickButton: true,
-  autoCheckUpdates: true,
-  siteProfiles: {},
-  pausedAll: false,
-  pausedSites: [],
-  fixRoute: "default",
-  rewriteRoute: "default",
-  translateRoute: "default",
-  deeplApiKey: "",
-  providerKeys: {},
-  routeBaseUrls: {},
-  routeModels: {},
-  verifiedStatuses: {},
-  fetchedModelsByRoute: {},
-  gatewayProviders: [],
-};
-
-const PRESET_DEFAULTS = {
-  ollama: { baseUrl: "http://127.0.0.1:11434/v1", model: "qwen2.5:7b-instruct" },
-  custom: { baseUrl: "http://127.0.0.1:1234/v1", model: "local-model" },
-  gemini: { baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-flash-lite-latest" },
-  claude: { baseUrl: "https://api.anthropic.com", model: "claude-3-5-haiku-latest" },
-  openai: { baseUrl: "https://api.openai.com/v1", model: "gpt-4o-mini" },
-  mistral: { baseUrl: "https://api.mistral.ai/v1", model: "mistral-small-latest" },
-};
-
-const ROUTE_META = {
-  gateway: { label: "Self-Hosted Gateway", placeholder: "Bearer API Key…", needsKey: true, needsUrl: true, defaultUrl: "http://127.0.0.1:8090" },
-  deepl: { label: "DeepL API (Free :fx or Pro)", placeholder: "Paste DeepL auth key…", needsKey: true, needsUrl: false },
-  gemini: { label: "Gemini", placeholder: "Paste Gemini API key…", needsKey: true, needsUrl: false, defaultUrl: PRESET_DEFAULTS.gemini.baseUrl, defaultModel: PRESET_DEFAULTS.gemini.model },
-  claude: { label: "Claude", placeholder: "Paste Claude API key…", needsKey: true, needsUrl: false, defaultUrl: PRESET_DEFAULTS.claude.baseUrl, defaultModel: PRESET_DEFAULTS.claude.model },
-  openai: { label: "OpenAI", placeholder: "Paste OpenAI API key…", needsKey: true, needsUrl: false, defaultUrl: PRESET_DEFAULTS.openai.baseUrl, defaultModel: PRESET_DEFAULTS.openai.model },
-  mistral: { label: "Mistral", placeholder: "Paste Mistral API key…", needsKey: true, needsUrl: false, defaultUrl: PRESET_DEFAULTS.mistral.baseUrl, defaultModel: PRESET_DEFAULTS.mistral.model },
-  ollama: { label: "Local AI", placeholder: "http://127.0.0.1:11434/v1", needsKey: false, needsUrl: true, defaultUrl: PRESET_DEFAULTS.ollama.baseUrl, defaultModel: PRESET_DEFAULTS.ollama.model },
-  custom: { label: "Custom Server", placeholder: "Optional Bearer key…", needsKey: true, needsUrl: true, defaultUrl: PRESET_DEFAULTS.custom.baseUrl, defaultModel: PRESET_DEFAULTS.custom.model },
-};
+import { DEFAULTS } from "./shared/defaults.js";
+import {
+  PRESET_DEFAULTS,
+  ROUTE_META,
+  credFingerprint,
+  extractOriginPattern,
+  makeLabeledField,
+  makeResetIconBtn,
+  parseProtectedTerms,
+  safeHostFromUrl,
+  setSvgShapes,
+  summarizeSiteProfile,
+} from "./popup/helpers.js";
+import {
+  POPUP_I18N,
+  applyPopupTheme,
+  getActivePopupLocale,
+  popupT,
+  resolvePopupLocale,
+  setActivePopupLocale,
+} from "./popup/i18n.js";
+import { createUpdateChecker } from "./popup/updater.js";
 
 const fields = Object.keys(DEFAULTS).filter(
   (k) =>
@@ -179,23 +144,6 @@ let routeTestResults = {};
 let activeTabId = null;
 let activeTabHost = "";
 
-/** Non-secret 64-bit FNV-1a fingerprint of normalized (url | key) so persistent Connected badges invalidate on any credential edit. */
-function credFingerprint(url, key) {
-  const normUrl = String(url || "").trim().toLowerCase().replace(/\/+$/, "");
-  const normKey = String(key || "").trim();
-  const s = `${normUrl}|${normKey}`;
-  let h1 = 0x811c9dc5;
-  let h2 = 0x9e3779b9;
-  for (let i = 0; i < s.length; i++) {
-    const c = s.charCodeAt(i);
-    h1 ^= c;
-    h1 = Math.imul(h1, 0x01000193) >>> 0;
-    h2 ^= c ^ (i & 0xff);
-    h2 = Math.imul(h2, 0x85ebca6b) >>> 0;
-  }
-  return `${h1.toString(16).padStart(8, "0")}${h2.toString(16).padStart(8, "0")}`;
-}
-
 function getEffectiveUrlAndKey(providerKey) {
   if (providerKey === "gateway") {
     return {
@@ -282,6 +230,16 @@ function setStatus(text, isError = false) {
   statusEl.style.color = isError ? "#f87171" : "#34d399";
 }
 
+const updateChecker = createUpdateChecker({
+  extVersionLabel,
+  checkUpdateBtn,
+  updateHeaderPill,
+  autoCheckUpdatesToggle,
+  setStatus,
+  popupT,
+});
+const initExtensionUpdateChecker = updateChecker.initExtensionUpdateChecker;
+
 function setActiveTab(tab) {
   const isAi = tab === "ai";
   tabGeneralBtn?.classList.toggle("active", !isAi);
@@ -292,28 +250,6 @@ function setActiveTab(tab) {
   panelAi?.classList.toggle("hidden", !isAi);
 }
 
-function setSvgShapes(svgNode, shapes) {
-  if (!svgNode) return;
-  const nodes = shapes.map(([tag, attrs]) => {
-    const el = document.createElementNS(SVG_NS, tag);
-    for (const [k, v] of Object.entries(attrs)) {
-      el.setAttribute(k, String(v));
-    }
-    return el;
-  });
-  svgNode.replaceChildren(...nodes);
-}
-
-function safeHostFromUrl(rawUrl) {
-  try {
-    const u = new URL(rawUrl || "");
-    if (u.protocol !== "http:" && u.protocol !== "https:") return "";
-    return (u.hostname || "").toLowerCase().slice(0, 128);
-  } catch {
-    return "";
-  }
-}
-
 function getUniqueRoutedProviders() {
   const routes = [];
   for (const r of [fixRouteSel?.value, rewriteRouteSel?.value, translateRouteSel?.value]) {
@@ -321,38 +257,6 @@ function getUniqueRoutedProviders() {
     if (!routes.includes(r)) routes.push(r);
   }
   return routes;
-}
-
-function makeResetIconBtn(titleText, onClick) {
-  const rb = document.createElement("button");
-  rb.type = "button";
-  rb.className = "icon-reset-btn";
-  rb.title = titleText;
-  rb.setAttribute("aria-label", titleText);
-  const svg = document.createElementNS(SVG_NS, "svg");
-  svg.setAttribute("viewBox", "0 0 16 16");
-  svg.setAttribute("fill", "none");
-  svg.setAttribute("stroke", "currentColor");
-  svg.setAttribute("stroke-width", "1.6");
-  svg.setAttribute("stroke-linecap", "round");
-  svg.setAttribute("stroke-linejoin", "round");
-  setSvgShapes(svg, [
-    ["path", { d: "M3 8a5 5 0 1 0 1.4-3.5L3 6" }],
-    ["path", { d: "M3 2.8V6h3.2" }],
-  ]);
-  rb.appendChild(svg);
-  rb.addEventListener("click", onClick);
-  return rb;
-}
-
-function makeLabeledField(labelText, controlEl) {
-  const wrap = document.createElement("div");
-  wrap.className = "field";
-  const l = document.createElement("label");
-  l.textContent = labelText;
-  wrap.appendChild(l);
-  wrap.appendChild(controlEl);
-  return wrap;
 }
 
 function saveFetchedModelsToStorage() {
@@ -883,24 +787,6 @@ function persistPauseState(message) {
   );
 }
 
-function summarizeSiteProfile(prof) {
-  const parts = [];
-  if (prof?.language && prof.language !== "auto") parts.push(prof.language.toUpperCase());
-  if (prof?.formality === "formal") parts.push("Formal");
-  else if (prof?.formality === "informal") parts.push("Casual");
-  else if (prof?.rewriteStyle && prof.rewriteStyle !== "rephrase") {
-    const map = {
-      improve_clarity: "Clarity",
-      concise: "Concise",
-      professional: "Formal",
-      casual: "Casual",
-      academic: "Academic",
-    };
-    parts.push(map[prof.rewriteStyle] || prof.rewriteStyle);
-  }
-  return parts.length ? parts.join(" · ") : "Auto";
-}
-
 function persistProtectedTerms(message) {
   chrome.storage.local.set({ protectedTerms: currentProtectedTerms }, () => {
     if (chrome.runtime.lastError) return;
@@ -1057,47 +943,6 @@ function loadProviders(selectedProvider = "", fromTest = false) {
       flashButtonState("testBtn", "ok", "✓ OK", "Test");
     }
   });
-}
-
-function parseProtectedTerms(raw) {
-  const seen = new Set();
-  const out = [];
-  for (const part of String(raw || "").split(",")) {
-    const item = part
-      .replace(/[\x00-\x1f\x7f<>]+/g, "")
-      .replace(/\s+/g, " ")
-      .trim()
-      .slice(0, 48);
-    if (!item) continue;
-    const key = item.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push(item);
-    if (out.length >= 50) break;
-  }
-  return out;
-}
-
-const BUILTIN_HOST_ORIGINS = new Set([
-  "http://127.0.0.1",
-  "http://localhost",
-  "https://generativelanguage.googleapis.com",
-  "https://api.anthropic.com",
-  "https://api.openai.com",
-  "https://api.mistral.ai",
-]);
-
-function extractOriginPattern(rawUrl) {
-  try {
-    const u = new URL(rawUrl || "");
-    if (u.protocol !== "http:" && u.protocol !== "https:") return "";
-    const baseOrigin = `${u.protocol}//${u.hostname}`;
-    if (BUILTIN_HOST_ORIGINS.has(baseOrigin)) return "";
-    // MV3 match patterns forbid ports (use hostname-only baseOrigin/*)
-    return `${baseOrigin}/*`;
-  } catch {
-    return "";
-  }
 }
 
 function saveSettings(andTest = false) {
@@ -1740,318 +1585,9 @@ clearTermsBtn?.addEventListener("click", () => {
 document.getElementById("saveBtn")?.addEventListener("click", () => saveSettings(false));
 document.getElementById("testBtn")?.addEventListener("click", () => saveSettings(true));
 
-// ---------------------------------------------------------------------------
-// Privacy-First GitHub Releases Update Checker (zero telemetry, CORS-friendly)
-// ---------------------------------------------------------------------------
-const LEKTOR_LATEST_RELEASE_API = "https://api.github.com/repos/Bostame/lektor/releases/latest";
-const LEKTOR_TRUSTED_RELEASE_PREFIX = "https://github.com/Bostame/lektor/releases/";
-const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
-let availableReleaseInfo = null;
-let updateCheckInFlight = false;
-
-function semverParts(raw) {
-  const cleaned = String(raw || "")
-    .trim()
-    .replace(/^[vV]/, "")
-    .split(/[-+]/)[0];
-  const parts = cleaned
-    .split(".")
-    .map((p) => Number.parseInt(p, 10))
-    .filter((n) => Number.isFinite(n));
-  return parts.length ? parts : [0, 0, 0];
-}
-
-function isNewerSemver(latest, current) {
-  const a = semverParts(latest);
-  const b = semverParts(current);
-  const len = Math.max(a.length, b.length);
-  for (let i = 0; i < len; i++) {
-    const av = i < a.length ? a[i] : 0;
-    const bv = i < b.length ? b[i] : 0;
-    if (av !== bv) return av > bv;
-  }
-  return false;
-}
-
-function parseTrustedRelease(payload) {
-  if (!payload || typeof payload !== "object") return null;
-  if (payload.draft === true || payload.prerelease === true) return null;
-  const tag = String(payload.tag_name || "").trim();
-  const url = String(payload.html_url || "").trim();
-  if (!tag || !url.startsWith(LEKTOR_TRUSTED_RELEASE_PREFIX)) return null;
-  const version = tag.replace(/^[vV]/, "");
-  return { version, url };
-}
-
-function getExtensionVersion() {
-  try {
-    const v = chrome.runtime?.getManifest?.()?.version;
-    if (v) return String(v);
-  } catch {
-    // ignore
-  }
-  return "0.8.3";
-}
-
-function renderUpdateUI(state, info = null) {
-  if (extVersionLabel) {
-    extVersionLabel.textContent = `v${getExtensionVersion()}`;
-  }
-  if (!checkUpdateBtn) return;
-  checkUpdateBtn.classList.remove("has-update", "up-to-date");
-  if (state === "available" && info) {
-    availableReleaseInfo = info;
-    checkUpdateBtn.textContent = popupT("btn.updateVersion", { version: info.version });
-    checkUpdateBtn.classList.add("has-update");
-    checkUpdateBtn.title = `Open Lektor v${info.version} on GitHub Releases`;
-    if (updateHeaderPill) {
-      updateHeaderPill.href = info.url;
-      updateHeaderPill.textContent = `↓ v${info.version}`;
-      updateHeaderPill.title = `Update available: Lektor v${info.version} — open GitHub Releases`;
-      updateHeaderPill.classList.remove("hidden");
-    }
-    return;
-  }
-  availableReleaseInfo = null;
-  updateHeaderPill?.classList.add("hidden");
-  if (state === "checking") {
-    checkUpdateBtn.textContent = popupT("btn.checking");
-  } else if (state === "up-to-date") {
-    checkUpdateBtn.textContent = popupT("btn.upToDate");
-    checkUpdateBtn.classList.add("up-to-date");
-    checkUpdateBtn.title = "You are on the latest Lektor release (click to re-check)";
-  } else if (state === "error") {
-    checkUpdateBtn.textContent = popupT("btn.retryUpdate");
-    checkUpdateBtn.title = "Could not reach GitHub Releases (click to retry)";
-  } else {
-    checkUpdateBtn.textContent = popupT("btn.checkUpdatesShort");
-    checkUpdateBtn.title = "Check GitHub Releases for a newer Lektor version (zero telemetry)";
-  }
-}
-
-async function checkForExtensionUpdates({ silent = false } = {}) {
-  if (updateCheckInFlight) return;
-  updateCheckInFlight = true;
-  if (!silent) renderUpdateUI("checking");
-  const current = getExtensionVersion();
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 8000);
-  try {
-    const resp = await fetch(LEKTOR_LATEST_RELEASE_API, {
-      method: "GET",
-      cache: "no-store",
-      credentials: "omit",
-      headers: { Accept: "application/vnd.github+json" },
-      signal: controller.signal,
-    });
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    const data = await resp.json();
-    const parsed = parseTrustedRelease(data);
-    if (!parsed) throw new Error("Invalid release payload");
-    const now = Date.now();
-    if (isNewerSemver(parsed.version, current)) {
-      chrome.storage?.local?.set?.({
-        lektorUpdateLastCheckAt: now,
-        lektorUpdateAvailable: parsed,
-      });
-      renderUpdateUI("available", parsed);
-    } else {
-      chrome.storage?.local?.set?.({
-        lektorUpdateLastCheckAt: now,
-        lektorUpdateAvailable: null,
-      });
-      if (!silent) renderUpdateUI("up-to-date");
-    }
-  } catch {
-    if (!silent) renderUpdateUI("error");
-  } finally {
-    clearTimeout(timer);
-    updateCheckInFlight = false;
-  }
-}
-
-function initExtensionUpdateChecker(autoCheckEnabled) {
-  if (extVersionLabel) {
-    extVersionLabel.textContent = `v${getExtensionVersion()}`;
-  }
-  chrome.storage?.local?.get?.(
-    { lektorUpdateLastCheckAt: 0, lektorUpdateAvailable: null },
-    (cache) => {
-      if (chrome.runtime?.lastError || !cache) return;
-      const current = getExtensionVersion();
-      const cached = cache.lektorUpdateAvailable;
-      if (
-        cached &&
-        typeof cached.version === "string" &&
-        typeof cached.url === "string" &&
-        cached.url.startsWith(LEKTOR_TRUSTED_RELEASE_PREFIX) &&
-        isNewerSemver(cached.version, current)
-      ) {
-        renderUpdateUI("available", cached);
-      } else if (cached) {
-        chrome.storage.local.set({ lektorUpdateAvailable: null });
-      }
-      if (!autoCheckEnabled) return;
-      const last = Number(cache.lektorUpdateLastCheckAt || 0);
-      if (!last || Date.now() - last >= UPDATE_CHECK_INTERVAL_MS) {
-        checkForExtensionUpdates({ silent: true });
-      }
-    }
-  );
-}
-
-autoCheckUpdatesToggle?.addEventListener("click", () => {
-  const next = autoCheckUpdatesToggle.getAttribute("aria-pressed") !== "true";
-  autoCheckUpdatesToggle.setAttribute("aria-pressed", next ? "true" : "false");
-  chrome.storage.local.set({ autoCheckUpdates: next }, () => {
-    if (chrome.runtime.lastError) return;
-    setStatus(next ? "Daily update check enabled" : "Automatic update check disabled");
-  });
-});
-
-checkUpdateBtn?.addEventListener("click", () => {
-  if (availableReleaseInfo && availableReleaseInfo.url.startsWith(LEKTOR_TRUSTED_RELEASE_PREFIX)) {
-    if (chrome.tabs?.create) {
-      chrome.tabs.create({ url: availableReleaseInfo.url });
-    } else {
-      window.open(availableReleaseInfo.url, "_blank", "noopener,noreferrer");
-    }
-    return;
-  }
-  checkForExtensionUpdates({ silent: false });
-});
-
-// ---------------------------------------------------------------------------
-// Popup UI Localization (Auto / English / Deutsch)
-// ---------------------------------------------------------------------------
-const POPUP_I18N = {
-  en: {
-    "settings.general": "General",
-    "settings.aiRouting": "AI & Routing",
-    "settings.sitePause": "Site & Pause",
-    "settings.pauseThisSiteSub": "Hide inline underlines & corner pill on this hostname",
-    "settings.pauseAllSites": "Pause on all sites",
-    "settings.writingGlossary": "Writing & Glossary",
-    "settings.languageAppearance": "Language & Appearance",
-    "settings.inlineUnderlines": "Inline underlines",
-    "settings.inlineUnderlinesSub": "Editorial bars & 1-click hover quick-fix inside fields",
-    "settings.selectionQuickBtn": "Selection quick button",
-    "settings.selectionQuickBtnSub": "Show a 1-click pen icon beside highlighted text",
-    "settings.rememberToneSite": "Remember tone per site",
-    "settings.rememberToneSiteSub": "Recalls Formal/Casual & language per host",
-    "settings.protectedTerms": "Protected Terms (Glossary)",
-    "settings.languagePair": "Language Pair",
-    "settings.uiLanguage": "Interface Language",
-    "settings.theme": "Theme",
-    "settings.defaultTone": "Default Tone",
-    "settings.formality": "Formality",
-    "settings.pauseOnSite": "Pause on {host}",
-    "settings.pauseBrowserPage": "This tab (browser page)",
-    "settings.pauseBrowserPageSub": "Open any website to pause per-site",
-    "footer.shortcutHint": "Alt+Shift+L or right-click",
-    "placeholder.glossary": "Add brand or term (e.g. Ollama, WireGuard)…",
-    "btn.add": "Add",
-    "btn.auto": "Auto",
-    "btn.save": "Save",
-    "btn.saved": "Saved",
-    "btn.resumeAll": "Resume All",
-    "btn.saveSettings": "Save Settings",
-    "btn.test": "Test",
-    "btn.checkUpdatesShort": "Check updates",
-    "btn.updateVersion": "Update v{version}",
-    "btn.retryUpdate": "Retry update",
-    "btn.upToDate": "Up to date",
-    "btn.checking": "Checking…",
-    "btn.pause": "Pause",
-    "btn.paused": "Paused",
-    "btn.detectLocal": "Detect Local",
-    "tab.fix": "Fix",
-    "tab.rewrite": "Rewrite",
-    "tab.translate": "Translate",
-    "settings.defaultEngine": "Default Engine",
-    "settings.perActionRouting": "Per-Action Routing",
-    "settings.custom": "Custom",
-    "settings.optional": "Optional",
-    "settings.protectedTermsCount": "Never flagged locally or altered/translated by AI ({count}/50)",
-  },
-  de: {
-    "settings.general": "Allgemein",
-    "settings.aiRouting": "KI & Routing",
-    "settings.sitePause": "Website & Pause",
-    "settings.pauseThisSiteSub": "Unterstreichungen & Symbol für diesen Host ausblenden",
-    "settings.pauseAllSites": "Auf allen Websites pausieren",
-    "settings.writingGlossary": "Schreiben & Glossar",
-    "settings.languageAppearance": "Sprache & Design",
-    "settings.inlineUnderlines": "Inline-Unterstreichungen",
-    "settings.inlineUnderlinesSub": "Dezente Markierungen & 1-Klick-Korrektur im Textfeld",
-    "settings.selectionQuickBtn": "Auswahl-Schnellbutton",
-    "settings.selectionQuickBtnSub": "1-Klick-Füllfeder-Symbol neben markiertem Text anzeigen",
-    "settings.rememberToneSite": "Ton pro Website merken",
-    "settings.rememberToneSiteSub": "Merkt Formell/Locker & Sprache pro Hostname",
-    "settings.protectedTerms": "Geschützte Begriffe (Glossar)",
-    "settings.languagePair": "Sprachpaar",
-    "settings.uiLanguage": "Oberflächensprache",
-    "settings.theme": "Design",
-    "settings.defaultTone": "Standard-Ton",
-    "settings.formality": "Anrede",
-    "settings.pauseOnSite": "Auf {host} pausieren",
-    "settings.pauseBrowserPage": "Dieser Tab (Browser-Seite)",
-    "settings.pauseBrowserPageSub": "Website öffnen, um pro Seite zu pausieren",
-    "footer.shortcutHint": "Alt+Shift+L oder Rechtsklick",
-    "placeholder.glossary": "Marke oder Begriff (z. B. Ollama, WireGuard)…",
-    "btn.add": "Hinzufügen",
-    "btn.auto": "Auto",
-    "btn.save": "Speichern",
-    "btn.saved": "Gespeichert",
-    "btn.resumeAll": "Fortsetzen",
-    "btn.saveSettings": "Speichern",
-    "btn.test": "Testen",
-    "btn.checkUpdatesShort": "Updates prüfen",
-    "btn.updateVersion": "Update v{version}",
-    "btn.retryUpdate": "Erneut prüfen",
-    "btn.upToDate": "Aktuell",
-    "btn.checking": "Prüft…",
-    "btn.pause": "Pause",
-    "btn.paused": "Pausiert",
-    "btn.detectLocal": "Lokal suchen",
-    "tab.fix": "Prüfen",
-    "tab.rewrite": "Umformulieren",
-    "tab.translate": "Übersetzen",
-    "settings.defaultEngine": "Standard-Engine",
-    "settings.perActionRouting": "Routing pro Aktion",
-    "settings.custom": "Angepasst",
-    "settings.optional": "Optional",
-    "settings.protectedTermsCount": "Werden lokal nicht markiert und von der KI nicht verändert ({count}/50)",
-  },
-};
-
-function applyPopupTheme(mode) {
-  const normalized = mode === "dark" || mode === "light" ? mode : "auto";
-  document.documentElement.setAttribute("data-theme", normalized);
-}
-
-let activePopupLocale = "en";
-
-function popupT(key, params = null) {
-  const dict = POPUP_I18N[activePopupLocale] || POPUP_I18N.en;
-  let str = dict[key] || POPUP_I18N.en[key] || key;
-  if (params && typeof params === "object") {
-    for (const [k, v] of Object.entries(params)) {
-      str = str.replaceAll(`{${k}}`, String(v));
-    }
-  }
-  return str;
-}
-
-function resolvePopupLocale(pref) {
-  if (pref === "de" || pref === "en") return pref;
-  const nav = (navigator.language || "en").toLowerCase();
-  return nav.startsWith("de") ? "de" : "en";
-}
-
 function applyPopupI18n(pref) {
-  activePopupLocale = resolvePopupLocale(pref);
-  const dict = POPUP_I18N[activePopupLocale] || POPUP_I18N.en;
+  const locale = setActivePopupLocale(pref);
+  const dict = POPUP_I18N[locale] || POPUP_I18N.en;
   document.querySelectorAll("[data-i18n]").forEach((el) => {
     const key = el.getAttribute("data-i18n");
     if (key && dict[key]) el.textContent = dict[key];
@@ -2065,7 +1601,7 @@ function applyPopupI18n(pref) {
       count: currentProtectedTerms.length,
     });
   }
-  if (checkUpdateBtn && !availableReleaseInfo && !updateCheckInFlight) {
+  if (checkUpdateBtn && !updateChecker.hasAvailableRelease() && !updateChecker.isCheckInFlight()) {
     checkUpdateBtn.textContent = checkUpdateBtn.classList.contains("up-to-date")
       ? popupT("btn.upToDate")
       : popupT("btn.checkUpdatesShort");
@@ -2082,8 +1618,8 @@ function applyPopupI18n(pref) {
   document.querySelectorAll("#themeModeSeg .seg-opt").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.val === themeVal);
     if (btn.dataset.val === "auto") btn.textContent = "Auto";
-    if (btn.dataset.val === "dark") btn.textContent = activePopupLocale === "de" ? "Dunkel" : "Dark";
-    if (btn.dataset.val === "light") btn.textContent = activePopupLocale === "de" ? "Hell" : "Light";
+    if (btn.dataset.val === "dark") btn.textContent = getActivePopupLocale() === "de" ? "Dunkel" : "Dark";
+    if (btn.dataset.val === "light") btn.textContent = getActivePopupLocale() === "de" ? "Hell" : "Light";
   });
   renderPauseUI();
 }

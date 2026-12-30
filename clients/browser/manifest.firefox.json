@@ -62,7 +62,14 @@
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
-      "js": ["local_checker.js", "content.js"],
+      "js": [
+        "local_checker.js",
+        "content/layout.js",
+        "content/dom.js",
+        "content/editable.js",
+        "content/popover_styles.js",
+        "content/index.js"
+      ],
       "run_at": "document_idle"
     }
   ],
