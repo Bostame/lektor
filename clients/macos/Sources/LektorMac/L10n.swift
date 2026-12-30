@@ -374,8 +374,8 @@ enum L10n {
     static func t(_ key: String, code: String, _ params: [String: String] = [:]) -> String {
         let normalized = code.lowercased()
         let builtIn: [String: String]? = normalized == "de" ? de : (normalized == "en" ? en : nil)
-        var value = externalCatalog(for: normalized)?[key]
-            ?? builtIn?[key]
+        var value = builtIn?[key]
+            ?? externalCatalog(for: normalized)?[key]
             ?? en[key]
             ?? key
         for (k, v) in params {
