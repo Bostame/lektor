@@ -8,12 +8,12 @@ This document is the authoritative, industry-standard **11-Domain Pre-Release & 
 
 | ID | Standard & Audit Rule | Verification |
 | :--- | :--- | :--- |
-| **SEC-01** | **Prompt Injection & Off-Topic Guardrails (OWASP LLM01):** Input sanitizer blocks override attempts, system-prompt extraction, and off-topic code-generation / chatbot hijacks across all 11 supported languages (`EN`, `DE`, `FR`, `ES`, `IT`, `NL`, `PT`, `PL`, `SV`, `TR`, `BN`, including SOV verb-final syntax), while isolating user drafts in `<text>...</text>` and custom instructions in `<style_hint>...</style_hint>`. | `pytest` (`test_prompts.py`, `test_api.py`), `local_checker.test.mjs`, `LektorCoreTests` |
-| **SEC-02** | **Output Drift & Chat-Preamble Defense (Layer 3):** Gateway JSON, plain-text, and SSE streaming routes—plus macOS and Browser Direct Mode—strip conversational preambles (`Sure! Here is...`, `Gerne, hier ist...`, etc.) and reject hijacked code blocks or chatbot refusals. | `test_api.py`, `local_checker.test.mjs` |
+| **SEC-01** | **Prompt Injection & Off-Topic Guardrails (OWASP LLM01):** Input sanitizer blocks override attempts, system-prompt extraction, and off-topic code-generation / chatbot hijacks across all 11 supported languages (`EN`, `DE`, `FR`, `ES`, `IT`, `NL`, `PT`, `PL`, `SV`, `TR`, `BN`, including SOV verb-final syntax), while isolating user drafts in `<text>...</text>` and custom instructions in `<style_hint>...</style_hint>`. | `pytest` (`test_prompts.py`, `test_api.py`), `local_checker.test.mjs`, `LektorCoreTests`, `cargo test` |
+| **SEC-02** | **Output Drift & Chat-Preamble Defense (Layer 3):** Gateway JSON, plain-text, and SSE streaming routes—plus macOS, Windows/Linux Desktop, and Browser Direct Mode—strip conversational preambles (`Sure! Here is...`, `Gerne, hier ist...`, etc.) and reject hijacked code blocks or chatbot refusals. | `test_api.py`, `local_checker.test.mjs`, `cargo test` |
 | **SEC-03** | **Zero PII & Zero Data Retention:** Never log `req.text`, `rewritten_text`, `instruction`, or API keys in logs, metrics, crash reports, or HTTP errors. Undo history stays strictly in RAM and clears on exit. | Static `grep` + runtime log review |
 | **SEC-04** | **Constant-Time Auth & Hardened OpenAPI Exposure:** Bearer token verification uses `hmac.compare_digest` exclusively. `/docs`, `/redoc`, and `/openapi.json` automatically return `404` whenever `LEKTOR_API_KEY` is set. | `test_api.py` (`test_docs_disabled_when_api_key_set`) |
-| **SEC-05** | **Secret Storage & Least-Privilege Isolation:** macOS consolidates secrets in one encrypted Keychain bundle (`"Lektor API Keys"`); Browser Extension isolates all authenticated requests in `background.js` with minimal MV3 `host_permissions` + on-demand `optional_host_permissions`. | Manifest test + code inspection |
-| **SEC-06** | **Zero Unsafe DOM Sinks & Strict CSP:** Zero `.innerHTML`, `.outerHTML`, `insertAdjacentHTML`, `document.write`, or `DOMParser` in `clients/browser/*.js` (Firefox AMO zero-warning compliance). Every dynamic HTML fragment in `/app` (`app.html`) escapes values via `escapeHtml()`. Strict CSP + `X-Frame-Options: DENY` headers enforced on `/app`. | `grep` + `local_checker.test.mjs` + `test_api.py` |
+| **SEC-05** | **Secret Storage & Least-Privilege Isolation:** macOS consolidates secrets in one encrypted Keychain bundle (`"Lektor API Keys"`); Windows & Linux Desktop (`clients/desktop/`) use OS Credential Manager / Secret Service + `zeroize` with `#![forbid(unsafe_code)]`; Browser Extension isolates all authenticated requests in `background.js` with minimal MV3 `host_permissions` + on-demand `optional_host_permissions`. | Manifest test + code inspection + `cargo test` |
+| **SEC-06** | **Zero Unsafe DOM Sinks & Strict CSP:** Zero `.innerHTML`, `.outerHTML`, `insertAdjacentHTML`, `document.write`, or `DOMParser` across `clients/browser/` (recursive), `clients/desktop/ui/` (recursive), and `/app` Mobile PWA (`gateway/src/lektor_gateway/web/app.js`) — 100% pure DOM APIs. Strict `script-src 'self'` CSP + `X-Frame-Options: DENY` headers enforced on `/app`. | Recursive `grep` + `local_checker.test.mjs` + `ui_security.test.mjs` + `test_api.py` |
 | **SEC-07** | **Endpoint Validation & Supply-Chain Integrity:** Strict URL scheme/credential/HTTPS validation for cloud keys; macOS in-app updater allows only `https://github.com/Bostame/lektor/releases/` and verifies CryptoKit SHA-256 checksums before swap; Browser update checker uses `credentials: "omit"` and rejects drafts/prereleases/untrusted URLs. | `LektorCoreTests`, `local_checker.test.mjs` |
 | **SEC-08** | **Zero Private Infrastructure or Key Leakage:** Zero private domains, internal IPs, container IDs, or API tokens in tracked files, commits, or `git diff`. | `git diff` regex scan before commit |
 
@@ -21,7 +21,7 @@ This document is the authoritative, industry-standard **11-Domain Pre-Release & 
 
 ## Domain 2 — Theme Definition & Color System Audit (`THM`)
 
-All four surfaces (`Lektor.app`, Browser Extension popup + Shadow DOM HUD, Phone `/app` PWA, and Website) must enforce Lektor's unified **Editorial Ink & Teal** design tokens across **Auto (System) / Dark / Light**:
+All five surfaces (`Lektor.app`, `clients/desktop/`, Browser Extension popup + Shadow DOM HUD, Phone `/app` PWA, and Website) must enforce Lektor's unified **Editorial Ink & Teal** design tokens across **Auto (System) / Dark / Light**:
 
 | Token Role | Editorial Ink Dark (`data-theme="dark"`) | Editorial Paper Light (`data-theme="light"`) |
 | :--- | :--- | :--- |
@@ -41,7 +41,7 @@ All four surfaces (`Lektor.app`, Browser Extension popup + Shadow DOM HUD, Phone
 | **THM-01** | **Zero Hardcoded Dark-Only Colors:** No raw `#fff`, `#e5e7eb`, `#d1d5db`, or `rgba(255,255,255,...)` on interactive elements (switches, chips, secondary buttons, accordions, popovers) without a Light Mode CSS variable override. | CSS grep + Light Mode visual HITL |
 | **THM-02** | **WCAG AA Contrast Compliance:** Body text `>= 4.5:1`, secondary labels & borders clearly legible (`>= 3:1`) in both Dark and Light themes; inputs in Light Mode use `#FFFFFF` backing over warm paper `#F4F3EF` cards. | Visual HITL in Light & Dark OS modes |
 | **THM-03** | **Zero Flash of Wrong Theme:** `data-theme="auto"` declared statically on `<html>`; macOS applies `NSApp.appearance` inside `applicationDidFinishLaunching` before presenting UI. | Cold-launch visual check |
-| **THM-04** | **Unified Calm Glass Action Buttons:** All action buttons (`AI Fix`, `Fix`, `AI Rephrase`, `Translate`, `Apply`, `Save`, `Test`, `Add`, `Detect Local`) share one calm neutral glass surface across macOS, Browser, and Phone `/app` (zero loud solid green fill rectangles); Editorial Teal is reserved for active tab icons, toggles, and precision accents, while emerald `#34D399` flashes transiently (`~1.3–1.8 s`) with `✓` on Save/Test success. | Visual HITL across all 3 clients |
+| **THM-04** | **Unified Calm Glass Action Buttons:** All action buttons (`AI Fix`, `Fix`, `AI Rephrase`, `Translate`, `Apply`, `Save`, `Test`, `Add`, `Detect Local`) share one calm neutral glass surface across `Lektor.app`, `clients/desktop/`, Browser Extension, and Phone `/app` (zero loud solid green fill rectangles); Editorial Teal is reserved for active tab icons, toggles, and precision accents, while emerald `#34D399` flashes transiently (`~1.3–1.8 s`) with `✓` on Save/Test success. | Visual HITL across all 4 interactive clients |
 
 ---
 
@@ -49,11 +49,11 @@ All four surfaces (`Lektor.app`, Browser Extension popup + Shadow DOM HUD, Phone
 
 | ID | Standard & Audit Rule | Verification |
 | :--- | :--- | :--- |
-| **UX-01** | **Card & Kicker Information Architecture:** Settings group logically into dedicated cards with uppercase `10 px` kickers (`DEFAULT ENGINE`, `LANGUAGE & APPEARANCE`, `WRITING & GLOSSARY` / `WRITING & SHORTCUTS`) separated by `0.75–1 px` hairline dividers. | Visual HITL across macOS & Browser |
-| **UX-02** | **Consistent Title & Control Hierarchy:** Every setting row uses consistent `12–12.5 px` medium `--lk-text` titles paired with `11 px` `--lk-muted` subtitles where helpful, matching flat dark/light dropdown menus (zero clashing native system-blue popups), and consistent `↺` reset icon buttons. | Side-by-side macOS vs Browser HITL |
+| **UX-01** | **Card & Kicker Information Architecture:** Settings group logically into dedicated cards with uppercase `10 px` kickers (`DEFAULT ENGINE`, `LANGUAGE & APPEARANCE`, `WRITING & GLOSSARY` / `WRITING & SHORTCUTS`) separated by `0.75–1 px` hairline dividers. | Visual HITL across macOS, Desktop & Browser |
+| **UX-02** | **Consistent Title & Control Hierarchy:** Every setting row uses consistent `12–12.5 px` medium `--lk-text` titles paired with `11 px` `--lk-muted` subtitles where helpful, matching flat dark/light dropdown menus (zero clashing native system-blue popups), and consistent `↺` reset icon buttons. | Side-by-side macOS, Desktop & Browser HITL |
 | **UX-03** | **Single-Line Footers & Zero-Scroll Efficiency:** Extension popup (`480 px` width) keeps the footer strictly single-line (`white-space: nowrap`) with compact `Auto · Check updates · vX.Y.Z` on the right and no double-line hint wrapping. Pause options live cleanly in the header `[|| Pause]` popover (no down arrow clutter). | Visual HITL in EN & DE |
 | **UX-04** | **Zero Layout Bounce & Calm Motion:** Animate only non-layout micro-interactions (`120–150 ms ease-out` hover/tint transitions). NEVER animate vertical height changes (`withAnimation` / `animator().setFrame`) inside top-anchored auto-sizing macOS `NSPanel` windows (`Fix ↔ Rewrite ↔ Translate`, Per-Action Routing collapse). | Rapid tab-switch HITL on macOS |
-| **UX-05** | **Honest Contextual Controls:** Offline Fix mode renders **`✓ Fix`** (no AI sparkles) and runs local checks cleanly; single Primary Editorial Teal CTA spotlight on screen at all times. | Offline & AI HITL |
+| **UX-05** | **Honest Contextual Controls:** Offline Fix mode renders **`✓ Fix`** (no AI sparkles) and runs local checks cleanly; all action buttons share one calm neutral glass surface with Editorial Teal reserved strictly for active tab icons, toggles, and precision accents (`THM-04`). | Offline & AI HITL |
 
 ---
 
@@ -61,9 +61,9 @@ All four surfaces (`Lektor.app`, Browser Extension popup + Shadow DOM HUD, Phone
 
 | ID | Standard & Audit Rule | Verification |
 | :--- | :--- | :--- |
-| **UI-01** | **4-Surface Parity:** `Lektor.app`, Browser Extension, Phone `/app` PWA, and Website share identical 3-pillar controls (`Fix`, `Rewrite`, `Translate`), `[🌐 Auto | L1 | L2]` language switcher, `[👥 Auto | Formal | Casual]` register control, `[💡]`/`[💡 Why]` explain toggle, and `Diff | Clean` view toggle. | Cross-surface HITL |
-| **I18N-01** | **1:1 Locale Catalog Parity:** `locales/en.json` and `locales/de.json` share identical key sets; WebExtension `_locales/en/messages.json` & `_locales/de/messages.json` match `manifest.json` `default_locale: "en"`. | Automated test in `local_checker.test.mjs` |
-| **I18N-02** | **Zero Text Clipping on Longer Languages:** Verify German (`Deutsch`, ~25–35% longer labels than English) across every tab, pill, settings row, and footer with zero clipping or unintended line wraps. | Visual HITL in `Deutsch` on macOS, Browser, and Phone |
+| **UI-01** | **5-Surface Parity:** `Lektor.app`, `clients/desktop/` (Windows & Linux), Browser Extension, Phone `/app` PWA, and Website share identical 3-pillar controls (`Fix`, `Rewrite`, `Translate`), `[🌐 Auto | L1 | L2]` language switcher, `[👥 Auto | Formal | Casual]` register control, `[💡]`/`[💡 Why]` explain toggle, and `Diff | Clean` view toggle. | Cross-surface HITL |
+| **I18N-01** | **1:1 Locale Catalog Parity:** `locales/en.json` and `locales/de.json` share identical key sets; WebExtension `_locales/en/messages.json` & `_locales/de/messages.json` match `manifest.json` `default_locale: "en"`. | `python3 scripts/check-locales.py` + `local_checker.test.mjs` |
+| **I18N-02** | **Zero Text Clipping on Longer Languages:** Verify German (`Deutsch`, ~25–35% longer labels than English) across every tab, pill, settings row, and footer with zero clipping or unintended line wraps. | Visual HITL in `Deutsch` on macOS, Windows/Linux Desktop, Browser, and Phone |
 
 ---
 
@@ -102,7 +102,7 @@ All four surfaces (`Lektor.app`, Browser Extension popup + Shadow DOM HUD, Phone
 
 | ID | Standard & Audit Rule | Verification |
 | :--- | :--- | :--- |
-| **CODE-01** | **Zero Static Analysis Warnings:** `ruff check` (0 errors), `node --check` on all `.js` files + inline scripts in `app.html` & `site/index.html`, clean Universal Swift release build (`arm64` + `x86_64`). | Automated verification script |
+| **CODE-01** | **Zero Static Analysis Warnings:** `ruff check` (0 errors), `cargo fmt --check` & `cargo clippy --workspace --all-targets -- -D warnings`, recursive `node --check` on all `.js` files across `clients/browser/`, `clients/desktop/ui/`, and `gateway/src/lektor_gateway/web/app.js`, plus clean Universal Swift release build (`arm64` + `x86_64`). | Automated verification script |
 | **CODE-02** | **Zero SwiftUI `@State` in AppKit Panels:** No `@State` properties in `clients/macos/Sources/LektorMac/*.swift` views hosted inside `NSPanel` + `NSHostingView` (use `AppState` or `@StateObject` boxes). | `grep -nE '@State\b' clients/macos/Sources/LektorMac/*.swift` |
 | **CODE-03** | **Code Garbage & Unused Code Audit:** Zero unused imports, dead variables, unreachable branches, orphaned CSS rules/DOM IDs, unused Swift/JS/Python helper functions, or stale temporary/debug files (`console.log`, `print(`, `TODO` leftovers, `.bak`/`.orig` files). | `ruff check --select F,W,E,I,UP,B,SIM`, dead-code grep, `git status` review |
 | **CODE-04** | **Audit-Gated Release Workflow:** **No version bump, commit, PR merge, or release tag may proceed unless all 11 audit domains pass cleanly.** Any finding is fixed and re-verified before cutting the version. | Full audit sign-off before `git tag` |
@@ -124,9 +124,9 @@ All four surfaces (`Lektor.app`, Browser Extension popup + Shadow DOM HUD, Phone
 
 | ID | Standard & Audit Rule | Verification |
 | :--- | :--- | :--- |
-| **FUNC-01** | **All Writing Modes & Shortcuts:** `Fix`, `Rewrite` (6 distinct tones + Ask Lektor instruction), `Translate` (11 languages + Formal/Casual), Protected Terms, Per-App/Site memory, macOS hover-expand Selection Quick Button, global hotkeys (`⌥⌘L`, `⌃⌥R`, `⌃⌥T`, `Alt+Shift+L`), and panel shortcuts (`⌘1–⌘3`, `⌘T`, `⌘E`, `⇧⌘↩`, `Esc`) work end-to-end. | Automated suites + live HITL |
+| **FUNC-01** | **All Writing Modes & Shortcuts:** `Fix`, `Rewrite` (6 distinct tones + Ask Lektor instruction), `Translate` (11 languages + Formal/Casual), Protected Terms, Per-App/Site memory, macOS hover-expand Selection Quick Button, global hotkeys (`⌥⌘L`/`⌃⌥R`/`⌃⌥T` on macOS, `Ctrl+Alt+L/R/T` on Windows, `Alt+Shift+L/R/T` on Linux X11 & Wayland, `Alt+Shift+L` in browsers), and panel shortcuts (`⌘1–⌘3`/`Ctrl+1–3`, `⌘T`, `⌘E`/`Ctrl+E`, `⇧⌘↩`/`Ctrl+Shift+Enter`, `Esc`) work end-to-end. | Automated suites + live HITL |
 | **FUNC-02** | **MCP Contract Integrity:** `POST /mcp` & `stdio` expose `lektor_rewrite` (incl. `language_pair`, `explain`, `instruction`, `protected_terms`), `lektor_list_modes`, `lektor_list_providers`, and `lektor_list_languages` under constant-time Bearer auth. | `pytest gateway/tests/test_mcp.py` |
-| **FUNC-03** | **Offline Resilience:** Disconnecting network / Gateway preserves `0 ms` local grammar + Harper (`Lektor.app` & Browser WASM) cleanly without crashes or broken controls. | Offline local HITL |
+| **FUNC-03** | **Offline Resilience:** Disconnecting network / Gateway preserves `0 ms` local grammar + Harper (`Lektor.app`, `clients/desktop/` embedded `harper-core`, & Browser WASM) cleanly without crashes or broken controls. | Offline local HITL |
 
 ---
 
@@ -134,8 +134,8 @@ All four surfaces (`Lektor.app`, Browser Extension popup + Shadow DOM HUD, Phone
 
 | ID | Standard & Audit Rule | Verification |
 | :--- | :--- | :--- |
-| **REL-01** | **Same-Commit Documentation Sync:** `README.md`, `AGENTS.md`, `ROADMAP.md`, `docs/APP_BLUEPRINT.md`, `docs/AUDIT_PLAYBOOK.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `THIRD_PARTY_LICENSES.md`, and `locales/README.md` reflect all shipped features accurately. | Diff audit before commit |
-| **REL-02** | **Version & Checksum Alignment:** Version strings match across `gateway/pyproject.toml`, `lektor_gateway/__init__.py`, `clients/browser/manifest.json`, `manifest.firefox.json`, `clients/macos/scripts/bundle-app.sh`, and (post-release) `Casks/lektor.rb` with exact `.dmg` SHA-256. | Release checklist + tag workflow |
+| **REL-01** | **Same-Commit Documentation & Instruction Hygiene:** `README.md`, `AGENTS.md`, `ROADMAP.md`, `docs/APP_BLUEPRINT.md`, `docs/AUDIT_PLAYBOOK.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `THIRD_PARTY_LICENSES.md`, `site/index.html`, and `locales/README.md` reflect all shipped features with zero cross-doc contradictions (shortcuts, stores, surfaces, security rules); completed phases are moved out of `Upcoming`; stale rules are deleted/replaced rather than appended over; `AGENTS.md` stays concise (`≤ 120 lines`). | Cross-doc contradiction sweep + `wc -l AGENTS.md` before commit |
+| **REL-02** | **Version & Checksum Alignment:** Version strings match across `gateway/pyproject.toml`, `lektor_gateway/__init__.py`, `clients/browser/manifest.json`, `manifest.firefox.json`, `clients/desktop/` (`Cargo.toml`, `Cargo.lock` workspace crates, `tauri.conf.json`, `ui/`, Flathub `.metainfo.xml` & `.yml`), `clients/macos/scripts/bundle-app.sh`, `site/index.html`, `README.md`, and (post-release) `Casks/lektor.rb` with exact `.dmg` SHA-256. | Release checklist + tag workflow |
 | **REL-03** | **Local-First HITL Sign-Off Gate:** All automated suites pass locally, Universal `dist/Lektor.app` is rebuilt & visually verified, unpacked `clients/browser/` is reloaded & visually verified, and the maintainer signs off before `git push`, PR squash-merge into `main`, and tagging a release. | Maintainer approval |
 | **REL-04** | **Mandatory Website, README, Store & Homebrew Version-Sync Gate:** Before cutting any version tag `vX.Y.Z`, update **every** package/download version reference in the same release PR: `site/index.html` (Hero CTA, Download Hub `.dmg`/`.zip`/`.msi`/`.exe`/`.AppImage`/`.deb`/`.rpm`/Shortcut/`SHA256SUMS.txt` links, OS auto-detect JS, Setup snippets), `README.md` (platform installer filenames & badges), `CHANGELOG.md`, `Makefile`, `gateway/`, `clients/browser/`, `clients/desktop/` (`Cargo.toml`, `Cargo.lock` workspace crates, `tauri.conf.json`, `ui/`, Flathub `.metainfo.xml` & `.yml`), `clients/macos/`, and re-signed `clients/ios-shortcuts/*.shortcut` (if `build_shortcut.py` changed). Immediately after `release.yml` publishes `SHA256SUMS.txt`: (1) update `Casks/lektor.rb` (`version` + `.dmg` SHA-256), (2) verify `publish-browser-stores` succeeded across Chrome, Firefox, and Edge, (3) upload `Lektor-Windows-x64-vX.Y.Z.msix` to Microsoft Partner Center (`9NNPRGX5RJ8S`) whenever Windows changes ship, and (4) update WinGet `Bostame.Lektor` & Flathub `io.github.bostame.lektor` once live. | Local diff audit + version grep |
 | **REL-05** | **Conventional PR & Commit Title Parity:** PR titles and squash-merge commit titles on `main` must use the exact same clean Conventional Commits format (`feat(scope): ...`, `fix(scope): ...`, `docs(scope): ...`, `chore(release): vX.Y.Z — ...`) with zero mismatched or ad-hoc titles. | PR creation & merge check |
@@ -152,26 +152,27 @@ Run locally before every PR and release tag:
 gateway/.venv/bin/ruff check gateway/src gateway/tests
 gateway/.venv/bin/pytest -q gateway/tests
 
-# 2. Browser syntax + unit + manifest + DOM-sink + locale parity suite
-node --check clients/browser/background.js
-node --check clients/browser/popup.js
-node --check clients/browser/content.js
+# 2. Browser recursive syntax + unit + manifest + DOM-sink + locale parity suite
+find clients/browser -name '*.js' ! -path '*/vendor/*' -exec node --check {} +
 node --test clients/browser/local_checker.test.mjs
+python3 scripts/check-locales.py
 
 # 3. macOS Core unit tests + Universal binary build (arm64 + x86_64)
 swift run --disable-sandbox --package-path clients/macos LektorCoreTests
 bash clients/macos/scripts/bundle-app.sh --disable-sandbox
 
-# 4. Windows & Linux Desktop security, Clippy (pedantic) & Rust unit tests
+# 4. Windows & Linux Desktop recursive JS syntax, security, fmt, Clippy & Rust unit tests
+find clients/desktop/ui -name '*.js' -exec node --check {} +
 node --test clients/desktop/ui_security.test.mjs
+cargo fmt --manifest-path clients/desktop/Cargo.toml --all -- --check
 cargo clippy --workspace --all-targets --manifest-path clients/desktop/Cargo.toml -- -D warnings
 cargo test --workspace --manifest-path clients/desktop/Cargo.toml
 
-# 5. Security, Architecture & Legal invariants (must return 0 matches)
-! grep -nE 'innerHTML|outerHTML|insertAdjacentHTML|document\.write|DOMParser' clients/browser/*.js
-! grep -nE 'innerHTML|outerHTML|insertAdjacentHTML|document\.write|DOMParser' clients/desktop/ui/*.js
-! grep -nE 'innerHTML|outerHTML|insertAdjacentHTML|document\.write|DOMParser' gateway/src/lektor_gateway/web/app.js
-! grep -nE '@State\b' clients/macos/Sources/LektorMac/*.swift
+# 5. Security, Architecture & Legal invariants (recursive; must return 0 matches)
+! grep -rnE 'innerHTML|outerHTML|insertAdjacentHTML|document\.write|DOMParser' clients/browser --include='*.js' --exclude-dir=vendor
+! grep -rnE 'innerHTML|outerHTML|insertAdjacentHTML|document\.write|DOMParser' clients/desktop/ui --include='*.js'
+! grep -rnE 'innerHTML|outerHTML|insertAdjacentHTML|document\.write|DOMParser' gateway/src/lektor_gateway/web/app.js
+! grep -rnE '@State\b' clients/macos/Sources/LektorMac --include='*.swift'
 
 # 6. Release Version-Sync Gate (replace OLD_VER with previous tag; must show 0 stale package/download links)
 # Verify site/index.html, README.md, Makefile, gateway, browser, desktop & macOS all match NEW_VER

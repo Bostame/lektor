@@ -1,6 +1,6 @@
 # Free Windows Code Signing (SignPath) & Linux Store Distribution (Flathub)
 
-Both **Windows Authenticode signing (SignPath Foundation)** and **Linux Software Center publishing (Flathub)** are **100% free** for Apache-2.0 open-source projects. Everything required in the repository is already prepared — follow the two one-time enrollment checklists below once `v0.8.0` is merged to `main`.
+Both **Windows Authenticode signing (SignPath Foundation)** and **Linux Software Center publishing (Flathub)** are **100% free** for Apache-2.0 open-source projects. Windows users can already install Lektor's **Microsoft-signed MSIX** from the [**Microsoft Store**](https://apps.microsoft.com/detail/9NNPRGX5RJ8S) (`winget install 9NNPRGX5RJ8S`); the two checklists below cover standalone GitHub `.msi`/`.exe` Authenticode signing (SignPath) and Flathub resubmission.
 
 ---
 
@@ -11,9 +11,9 @@ SignPath Foundation issues trusted Windows Authenticode certificates for open-so
 ### Prerequisites Already Done in This Repo
 - [x] OSI-approved **Apache-2.0** license (`LICENSE`, `NOTICE`)
 - [x] Published [Code Signing Policy](../../../docs/CODE_SIGNING_POLICY.md) & [Security Policy](../../../SECURITY.md) & [Privacy Policy](../../../PRIVACY.md)
-- [x] GitHub-hosted `windows-latest` release pipeline in `.github/workflows/release.yml` with an **auto-activating SignPath signing step** (`signpath/github-action-submit-signing-request@v3`)
+- [x] GitHub-hosted `windows-latest` release pipeline in `.github/workflows/release.yml` with a **SHA-pinned auto-activating SignPath signing step** (`signpath/github-action-submit-signing-request`)
 
-### One-Time Maintainer Steps (after `v0.8.0` is on `main`)
+### One-Time Maintainer Steps (Once Public Adoption Thresholds Are Met)
 1. **Apply at SignPath Foundation:** https://signpath.org/apply
    - **Repository:** `https://github.com/Bostame/lektor`
    - **License:** Apache License 2.0
