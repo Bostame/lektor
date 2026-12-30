@@ -1,6 +1,6 @@
 # Lektor UI Localizations (`locales/`)
 
-Lektor ships with **English (`en`)** and **German (`de`)** interface localizations built in across macOS (`Lektor.app`), the Browser Extension (Chrome/Firefox `_locales/` + runtime switcher), and the Phone `/app` PWA.
+Lektor ships with **English (`en`)** and **German (`de`)** interface localizations built in across macOS (`Lektor.app`), Windows & Linux Desktop (`clients/desktop/`), the Browser Extension (Chrome/Firefox `_locales/` + runtime switcher), and the Phone `/app` PWA.
 
 > **Writing Languages vs. UI Language**
 > - **Writing & Translation Languages (11 built-in):** `EN`, `DE`, `FR`, `ES`, `IT`, `NL`, `PT`, `PL`, `SV`, `TR`, `BN` (বাংলা) — configurable in **Settings → Language Pair**.

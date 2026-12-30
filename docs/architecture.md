@@ -5,8 +5,8 @@
 ## 1. Design Principles
 
 1. **Two-Layer Local-First Writing Stack**
-   - **Keystroke-level checking (`0–4 ms`):** Deterministic EN/DE rule engines (`LektorCore` in Swift, `local_checker.js` in Browser) plus embedded **Harper WASM** (`~4 ms`, Chrome & Firefox MV3) and optional host `harper-cli` / self-hosted LanguageTool (`/v1/check`). Zero network calls by default.
-   - **On-demand semantic editing:** 3-pillar progressive workflow (**Fix**, **Rewrite** [6 styles + 1-line Custom Instruction], **Translate** [EN ⇄ DE with German `Sie`/`du`]) routed to any local, self-hosted, or cloud AI provider (including dedicated **DeepL API v2** for translation).
+   - **Keystroke-level checking (`0–4 ms`):** Deterministic EN/DE rule engines (`LektorCore` in Swift, `lektor-core` + embedded `harper-core` in Rust, `local_checker.js` in Browser) plus embedded **Harper WASM** (`~4 ms`, Chrome & Firefox MV3) and optional host `harper-cli` / self-hosted LanguageTool (`/v1/check`). Zero network calls by default.
+   - **On-demand semantic editing:** 3-pillar progressive workflow (**Fix**, **Rewrite** [6 styles + 1-line Custom Instruction], **Translate** [11 configurable languages, default EN ⇄ DE, with formal/informal register rules]) routed to any local, self-hosted, or cloud AI provider (including dedicated **DeepL API v2** for translation).
 2. **Privacy by Design**
    - Structured JSON logs record `request_id`, `mode`, `language`, `provider`, `fallback_from`, `model`, `input_chars`, `output_chars`, `latency_ms`, and HTTP status.
    - **Raw user text and rewritten text are never logged** in logs, error payloads, or metrics.
@@ -47,7 +47,9 @@ gateway/src/lektor_gateway/
 │   ├── server.py            # Decoupled JSON-RPC 2.0 MCP server (POST /mcp)
 │   └── stdio.py             # Stdio MCP transport for IDEs & local coding agents
 └── web/
-    └── app.html             # Self-contained Editorial Ink & Teal Mobile PWA
+    ├── app.html             # Editorial Ink & Teal Mobile PWA shell (`script-src 'self'` CSP)
+    ├── app.js               # Pure-DOM external Mobile PWA controller (zero unsafe DOM sinks)
+    └── apple-touch-icon.png # iOS Home Screen icon
 ```
 
 ---
@@ -66,7 +68,10 @@ gateway/src/lektor_gateway/
 | `POST /v1/rewrite` | Bearer | JSON rewrite/translate returning `rewritten_text`, `diffs`, optional `explanations`, `provider`, `fallback_from`, `latency_ms` |
 | `POST /v1/rewrite/stream` | Bearer | Pre-validated Server-Sent Events (`event: chunk` / `done` / `error`) streaming rewrite |
 | `POST /v1/rewrite/plain` | Bearer | Plain-text body & response (`?mode=&language=&formality=&instruction=`) powering 1-click `Lektor.shortcut` on iPhone/iPad |
-| `POST /mcp` | Bearer | Model Context Protocol JSON-RPC 2.0 endpoint (`lektor_rewrite`, `lektor_list_modes`) |
+| `GET /v1/languages` | Bearer | Lists all 11 supported languages with capability flags (`supports_deepl`, `supports_languagetool`, `supports_harper`) |
+| `GET /v1/models` | Bearer | OpenAI-compatible model listing (virtual writing modes + optional passthrough) |
+| `POST /v1/chat/completions` | Bearer | OpenAI-compatible writing endpoint (JSON & SSE) |
+| `POST /mcp` | Bearer | Model Context Protocol JSON-RPC 2.0 endpoint (`lektor_rewrite`, `lektor_list_modes`, `lektor_list_providers`, `lektor_list_languages`) |
 
 ---
 

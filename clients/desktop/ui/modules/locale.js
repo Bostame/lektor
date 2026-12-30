@@ -60,7 +60,7 @@ export function syncGnomeShortcutsUI() {
   setText("waylandCmdFix", `${cli} --toggle`);
   setText("waylandCmdRewrite", `${cli} --summon rewrite`);
   setText("waylandCmdTranslate", `${cli} --summon translate`);
-  if (!state.platform.can_configure_gnome_shortcuts) {
+  if (!state.platform.can_setup_gnome_shortcuts) {
     setText(
       "waylandShortcutsSub",
       t(

@@ -103,7 +103,7 @@ All five surfaces (`Lektor.app`, `clients/desktop/`, Browser Extension popup + S
 | ID | Standard & Audit Rule | Verification |
 | :--- | :--- | :--- |
 | **CODE-01** | **Zero Static Analysis Warnings:** `ruff check` (0 errors), `cargo fmt --check` & `cargo clippy --workspace --all-targets -- -D warnings`, recursive `node --check` on all `.js` files across `clients/browser/`, `clients/desktop/ui/`, and `gateway/src/lektor_gateway/web/app.js`, plus clean Universal Swift release build (`arm64` + `x86_64`). | Automated verification script |
-| **CODE-02** | **Zero SwiftUI `@State` in AppKit Panels:** No `@State` properties in `clients/macos/Sources/LektorMac/*.swift` views hosted inside `NSPanel` + `NSHostingView` (use `AppState` or `@StateObject` boxes). | `grep -nE '@State\b' clients/macos/Sources/LektorMac/*.swift` |
+| **CODE-02** | **Zero SwiftUI `@State` in AppKit Panels:** No `@State` properties in `clients/macos/Sources/LektorMac/**/*.swift` views hosted inside `NSPanel` + `NSHostingView` (use `AppState` or `@StateObject` boxes). | `grep -rnE '@State\b' clients/macos/Sources/LektorMac --include='*.swift'` |
 | **CODE-03** | **Code Garbage & Unused Code Audit:** Zero unused imports, dead variables, unreachable branches, orphaned CSS rules/DOM IDs, unused Swift/JS/Python helper functions, or stale temporary/debug files (`console.log`, `print(`, `TODO` leftovers, `.bak`/`.orig` files). | `ruff check --select F,W,E,I,UP,B,SIM`, dead-code grep, `git status` review |
 | **CODE-04** | **Audit-Gated Release Workflow:** **No version bump, commit, PR merge, or release tag may proceed unless all 11 audit domains pass cleanly.** Any finding is fixed and re-verified before cutting the version. | Full audit sign-off before `git tag` |
 
