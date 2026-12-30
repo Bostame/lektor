@@ -48,6 +48,10 @@ fi
 cp "${REPO_ROOT}/LICENSE" "${APP_BUNDLE}/Contents/Resources/LICENSE"
 cp "${REPO_ROOT}/NOTICE" "${APP_BUNDLE}/Contents/Resources/NOTICE"
 cp "${REPO_ROOT}/THIRD_PARTY_LICENSES.md" "${APP_BUNDLE}/Contents/Resources/THIRD_PARTY_LICENSES.md"
+if [[ -d "${REPO_ROOT}/locales" ]]; then
+  mkdir -p "${APP_BUNDLE}/Contents/Resources/locales"
+  cp "${REPO_ROOT}/locales/"*.json "${APP_BUNDLE}/Contents/Resources/locales/" 2>/dev/null || true
+fi
 
 cat > "${APP_BUNDLE}/Contents/Info.plist" << EOF
 <?xml version="1.0" encoding="UTF-8"?>

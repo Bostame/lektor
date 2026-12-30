@@ -29,7 +29,11 @@ enum UILanguage: String, CaseIterable, Identifiable {
         case .de: return "de"
         case .auto:
             let preferred = Locale.preferredLanguages.first?.lowercased() ?? "en"
-            return preferred.hasPrefix("de") ? "de" : "en"
+            let primary = preferred.split(whereSeparator: { $0 == "-" || $0 == "_" }).first.map(String.init) ?? "en"
+            if L10n.availableLocaleCodes.contains(primary) {
+                return primary
+            }
+            return "en"
         }
     }
 
@@ -322,13 +326,66 @@ enum L10n {
         "perm.copyCommand": "Befehl kopieren",
     ]
 
-    static func t(_ key: String, locale: UILanguage, _ params: [String: String] = [:]) -> String {
-        let code = locale.resolvedCode
-        var value = (code == "de" ? de[key] : nil) ?? en[key] ?? key
+    private static let cacheLock = NSLock()
+    private static var externalCatalogCache: [String: [String: String]] = [:]
+
+    /// Discovers built-in (`en`, `de`) plus any community `locales/*.json` packs
+    /// bundled inside `Lektor.app/Contents/Resources/locales/` (cached once per process).
+    static let availableLocaleCodes: [String] = {
+        var codes: Set<String> = ["en", "de"]
+        if let dir = Bundle.main.resourceURL?.appendingPathComponent("locales", isDirectory: true),
+           let urls = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) {
+            for url in urls where url.pathExtension.lowercased() == "json" {
+                let code = url.deletingPathExtension().lastPathComponent.lowercased()
+                if !code.isEmpty {
+                    codes.insert(code)
+                }
+            }
+        }
+        return codes.sorted()
+    }()
+
+    private static func externalCatalog(for code: String) -> [String: String]? {
+        let normalized = code.lowercased()
+        cacheLock.lock()
+        if let cached = externalCatalogCache[normalized] {
+            cacheLock.unlock()
+            return cached.isEmpty ? nil : cached
+        }
+        cacheLock.unlock()
+
+        var parsed: [String: String] = [:]
+        if let url = Bundle.main.url(forResource: normalized, withExtension: "json", subdirectory: "locales"),
+           let data = try? Data(contentsOf: url),
+           let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            for (k, v) in obj where k != "_meta" {
+                if let str = v as? String, !str.isEmpty {
+                    parsed[k] = str
+                }
+            }
+        }
+
+        cacheLock.lock()
+        externalCatalogCache[normalized] = parsed
+        cacheLock.unlock()
+        return parsed.isEmpty ? nil : parsed
+    }
+
+    static func t(_ key: String, code: String, _ params: [String: String] = [:]) -> String {
+        let normalized = code.lowercased()
+        let builtIn: [String: String]? = normalized == "de" ? de : (normalized == "en" ? en : nil)
+        var value = externalCatalog(for: normalized)?[key]
+            ?? builtIn?[key]
+            ?? en[key]
+            ?? key
         for (k, v) in params {
             value = value.replacingOccurrences(of: "{\(k)}", with: v)
         }
         return value
+    }
+
+    static func t(_ key: String, locale: UILanguage, _ params: [String: String] = [:]) -> String {
+        t(key, code: locale.resolvedCode, params)
     }
 
     static func tabLabel(_ tab: PrimaryTab, locale: UILanguage) -> String {

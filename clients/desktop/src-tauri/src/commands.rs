@@ -22,8 +22,62 @@ use serde::Serialize;
 use std::sync::atomic::Ordering;
 use tauri::{AppHandle, Emitter, Manager, State};
 
-const LOCALE_EN_JSON: &str = include_str!("../../../../locales/en.json");
-const LOCALE_DE_JSON: &str = include_str!("../../../../locales/de.json");
+include!(concat!(env!("OUT_DIR"), "/embedded_locales.rs"));
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct LocalePackMeta {
+    pub code: String,
+    pub label: String,
+}
+
+fn normalize_locale_code(raw: &str) -> String {
+    raw.trim()
+        .to_ascii_lowercase()
+        .split(['-', '_'])
+        .next()
+        .unwrap_or("en")
+        .to_owned()
+}
+
+fn lookup_embedded_locale(code: &str) -> &'static str {
+    let primary = normalize_locale_code(code);
+    if let Some((_, raw)) = EMBEDDED_LOCALES
+        .iter()
+        .find(|(c, _)| c.eq_ignore_ascii_case(&primary))
+    {
+        return raw;
+    }
+    EMBEDDED_LOCALES
+        .iter()
+        .find(|(c, _)| *c == "en")
+        .map_or("{}", |(_, raw)| *raw)
+}
+
+fn available_locales() -> Vec<LocalePackMeta> {
+    EMBEDDED_LOCALES
+        .iter()
+        .map(|(code, raw)| {
+            let label = serde_json::from_str::<serde_json::Value>(raw)
+                .ok()
+                .and_then(|v| {
+                    v.get("_meta")
+                        .and_then(|m| {
+                            m.get("nativeName")
+                                .or_else(|| m.get("name"))
+                                .or_else(|| m.get("language"))
+                        })
+                        .and_then(serde_json::Value::as_str)
+                        .map(str::to_owned)
+                })
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or_else(|| code.to_ascii_uppercase());
+            LocalePackMeta {
+                code: (*code).to_owned(),
+                label,
+            }
+        })
+        .collect()
+}
 
 #[derive(Debug, Clone, Serialize)]
 struct StreamDeltaPayload<'a> {
@@ -584,12 +638,13 @@ pub(crate) async fn lektor_detect_local_ai() -> Vec<DiscoveredLocalRuntime> {
 }
 
 #[tauri::command]
+pub(crate) fn lektor_list_locales() -> Vec<LocalePackMeta> {
+    available_locales()
+}
+
+#[tauri::command]
 pub(crate) fn lektor_get_locale(code: &str) -> Result<serde_json::Value, String> {
-    let raw = if code.eq_ignore_ascii_case("de") {
-        LOCALE_DE_JSON
-    } else {
-        LOCALE_EN_JSON
-    };
+    let raw = lookup_embedded_locale(code);
     serde_json::from_str(raw).map_err(|_| "Invalid embedded locale catalog.".to_owned())
 }
 
@@ -656,5 +711,18 @@ mod tests {
             translate_only: true,
         };
         assert_eq!(format_gateway_provider_label(&p2), "DeepL API");
+    }
+
+    #[test]
+    fn scalable_locale_loader_resolves_bcp47_and_falls_back_to_english() {
+        let locales = available_locales();
+        assert!(locales.iter().any(|l| l.code == "en" && l.label == "English"));
+        assert!(locales.iter().any(|l| l.code == "de" && l.label == "Deutsch"));
+
+        let de = lookup_embedded_locale("de-AT");
+        assert!(de.contains("Prüfen"));
+
+        let fallback = lookup_embedded_locale("xx-UNKNOWN");
+        assert!(fallback.contains("\"tab.fix\": \"Fix\""));
     }
 }
