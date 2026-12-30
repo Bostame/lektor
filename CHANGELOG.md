@@ -5,6 +5,18 @@ All notable changes to **Lektor** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.3] - 2026-12-30
+
+### Added
+- **Official Microsoft Store & Microsoft Edge Add-ons Launch (`site/index.html`, `README.md`, `ROADMAP.md`, `docs/CODE_SIGNING_POLICY.md`):** Published live **Microsoft Store** (`9NNPRGX5RJ8S` / `winget install 9NNPRGX5RJ8S`, Microsoft-signed MSIX with zero SmartScreen prompts and automatic updates) and **Microsoft Edge Add-ons** (`cdjnkdcnhefhdiflpalkimlofkcmcfpm`) badges and direct install links across the website, README, and docs — completing all 4 official stores alongside Chrome Web Store and Firefox Add-ons. Also submitted `Bostame.Lektor` to `microsoft/winget-pkgs` (PR #520805 validated).
+- **Flathub Linux Store Readiness (`clients/desktop/packaging/flathub/`, `clients/desktop/packaging/SIGNING_AND_DISTRIBUTION.md`):** Upgraded the Flatpak manifest to `org.gnome.Platform//51`, added 4 clean `650 px`-wide native Ubuntu Linux window screenshots (`01-fix.png`–`04-offline-hints.png`) to `io.github.bostame.lektor.metainfo.xml`, verified offline `flathub-build` + all 3 `flatpak-builder-lint` checks (`manifest`, `appstream`, `repo`), and documented the exact resubmission runbook for after Flathub's 2-month repository age gate (`too-new`).
+
+### Fixed & Improved
+- **Linux Startup Crash Guard (`clients/desktop/src-tauri/src/lib.rs`):** Added pure safe-Rust `linux_appindicator_available()` probing standard `ld.so` paths before initializing `TrayIconBuilder`, preventing `libappindicator-sys` from aborting (`panic = "abort"`) inside Flatpak's `org.gnome.Platform` runtime or minimal Linux distros without `libayatana-appindicator3`.
+- **iOS Live Text & Rich Text Pasteboard Support (`clients/ios-shortcuts/build_shortcut.py`, re-signed `Lektor.shortcut` & `Lektor-Quick-Fix.shortcut`, `gateway/src/lektor_gateway/api/routes_rewrite.py`):** Coerced clipboard/Share Sheet input via native `Get Text from Input` (`is.workflow.actions.detect.text`) before `POST /v1/rewrite/plain`, and added server-side decoding for BOM-less UTF-16LE/BE, Apple `bplist00` (`NSKeyedArchiver` / `NSAttributedString`), and RTF pasteboards while still rejecting genuine images and binary files cleanly.
+- **Pinned Full-Width Desktop Settings Validation Banner & Flatpak Shortcut Copy (`clients/desktop/ui/`):** Replaced the truncated single-line `testStatusLabel` validation error with a full-width wrapping `#settingsErrorBanner` pinned below `Settings [Cancel] [Save]` (1:1 macOS parity), and refined the Wayland shortcut subtitle when running inside Flatpak.
+- **Complete Docs, MCP & Agent Context Sync (`AGENTS.md`, `docs/APP_BLUEPRINT.md`, `docs/INFRASTRUCTURE_BLUEPRINT.md`, `docs/AUDIT_PLAYBOOK.md`, `PRIVACY.md`, `SECURITY.md`, `clients/ios-shortcuts/README.md`, `gateway/src/lektor_gateway/mcp/server.py`, `domain/models.py`):** Synchronized 5-surface parity, Linux `Alt+Shift+L/R/T` hotkeys, 11 languages (incl. Bengali `bn`), Microsoft Store `runFullTrust` & OS Credential Vault documentation, MCP `lektor_list_languages` capability flags, `RewriteRequest.provider` (`deepl`), and the upgraded pre-/post-release checklist (`REL-04`).
+
 ## [0.8.2] - 2026-12-28
 
 ### Added

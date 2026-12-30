@@ -1790,7 +1790,7 @@ function getExtensionVersion() {
   } catch {
     // ignore
   }
-  return "0.8.2";
+  return "0.8.3";
 }
 
 function renderUpdateUI(state, info = null) {
