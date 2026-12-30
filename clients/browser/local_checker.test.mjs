@@ -119,12 +119,34 @@ test("enforces least-privilege store-ready MV3 manifests for Chrome and Firefox"
   assert.ok(androidMin >= 142, `firefox: gecko_android.strict_min_version should be >= 142.0 (got ${androidMin})`);
 });
 
+function collectBrowserScripts(dir) {
+  const results = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === "vendor") continue;
+    const fullPath = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...collectBrowserScripts(fullPath));
+    } else if (
+      (entry.name.endsWith(".js") || entry.name.endsWith(".mjs")) &&
+      !entry.name.endsWith(".test.mjs")
+    ) {
+      results.push(fullPath);
+    }
+  }
+  return results.sort();
+}
+
 test("uses zero unsafe HTML DOM sinks across extension scripts (AMO zero-warning compliance)", () => {
-  for (const file of ["background.js", "content.js", "local_checker.js", "popup.js"]) {
-    const src = fs.readFileSync(path.join(__dirname, file), "utf8");
-    assert.ok(
-      !/\b(?:innerHTML|outerHTML|insertAdjacentHTML|DOMParser)\b/.test(src),
-      `${file}: must use pure DOM APIs (createElement/textContent/replaceChildren), never innerHTML/DOMParser`,
+  const scripts = collectBrowserScripts(__dirname);
+  assert.ok(scripts.length >= 4, "expected at least 4 non-vendor browser scripts");
+  const forbidden = /\b(?:innerHTML|outerHTML|insertAdjacentHTML|document\.write|DOMParser|eval\s*\(|new\s+Function\b)/;
+  for (const filePath of scripts) {
+    const rel = path.relative(__dirname, filePath);
+    const src = fs.readFileSync(filePath, "utf8");
+    assert.equal(
+      forbidden.test(src),
+      false,
+      `${rel}: must use pure DOM APIs (createElement/textContent/replaceChildren), never unsafe sinks or dynamic eval`,
     );
   }
 });
@@ -490,6 +512,16 @@ test("shared locales/en.json and locales/de.json + browser _locales stay in pari
   const makefile = fs.readFileSync(path.join(rootDir, "Makefile"), "utf8");
   const chromePkg = makefile.match(/browser-package:[\s\S]*?(?=\nbrowser-package-firefox:)/)?.[0] || "";
   const ffPkg = makefile.match(/browser-package-firefox:[\s\S]*?(?=\nrelease-artifacts:)/)?.[0] || "";
-  assert.ok(chromePkg.includes("clients/browser/_locales"), "Makefile browser-package must bundle _locales/");
-  assert.ok(ffPkg.includes("clients/browser/_locales"), "Makefile browser-package-firefox must bundle _locales/");
+  assert.ok(
+    chromePkg.includes("cp -R clients/browser/.") || chromePkg.includes("clients/browser/_locales"),
+    "Makefile browser-package must recursively bundle runtime files including _locales/",
+  );
+  assert.ok(
+    ffPkg.includes("cp -R clients/browser/.") || ffPkg.includes("clients/browser/_locales"),
+    "Makefile browser-package-firefox must recursively bundle runtime files including _locales/",
+  );
+  assert.ok(
+    chromePkg.includes("*.test.mjs") && ffPkg.includes("*.test.mjs"),
+    "Makefile browser-package targets must exclude *.test.mjs from release zips",
+  );
 });

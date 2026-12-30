@@ -15,8 +15,8 @@ jobs:
     outputs:
       version: ${{ steps.meta.outputs.version }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
 
@@ -40,10 +40,12 @@ jobs:
           .venv/bin/ruff check src tests
           .venv/bin/pytest -v
 
-      - name: Run Browser Extension unit tests & locale parity
+      - name: Run Browser Extension syntax, unit tests, locale & spec parity
         run: |
+          find clients/browser \( -name '*.js' -o -name '*.mjs' \) ! -path '*/vendor/*' ! -name '*.test.mjs' -exec node --check {} +
           node --test clients/browser/local_checker.test.mjs
           python3 scripts/check-locales.py
+          python3 scripts/check-spec-parity.py
 
       - name: Run LektorCore unit tests
         working-directory: clients/macos
@@ -70,7 +72,7 @@ jobs:
           cp clients/ios-shortcuts/Lektor-Quick-Fix.shortcut "dist/Lektor-Quick-Fix-iOS-Shortcut-v${VER}.shortcut"
 
       - name: Upload macOS, Browser & iOS release artifacts
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: release-macos-browser-ios
           path: |
@@ -86,7 +88,7 @@ jobs:
     name: Build Linux Desktop (.deb, .rpm, .AppImage)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Install Tauri Linux system libraries
         run: |
           sudo apt-get update
@@ -100,7 +102,7 @@ jobs:
           workspaces: clients/desktop
       - name: Verify desktop UI, Flathub metadata & Rust tests
         run: |
-          node --check clients/desktop/ui/app.js
+          find clients/desktop/ui \( -name '*.js' -o -name '*.mjs' \) -exec node --check {} +
           node --test clients/desktop/ui_security.test.mjs
           xmllint --noout clients/desktop/packaging/flathub/io.github.bostame.lektor.metainfo.xml
           xmllint --noout clients/desktop/packaging/msix/AppxManifest.xml.template
@@ -123,7 +125,7 @@ jobs:
           cp clients/desktop/target/release/bundle/rpm/*.rpm "dist-linux/Lektor-Linux-x86_64-v${V}.rpm"
           cp clients/desktop/target/release/bundle/appimage/*.AppImage "dist-linux/Lektor-Linux-x86_64-v${V}.AppImage"
       - name: Upload Linux release artifacts
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: release-linux-desktop
           path: dist-linux/*
@@ -133,7 +135,7 @@ jobs:
     name: Build Windows Desktop (.msi, .exe + optional SignPath Signing)
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
@@ -142,8 +144,12 @@ jobs:
         with:
           workspaces: clients/desktop
       - name: Verify desktop UI & Rust tests
+        shell: pwsh
         run: |
-          node --check clients/desktop/ui/app.js
+          $PSNativeCommandUseErrorActionPreference = $true
+          Get-ChildItem -Path clients/desktop/ui -Recurse -File | Where-Object { $_.Extension -in '.js', '.mjs' } | ForEach-Object {
+            node --check $_.FullName
+          }
           node --test clients/desktop/ui_security.test.mjs
           cargo fmt --all --manifest-path clients/desktop/Cargo.toml -- --check
           cargo clippy --workspace --all-targets --manifest-path clients/desktop/Cargo.toml -- -D warnings
@@ -166,7 +172,7 @@ jobs:
           & clients/desktop/packaging/msix/build-msix.ps1 -Version $v -OutputPath "dist-windows-msix/Lektor-Windows-x64-v$v.msix"
       - name: Upload unsigned Windows installers (for SignPath verification or fallback)
         id: upload-windows-unsigned
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: lektor-desktop-windows-unsigned
           path: dist-windows/*
@@ -207,7 +213,7 @@ jobs:
         run: |
           Copy-Item "dist-windows-msix/*.msix" "dist-windows/" -Force
       - name: Upload final Windows release artifacts (.msi, .exe & Microsoft Store .msix)
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: release-windows-desktop
           path: dist-windows/*
@@ -220,9 +226,9 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Download all release artifacts
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           path: dist
           merge-multiple: true
@@ -259,9 +265,9 @@ jobs:
     needs: [build-macos-and-extensions, publish-release]
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Download browser extension release zips
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: release-macos-browser-ios
           path: dist

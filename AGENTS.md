@@ -31,6 +31,8 @@ Lektor is a privacy-first, open-source, local-first writing assistant (instant `
 - `.github/CODEOWNERS`, `.github/ISSUE_TEMPLATE/`, & `.github/pull_request_template.md` — Maintainer code-ownership, YAML issue forms (`blank_issues_enabled: false`), and human-reviewed PR gates
 - `docs/APP_BLUEPRINT.md` — Product design system, 3-pillar HUD, 8 modes, shortcuts & client UX parity
 - `docs/AUDIT_PLAYBOOK.md` — Industry-standard 11-domain pre-release security, architecture, dynamicness, UI & release audit standard
+- `docs/HITL_REGRESSION_CHECKLIST.md` — Cross-platform human-in-the-loop regression checklist for Phase 9 PRs & releases
+- `spec/` — Canonical `languages.json` & `modes.json` single-source specs verified across Python, Rust, Swift, and JS (never compile-time embedded via `../spec/`)
 - `docs/CODE_SIGNING_POLICY.md` — Windows SignPath Foundation signing governance, HSM key custody & build provenance policy
 - `locales/` — Shared UI localization templates (`en.json`, `de.json`) & community contributor guide
 - `docs/INFRASTRUCTURE_BLUEPRINT.md` — Deployment topologies, WireGuard/Docker hardening & CI/CD
@@ -45,7 +47,7 @@ Lektor is a privacy-first, open-source, local-first writing assistant (instant `
 - `clients/desktop/` — Native Windows & Linux companion desktop app (Rust + Tauri v2, `#![forbid(unsafe_code)]`, embedded `harper-core`, pooled `OnceLock` TLS client, OS Credential Vault + `zeroize` with NSIS uninstall cleanup, 1-step `Ctrl+Alt+L/R/T` on Windows / `Alt+Shift+L/R/T` on Linux X11 + 1-click GNOME Wayland shortcuts & CLI summon, 3-platform screen-adaptive sizing `552 / 588 / 640`, live `/v1/rewrite/stream` SSE, 2-step validated Onboarding, pure-DOM zero-`node_modules` Editorial Ink & Teal UI, **Microsoft Store MSIX (`9NNPRGX5RJ8S` — approved & live, `winget install 9NNPRGX5RJ8S`, `packaging/msix/`)**, `Bostame.Lektor` WinGet manifest, Flathub & SignPath packaging)
 - `clients/browser/` — Zero-dependency pure-DOM Manifest V3 browser extension (bundled SHA-256-verified offline Harper WASM `~4 ms`, toggleable flat `2 px` inline underlines + 1-click hover quick-fix card, toggleable floating **Selection Quick Button** beside highlighted text, surgical `Range` replacement, background-isolated auth, 1-click `127.0.0.1` Local AI auto-detect, collapsed Per-Action Routing + `Custom` badge + native DeepL API via on-demand `optional_host_permissions`, side-by-side non-overlapping draggable 3-pillar HUD with icon-only `[💡]` → `[💡 Why]` explanations & Custom Instruction, least-privilege `host_permissions`, Firefox `manifest.firefox.json`, automated 3-store CI publishing via `scripts/publish-browser-stores.py`, `store-assets/`, and `STORE_LISTING.md` submission kit)
 - `clients/ios-shortcuts/` — Auditable `build_shortcut.py` (with `is.workflow.actions.detect.text` plain-text coercion for iOS Live Text & Rich Text), Apple-signed zero-secret `Lektor.shortcut` (9 modes + Language Pair + Import Questions + Preview Before Copy) & `Lektor-Quick-Fix.shortcut` (zero-menu 1-tap grammar fix for Back Tap / Action Button), `README.md` how-to, `print-setup.sh` (`make ios-setup`), and connectivity test script
-- `scripts/` — Guided interactive installer (`setup.sh` / `make setup`), automated 3-store browser publisher (`publish-browser-stores.py`), SHA-256 pinned Harper WASM fetcher (`fetch-harper-wasm.sh`), community locale parity validator (`check-locales.py`), and EN+DE latency benchmark suite (`benchmark.py` / `make benchmark`)
+- `scripts/` — Guided interactive installer (`setup.sh` / `make setup`), automated 3-store browser publisher (`publish-browser-stores.py`), SHA-256 pinned Harper WASM fetcher (`fetch-harper-wasm.sh`), canonical spec parity validator (`check-spec-parity.py`), community locale parity validator (`check-locales.py`), and EN+DE latency benchmark suite (`benchmark.py` / `make benchmark`)
 - `site/` — Self-contained GitHub Pages website (`https://bostame.github.io/lektor/`)
 - `.github/workflows/` — Automated CI (`ci.yml`), GitHub Pages (`pages.yml`), and Tag Releases (`release.yml`)
 
@@ -58,8 +60,9 @@ make gateway-lint
 # Browser Extension 0 ms checker, manifest & DOM-sink tests (Node.js built-in runner)
 make browser-test
 
-# Shared UI localization key-parity check
+# Shared UI localization & canonical spec parity checks
 python3 scripts/check-locales.py
+python3 scripts/check-spec-parity.py
 
 # macOS native client tests & Universal release build (arm64 + x86_64)
 make macos-test

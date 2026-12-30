@@ -6,25 +6,51 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
+function collectFilesRecursive(rootDir, extensions) {
+  const results = [];
+  for (const entry of fs.readdirSync(rootDir, { withFileTypes: true })) {
+    const fullPath = path.join(rootDir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...collectFilesRecursive(fullPath, extensions));
+    } else if (extensions.some((ext) => entry.name.endsWith(ext))) {
+      results.push(fullPath);
+    }
+  }
+  return results.sort();
+}
+
 test("desktop UI uses zero unsafe HTML DOM sinks or inline script/event handlers (SEC-06)", () => {
-  const appJs = fs.readFileSync(path.join(__dirname, "ui", "app.js"), "utf8");
-  const indexHtml = fs.readFileSync(path.join(__dirname, "ui", "index.html"), "utf8");
+  const uiDir = path.join(__dirname, "ui");
+  const jsFiles = collectFilesRecursive(uiDir, [".js", ".mjs"]);
+  const htmlFiles = collectFilesRecursive(uiDir, [".html"]);
+  assert.ok(jsFiles.length > 0, "ui/ must contain at least one JS file");
+  assert.ok(htmlFiles.length > 0, "ui/ must contain at least one HTML file");
 
   const forbiddenJs = [
-    /\.innerHTML\b/,
-    /\.outerHTML\b/,
+    /\binnerHTML\b/,
+    /\bouterHTML\b/,
     /\binsertAdjacentHTML\b/,
     /\bdocument\.write\b/,
     /\bDOMParser\b/,
     /\beval\s*\(/,
-    /\bnew Function\b/,
+    /\bnew\s+Function\b/,
   ];
-  for (const re of forbiddenJs) {
-    assert.equal(re.test(appJs), false, `ui/app.js must not match ${re}`);
+  for (const filePath of jsFiles) {
+    const rel = path.relative(__dirname, filePath);
+    const src = fs.readFileSync(filePath, "utf8");
+    for (const re of forbiddenJs) {
+      assert.equal(re.test(src), false, `${rel} must not match ${re}`);
+    }
   }
 
-  assert.equal(/<script(?![^>]*\bsrc=)/i.test(indexHtml), false, "ui/index.html must not contain inline <script>");
-  assert.equal(/\son[a-z]+\s*=/i.test(indexHtml), false, "ui/index.html must not contain inline on*= handlers");
+  for (const filePath of htmlFiles) {
+    const rel = path.relative(__dirname, filePath);
+    const html = fs.readFileSync(filePath, "utf8");
+    assert.equal(/<script(?![^>]*\bsrc=)/i.test(html), false, `${rel} must not contain inline <script>`);
+    assert.equal(/\son[a-z]+\s*=/i.test(html), false, `${rel} must not contain inline on*= handlers`);
+  }
+
+  const indexHtml = fs.readFileSync(path.join(uiDir, "index.html"), "utf8");
   assert.match(indexHtml, /data-theme="auto"/, "ui/index.html must declare static data-theme=\"auto\" (THM-03)");
 });
 
