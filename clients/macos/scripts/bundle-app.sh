@@ -120,7 +120,7 @@ cat > "${APP_BUNDLE}/Contents/Info.plist" << EOF
             <key>NSMenuItem</key>
             <dict>
                 <key>default</key>
-                <string>Lektor: Translate (EN ⇄ DE)</string>
+                <string>Lektor: Translate</string>
             </dict>
             <key>NSMessage</key>
             <string>lektorTranslateService</string>
