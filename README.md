@@ -91,7 +91,7 @@ Instant `0 ms` offline spelling & grammar · On-demand AI rewriting & translatio
   <tr>
     <td width="50%">
       <img src="site/assets/08-macos-selection-onboarding.png" alt="Native Desktop Selection Quick Button and Onboarding" />
-      <p align="center"><strong>Native Desktop HUD &amp; Onboarding (macOS · Windows · Linux)</strong><br />Hover-pick Fix, Rewrite, or Translate on macOS, or press <code>Ctrl+Alt+L/R/T</code> globally on Windows &amp; Linux.</p>
+      <p align="center"><strong>Native Desktop HUD &amp; Onboarding (macOS · Windows · Linux)</strong><br />Hover-pick Fix, Rewrite, or Translate on macOS, or press <code>Ctrl+Alt+L/R/T</code> on Windows &amp; <code>Alt+Shift+L/R/T</code> on Linux.</p>
     </td>
     <td width="50%">
       <img src="site/assets/01-inline-underlines.png" alt="Browser Extension Offline Inline Underlines" />
@@ -115,7 +115,7 @@ Instant `0 ms` offline spelling & grammar · On-demand AI rewriting & translatio
 ## Why Lektor
 
 - **Local-First (`0 ms`) Offline Grammar:** Spelling, whitespace, punctuation spacing, repeated words, English `a`/`an` & common traps, and German Duden spacing run 100% locally in `0 ms` — enriched offline by **Harper** (embedded `harper-core` on Windows & Linux, CLI on macOS, bundled WASM in Browsers) and optional self-hosted **LanguageTool**.
-- **3-Pillar Progressive HUD (`Fix` · `Rewrite` · `Translate`):** Pick your exact action (`⌘1`–`⌘3` / `Ctrl+1–3`, global hotkeys `⌥⌘L` / `⌃⌥R` / `⌃⌥T` on macOS, `Ctrl+Alt+L/R/T` on Windows & Linux X11, 1-click Ubuntu Wayland shortcuts, or `Alt+Shift+L` in browsers) *before* spending a single token — with live SSE streaming, session-only **HUD Engine Switcher**, word-level diffs, optional **Why** (`Explain`) bullets, **Custom Instructions**, **Protected Terms Glossary**, **Per-App / Per-Site Tone Memory**, and RAM-only undo (`← Prev`).
+- **3-Pillar Progressive HUD (`Fix` · `Rewrite` · `Translate`):** Pick your exact action (`⌘1`–`⌘3` / `Ctrl+1–3`, global hotkeys `⌥⌘L` / `⌃⌥R` / `⌃⌥T` on macOS, `Ctrl+Alt+L/R/T` on Windows, `Alt+Shift+L/R/T` on Linux X11 & 1-click Ubuntu Wayland shortcuts, or `Alt+Shift+L` in browsers) *before* spending a single token — with live SSE streaming, session-only **HUD Engine Switcher**, word-level diffs, optional **Why** (`Explain`) bullets, **Custom Instructions**, **Protected Terms Glossary**, **Per-App / Per-Site Tone Memory**, and RAM-only undo (`← Prev`).
 - **11 Configurable Languages (Default `EN ⇄ DE`):** Pick any pair across **EN, DE, FR, ES, IT, NL, PT, PL, SV, TR, BN (বাংলা)**. Writing modes strictly lock to your input language (never translate), while **Translate** respects formal/informal register (*Sie/du*, *vous/tu*, *usted/tú*, *আপনি/তুমি*, etc.) and auto-corrects mixed-language `Auto` detection.
 - **Per-Action Routing (Zero Lock-In):** Run completely offline, auto-detect local **Ollama / LM Studio / MLX** in 1 click, route **Translate** to **DeepL API** (500k chars/mo free `:fx`), or connect **Gemini, Anthropic Claude, OpenAI, Mistral**, or any OpenAI-compatible server.
 - **Privacy & Security by Architecture:** Zero analytics, zero telemetry, zero PII in logs, `#![forbid(unsafe_code)]` Rust desktop core with zero `node_modules`, OS Vault key encryption (Apple Keychain, Windows Credential Manager, Linux Secret Service + `zeroize`), background-isolated MV3 browser auth, strict `script-src 'self'` CSP on `/app`, and EN/DE OWASP LLM01 prompt-injection guards. See [PRIVACY.md](PRIVACY.md), [SECURITY.md](SECURITY.md), and [docs/CODE_SIGNING_POLICY.md](docs/CODE_SIGNING_POLICY.md).
@@ -143,7 +143,7 @@ Instant `0 ms` offline spelling & grammar · On-demand AI rewriting & translatio
 flowchart LR
     subgraph Clients["Clients (All Platforms)"]
         Mac["macOS (Lektor.app)\n• 0 ms LektorCore + Harper\n• Selection Quick Button + ⌥⌘L / ⌃⌥R / ⌃⌥T\n• Right-click Services menu + Apply"]
-        Desktop["Windows & Linux (Rust + Tauri v2)\n• 0 ms lektor-core + embedded harper-core\n• Ctrl+Alt+L/R/T (Win/X11) + Wayland CLI\n• OS Credential Vault + zero node_modules"]
+        Desktop["Windows & Linux (Rust + Tauri v2)\n• 0 ms lektor-core + embedded harper-core\n• Ctrl+Alt+L/R/T (Win) · Alt+Shift+L/R/T (Linux)\n• OS Credential Vault + zero node_modules"]
         Browser["Browser Extension (MV3)\n• Chrome, Brave, Edge, Arc, Firefox\n• Offline Harper WASM + Alt+Shift+L HUD"]
         iOS["iOS, iPadOS & Android\n• Built-in /app SSE PWA + 1-Click Apple Shortcuts"]
         Agents["AI Agents & Mail Clients\n• MCP (/mcp & stdio) + OpenAI /v1 API"]
@@ -203,7 +203,7 @@ flowchart LR
 
 ## Code signing & release provenance
 
-All macOS, Windows, and Linux installers are built exclusively on public GitHub Actions runners from immutable Git tags (`v*`) and published with unified `SHA256SUMS.txt` checksums (currently ad-hoc signed on macOS and unsigned on Windows/Linux until free open-source code signing or store distribution is enabled). This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. See our [Code signing policy](docs/CODE_SIGNING_POLICY.md) and [Privacy Policy](PRIVACY.md).
+All macOS, Windows, and Linux installers are built exclusively on public GitHub Actions runners from immutable Git tags (`v*`) and published with unified `SHA256SUMS.txt` checksums. Windows builds on the [**Microsoft Store**](https://apps.microsoft.com/detail/9NNPRGX5RJ8S) (`winget install 9NNPRGX5RJ8S`) are **Microsoft-signed MSIX** packages with zero SmartScreen warnings; standalone GitHub `.dmg`, `.msi`/`.exe`, and Linux packages are currently ad-hoc signed on macOS and unsigned on Windows/Linux until SignPath Foundation / Apple Developer ID signing is enabled. This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. See our [Code signing policy](docs/CODE_SIGNING_POLICY.md) and [Privacy Policy](PRIVACY.md).
 
 ---
 
