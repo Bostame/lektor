@@ -167,4 +167,18 @@ public enum UpdateChecker {
     public static func sha256Hex(of data: Data) -> String {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
+
+    /// Detects ad-hoc post-update macOS TCC `cdhash` invalidation:
+    /// returns `true` when Accessibility was previously trusted on a different app version
+    /// and is currently not trusted.
+    public static func needsPostUpdatePermissionRefresh(
+        lastTrustedVersion: String?,
+        currentVersion: String,
+        isCurrentlyTrusted: Bool
+    ) -> Bool {
+        guard !isCurrentlyTrusted else { return false }
+        let prev = (lastTrustedVersion ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let curr = currentVersion.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !prev.isEmpty && !curr.isEmpty && prev != curr
+    }
 }

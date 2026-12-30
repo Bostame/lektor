@@ -49,6 +49,10 @@ struct PopoverContentView: View {
                             .transition(.opacity)
                         }
                         secondaryControlsRow
+                        if state.needsPermissionRefresh {
+                            permissionRefreshBanner
+                                .transition(.opacity)
+                        }
                         if state.needsAIConnectionNotice {
                             aiRequiredNoticeCard
                                 .transition(.opacity)

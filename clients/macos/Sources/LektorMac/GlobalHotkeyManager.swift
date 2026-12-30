@@ -92,6 +92,12 @@ final class GlobalHotkeyManager {
 
     private static var hasPromptedAccessibilityThisSession = false
 
+    static let manualTCCResetCommand = "tccutil reset Accessibility dev.lektor.mac"
+
+    static func resetAccessibilityPromptState() {
+        hasPromptedAccessibilityThisSession = false
+    }
+
     static func hasAccessibilityPermission(prompt: Bool = false) -> Bool {
         if prompt {
             hasPromptedAccessibilityThisSession = true
@@ -109,6 +115,29 @@ final class GlobalHotkeyManager {
     static func openAccessibilitySettings() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
             NSWorkspace.shared.open(url)
+        }
+    }
+
+    /// Best-effort async reset of stale ad-hoc Accessibility TCC entry after a manual update.
+    /// Returns the `/usr/bin/tccutil` termination status (`0` on success, non-zero on standard/MDM accounts).
+    nonisolated static func resetAccessibilityTCC(
+        bundleIdentifier: String = Bundle.main.bundleIdentifier ?? "dev.lektor.mac"
+    ) async -> Int32 {
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+        proc.arguments = ["reset", "Accessibility", bundleIdentifier]
+        proc.standardOutput = FileHandle.nullDevice
+        proc.standardError = FileHandle.nullDevice
+        return await withCheckedContinuation { continuation in
+            proc.terminationHandler = { finished in
+                continuation.resume(returning: finished.terminationStatus)
+            }
+            do {
+                try proc.run()
+            } catch {
+                proc.terminationHandler = nil
+                continuation.resume(returning: -1)
+            }
         }
     }
 

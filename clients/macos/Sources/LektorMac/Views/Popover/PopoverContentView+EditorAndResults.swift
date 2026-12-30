@@ -272,6 +272,54 @@ extension PopoverContentView {
         }
     }
 
+    var permissionRefreshBanner: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "arrow.triangle.2.circlepath.circle")
+                .font(.callout)
+                .foregroundColor(LektorTheme.accentInk)
+            Text(
+                state.permissionRefreshNeedsManualFallback
+                    ? state.t("perm.manualFallback")
+                    : state.t("perm.postUpdateTitle")
+            )
+            .font(.caption)
+            .foregroundColor(.primary.opacity(0.9))
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 4)
+            if state.permissionRefreshNeedsManualFallback {
+                Button(state.permissionCommandCopied ? state.t("btn.copied") : state.t("perm.copyCommand")) {
+                    state.copyManualTCCResetCommand()
+                }
+                .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
+                .help(GlobalHotkeyManager.manualTCCResetCommand)
+            } else {
+                Button(state.isRefreshingPermission ? state.t("perm.refreshing") : state.t("perm.refreshButton")) {
+                    state.refreshPostUpdateAccessibilityPermission()
+                }
+                .buttonStyle(LektorActionButtonStyle(variant: .primary, compact: true))
+                .disabled(state.isRefreshingPermission)
+            }
+            Button {
+                state.dismissPermissionRefreshBanner()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundColor(.secondary)
+                    .frame(width: 20, height: 20)
+            }
+            .buttonStyle(.plain)
+            .help("Dismiss")
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(LektorTheme.accent.opacity(0.10))
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .stroke(LektorTheme.accent.opacity(0.28), lineWidth: 0.75)
+        )
+    }
+
     var aiRequiredNoticeCard: some View {
         HStack(spacing: 10) {
             Image(systemName: "sparkles")

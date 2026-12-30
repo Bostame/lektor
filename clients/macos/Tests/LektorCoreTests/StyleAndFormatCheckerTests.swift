@@ -464,6 +464,30 @@ struct LektorCoreTestsMain {
             )
         }
 
+        // 19. Post-update Accessibility TCC cdhash invalidation detection
+        do {
+            assertEqual(
+                "testPostUpdatePermRefreshFalseOnFreshInstall",
+                String(UpdateChecker.needsPostUpdatePermissionRefresh(lastTrustedVersion: nil, currentVersion: "0.9.0", isCurrentlyTrusted: false)),
+                "false"
+            )
+            assertEqual(
+                "testPostUpdatePermRefreshFalseOnSameVersion",
+                String(UpdateChecker.needsPostUpdatePermissionRefresh(lastTrustedVersion: "0.9.0", currentVersion: "0.9.0", isCurrentlyTrusted: false)),
+                "false"
+            )
+            assertEqual(
+                "testPostUpdatePermRefreshTrueAfterUpgradeWhenUntrusted",
+                String(UpdateChecker.needsPostUpdatePermissionRefresh(lastTrustedVersion: "0.8.3", currentVersion: "0.9.0", isCurrentlyTrusted: false)),
+                "true"
+            )
+            assertEqual(
+                "testPostUpdatePermRefreshFalseAfterUpgradeWhenTrusted",
+                String(UpdateChecker.needsPostUpdatePermissionRefresh(lastTrustedVersion: "0.8.3", currentVersion: "0.9.0", isCurrentlyTrusted: true)),
+                "false"
+            )
+        }
+
         print("\nLektorCoreTests: \(passed) passed, \(failed) failed")
         if failed > 0 {
             exit(1)
