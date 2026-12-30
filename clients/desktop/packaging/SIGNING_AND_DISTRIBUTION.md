@@ -32,33 +32,60 @@ SignPath Foundation issues trusted Windows Authenticode certificates for open-so
 
 ---
 
-## 2. Linux — Free Publishing to Flathub
+## 2. Linux — Free Publishing to Flathub (`io.github.bostame.lektor`)
 
 Because `clients/desktop/` uses pure vanilla HTML/CSS/JS with **zero `node_modules`**, Flathub only needs the offline Rust `cargo-sources.json` manifest (no Node/npm generator needed).
 
-### Prerequisites Already Done in This Repo
-- [x] `clients/desktop/packaging/flathub/io.github.bostame.lektor.metainfo.xml` (AppStream 1.0 + OARS 1.1 + screenshots)
-- [x] `clients/desktop/packaging/flathub/io.github.bostame.lektor.desktop` (FreeDesktop entry)
-- [x] `clients/desktop/packaging/flathub/io.github.bostame.lektor.yml` (GNOME 48 sandboxed manifest — zero `--filesystem=host`)
-- [x] `clients/desktop/src-tauri/icons/512x512.png` (high-resolution app icon)
+### Current Status & Verified Resubmission Schedule
+- **Build & Linters Verified (Dec 30, 2026 on Ubuntu GNOME Wayland):** Offline `flathub-build` on **`org.gnome.Platform//51`** + `org.freedesktop.Sdk.Extension.rust-stable//26.08` and all 3 official **`flatpak-builder-lint`** checks (`manifest`, `appstream`, `repo`) passed with **0 errors and 0 warnings**.
+- **Repository Age Gate (`too-new`):** Initial submission (`flathub/flathub#11843`) was auto-closed purely due to Flathub's automated **≥ 2-month public commit history** requirement (`Bostame/lektor`'s first commit was Dec 15, 2026). **Resubmit cleanly on/after ~February 16, 2027** once the repo crosses 2 months of steady public commits & releases (the fork branch `Bostame/flathub:io.github.bostame.lektor` is preserved and ready).
+- **Important Flathub Submission Policy:** Flathub strictly requires the human maintainer to build, test, record a short Linux Flatpak demo video, write the PR checklist & AI-assistance disclosure in their own words, and handle review interactions personally (no AI-generated or AI-automated Flathub PRs).
 
-### One-Time Submission Steps on Linux (after `v0.8.0` tag is pushed)
-1. **Generate offline Cargo sources from `clients/desktop/Cargo.lock`:**
+### Prerequisites Already Done in This Repo
+- [x] `clients/desktop/packaging/flathub/io.github.bostame.lektor.metainfo.xml` (AppStream 1.0 + OARS 1.1 + 4 clean `650 px` native Linux window screenshots under `screenshots/`)
+- [x] `clients/desktop/packaging/flathub/io.github.bostame.lektor.desktop` (FreeDesktop entry)
+- [x] `clients/desktop/packaging/flathub/io.github.bostame.lektor.yml` (`org.gnome.Platform//51` sandboxed manifest — zero `--filesystem=host`)
+- [x] `clients/desktop/src-tauri/src/lib.rs` safe `linux_appindicator_available()` guard (runs cleanly without `libayatana-appindicator3` inside `org.gnome.Platform`)
+- [x] `clients/desktop/src-tauri/icons/512x512.png` & `icon.png` (high-resolution app icons)
+
+### Exact Ubuntu Resubmission Runbook (When Repo Age ≥ 2 Months)
+1. **Install Flatpak, Flathub Builder & latest supported GNOME runtime + matching Rust SDK:**
    ```bash
-   python3 -m pip install --user aiohttp tomlkit
+   sudo apt update && sudo apt install -y flatpak git python3-venv curl gh
+   flatpak remote-add --if-not-exists --user flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+   flatpak install -y --user flathub org.flatpak.Builder
+   # Verify newest non-EOL GNOME runtime & Rust SDK branch:
+   flatpak remote-ls --user flathub --runtime --columns=ref | grep -E "^runtime/org\.gnome\.Platform/x86_64/|^runtime/org\.freedesktop\.Sdk\.Extension\.rust-stable/x86_64/"
+   flatpak install -y --user flathub org.gnome.Platform//51 org.gnome.Sdk//51 org.freedesktop.Sdk.Extension.rust-stable//26.08
+   ```
+2. **Pull latest release tag & regenerate `cargo-sources.json` (in a venv to avoid Ubuntu PEP-668 errors):**
+   ```bash
+   cd ~/lektor && git fetch --tags && git checkout main && git pull --ff-only
+   git rev-parse vX.Y.Z   # copy this 40-char SHA into io.github.bostame.lektor.yml
+   python3 -m venv /tmp/flatpak-tools-venv
+   /tmp/flatpak-tools-venv/bin/pip install aiohttp tomlkit
    curl -sSLO https://raw.githubusercontent.com/flatpak/flatpak-builder-tools/master/cargo/flatpak-cargo-generator.py
-   python3 flatpak-cargo-generator.py clients/desktop/Cargo.lock -o cargo-sources.json
+   /tmp/flatpak-tools-venv/bin/python flatpak-cargo-generator.py clients/desktop/Cargo.lock -o clients/desktop/packaging/flathub/cargo-sources.json
+   rm -f flatpak-cargo-generator.py
    ```
-2. **Pin the release commit SHA** in `io.github.bostame.lektor.yml` (`REPLACE_WITH_V0_8_0_COMMIT_SHA` → `git rev-parse v0.8.0`).
-3. **Test offline build & run Flathub's official linter:**
+3. **Build, install, test & run all 3 official Flathub linters (must pass with 0 errors):**
    ```bash
-   flatpak install -y flathub org.flatpak.Builder org.gnome.Platform//48 org.gnome.Sdk//48 org.freedesktop.Sdk.Extension.rust-stable//24.08
-   flatpak run --command=flathub-build org.flatpak.Builder --install --user --force-clean repo-dir io.github.bostame.lektor.yml
-   flatpak run --command=flathub-builder-lint org.flatpak.Builder manifest io.github.bostame.lektor.yml
-   flatpak run --command=flathub-builder-lint org.flatpak.Builder appstream clients/desktop/packaging/flathub/io.github.bostame.lektor.metainfo.xml
+   cd ~/lektor/clients/desktop/packaging/flathub
+   flatpak run --command=flathub-build org.flatpak.Builder --install io.github.bostame.lektor.yml
+   flatpak run io.github.bostame.lektor
+   flatpak run --command=flatpak-builder-lint org.flatpak.Builder manifest io.github.bostame.lektor.yml
+   flatpak run --command=flatpak-builder-lint org.flatpak.Builder appstream io.github.bostame.lektor.metainfo.xml
+   flatpak run --command=flatpak-builder-lint org.flatpak.Builder repo repo
    ```
-4. **Submit PR to Flathub:**
-   - Fork `https://github.com/flathub/flathub`
-   - Create branch `io.github.bostame.lektor` from `new-pr`
-   - Commit `io.github.bostame.lektor.yml` + `cargo-sources.json` and open a Pull Request against `flathub/flathub:new-pr`.
-   - Flathub automatically verifies `io.github.bostame.lektor` via your GitHub account (`Bostame`) and publishes Lektor directly to GNOME Software / KDE Discover!
+4. **Update your `Bostame/flathub` fork (`new-pr` branch) & open the PR yourself:**
+   ```bash
+   git clone --branch new-pr https://github.com/Bostame/flathub.git ~/flathub-pr
+   cd ~/flathub-pr && git checkout -b io.github.bostame.lektor
+   cp ~/lektor/clients/desktop/packaging/flathub/io.github.bostame.lektor.yml .
+   cp ~/lektor/clients/desktop/packaging/flathub/cargo-sources.json .
+   printf '{\n  "only-arches": ["x86_64"]\n}\n' > flathub.json
+   git add io.github.bostame.lektor.yml cargo-sources.json flathub.json
+   git commit -m "Add io.github.bostame.lektor"
+   git push -u origin io.github.bostame.lektor
+   ```
+   Open `https://github.com/flathub/flathub/compare/new-pr...Bostame:flathub:io.github.bostame.lektor`, attach your Ubuntu Flatpak screencast video, complete the checklist in your own words, and submit. Once merged, add the Flathub install command (`flatpak install flathub io.github.bostame.lektor`) to `site/index.html` and `README.md`.

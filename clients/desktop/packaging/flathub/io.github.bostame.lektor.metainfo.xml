@@ -62,6 +62,11 @@
   </keywords>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="0.8.3" date="2026-12-30">
+      <description>
+        <p>Safe Linux startup without libayatana-appindicator3 (Flatpak/minimal distros), pinned full-width Settings validation banner, native Linux AppStream screenshots, and official Microsoft Store &amp; Edge Add-ons links.</p>
+      </description>
+    </release>
     <release version="0.8.2" date="2026-12-28">
       <description>
         <p>Unified screen-adaptive desktop sizing, Settings credential completeness validation before save, and Microsoft Store MSIX packaging.</p>
