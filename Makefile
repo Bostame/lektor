@@ -80,6 +80,7 @@ macos-run:
 	cd clients/macos && swift run LektorMac
 
 browser-test:
+	find clients/browser \( -name '*.js' -o -name '*.mjs' \) ! -path '*/vendor/*' ! -name '*.test.mjs' -exec node --check {} +
 	node --test clients/browser/local_checker.test.mjs
 
 browser-harper:
@@ -88,13 +89,13 @@ browser-harper:
 browser-package: browser-harper
 	mkdir -p dist
 	rm -f dist/lektor-browser-extension.zip
-	tmp_dir=$$(mktemp -d) && cp -R clients/browser/manifest.json clients/browser/background.js clients/browser/content.js clients/browser/local_checker.js clients/browser/popup.html clients/browser/popup.js clients/browser/icons clients/browser/_locales "$$tmp_dir/" && mkdir -p "$$tmp_dir/vendor" && cp -R clients/browser/vendor/harper "$$tmp_dir/vendor/" && cp LICENSE NOTICE THIRD_PARTY_LICENSES.md "$$tmp_dir/" && (cd "$$tmp_dir" && zip -qr "$(CURDIR)/dist/lektor-browser-extension.zip" . -x "*.DS_Store") && rm -rf "$$tmp_dir"
+	tmp_dir=$$(mktemp -d) && cp -R clients/browser/. "$$tmp_dir/" && rm -rf "$$tmp_dir/manifest.firefox.json" "$$tmp_dir/store-assets" "$$tmp_dir/README.md" "$$tmp_dir/STORE_LISTING.md" && find "$$tmp_dir" \( -name '*.test.mjs' -o -name '*.md' -o -name '.DS_Store' \) -delete && cp LICENSE NOTICE THIRD_PARTY_LICENSES.md "$$tmp_dir/" && (cd "$$tmp_dir" && zip -qr "$(CURDIR)/dist/lektor-browser-extension.zip" . -x "*.DS_Store") && rm -rf "$$tmp_dir"
 	@echo "✓ Created dist/lektor-browser-extension.zip"
 
 browser-package-firefox: browser-harper
 	mkdir -p dist
 	rm -f dist/lektor-browser-extension-firefox.zip
-	tmp_dir=$$(mktemp -d) && cp -R clients/browser/background.js clients/browser/content.js clients/browser/local_checker.js clients/browser/popup.html clients/browser/popup.js clients/browser/icons clients/browser/_locales "$$tmp_dir/" && mkdir -p "$$tmp_dir/vendor" && cp -R clients/browser/vendor/harper "$$tmp_dir/vendor/" && cp clients/browser/manifest.firefox.json "$$tmp_dir/manifest.json" && cp LICENSE NOTICE THIRD_PARTY_LICENSES.md "$$tmp_dir/" && (cd "$$tmp_dir" && zip -qr "$(CURDIR)/dist/lektor-browser-extension-firefox.zip" . -x "*.DS_Store") && rm -rf "$$tmp_dir"
+	tmp_dir=$$(mktemp -d) && cp -R clients/browser/. "$$tmp_dir/" && mv -f "$$tmp_dir/manifest.firefox.json" "$$tmp_dir/manifest.json" && rm -rf "$$tmp_dir/store-assets" "$$tmp_dir/README.md" "$$tmp_dir/STORE_LISTING.md" && find "$$tmp_dir" \( -name '*.test.mjs' -o -name '*.md' -o -name '.DS_Store' \) -delete && cp LICENSE NOTICE THIRD_PARTY_LICENSES.md "$$tmp_dir/" && (cd "$$tmp_dir" && zip -qr "$(CURDIR)/dist/lektor-browser-extension-firefox.zip" . -x "*.DS_Store") && rm -rf "$$tmp_dir"
 	@echo "✓ Created dist/lektor-browser-extension-firefox.zip"
 
 release-artifacts: macos-bundle browser-package browser-package-firefox

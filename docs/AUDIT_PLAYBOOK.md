@@ -71,7 +71,7 @@ All five surfaces (`Lektor.app`, `clients/desktop/`, Browser Extension popup + S
 
 | ID | Standard & Audit Rule | Verification |
 | :--- | :--- | :--- |
-| **DYN-01** | **Single-Source Language & Provider Discovery:** Gateway `LANGUAGE_META` drives `GET /v1/languages`, MCP `lektor_list_languages`, DeepL API v2 targets, and LanguageTool mappings. `LEKTOR_LLM_EXTRA_MODELS=auto` discovers pulled models via `GET /models` at startup. | `test_api.py`, `test_mcp.py` |
+| **DYN-01** | **Single-Source Language & Provider Discovery:** Canonical `spec/languages.json` & `spec/modes.json` stay in verified parity with Gateway `LANGUAGE_META`, Rust `lektor-core`, Swift `LektorMac`, Browser `LANG_META`/HTML, and `/app` PWA. Gateway `LANGUAGE_META` drives `GET /v1/languages`, MCP `lektor_list_languages`, DeepL API v2 targets, and LanguageTool mappings. `LEKTOR_LLM_EXTRA_MODELS=auto` discovers pulled models via `GET /models` at startup. | `python3 scripts/check-spec-parity.py`, `test_api.py`, `test_mcp.py` |
 | **DYN-02** | **Dynamic Result Badges & Runtime Names:** Result badges across all UIs format provider + short model + compact latency (`Ollama (qwen2.5:7b) · 5.9 s`, `DeepL API · 864 ms`, `Self-Hosted (qwen3:4b) · 886 ms`, `Offline (0 ms)`), never raw internal keys. | Unit tests + visual HITL |
 | **DYN-03** | **Dynamic Version, Endpoints & Register Hints:** Extension footer reads version from `chrome.runtime.getManifest().version`; formality tooltips adapt dynamically to target language (`Sie / du`, `vous / tu`, `usted / tú`, `siz / sen`); provider Base URL & Model are editable with live `GET /models` discovery. | Code inspection + local HITL |
 
@@ -136,7 +136,7 @@ All five surfaces (`Lektor.app`, `clients/desktop/`, Browser Extension popup + S
 | :--- | :--- | :--- |
 | **REL-01** | **Same-Commit Documentation & Instruction Hygiene:** `README.md`, `AGENTS.md`, `ROADMAP.md`, `docs/APP_BLUEPRINT.md`, `docs/AUDIT_PLAYBOOK.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `THIRD_PARTY_LICENSES.md`, `site/index.html`, and `locales/README.md` reflect all shipped features with zero cross-doc contradictions (shortcuts, stores, surfaces, security rules); completed phases are moved out of `Upcoming`; stale rules are deleted/replaced rather than appended over; `AGENTS.md` stays concise (`≤ 120 lines`). | Cross-doc contradiction sweep + `wc -l AGENTS.md` before commit |
 | **REL-02** | **Version & Checksum Alignment:** Version strings match across `gateway/pyproject.toml`, `lektor_gateway/__init__.py`, `clients/browser/manifest.json`, `manifest.firefox.json`, `clients/desktop/` (`Cargo.toml`, `Cargo.lock` workspace crates, `tauri.conf.json`, `ui/`, Flathub `.metainfo.xml` & `.yml`), `clients/macos/scripts/bundle-app.sh`, `site/index.html`, `README.md`, and (post-release) `Casks/lektor.rb` with exact `.dmg` SHA-256. | Release checklist + tag workflow |
-| **REL-03** | **Local-First HITL Sign-Off Gate:** All automated suites pass locally, Universal `dist/Lektor.app` is rebuilt & visually verified, unpacked `clients/browser/` is reloaded & visually verified, and the maintainer signs off before `git push`, PR squash-merge into `main`, and tagging a release. | Maintainer approval |
+| **REL-03** | **Local-First HITL Sign-Off Gate:** All automated suites pass locally, Universal `dist/Lektor.app` is rebuilt & visually verified, unpacked `clients/browser/` is reloaded & visually verified, [`docs/HITL_REGRESSION_CHECKLIST.md`](HITL_REGRESSION_CHECKLIST.md) passes, and the maintainer signs off before `git push`, PR squash-merge into `main`, and tagging a release. | Maintainer approval |
 | **REL-04** | **Mandatory Website, README, Store & Homebrew Version-Sync Gate:** Before cutting any version tag `vX.Y.Z`, update **every** package/download version reference in the same release PR: `site/index.html` (Hero CTA, Download Hub `.dmg`/`.zip`/`.msi`/`.exe`/`.AppImage`/`.deb`/`.rpm`/Shortcut/`SHA256SUMS.txt` links, OS auto-detect JS, Setup snippets), `README.md` (platform installer filenames & badges), `CHANGELOG.md`, `Makefile`, `gateway/`, `clients/browser/`, `clients/desktop/` (`Cargo.toml`, `Cargo.lock` workspace crates, `tauri.conf.json`, `ui/`, Flathub `.metainfo.xml` & `.yml`), `clients/macos/`, and re-signed `clients/ios-shortcuts/*.shortcut` (if `build_shortcut.py` changed). Immediately after `release.yml` publishes `SHA256SUMS.txt`: (1) update `Casks/lektor.rb` (`version` + `.dmg` SHA-256), (2) verify `publish-browser-stores` succeeded across Chrome, Firefox, and Edge, (3) upload `Lektor-Windows-x64-vX.Y.Z.msix` to Microsoft Partner Center (`9NNPRGX5RJ8S`) whenever Windows changes ship, and (4) update WinGet `Bostame.Lektor` & Flathub `io.github.bostame.lektor` once live. | Local diff audit + version grep |
 | **REL-05** | **Conventional PR & Commit Title Parity:** PR titles and squash-merge commit titles on `main` must use the exact same clean Conventional Commits format (`feat(scope): ...`, `fix(scope): ...`, `docs(scope): ...`, `chore(release): vX.Y.Z — ...`) with zero mismatched or ad-hoc titles. | PR creation & merge check |
 | **REL-06** | **Continuous Dependency & Supply-Chain Routine:** Grouped weekly Dependabot PRs (`.github/dependabot.yml` — Cargo `/clients/desktop`, pip `/gateway`, GitHub Actions `/`) must pass full CI before squash-merge; any new direct dependency must be permissive-licensed (checked against `clients/desktop/deny.toml`) and documented in `THIRD_PARTY_LICENSES.md`. | Dependabot CI + `deny.toml` + `THIRD_PARTY_LICENSES.md` |
@@ -152,17 +152,18 @@ Run locally before every PR and release tag:
 gateway/.venv/bin/ruff check gateway/src gateway/tests
 gateway/.venv/bin/pytest -q gateway/tests
 
-# 2. Browser recursive syntax + unit + manifest + DOM-sink + locale parity suite
-find clients/browser -name '*.js' ! -path '*/vendor/*' -exec node --check {} +
+# 2. Browser recursive syntax + unit + manifest + DOM-sink + locale/spec parity suite
+find clients/browser \( -name '*.js' -o -name '*.mjs' \) ! -path '*/vendor/*' ! -name '*.test.mjs' -exec node --check {} +
 node --test clients/browser/local_checker.test.mjs
 python3 scripts/check-locales.py
+python3 scripts/check-spec-parity.py
 
 # 3. macOS Core unit tests + Universal binary build (arm64 + x86_64)
 swift run --disable-sandbox --package-path clients/macos LektorCoreTests
 bash clients/macos/scripts/bundle-app.sh --disable-sandbox
 
 # 4. Windows & Linux Desktop recursive JS syntax, security, fmt, Clippy & Rust unit tests
-find clients/desktop/ui -name '*.js' -exec node --check {} +
+find clients/desktop/ui \( -name '*.js' -o -name '*.mjs' \) -exec node --check {} +
 node --test clients/desktop/ui_security.test.mjs
 cargo fmt --manifest-path clients/desktop/Cargo.toml --all -- --check
 cargo clippy --workspace --all-targets --manifest-path clients/desktop/Cargo.toml -- -D warnings

@@ -1,0 +1,65 @@
+{
+  "_meta": {
+    "description": "Canonical single source of truth for Lektor's 8 writing modes, 3 UI pillars, and 3 formality levels. Verified across Python, Rust, Swift, and JS by scripts/check-spec-parity.py.",
+    "pillars": ["fix", "rewrite", "translate"]
+  },
+  "modes": [
+    {
+      "id": "fix_grammar",
+      "pillar": "fix",
+      "label": "Fix Grammar",
+      "short_label": "Fix",
+      "temperature": 0.1
+    },
+    {
+      "id": "rephrase",
+      "pillar": "rewrite",
+      "label": "Rephrase",
+      "short_label": "Rephrase",
+      "temperature": 0.45
+    },
+    {
+      "id": "improve_clarity",
+      "pillar": "rewrite",
+      "label": "Improve Clarity",
+      "short_label": "Clarity",
+      "temperature": 0.25
+    },
+    {
+      "id": "concise",
+      "pillar": "rewrite",
+      "label": "Make Concise",
+      "short_label": "Concise",
+      "temperature": 0.25
+    },
+    {
+      "id": "professional",
+      "pillar": "rewrite",
+      "label": "Professional",
+      "short_label": "Formal",
+      "temperature": 0.3
+    },
+    {
+      "id": "casual",
+      "pillar": "rewrite",
+      "label": "Casual",
+      "short_label": "Casual",
+      "temperature": 0.35
+    },
+    {
+      "id": "academic",
+      "pillar": "rewrite",
+      "label": "Academic",
+      "short_label": "Academic",
+      "temperature": 0.2
+    },
+    {
+      "id": "translate",
+      "pillar": "translate",
+      "label": "Translate",
+      "short_label": "Translate",
+      "temperature": 0.2
+    }
+  ],
+  "formality_levels": ["auto", "formal", "informal"]
+}

@@ -1,0 +1,141 @@
+{
+  "_meta": {
+    "description": "Canonical single source of truth for Lektor's 11 configurable writing/translation languages and backend capability flags. Verified across Python, Rust, Swift, and JS by scripts/check-spec-parity.py (never compile-time embedded via ../spec/ so standalone Docker and SwiftPM roots stay intact).",
+    "default_pair": ["en", "de"],
+    "include_auto": true
+  },
+  "languages": [
+    {
+      "code": "en",
+      "name": "English",
+      "native_name": "English",
+      "deepl_target": "EN-US",
+      "deepl_supports_formality": false,
+      "lt_code": "en-US",
+      "supports_languagetool": true,
+      "supports_harper": true,
+      "formal_label": null,
+      "informal_label": null
+    },
+    {
+      "code": "de",
+      "name": "German",
+      "native_name": "Deutsch",
+      "deepl_target": "DE",
+      "deepl_supports_formality": true,
+      "lt_code": "de-DE",
+      "supports_languagetool": true,
+      "supports_harper": false,
+      "formal_label": "Sie",
+      "informal_label": "du"
+    },
+    {
+      "code": "fr",
+      "name": "French",
+      "native_name": "Français",
+      "deepl_target": "FR",
+      "deepl_supports_formality": true,
+      "lt_code": "fr",
+      "supports_languagetool": true,
+      "supports_harper": false,
+      "formal_label": "vous",
+      "informal_label": "tu"
+    },
+    {
+      "code": "es",
+      "name": "Spanish",
+      "native_name": "Español",
+      "deepl_target": "ES",
+      "deepl_supports_formality": true,
+      "lt_code": "es",
+      "supports_languagetool": true,
+      "supports_harper": false,
+      "formal_label": "usted",
+      "informal_label": "tú"
+    },
+    {
+      "code": "it",
+      "name": "Italian",
+      "native_name": "Italiano",
+      "deepl_target": "IT",
+      "deepl_supports_formality": true,
+      "lt_code": "it",
+      "supports_languagetool": true,
+      "supports_harper": false,
+      "formal_label": "Lei",
+      "informal_label": "tu"
+    },
+    {
+      "code": "nl",
+      "name": "Dutch",
+      "native_name": "Nederlands",
+      "deepl_target": "NL",
+      "deepl_supports_formality": true,
+      "lt_code": "nl",
+      "supports_languagetool": true,
+      "supports_harper": false,
+      "formal_label": "u",
+      "informal_label": "jij"
+    },
+    {
+      "code": "pt",
+      "name": "Portuguese",
+      "native_name": "Português",
+      "deepl_target": "PT-PT",
+      "deepl_supports_formality": true,
+      "lt_code": "pt-PT",
+      "supports_languagetool": true,
+      "supports_harper": false,
+      "formal_label": "senhor/senhora",
+      "informal_label": "você/tu"
+    },
+    {
+      "code": "pl",
+      "name": "Polish",
+      "native_name": "Polski",
+      "deepl_target": "PL",
+      "deepl_supports_formality": true,
+      "lt_code": "pl-PL",
+      "supports_languagetool": true,
+      "supports_harper": false,
+      "formal_label": "Pan/Pani",
+      "informal_label": "ty"
+    },
+    {
+      "code": "sv",
+      "name": "Swedish",
+      "native_name": "Svenska",
+      "deepl_target": "SV",
+      "deepl_supports_formality": false,
+      "lt_code": "sv",
+      "supports_languagetool": true,
+      "supports_harper": false,
+      "formal_label": null,
+      "informal_label": null
+    },
+    {
+      "code": "tr",
+      "name": "Turkish",
+      "native_name": "Türkçe",
+      "deepl_target": "TR",
+      "deepl_supports_formality": false,
+      "lt_code": null,
+      "supports_languagetool": false,
+      "supports_harper": false,
+      "formal_label": "siz",
+      "informal_label": "sen"
+    },
+    {
+      "code": "bn",
+      "name": "Bengali",
+      "native_name": "বাংলা",
+      "deepl_target": null,
+      "deepl_supports_formality": false,
+      "lt_code": null,
+      "supports_languagetool": false,
+      "supports_harper": false,
+      "formal_label": "আপনি",
+      "informal_label": "তুমি"
+    }
+  ]
+}

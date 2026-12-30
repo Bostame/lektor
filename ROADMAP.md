@@ -80,7 +80,7 @@ This document is the single source of truth for where **Lektor** stands today an
 ### Phase 9 (`v0.9.0`) — Structural Modularization & Community Expansion
 *Executed as isolated, zero-behavior-change PRs (never mixing refactors with new behavior, no version bumps on intermediate PRs) with full CI + local HITL sign-off per platform:*
 
-- [ ] **PR 1 — Guardrails, HITL Spec & Canonical `spec/` (Zero Runtime Change):**
+- [x] **PR 1 — Guardrails, HITL Spec & Canonical `spec/` (Zero Runtime Change):**
   - Document all cross-platform HITL guarantees in `docs/HITL_REGRESSION_CHECKLIST.md`.
   - Add canonical `spec/languages.json` and `spec/modes.json` at repo root verified by a zero-dependency CI parity script (`scripts/check-spec-parity.py`) across Python, Rust, Swift, and JS (do **not** compile-time embed `../spec/` across subprojects, preserving standalone `gateway/Dockerfile` and SwiftPM package roots).
   - Upgrade `clients/desktop/ui_security.test.mjs`, `clients/browser/local_checker.test.mjs`, `ci.yml`, `release.yml`, and `Makefile` (`browser-package*`) to support recursive subdirectories and recursive `node --check` + DOM-sink scans **before** splitting any JS file; add `spec/` to `.github/workflows/ci.yml` path filters and pin remaining `actions/*` workflow refs to full commit SHAs.

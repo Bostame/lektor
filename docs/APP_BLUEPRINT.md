@@ -49,7 +49,7 @@ This document defines the product design system, client architecture, interactio
 | `improve_clarity` | **Clarity** | Smooth out awkward structure and improve readability | `0.25` |
 | `concise` | **Concise** | Trim filler and wordiness while keeping all key facts | `0.25` |
 | `professional` | **Formal** | Polished workplace register (German: `Sie`) | `0.30` |
-| `casual` | **Casual** | Warm, conversational chat register (German: `du`) | `0.30` |
+| `casual` | **Casual** | Warm, conversational chat register (German: `du`) | `0.35` |
 | `academic` | **Academic** | Objective, scholarly tone for papers & theses | `0.20` |
 | `translate` | **⇄ Translate** | Explicit translation across the configured language pair (11 languages, default `EN ⇄ DE`) respecting formal/informal register (never triggers on writing modes) | `0.20` |
 
