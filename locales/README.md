@@ -14,4 +14,4 @@ Lektor ships with **English (`en`)** and **German (`de`)** interface localizatio
    - Compact pill labels short (`tab.*`, `style.*`, `btn.*`) so buttons never clip or wrap inside the `552 pt` macOS HUD or `444 px` Browser Extension popup.
 3. Optionally add a matching WebExtension store metadata file at `clients/browser/_locales/<lang>/messages.json`.
 4. Run `python3 scripts/check-locales.py` to verify 1:1 key and `{placeholder}` parity against `locales/en.json`.
-5. Open a pull request against `main` — maintainers will wire the new locale into `UILanguage` (`L10n.swift`, `popup.js`, `content.js`, and `app.js`) and verify layout widths!
+5. Open a pull request against `main` — both the Windows/Linux desktop app (`clients/desktop/src-tauri/build.rs`) and `Lektor.app` (`bundle-app.sh` + `L10n.swift`) automatically discover and bundle any validated `locales/<lang>.json` pack! Maintainers will verify layout widths across all surfaces.

@@ -9,7 +9,9 @@ pub mod secrets;
 pub mod settings;
 mod window;
 
-pub use commands::{EngineOption, LocalCheckOutput, PlatformInfo, UpdateCheckOutput};
+pub use commands::{
+    EngineOption, LocalCheckOutput, LocalePackMeta, PlatformInfo, UpdateCheckOutput,
+};
 
 use client::GatewayProviderInfo;
 use platform::{is_wayland_session, parse_summon_args, setup_tray_and_shortcuts};
@@ -208,6 +210,7 @@ pub fn run() -> Result<(), tauri::Error> {
             commands::lektor_list_languages,
             commands::lektor_fetch_gateway_providers,
             commands::lektor_list_available_engines,
+            commands::lektor_list_locales,
             commands::lektor_get_locale,
             commands::lektor_check_local,
             commands::lektor_get_settings,

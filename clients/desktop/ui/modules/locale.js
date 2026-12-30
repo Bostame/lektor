@@ -3,10 +3,11 @@
 import { $, invoke, setStatus, setText, state, t, toggleHidden } from "./state.js";
 
 export async function loadAndApplyLocale(uiLang) {
-  const resolved =
-    uiLang === "de" || (uiLang === "auto" && (navigator.language || "").toLowerCase().startsWith("de"))
-      ? "de"
-      : "en";
+  const raw =
+    !uiLang || uiLang === "auto"
+      ? (navigator.language || "en").toLowerCase()
+      : String(uiLang).toLowerCase();
+  const resolved = raw.split(/[-_]/)[0] || "en";
   try {
     state.locale = (await invoke("lektor_get_locale", { code: resolved })) || {};
     document.querySelectorAll("[data-i18n]").forEach((el) => {
