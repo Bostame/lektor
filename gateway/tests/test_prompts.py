@@ -461,3 +461,46 @@ def test_bengali_script_detection_and_capabilities() -> None:
         )
         == LanguageCode.BN
     )
+
+
+def test_domain_split_reexports_and_zero_io_purity() -> None:
+    import ast
+    from pathlib import Path
+
+    from lektor_gateway.domain import guardrails, languages, prompts
+
+    # Backwards-compatible re-exports from domain.prompts must alias the canonical modules
+    for name in (
+        "LANGUAGE_META",
+        "LanguageMeta",
+        "detect_language_from_pair",
+        "looks_likely_german_text",
+        "normalize_language_pair",
+        "resolve_editing_language",
+        "resolve_translation_target",
+    ):
+        assert getattr(prompts, name) is getattr(languages, name)
+
+    for name in (
+        "EXPLAIN_DELIMITER",
+        "is_hijacked_output",
+        "sanitize_instruction",
+        "sanitize_protected_terms",
+        "split_rewritten_and_explanations",
+        "strip_chat_preamble",
+    ):
+        assert getattr(prompts, name) is getattr(guardrails, name)
+
+    # Pure domain layer invariant (GW-01): zero network or filesystem I/O imports
+    forbidden_io = {"httpx", "urllib", "socket", "subprocess", "pathlib", "os", "shutil", "http"}
+    domain_dir = Path(prompts.__file__).resolve().parent
+    for py_file in sorted(domain_dir.rglob("*.py")):
+        tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    top = alias.name.split(".", 1)[0]
+                    assert top not in forbidden_io, f"{py_file.name} must not import {top}"
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                top = node.module.split(".", 1)[0]
+                assert top not in forbidden_io, f"{py_file.name} must not import {top}"

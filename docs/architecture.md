@@ -29,8 +29,10 @@ gateway/src/lektor_gateway/
 │   ├── middleware.py        # RequestID, Process-Time header, bounded Token-Bucket Rate Limiter (/v1 & /mcp)
 │   └── errors.py            # RFC 7807 Problem Details exceptions
 ├── domain/
-│   ├── models.py            # Strict Pydantic v2 contracts (8 RewriteModes, Language, Formality, DiffOp)
-│   └── prompts.py           # Bilingual EN/DE prompts, <text> wrapping, OWASP LLM01 sanitizers, ---EXPLAIN---
+│   ├── models.py            # Strict Pydantic v2 contracts (8 RewriteModes, 11 Languages, Formality, DiffOp)
+│   ├── languages.py         # Single-source LANGUAGE_META, pair normalization & deterministic language detection
+│   ├── guardrails.py        # Multilingual OWASP LLM01 sanitizers, preamble/drift guards & ---EXPLAIN--- parser
+│   └── prompts.py           # Prompt templates, <text> wrapping, system/user prompt assembly & compat re-exports
 ├── services/
 │   ├── llm_client.py        # LLMProvider ABC + OpenAI-compat & native Anthropic Claude clients + Registry
 │   ├── diff_engine.py       # Bounded granular word-level LCS diff engine
