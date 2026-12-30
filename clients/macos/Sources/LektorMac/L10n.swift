@@ -176,6 +176,11 @@ enum L10n {
         "engine.autoDefault": "Auto (Default)",
         "engine.configure": "Configure Engines…",
         "route.usesDefaultAbove": "· Uses Default Engine above",
+        "perm.postUpdateTitle": "Lektor updated — refresh Accessibility permission to restore shortcuts.",
+        "perm.refreshButton": "Refresh Permission",
+        "perm.refreshing": "Refreshing…",
+        "perm.manualFallback": "In Accessibility Settings, remove Lektor (−) then re-add it (+).",
+        "perm.copyCommand": "Copy Command",
     ]
 
     private static let de: [String: String] = [
@@ -310,6 +315,11 @@ enum L10n {
         "engine.autoDefault": "Auto (Standard)",
         "engine.configure": "Engines konfigurieren…",
         "route.usesDefaultAbove": "· Verwendet Standard-Engine oben",
+        "perm.postUpdateTitle": "Lektor wurde aktualisiert — Bedienungshilfen kurz erneuern für Kurzbefehle.",
+        "perm.refreshButton": "Berechtigung erneuern",
+        "perm.refreshing": "Erneuert…",
+        "perm.manualFallback": "In den Bedienungshilfen Lektor entfernen (−) und neu hinzufügen (+).",
+        "perm.copyCommand": "Befehl kopieren",
     ]
 
     static func t(_ key: String, locale: UILanguage, _ params: [String: String] = [:]) -> String {

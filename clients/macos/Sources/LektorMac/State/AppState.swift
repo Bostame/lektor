@@ -465,8 +465,15 @@ final class AppState: ObservableObject {
         case failed(String)
     }
     @Published var updateStatus: UpdateUIStatus = .idle
+    @Published var needsPermissionRefresh: Bool = false
+    @Published var isRefreshingPermission: Bool = false
+    @Published var permissionRefreshNeedsManualFallback: Bool = false
+    @Published var permissionCommandCopied: Bool = false
+    var dismissedPermissionRefreshThisSession: Bool = false
+    var permissionPollTask: Task<Void, Never>?
     static let updateCheckIntervalSeconds: TimeInterval = 24 * 60 * 60
     static let lastUpdateCheckKey = "lektor.lastUpdateCheckAt"
+    static let lastTrustedVersionKey = "lektor.lastTrustedAppVersion"
 
 
     var activePrimaryTab: PrimaryTab {

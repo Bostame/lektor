@@ -27,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         state.applyThemeAppearance()
+        state.evaluatePostUpdateAccessibilityStatus()
         setupEditMenu()
         setupStatusItem()
         NSApp.servicesProvider = self
@@ -405,6 +406,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         isDismissing = false
         let targetScreen = activeDisplayScreen()
         state.adaptLayout(for: targetScreen)
+        state.evaluatePostUpdateAccessibilityStatus()
         state.checkForUpdatesIfDue()
 
         if let existing = floatingWindow {

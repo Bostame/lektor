@@ -727,6 +727,21 @@ struct SettingsView: View {
                                     .font(.system(size: 11.5, weight: .medium))
                                     .foregroundColor(LektorTheme.suggestion)
                             }
+                        } else if state.needsPermissionRefresh {
+                            HStack(spacing: 6) {
+                                if state.permissionRefreshNeedsManualFallback {
+                                    Button(state.permissionCommandCopied ? state.t("btn.copied") : state.t("perm.copyCommand")) {
+                                        state.copyManualTCCResetCommand()
+                                    }
+                                    .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
+                                    .help(GlobalHotkeyManager.manualTCCResetCommand)
+                                }
+                                Button(state.isRefreshingPermission ? state.t("perm.refreshing") : state.t("perm.refreshButton")) {
+                                    state.refreshPostUpdateAccessibilityPermission()
+                                }
+                                .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
+                                .disabled(state.isRefreshingPermission)
+                            }
                         } else {
                             Button(state.t("btn.enable")) {
                                 _ = GlobalHotkeyManager.hasAccessibilityPermission(prompt: true)
