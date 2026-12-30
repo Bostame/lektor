@@ -9,7 +9,9 @@ pub mod secrets;
 pub mod settings;
 mod window;
 
-pub use commands::{EngineOption, LocalCheckOutput, LocalePackMeta, PlatformInfo, UpdateCheckOutput};
+pub use commands::{
+    EngineOption, LocalCheckOutput, LocalePackMeta, PlatformInfo, UpdateCheckOutput,
+};
 
 use client::GatewayProviderInfo;
 use platform::{is_wayland_session, parse_summon_args, setup_tray_and_shortcuts};

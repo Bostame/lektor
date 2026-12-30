@@ -716,8 +716,12 @@ mod tests {
     #[test]
     fn scalable_locale_loader_resolves_bcp47_and_falls_back_to_english() {
         let locales = available_locales();
-        assert!(locales.iter().any(|l| l.code == "en" && l.label == "English"));
-        assert!(locales.iter().any(|l| l.code == "de" && l.label == "Deutsch"));
+        assert!(locales
+            .iter()
+            .any(|l| l.code == "en" && l.label == "English"));
+        assert!(locales
+            .iter()
+            .any(|l| l.code == "de" && l.label == "Deutsch"));
 
         let de = lookup_embedded_locale("de-AT");
         assert!(de.contains("Prüfen"));
