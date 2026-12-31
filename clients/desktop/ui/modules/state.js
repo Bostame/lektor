@@ -149,7 +149,7 @@ export const state = {
   platform: {
     os: "linux",
     is_wayland: false,
-    version: "0.8.3",
+    version: "0.9.0",
     shortcut_prefix: "Alt+Shift",
     can_setup_gnome_shortcuts: false,
     gnome_shortcuts_installed: false,
