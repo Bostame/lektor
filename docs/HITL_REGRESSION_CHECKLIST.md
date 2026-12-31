@@ -1,6 +1,6 @@
 # Lektor HITL Regression Checklist (`docs/HITL_REGRESSION_CHECKLIST.md`)
 
-Run this human-in-the-loop (HITL) checklist locally after every Phase 9 modularization PR and before every release tag. Every item below reflects an existing cross-platform guarantee that **must never regress**.
+Run this human-in-the-loop (HITL) checklist locally after every major PR and before every release tag. Every item below reflects an existing cross-platform guarantee that **must never regress**.
 
 > Companion automated checks live in [`docs/AUDIT_PLAYBOOK.md`](AUDIT_PLAYBOOK.md).
 
@@ -26,7 +26,7 @@ Run this human-in-the-loop (HITL) checklist locally after every Phase 9 modulari
 - [ ] **Global Hotkeys:** `⌥⌘L` (Fix / toggle), `⌃⌥R` (Rewrite), and `⌃⌥T` (Translate) capture selected text reliably across native apps and Electron apps (Slack, VS Code, eM Client) and paste back on `⇧⌘↩` / Apply.
 - [ ] **Right-Click `NSServices`:** *Services → Lektor: Fix / Rewrite / Translate* works in Apple Mail / Notes / TextEdit.
 - [ ] **Selection Quick Button:** Hover-expand `[ Fix · Rewrite · Translate ]` appears beside highlighted text, clamps inside screen bounds, and respects the smart ignore list.
-- [ ] **Window Geometry & Motion:** Top-header `0.75 pt` hairline divider aligns cleanly; width adapts per display (`552 / 588 / 640 pt`), clamps above Dock, preserves manual resize width, and produces **zero vertical bounce** on `Fix ↔ Rewrite ↔ Translate` tab switches (`UX-04`).
+- [ ] **Window Geometry & Motion:** Top-header `0.75 pt` hairline divider aligns cleanly; width adapts per display (`584 / 604 / 640 pt`), clamps above Dock, preserves manual resize width, and produces **zero vertical bounce** on `Fix ↔ Rewrite ↔ Translate` tab switches (`UX-04`).
 - [ ] **Settings & Keychain:** Bounded 3-zone Settings scroll keeps footer pinned; `Save` / `Cancel` rolls back draft edits cleanly; incomplete Default Engine or Per-Action Routing credentials block Save; single `"Lektor API Keys"` Keychain item stores per-provider keys; 0-token `Test` updates persistent fingerprint-verified `● Connected` badge; `Check updates` verifies SHA-256 against GitHub Releases.
 - [ ] **Onboarding & Accessibility:** 3-step centered onboarding renders cleanly with live Accessibility polling; post-update 1-click **Refresh Permission** banner (`tccutil` reset + 1 s polling + `−`/`+` manual fallback + Copy Command + session dismiss) and detached post-quit in-app TCC reset work cleanly.
 - [ ] **Themes & Locale:** `Auto / Dark / Light` themes (cold launch without flash) and `English` / `Deutsch` labels render with zero clipping and retain macOS-specific copy (`"menu bar"` / `"Menüleiste"`); community `locales/<lang>.json` packs bundled in `Contents/Resources/locales/` load cleanly; Crimson Red appears only on Quit.
@@ -38,7 +38,7 @@ Run this human-in-the-loop (HITL) checklist locally after every Phase 9 modulari
 
 - [ ] **Windows Hotkeys & Lifecycle:** `Ctrl+Alt+L/R/T` capture and Apply paste back cleanly; NSIS uninstall cleans OS Credential Manager entries; Microsoft Store `.msix` launches cleanly.
 - [ ] **Linux Hotkeys & Tray Safety:** `Alt+Shift+L/R/T` work on X11; Ubuntu GNOME Wayland 1-click shortcut setup registers `--summon` bindings; launching without `libayatana-appindicator3` (e.g. minimal Flatpak/Linux) starts without panicking.
-- [ ] **Window Sizing & Banner:** Screen-adaptive sizing (`552 / 588 / 640`) matches macOS; Settings validation error banner stays pinned full-width above scrolled cards.
+- [ ] **Window Sizing & Banner:** Screen-adaptive sizing (`584 / 604 / 640`) matches macOS; Settings validation error banner stays pinned full-width above scrolled cards.
 - [ ] **Settings, Vault & Streaming:** OS Credential Manager / Secret Service persists keys cleanly (`zeroize` on drop); 2-step onboarding validates inputs; live SSE streaming renders smoothly; session-only HUD Engine Switcher updates active tab without mutating saved defaults.
 - [ ] **Embedded `harper-core`:** Offline English grammar hints run locally with zero server or network access.
 - [ ] **Themes & Locale:** `Auto / Dark / Light` and `English` / `Deutsch` (plus any `locales/*.json` pack discovered via `build.rs` / `lektor_list_locales`) show zero clipping, contrast issues, or native blue dropdown flashes.

@@ -4,8 +4,8 @@
 
 | Version | Supported |
 | --- | --- |
-| `0.7.x` / `0.8.x` | Yes |
-| `< 0.7.0` | Upgrade to latest release |
+| `0.8.x` / `0.9.x` | Yes |
+| `< 0.8.0` | Upgrade to latest release |
 
 ## Security & Privacy Guarantees
 - **Zero Telemetry & Zero User-Text Logging:** Lektor never logs user input or LLM responses.
