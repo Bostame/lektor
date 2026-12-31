@@ -327,11 +327,23 @@ mod tests {
         assert!(is_gateway_stream_fallback_error(
             "Could not connect to Lektor Gateway (check URL, TLS, or network)."
         ));
-        assert!(is_gateway_stream_fallback_error("Gateway stream interrupted."));
-        assert!(is_gateway_stream_fallback_error("Gateway stream timed out."));
-        assert!(is_gateway_stream_fallback_error("Empty stream response from Lektor Gateway."));
-        assert!(is_gateway_stream_fallback_error("Lektor Gateway returned HTTP 404."));
-        assert!(!is_gateway_stream_fallback_error("Lektor Gateway returned HTTP 401."));
-        assert!(!is_gateway_stream_fallback_error("Lektor Gateway returned HTTP 429."));
+        assert!(is_gateway_stream_fallback_error(
+            "Gateway stream interrupted."
+        ));
+        assert!(is_gateway_stream_fallback_error(
+            "Gateway stream timed out."
+        ));
+        assert!(is_gateway_stream_fallback_error(
+            "Empty stream response from Lektor Gateway."
+        ));
+        assert!(is_gateway_stream_fallback_error(
+            "Lektor Gateway returned HTTP 404."
+        ));
+        assert!(!is_gateway_stream_fallback_error(
+            "Lektor Gateway returned HTTP 401."
+        ));
+        assert!(!is_gateway_stream_fallback_error(
+            "Lektor Gateway returned HTTP 429."
+        ));
     }
 }
