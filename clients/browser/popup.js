@@ -240,14 +240,123 @@ const updateChecker = createUpdateChecker({
 });
 const initExtensionUpdateChecker = updateChecker.initExtensionUpdateChecker;
 
-function setActiveTab(tab) {
+const POPUP_DRAFT_KEY = "lektor_popup_draft";
+const isTabMode = new URLSearchParams(window.location.search).get("tab") === "1";
+if (isTabMode) {
+  document.documentElement.classList.add("is-tab-mode");
+  document.body.classList.add("is-tab-mode");
+}
+let activeTabName = "general";
+
+function savePopupDraft(onDone) {
+  const session = chrome.storage?.session;
+  if (!session) {
+    if (typeof onDone === "function") onDone();
+    return;
+  }
+  // RAM-only non-secret draft so switching to a password manager never loses tab, engine, or URL.
+  const draft = {
+    tab: activeTabName,
+    defaultEngine: defaultEngineSel?.value || "",
+    gatewayUrl: gatewayUrlInput?.value || "",
+    directBaseUrl: directBaseUrlInput?.value || "",
+    directModel: directModelInput?.value || "",
+  };
+  try {
+    session.set({ [POPUP_DRAFT_KEY]: draft }, () => {
+      void chrome.runtime.lastError;
+      if (typeof onDone === "function") onDone();
+    });
+  } catch {
+    if (typeof onDone === "function") onDone();
+  }
+}
+
+function clearPopupDraft() {
+  const session = chrome.storage?.session;
+  if (!session) return;
+  try {
+    session.remove(POPUP_DRAFT_KEY, () => {
+      void chrome.runtime.lastError;
+    });
+  } catch {}
+}
+
+function restorePopupDraft(onRestored) {
+  const session = chrome.storage?.session;
+  if (!session) {
+    if (typeof onRestored === "function") onRestored();
+    return;
+  }
+  try {
+    session.get(POPUP_DRAFT_KEY, (res) => {
+      if (chrome.runtime.lastError || !res || !res[POPUP_DRAFT_KEY]) {
+        if (typeof onRestored === "function") onRestored();
+        return;
+      }
+      const d = res[POPUP_DRAFT_KEY];
+      if (d.tab === "ai" || d.tab === "general") {
+        setActiveTab(d.tab, { persistDraft: false });
+      }
+      if (d.defaultEngine && defaultEngineSel) {
+        if (d.defaultEngine === "gateway") {
+          modeSel.value = "gateway";
+        } else {
+          modeSel.value = "direct";
+          if (directPresetSel) directPresetSel.value = d.defaultEngine;
+          if (directApiKeyInput) {
+            directApiKeyInput.value = currentProviderKeys[d.defaultEngine] || "";
+          }
+          if (directBaseUrlInput) {
+            directBaseUrlInput.value =
+              d.directBaseUrl ||
+              currentRouteBaseUrls[d.defaultEngine] ||
+              PRESET_DEFAULTS[d.defaultEngine]?.baseUrl ||
+              "";
+          }
+          if (directModelInput) {
+            const hasKey =
+              d.defaultEngine === "ollama" ||
+              d.defaultEngine === "custom" ||
+              Boolean((currentProviderKeys[d.defaultEngine] || "").trim());
+            directModelInput.placeholder = hasKey
+              ? PRESET_DEFAULTS[d.defaultEngine]?.model || "Model ID"
+              : "Add API key & click Test…";
+            directModelInput.value =
+              typeof d.directModel === "string"
+                ? d.directModel
+                : currentRouteModels[d.defaultEngine] || "";
+          }
+        }
+        defaultEngineSel.value = d.defaultEngine;
+      } else {
+        if (typeof d.directBaseUrl === "string" && d.directBaseUrl && directBaseUrlInput) {
+          directBaseUrlInput.value = d.directBaseUrl;
+        }
+        if (typeof d.directModel === "string" && d.directModel && directModelInput) {
+          directModelInput.value = d.directModel;
+        }
+      }
+      if (typeof d.gatewayUrl === "string" && d.gatewayUrl && gatewayUrlInput) {
+        gatewayUrlInput.value = d.gatewayUrl;
+      }
+      if (typeof onRestored === "function") onRestored();
+    });
+  } catch {
+    if (typeof onRestored === "function") onRestored();
+  }
+}
+
+function setActiveTab(tab, { persistDraft = true } = {}) {
   const isAi = tab === "ai";
+  activeTabName = isAi ? "ai" : "general";
   tabGeneralBtn?.classList.toggle("active", !isAi);
   tabAiBtn?.classList.toggle("active", isAi);
   tabGeneralBtn?.setAttribute("aria-selected", String(!isAi));
   tabAiBtn?.setAttribute("aria-selected", String(isAi));
   panelGeneral?.classList.toggle("hidden", isAi);
   panelAi?.classList.toggle("hidden", !isAi);
+  if (persistDraft) savePopupDraft();
 }
 
 function getUniqueRoutedProviders() {
@@ -1231,6 +1340,7 @@ function saveSettings(andTest = false) {
         flashButtonState("saveBtn", "err", "✕ Failed", "Save Settings", 1500);
         return;
       }
+      clearPopupDraft();
       if (typeof afterSave === "function") afterSave();
     });
   };
@@ -1240,6 +1350,7 @@ function saveSettings(andTest = false) {
     // which would otherwise discard unsaved inputs and drop the callback.
     chrome.storage.local.set(payload, () => {
       void chrome.runtime.lastError;
+      clearPopupDraft();
     });
     chrome.permissions.request({ origins: customOrigins }, (granted) => {
       if (chrome.runtime.lastError) return;
@@ -1326,13 +1437,34 @@ chrome.storage.local.get(DEFAULTS, (cfg) => {
   renderPauseUI();
   if (routingDetails) routingDetails.open = false;
   syncVisibility();
-  if (cfg.connectionMode === "gateway") {
-    loadProviders(cfg.provider || "");
-  }
+  restorePopupDraft(() => {
+    syncVisibility();
+    if (modeSel?.value === "gateway") {
+      loadProviders(cfg.provider || "");
+    }
+  });
   applyPopupTheme(cfg.themeMode || "auto");
   applyPopupI18n(cfg.uiLanguage || "auto");
   initExtensionUpdateChecker(cfg.autoCheckUpdates !== false);
 });
+
+document.getElementById("openInTabBtn")?.addEventListener("click", () => {
+  savePopupDraft(() => {
+    const url = chrome.runtime.getURL("popup.html?tab=1");
+    if (chrome.tabs?.create) {
+      chrome.tabs.create({ url }, () => {
+        void chrome.runtime.lastError;
+        window.close();
+      });
+    } else {
+      window.open(url, "_blank", "noopener");
+    }
+  });
+});
+
+gatewayUrlInput?.addEventListener("input", () => savePopupDraft());
+directBaseUrlInput?.addEventListener("input", () => savePopupDraft());
+directModelInput?.addEventListener("input", () => savePopupDraft());
 
 tabGeneralBtn?.addEventListener("click", () => setActiveTab("general"));
 tabAiBtn?.addEventListener("click", () => setActiveTab("ai"));
@@ -1358,6 +1490,7 @@ defaultEngineSel?.addEventListener("change", () => {
     detectedModelsWrap?.classList.add("hidden");
   }
   syncVisibility();
+  savePopupDraft();
 });
 gatewayUrlInput?.addEventListener("input", () => {
   clearVerified("gateway");

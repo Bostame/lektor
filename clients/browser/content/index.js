@@ -441,6 +441,7 @@
 
   function removeBadge() {
     clearBadgeTimers();
+    stopLayoutShiftWatcher();
     badgeShowingConfirmation = false;
     removeUnderlines();
     if (badgeHost) {
@@ -713,6 +714,54 @@
     underlineHost.shadowRoot.replaceChildren(ulStyle, ...barNodes);
   }
 
+  let layoutWatchTimer = null;
+  let lastTrackedRect = null;
+
+  function stopLayoutShiftWatcher() {
+    if (layoutWatchTimer) {
+      clearInterval(layoutWatchTimer);
+      layoutWatchTimer = null;
+    }
+    lastTrackedRect = null;
+  }
+
+  function syncLayoutIfMoved() {
+    if (!badgeHost || !focusedEditable) {
+      stopLayoutShiftWatcher();
+      return;
+    }
+    if (!isRuntimeAlive() || !focusedEditable.isConnected) {
+      removeBadge();
+      return;
+    }
+    const rect = getVisibleEditableRect(focusedEditable);
+    if (!rect) {
+      removeBadge();
+      return;
+    }
+    if (
+      !lastTrackedRect ||
+      Math.abs(rect.left - lastTrackedRect.left) > 1 ||
+      Math.abs(rect.top - lastTrackedRect.top) > 1 ||
+      Math.abs(rect.width - lastTrackedRect.width) > 1 ||
+      Math.abs(rect.height - lastTrackedRect.height) > 1
+    ) {
+      lastTrackedRect = { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
+      removeWordFixCard();
+      repositionBadge(focusedEditable);
+    }
+  }
+
+  function startLayoutShiftWatcher(el) {
+    const rect = getVisibleEditableRect(el);
+    lastTrackedRect = rect
+      ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
+      : null;
+    if (!layoutWatchTimer) {
+      layoutWatchTimer = setInterval(syncLayoutIfMoved, 220);
+    }
+  }
+
   function repositionBadge(el) {
     if (!badgeHost) return;
     if (!isRuntimeAlive()) {
@@ -724,6 +773,7 @@
       removeBadge();
       return;
     }
+    lastTrackedRect = { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
     const anchor = badgeHost.shadowRoot?.querySelector(".badge-wrap, .pill");
     if (!anchor) return;
     const pos = computeBadgePosition(rect, badgePillWidth);
@@ -1430,6 +1480,7 @@
       badgeHost.attachShadow({ mode: "open" });
       document.documentElement.appendChild(badgeHost);
     }
+    startLayoutShiftWatcher(el);
     const { top, left } = computeBadgePosition(rect, badgePillWidth);
     const lightDone = isHudLightMode();
     const doneStyle = styleNode(`
@@ -1535,6 +1586,7 @@
       badgeHost.attachShadow({ mode: "open" });
       document.documentElement.appendChild(badgeHost);
     }
+    startLayoutShiftWatcher(el);
 
     badgePillWidth = 116;
     const { top, left } = computeBadgePosition(rect, badgePillWidth);
@@ -2283,6 +2335,18 @@
     removeSelectionButton();
     if (badgeHost) repositionBadge(focusedEditable);
   });
+
+  // Catch SPA layout shifts (e.g. closing a sibling Gmail compose window or collapsing a sidebar)
+  // that move the active editor without firing window scroll/resize events.
+  document.addEventListener(
+    "click",
+    () => {
+      if (!badgeHost || !focusedEditable) return;
+      requestAnimationFrame(syncLayoutIfMoved);
+      setTimeout(syncLayoutIfMoved, 120);
+    },
+    true
+  );
 
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
