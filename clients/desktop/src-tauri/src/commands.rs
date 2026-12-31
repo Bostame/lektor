@@ -521,6 +521,7 @@ pub(crate) fn lektor_open_external_url(url: &str) -> Result<(), String> {
     // Strict allowlist of official Lektor URLs only (zero arbitrary shell/URL execution)
     const ALLOWED_URLS: &[&str] = &[
         "https://chromewebstore.google.com/detail/lektor/kiihcfacgomnimolaofkimicpfnnodjo",
+        "https://microsoftedge.microsoft.com/addons/detail/cdjnkdcnhefhdiflpalkimlofkcmcfpm",
         "https://addons.mozilla.org/en-US/firefox/addon/lektor/",
         "https://github.com/Bostame/lektor/releases/latest",
         "https://bostame.github.io/lektor/",

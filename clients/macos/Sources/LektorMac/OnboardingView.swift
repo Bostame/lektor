@@ -532,6 +532,13 @@ struct OnboardingView: View {
                         .font(.system(size: 11))
                         .foregroundColor(.secondary)
                     browserStoreLink(
+                        title: "Edge",
+                        urlString: "https://microsoftedge.microsoft.com/addons/detail/cdjnkdcnhefhdiflpalkimlofkcmcfpm"
+                    )
+                    Text("·")
+                        .font(.system(size: 11))
+                        .foregroundColor(.secondary)
+                    browserStoreLink(
                         title: "Firefox",
                         urlString: "https://addons.mozilla.org/en-US/firefox/addon/lektor/"
                     )
