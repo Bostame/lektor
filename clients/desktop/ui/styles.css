@@ -1247,7 +1247,20 @@ kbd {
 }
 
 .footer-meta {
-  gap: 2px;
+  gap: 3px;
+}
+
+.footer-meta-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.footer-meta-ico {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  color: var(--lk-ok);
 }
 
 .update-pill-group {

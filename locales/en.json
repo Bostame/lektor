@@ -42,6 +42,7 @@
   "btn.detectLocal": "Detect Local",
   "btn.scanning": "Scanning…",
   "btn.fixAll": "Fix All ({count})",
+  "btn.fixHint": "Fix",
   "btn.prev": "Prev",
   "btn.pause": "Pause",
   "btn.paused": "Paused",

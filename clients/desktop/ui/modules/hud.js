@@ -339,7 +339,7 @@ export function renderLocalHints(hints) {
       desc.textContent = labelText;
       const tag = document.createElement("span");
       tag.className = "hint-apply-tag";
-      tag.textContent = t("tab.fix", "Fix");
+      tag.textContent = t("btn.fixHint", "Fix");
       row.append(desc, tag);
       row.addEventListener("click", () => applySingleLocalHint(hint));
       box.appendChild(row);
@@ -664,6 +664,7 @@ export async function runPrimaryAction() {
         const b = $(id);
         if (b) b.disabled = false;
       });
+      if (!state.lastResult) renderLocalHints(state.lastLocalHints || []);
       updatePillarUI();
     }
   }
