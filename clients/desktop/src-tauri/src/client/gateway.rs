@@ -25,6 +25,7 @@ struct GwResp {
     model: String,
 }
 
+#[allow(clippy::too_many_lines)]
 pub(super) async fn call_gateway_stream<F>(
     settings: &DesktopSettings,
     input: &RewriteInput,
