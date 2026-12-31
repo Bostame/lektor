@@ -115,6 +115,49 @@
       flex-direction: column;
       max-height: 600px;
     }
+    html.is-tab-mode {
+      width: 100%;
+    }
+    body.is-tab-mode {
+      width: 100%;
+      max-width: 488px;
+      max-height: none;
+      min-height: auto;
+      margin: 28px auto;
+      border: 1px solid var(--lk-border-subtle);
+      border-radius: 14px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24);
+    }
+    body.is-tab-mode #openInTabBtn {
+      display: none;
+    }
+    .topbar-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .popout-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border-radius: var(--lk-radius-control);
+      border: 1px solid var(--lk-border-control);
+      background: var(--lk-surface-quiet);
+      color: var(--lk-muted);
+      cursor: pointer;
+      transition: background var(--lk-motion-fast), color var(--lk-motion-fast), border-color var(--lk-motion-fast);
+    }
+    .popout-btn:hover {
+      background: var(--lk-hover);
+      color: var(--lk-text);
+    }
+    .popout-btn svg {
+      width: 13px;
+      height: 13px;
+    }
     /* Subtle dark scrollbar only if user expands multiple Per-Action Routing cards */
     .scroll-body {
       padding: 4px 15px 8px;
@@ -880,7 +923,15 @@
       <span>Lektor</span>
       <a id="updateHeaderPill" class="update-pill hidden" href="https://github.com/Bostame/lektor/releases/latest" target="_blank" rel="noopener noreferrer" title="New Lektor release available on GitHub"></a>
     </span>
-    <div class="pause-wrap">
+    <div class="topbar-actions">
+      <button id="openInTabBtn" class="popout-btn" type="button" title="Open in tab (stays open while copying from password managers)" aria-label="Open Lektor Settings in a tab">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9.5 2.5h4v4"/>
+          <path d="M13.5 2.5 7.5 8.5"/>
+          <path d="M12.5 9.2v3.1a1.2 1.2 0 0 1-1.2 1.2H3.7a1.2 1.2 0 0 1-1.2-1.2V4.7a1.2 1.2 0 0 1 1.2-1.2h3.1"/>
+        </svg>
+      </button>
+      <div class="pause-wrap">
       <button id="quickPauseBtn" class="pause-pill" type="button" aria-haspopup="true" aria-expanded="false" title="Pause Lektor on this site or across all sites">
         <svg id="quickPauseIcon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
           <rect x="3.5" y="2.5" width="3" height="11" rx="1"/>
@@ -920,6 +971,7 @@
           <div id="pausedChipsRow" class="chips-row hidden"></div>
         </div>
       </div>
+    </div>
     </div>
   </header>
 
