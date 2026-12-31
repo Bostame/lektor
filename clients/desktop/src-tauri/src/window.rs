@@ -80,6 +80,7 @@ pub(crate) fn summon_main_window(
         return;
     }
 
+    let resolved_pillar = pillar.or(if capture_selection { Some("fix") } else { None });
     let should_capture = capture_selection && !focused && can_send_synthetic_keys();
 
     if should_capture {
@@ -95,11 +96,11 @@ pub(crate) fn summon_main_window(
                 (Some(prev), Some(next)) if prev == next => Some(next),
                 (_, next) => next,
             };
-            present_and_emit_summon(&app_clone, pillar, auto_run, captured);
+            present_and_emit_summon(&app_clone, resolved_pillar, auto_run, captured);
         });
     } else {
         let clip = read_clipboard_snapshot(app);
-        present_and_emit_summon(app, pillar, auto_run, clip);
+        present_and_emit_summon(app, resolved_pillar, auto_run, clip);
     }
 }
 
