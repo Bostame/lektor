@@ -435,10 +435,11 @@ pub(crate) fn lektor_resize_window(app: AppHandle, height: f64) {
         } else {
             current_w
         };
-        let _ = win.set_min_size(Some(tauri::LogicalSize::new(520.0, 270.0)));
         // On Linux GTK3/Wayland, WebKitGTK can hold onto its previous expanded height;
         // briefly applying a max_size hint forces Mutter to commit the shrink configure cycle,
         // then releases max_size ~65 ms later (guarded by a generation counter).
+        // When NOT shrinking, always clear max_size BEFORE set_size so rapid tab switches
+        // never leave the GTK window permanently clamped to an earlier shorter tab height.
         #[cfg(target_os = "linux")]
         let shrinking = clamped_h + 4.0 < current_h;
         #[cfg(target_os = "linux")]
@@ -446,6 +447,8 @@ pub(crate) fn lektor_resize_window(app: AppHandle, height: f64) {
         #[cfg(target_os = "linux")]
         if shrinking {
             let _ = win.set_max_size(Some(tauri::LogicalSize::new(960.0, clamped_h)));
+        } else {
+            let _ = win.set_max_size(None::<tauri::LogicalSize<f64>>);
         }
         #[cfg(not(target_os = "linux"))]
         let _ = current_h;

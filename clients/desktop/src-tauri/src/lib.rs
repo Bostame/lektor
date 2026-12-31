@@ -155,6 +155,7 @@ pub fn run() -> Result<(), tauri::Error> {
                         .last_auto_width
                         .store(adaptive_w.to_bits(), Ordering::Relaxed);
                 }
+                let _ = win.set_min_size(Some(tauri::LogicalSize::new(520.0, 270.0)));
                 let _ = win.set_size(tauri::LogicalSize::new(adaptive_w, 420.0));
                 let _ = win.center();
                 let _ = win.set_always_on_top(initial_pinned);

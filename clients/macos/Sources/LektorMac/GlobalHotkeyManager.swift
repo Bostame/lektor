@@ -316,10 +316,15 @@ final class GlobalHotkeyManager {
 
     /// Captures the currently selected text in the frontmost app while preserving clipboard.
     /// 1) Instant AXSelectedText read (0-2ms, immune to held ⌃/⌥ modifiers)
-    /// 2) Isolated `.privateState` ⌘C fallback with adaptive polling up to 285ms (for Electron apps like eM Client)
-    static func captureSelectionFromFrontmostApp() async -> (text: String?, sourceApp: NSRunningApplication?) {
+    /// 2) Fresh user-copied clipboard text (when user explicitly ran ⌘C since last summon, preventing
+    ///    synthetic ⌘C from copying an empty/current line in editors like VS Code / Antigravity)
+    /// 3) Isolated `.privateState` ⌘C fallback with adaptive polling up to 285ms (for Electron apps like eM Client)
+    static func captureSelectionFromFrontmostApp(
+        lastClipboardChangeCount: Int? = nil
+    ) async -> (text: String?, sourceApp: NSRunningApplication?) {
         let sourceApp = NSWorkspace.shared.frontmostApplication
         let pb = NSPasteboard.general
+        let initialChangeCount = pb.changeCount
         let savedString = pb.string(forType: .string)
 
         guard checkAccessibilityPromptingOnce() else {
@@ -331,14 +336,22 @@ final class GlobalHotkeyManager {
             return (axText, sourceApp)
         }
 
-        // Layer 2: Wait briefly for physical ⌃/⌥ release (max 120ms) so Electron apps don't see ⌃⌥⌘C
+        // Layer 2: If the user just copied fresh text to the clipboard (⌘C) and has no active selection,
+        // use that clipboard text directly instead of sending synthetic ⌘C (which copies the current line in IDEs).
+        if let lastCount = lastClipboardChangeCount,
+           initialChangeCount != lastCount,
+           let savedString,
+           !savedString.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return (savedString, sourceApp)
+        }
+
+        // Layer 3: Wait briefly for physical ⌃/⌥ release (max 120ms) so Electron apps don't see ⌃⌥⌘C
         for _ in 0..<8 {
             let physicalFlags = NSEvent.modifierFlags.intersection([.control, .option])
             if physicalFlags.isEmpty { break }
             try? await Task.sleep(nanoseconds: 15_000_000)
         }
 
-        let initialChangeCount = pb.changeCount
         sendKeyCombo(keyCode: 8, flags: .maskCommand) // isolated ⌘C
 
         // Adaptive polling every 15ms up to 285ms (~30ms on native apps, reliable on Electron/eM Client)

@@ -327,12 +327,15 @@ export function renderLocalHints(hints) {
   fixBtn.classList.toggle("hidden", fixable.length === 0);
 
   hints.slice(0, 6).forEach((hint) => {
+    const labelText = hint.suggestion
+      ? `${hint.original} → ${hint.suggestion} (${hint.reason})`
+      : `${hint.original} ✕ (${hint.reason})`;
     if (hint.is_auto_fixable) {
       const row = document.createElement("button");
       row.type = "button";
       row.className = "hint-item";
       const desc = document.createElement("span");
-      desc.textContent = `${hint.original} → ${hint.suggestion} (${hint.reason})`;
+      desc.textContent = labelText;
       const tag = document.createElement("span");
       tag.className = "hint-apply-tag";
       tag.textContent = t("tab.fix", "Fix");
@@ -343,7 +346,7 @@ export function renderLocalHints(hints) {
       const row = document.createElement("div");
       row.className = "hint-item";
       const desc = document.createElement("span");
-      desc.textContent = `${hint.original} → ${hint.suggestion} (${hint.reason})`;
+      desc.textContent = labelText;
       row.appendChild(desc);
       box.appendChild(row);
     }
@@ -412,9 +415,15 @@ export function renderStreamingPreview() {
   const caret = document.createElement("span");
   caret.className = "streaming-caret";
   body.append(textNode, caret);
+  const wasHidden = sec.classList.contains("hidden");
   $("explainList").classList.add("hidden");
   sec.classList.remove("hidden");
-  resizeWindowImmediate();
+  if (wasHidden) {
+    resizeWindowImmediate();
+  } else {
+    // Debounce mid-stream resizes so token chunks never flood Linux GTK3/Wayland with set_size storms
+    scheduleWindowResize();
+  }
 }
 
 export function renderResult() {
@@ -563,9 +572,17 @@ export function resetInFlightRequest() {
     if (b) b.disabled = false;
   });
   $("resultMeta")?.classList.remove("streaming-pill");
+  if (!state.lastResult) {
+    $("resultSection")?.classList.add("hidden");
+  }
 }
 
 export async function runPrimaryAction() {
+  cancelPendingControlTrigger();
+  if (liveAiTimer) {
+    clearTimeout(liveAiTimer);
+    liveAiTimer = null;
+  }
   showError("");
   const text = $("draftInput").value;
   if (!text.trim()) {
@@ -593,6 +610,10 @@ export async function runPrimaryAction() {
     return;
   }
 
+  if (state.isLoading) {
+    const prevReqId = state.activeRequestId;
+    invoke("lektor_cancel_rewrite", { requestId: prevReqId }).catch(() => {});
+  }
   const reqId = ++state.activeRequestId;
   const cta = $("primaryActionBtn");
   const prevLabel = cta.textContent;

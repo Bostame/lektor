@@ -24,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var isDismissing: Bool = false
     private var lastExternalApp: NSRunningApplication?
     private var workspaceObserver: NSObjectProtocol?
+    private var lastAppliedPasteboardChangeCount: Int = NSPasteboard.general.changeCount
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         state.applyThemeAppearance()
@@ -318,7 +319,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             return
         }
 
-        let (captured, sourceApp) = await GlobalHotkeyManager.captureSelectionFromFrontmostApp()
+        let (captured, sourceApp) = await GlobalHotkeyManager.captureSelectionFromFrontmostApp(
+            lastClipboardChangeCount: lastAppliedPasteboardChangeCount
+        )
+        lastAppliedPasteboardChangeCount = NSPasteboard.general.changeCount
         if let sourceApp, sourceApp.bundleIdentifier != Bundle.main.bundleIdentifier {
             state.sourceApp = sourceApp
             state.applyAppProfileIfAvailable(for: sourceApp)
@@ -340,6 +344,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         switch action {
         case .openOrFix:
             state.selectedMode = .fixGrammar
+            // Always clear any stale Suggested Changes card on ⌥⌘L so Instant Hints (Local) appear immediately.
+            state.archiveAndClearLastResult()
         case .rewrite:
             state.selectedMode = state.lastRewriteStyle
         case .translate:

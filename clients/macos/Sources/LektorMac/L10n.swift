@@ -185,6 +185,7 @@ enum L10n {
         "perm.refreshing": "Refreshing…",
         "perm.manualFallback": "In Accessibility Settings, remove Lektor (−) then re-add it (+).",
         "perm.copyCommand": "Copy Command",
+        "badge.more": "+{count} more",
     ]
 
     private static let de: [String: String] = [
@@ -324,6 +325,7 @@ enum L10n {
         "perm.refreshing": "Erneuert…",
         "perm.manualFallback": "In den Bedienungshilfen Lektor entfernen (−) und neu hinzufügen (+).",
         "perm.copyCommand": "Befehl kopieren",
+        "badge.more": "+{count} weitere",
     ]
 
     private static let cacheLock = NSLock()

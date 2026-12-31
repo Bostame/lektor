@@ -2,7 +2,7 @@
 
 use super::http::{
     build_http_client, normalize_gemini_openai_base, normalize_openai_compat_base,
-    post_with_effort_cascade, read_secret_async, MAX_SSE_BYTES,
+    post_with_effort_cascade, read_secret_async, MAX_SSE_BYTES, STREAM_CHUNK_TIMEOUT,
 };
 use super::prompt::{build_direct_system_prompt, split_direct_explanations};
 use super::{RewriteInput, RewriteOutput};
@@ -188,7 +188,10 @@ where
     let mut stream = resp.bytes_stream();
     let mut raw_buf: Vec<u8> = Vec::new();
     let mut accumulated = String::new();
-    while let Some(chunk_res) = stream.next().await {
+    while let Some(chunk_res) = tokio::time::timeout(STREAM_CHUNK_TIMEOUT, stream.next())
+        .await
+        .map_err(|_| "Stream timed out.".to_owned())?
+    {
         let chunk = chunk_res.map_err(|_| "Stream interrupted.".to_owned())?;
         if raw_buf.len().saturating_add(chunk.len()) > MAX_SSE_BYTES
             || accumulated.len() > MAX_SSE_BYTES

@@ -165,8 +165,7 @@ extension AppState {
 
     /// Cancels any stale in-flight AI request and starts a fresh one immediately (zero duplicate calls).
     func triggerImmediateAI() {
-        debounceTask?.cancel()
-        activeRewriteTask?.cancel()
+        cancelInFlightAI()
         activeRewriteTask = Task { [weak self] in
             guard let self else { return }
             await self.runRewrite()
@@ -451,7 +450,7 @@ extension AppState {
                     formality: effectiveFormality,
                     protectedTerms: protectedTerms
                 )
-                if inputText == snapshot {
+                if activeRewriteGeneration == gen && !Task.isCancelled && inputText == snapshot {
                     if let prev = lastResult {
                         history.insert(prev, at: 0)
                         if history.count > 5 { history = Array(history.prefix(5)) }
@@ -581,7 +580,7 @@ extension AppState {
                     self.streamingText += delta
                 }
             }
-            if inputText == snapshot {
+            if activeRewriteGeneration == gen && !Task.isCancelled && inputText == snapshot {
                 if let prev = lastResult {
                     history.insert(prev, at: 0)
                     if history.count > 5 { history = Array(history.prefix(5)) }
