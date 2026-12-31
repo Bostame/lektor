@@ -51,13 +51,34 @@ pub(crate) fn monitor_adaptive_metrics(win: &tauri::WebviewWindow) -> (f64, f64)
     })
 }
 
+/// Returns `true` when the clipboard text consists solely of `file://` URI(s)
+/// (e.g., GNOME Screenshot `text/uri-list` or copied files from a file manager).
+fn is_file_uri_clipboard(text: &str) -> bool {
+    let mut saw_line = false;
+    for line in text.lines().map(str::trim).filter(|l| !l.is_empty()) {
+        saw_line = true;
+        if !line
+            .as_bytes()
+            .get(..7)
+            .is_some_and(|prefix| prefix.eq_ignore_ascii_case(b"file://"))
+        {
+            return false;
+        }
+    }
+    saw_line
+}
+
 pub(crate) fn read_clipboard_snapshot(app: &AppHandle) -> Option<String> {
     use tauri_plugin_clipboard_manager::ClipboardExt as _;
     app.clipboard()
         .read_text()
         .ok()
         .map(|s| s.trim().to_owned())
-        .filter(|s| !s.is_empty() && s.chars().count() <= lektor_core::MAX_AI_INPUT_CHARS)
+        .filter(|s| {
+            !s.is_empty()
+                && !is_file_uri_clipboard(s)
+                && s.chars().count() <= lektor_core::MAX_AI_INPUT_CHARS
+        })
 }
 
 pub(crate) fn summon_main_window(
@@ -172,5 +193,19 @@ mod tests {
         let (w_large, h_large) = adaptive_panel_metrics(2560.0, 1440.0);
         assert!((w_large - 640.0).abs() < f64::EPSILON);
         assert!((h_large - 820.0).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn file_uri_clipboard_filters_screenshots_only() {
+        assert!(is_file_uri_clipboard(
+            "file:///home/user/Pictures/Screenshots/Screenshot%20from%202026-12-31.png"
+        ));
+        assert!(is_file_uri_clipboard("file:///tmp/a.png\nFILE:///tmp/b.png"));
+        assert!(!is_file_uri_clipboard(""));
+        assert!(!is_file_uri_clipboard("Open file:///tmp/a.txt in your editor."));
+        assert!(!is_file_uri_clipboard("Yesterday I goed to the store."));
+        // Multi-byte UTF-8 around byte index 7 must never panic.
+        assert!(!is_file_uri_clipboard("Übung für äöü"));
+        assert!(!is_file_uri_clipboard("আমি আজকে অফিসে যাচ্ছি।"));
     }
 }

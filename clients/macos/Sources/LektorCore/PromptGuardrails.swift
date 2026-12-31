@@ -355,4 +355,19 @@ public enum PromptGuardrails {
         }
         return Array(result.prefix(40))
     }
+
+    /// Returns `true` when clipboard text consists solely of `file://` URI(s)
+    /// (e.g., copied screenshots or Finder/file-manager URI lists).
+    public static func isFileURIClipboard(_ text: String) -> Bool {
+        var sawLine = false
+        for raw in text.split(whereSeparator: \.isNewline) {
+            let line = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            if line.isEmpty { continue }
+            sawLine = true
+            if !line.lowercased().hasPrefix("file://") {
+                return false
+            }
+        }
+        return sawLine
+    }
 }

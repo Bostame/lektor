@@ -462,6 +462,16 @@ struct LektorCoreTestsMain {
                 PromptGuardrails.detectLanguageCode(text: "আমি আজকে অফিসে যাচ্ছি।", pair: ["en", "bn"]) ?? "",
                 "bn"
             )
+            assertEqual(
+                "testFileURIClipboardFiltersScreenshotURI",
+                String(PromptGuardrails.isFileURIClipboard("file:///Users/test/Desktop/Screenshot.png")),
+                "true"
+            )
+            assertEqual(
+                "testFileURIClipboardAllowsNormalProseWithFileURI",
+                String(PromptGuardrails.isFileURIClipboard("Open file:///tmp/a.txt in your editor.")),
+                "false"
+            )
         }
 
         // 19. Post-update Accessibility TCC cdhash invalidation detection
