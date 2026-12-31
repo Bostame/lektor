@@ -219,9 +219,21 @@ export function syncPinButton() {
   if (!btn) return;
   btn.classList.toggle("active-accent", state.isPinned);
   btn.setAttribute("aria-pressed", String(state.isPinned));
-  btn.title = state.isPinned
-    ? t("tooltip.unpin", "Pinned on top — click to auto-hide when clicking another app")
-    : t("tooltip.pin", "Auto-hides when clicking away — click to pin window on top");
+  if (state.platform?.is_wayland) {
+    btn.title = state.isPinned
+      ? t(
+          "tooltip.unpinWayland",
+          "Kept open when clicking away — click to auto-hide (for Always on Top on Wayland, use Alt+Space)"
+        )
+      : t(
+          "tooltip.pinWayland",
+          "Auto-hides when clicking away — click to keep open (Wayland blocks Always on Top; use Alt+Space)"
+        );
+  } else {
+    btn.title = state.isPinned
+      ? t("tooltip.unpin", "Pinned on top — click to auto-hide when clicking another app")
+      : t("tooltip.pin", "Auto-hides when clicking away — click to pin window on top");
+  }
 }
 
 export function toggleHidden(id, hide) {

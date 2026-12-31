@@ -310,6 +310,7 @@ export function wireEvents() {
       resetInFlightRequest();
       if (!state.lastResult) $("resultSection").classList.add("hidden");
     }
+    state.lastSummonClipboard = "";
     if (state.lastResult && val !== state.lastResult.rewritten_text) {
       state.lastResult = null;
       renderResult();
@@ -334,6 +335,7 @@ export function wireEvents() {
         language: state.language,
       });
       $("draftInput").value = out.fixed_text;
+      state.lastSummonClipboard = "";
       state.lastResult = null;
       renderResult();
       updateCounter();
@@ -441,6 +443,7 @@ export function wireEvents() {
   $("useAsInputBtn").addEventListener("click", () => {
     if (!state.lastResult) return;
     $("draftInput").value = state.lastResult.rewritten_text;
+    state.lastSummonClipboard = "";
     state.lastResult = null;
     renderResult();
     updateCounter();

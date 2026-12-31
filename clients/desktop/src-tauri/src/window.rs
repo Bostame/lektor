@@ -21,12 +21,12 @@ pub(crate) fn now_epoch_ms() -> u64 {
 }
 
 /// Screen-adaptive HUD default geometry matching macOS (`AppState.swift`):
-/// compact laptop (`<= 1520`) -> `552`, standard (`<= 2040`) -> `588`, large 27"–32" -> `640`.
+/// compact laptop (`<= 1520`) -> `584`, standard (`<= 2040`) -> `604`, large 27"–32" -> `640`.
 fn adaptive_panel_metrics(logical_w: f64, logical_h: f64) -> (f64, f64) {
     let target_w: f64 = if logical_w <= 1520.0 {
-        552.0
+        584.0
     } else if logical_w <= 2040.0 {
-        588.0
+        604.0
     } else {
         640.0
     };
@@ -43,7 +43,7 @@ pub(crate) fn monitor_adaptive_metrics(win: &tauri::WebviewWindow) -> (f64, f64)
         .ok()
         .flatten()
         .or_else(|| win.primary_monitor().ok().flatten());
-    mon.map_or((588.0, 740.0), |m| {
+    mon.map_or((604.0, 740.0), |m| {
         let scale = m.scale_factor().max(0.5);
         let logical_w = f64::from(m.size().width) / scale;
         let logical_h = f64::from(m.size().height) / scale;
@@ -161,11 +161,11 @@ mod tests {
     #[test]
     fn adaptive_panel_metrics_match_macos_breakpoints() {
         let (w_laptop, h_laptop) = adaptive_panel_metrics(1440.0, 900.0);
-        assert!((w_laptop - 552.0).abs() < f64::EPSILON);
+        assert!((w_laptop - 584.0).abs() < f64::EPSILON);
         assert!((h_laptop - 810.0).abs() < f64::EPSILON);
 
         let (w_std, h_std) = adaptive_panel_metrics(1920.0, 1080.0);
-        assert!((w_std - 588.0).abs() < f64::EPSILON);
+        assert!((w_std - 604.0).abs() < f64::EPSILON);
         assert!((h_std - 820.0).abs() < f64::EPSILON);
 
         let (w_large, h_large) = adaptive_panel_metrics(2560.0, 1440.0);
