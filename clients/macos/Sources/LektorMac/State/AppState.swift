@@ -409,7 +409,7 @@ final class AppState: ObservableObject {
 
     /// Screen-adaptive HUD geometry (recomputed automatically per active monitor:
     /// compact laptop vs standard desktop vs large 27"–32" external display).
-    @Published var panelWidth: CGFloat = 588
+    @Published var panelWidth: CGFloat = 604
     @Published var editorHeight: CGFloat = 100
     @Published var resultMaxHeight: CGFloat = 175
     @Published var settingsScrollMaxHeight: CGFloat = 520
@@ -421,11 +421,11 @@ final class AppState: ObservableObject {
         let targetResultMax: CGFloat
 
         if visible.width <= 1520 {
-            targetWidth = 552
-            targetEditor = 92
-            targetResultMax = 150
+            targetWidth = 584
+            targetEditor = 96
+            targetResultMax = 160
         } else if visible.width <= 2040 {
-            targetWidth = 588
+            targetWidth = 604
             targetEditor = 100
             targetResultMax = 175
         } else {

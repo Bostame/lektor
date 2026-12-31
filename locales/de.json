@@ -129,6 +129,8 @@
   "tooltip.swapPair": "Primär- und Sekundärsprache tauschen",
   "tooltip.pin": "Blendet beim Wegklicken aus — klicken zum Anpinnen",
   "tooltip.unpin": "Immer im Vordergrund — klicken zum automatischen Ausblenden",
+  "tooltip.pinWayland": "Blendet beim Wegklicken aus — klicken zum Offenhalten (Wayland blockiert Immer im Vordergrund; Alt+Leertaste nutzen)",
+  "tooltip.unpinWayland": "Bleibt beim Wegklicken offen — klicken zum Ausblenden (für Immer im Vordergrund unter Wayland Alt+Leertaste nutzen)",
   "btn.saved": "Gespeichert",
   "btn.welcomeGuide": "Einführung",
   "btn.clearKey": "Schlüssel löschen",

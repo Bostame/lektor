@@ -304,6 +304,7 @@ function applySingleLocalHint(hint) {
     if (idx === -1) return;
     draftEl.value = text.slice(0, idx) + hint.suggestion + text.slice(idx + hint.original.length);
   }
+  state.lastSummonClipboard = "";
   state.lastResult = null;
   renderResult();
   updateCounter();
@@ -317,7 +318,7 @@ export function renderLocalHints(hints) {
   const fixBtn = $("localFixBtn");
   box.replaceChildren();
   const fixable = hints.filter((h) => h.is_auto_fixable);
-  if (state.pillar !== "fix" || hints.length === 0) {
+  if (state.pillar !== "fix" || hints.length === 0 || state.lastResult || state.isLoading) {
     box.classList.add("hidden");
     fixBtn.classList.add("hidden");
     scheduleWindowResize();
@@ -416,6 +417,8 @@ export function renderStreamingPreview() {
   caret.className = "streaming-caret";
   body.append(textNode, caret);
   const wasHidden = sec.classList.contains("hidden");
+  $("localHintsBox").classList.add("hidden");
+  $("localFixBtn").classList.add("hidden");
   $("explainList").classList.add("hidden");
   sec.classList.remove("hidden");
   if (wasHidden) {
@@ -433,10 +436,13 @@ export function renderResult() {
   meta.classList.remove("streaming-pill");
   if (!res) {
     sec.classList.add("hidden");
+    renderLocalHints(state.lastLocalHints || []);
     resizeWindowImmediate();
     scheduleWindowResize();
     return;
   }
+  $("localHintsBox").classList.add("hidden");
+  $("localFixBtn").classList.add("hidden");
   meta.textContent = `${res.provider_label} · ${res.latency_ms} ms`;
   if (state.pillar === "translate") {
     const p = (state.settings?.primary_language || "en").toUpperCase();

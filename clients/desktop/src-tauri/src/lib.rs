@@ -109,7 +109,7 @@ pub fn run() -> Result<(), tauri::Error> {
                 has_tray: AtomicBool::new(false),
                 shortcuts_registered: AtomicBool::new(false),
                 last_summon_ms: AtomicU64::new(now_epoch_ms()),
-                last_auto_width: AtomicU64::new(588.0_f64.to_bits()),
+                last_auto_width: AtomicU64::new(604.0_f64.to_bits()),
                 #[cfg(target_os = "linux")]
                 resize_gen: AtomicU64::new(0),
             });

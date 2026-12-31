@@ -129,6 +129,8 @@
   "tooltip.swapPair": "Swap primary and secondary language",
   "tooltip.pin": "Auto-hides when clicking away — click to pin window on top",
   "tooltip.unpin": "Pinned on top — click to auto-hide when clicking another app",
+  "tooltip.pinWayland": "Auto-hides when clicking away — click to keep open (Wayland blocks Always on Top; use Alt+Space)",
+  "tooltip.unpinWayland": "Kept open when clicking away — click to auto-hide (for Always on Top on Wayland, use Alt+Space)",
   "btn.saved": "Saved",
   "btn.welcomeGuide": "Welcome Guide",
   "btn.clearKey": "Clear key",
