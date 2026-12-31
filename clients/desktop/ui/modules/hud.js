@@ -664,6 +664,7 @@ export async function runPrimaryAction() {
         const b = $(id);
         if (b) b.disabled = false;
       });
+      if (!state.lastResult) renderLocalHints(state.lastLocalHints || []);
       updatePillarUI();
     }
   }

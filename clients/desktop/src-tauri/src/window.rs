@@ -80,7 +80,7 @@ pub(crate) fn summon_main_window(
         return;
     }
 
-    let resolved_pillar = pillar.or(if capture_selection { Some("fix") } else { None });
+    let resolved_pillar = pillar.or(capture_selection.then_some("fix"));
     let should_capture = capture_selection && !focused && can_send_synthetic_keys();
 
     if should_capture {

@@ -73,6 +73,7 @@ pub fn run() -> Result<(), tauri::Error> {
             let boot_clip = read_clipboard_snapshot(app.handle());
             let mut pending_boot_wayland = None;
             let initial_summon = startup_summon.map(|(pillar, auto_run)| {
+                let pillar = pillar.or(Some("fix"));
                 if is_wayland_session() && boot_clip.is_none() {
                     pending_boot_wayland = Some((
                         SummonPayload {
