@@ -913,6 +913,11 @@ export function wireEvents() {
       url: "https://chromewebstore.google.com/detail/lektor/kiihcfacgomnimolaofkimicpfnnodjo",
     }).catch(() => {});
   });
+  $("openEdgeStoreBtn").addEventListener("click", () => {
+    invoke("lektor_open_external_url", {
+      url: "https://microsoftedge.microsoft.com/addons/detail/cdjnkdcnhefhdiflpalkimlofkcmcfpm",
+    }).catch(() => {});
+  });
   $("openFirefoxStoreBtn").addEventListener("click", () => {
     invoke("lektor_open_external_url", {
       url: "https://addons.mozilla.org/en-US/firefox/addon/lektor/",
