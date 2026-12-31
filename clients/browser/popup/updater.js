@@ -47,7 +47,7 @@ export function getExtensionVersion() {
   } catch {
     // ignore
   }
-  return "0.8.3";
+  return "0.9.0";
 }
 
 export function createUpdateChecker({

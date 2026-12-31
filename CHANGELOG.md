@@ -5,6 +5,30 @@ All notable changes to **Lektor** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.0] - 2026-12-31
+
+### Added
+- **Canonical Spec & Cross-Platform Parity Guardrails (`spec/`, `scripts/check-spec-parity.py`, `docs/HITL_REGRESSION_CHECKLIST.md`):** Added single-source `spec/languages.json` and `spec/modes.json` verified across Python, Rust, Swift, Browser, and PWA in CI, upgraded recursive JS syntax & zero-DOM-sink guards, and pinned remaining GitHub Actions to full 40-char commit SHAs.
+- **macOS Post-Update 1-Click Accessibility Permission Refresh (`clients/macos/`):** Detects ad-hoc post-update TCC `cdhash` invalidation after upgrades, automatically resets Accessibility in the detached post-quit relaunch script for in-app updates, and offers a 1-click **Refresh Permission** banner with manual fallback for `.dmg`/Homebrew upgrades.
+- **Scalable Community UI Locale Loader (`clients/desktop/src-tauri/build.rs`, `clients/macos/Sources/LektorMac/L10n.swift`):** Automatically discovers and bundles community locale packs from `locales/*.json` at build time across Desktop and macOS (gated by `scripts/check-locales.py`).
+- **Browser Extension Pop-Out Tab & RAM-Only Draft Restore (`clients/browser/popup.html`, `popup.js`):** Added a **Pop-Out to Tab (`↗`)** button in the popup header so settings stay open while copying URLs/API keys from password managers, plus RAM-only non-secret draft persistence (`chrome.storage.session`) preserving active tab, engine, and URL across popup closes until Save.
+- **Microsoft Edge Add-ons Onboarding Link (`clients/desktop/`, `clients/macos/`):** Added the live Microsoft Edge Add-ons link (`Chrome · Edge · Firefox`) to both Desktop and macOS onboarding welcome screens.
+
+### Changed (Structural Modularization)
+- **Full 4-Surface Modularization (Zero Runtime Behavior Regressions):**
+  - Split Gateway `domain/prompts.py` into `languages.py`, `guardrails.py`, and `prompts.py`.
+  - Split Desktop Rust `client.rs` & `lib.rs` into `client/*`, `platform/*`, `commands.rs`, and `window.rs`, and split Desktop UI `app.js` into `ui/modules/*`.
+  - Modularized Browser Extension into `shared/defaults.js`, `background/*`, `popup/*`, and `content/*` (preserving zero `web_accessible_resources` and direct ESM unit tests).
+  - Extracted all network/filesystem/subprocess I/O out of `LektorCore` into `LektorMac/Services/`, promoted pure `PromptGuardrails` into `LektorCore` (67 unit tests), and split `LektorMac` into `Gateway/`, `State/`, and `Views/{Popover,Settings}/`.
+
+### Fixed & Improved
+- **Linux Wayland/GTK3 Window-Height Lock & Keyring Latency (`clients/desktop/`):** Eliminated GTK3 `set_max_size` permanent height clamping, cached OS keyring secrets in RAM (`zeroize`) to remove Linux D-Bus stalls, added TCP/HTTP2 keep-alive + 35 s SSE per-chunk stall timeouts + 1-shot non-streaming fallback, and added a Wayland-accurate Pin tooltip (`Alt+Space` for Always on Top).
+- **Cross-Platform HITL Polish (macOS, Windows, Linux, Chrome, Firefox):**
+  - Fixed Desktop Fix-shortcut (`Alt+Shift+L` / `Ctrl+Alt+L` / `--toggle`) always switching to the **Fix** tab, resetting the clipboard guard after local/AI edits so re-copying the same text reloads fresh, hiding `Instant Hints` while `Suggested Changes` or streaming is active (and restoring on dismiss or failed AI Fix), formatting empty deletion hints as `to ✕`, localizing German hint buttons (`Beheben`), adding emerald Settings footer icons matching macOS, and widening compact laptop HUDs (`584 / 604 / 640`) across macOS and Desktop.
+  - Filtered `file://` screenshot/file URI lists on auto-clipboard capture across Desktop and macOS (while keeping manual **Paste** intact).
+  - Switched macOS `localHintsBar` to wrapping `FlowWrapLayout` with localized `+N more` / `+N weitere` and fresh clipboard capture via `NSPasteboard.changeCount`.
+  - Added SPA layout-shift underline & badge realignment in `clients/browser/content/index.js` so closing a sibling Gmail Compose popup or collapsing a sidebar immediately realigns inline underlines.
+
 ## [0.8.3] - 2026-12-30
 
 ### Added
