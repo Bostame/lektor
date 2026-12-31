@@ -1,6 +1,7 @@
 import AppKit
 import Carbon.HIToolbox
 import Foundation
+import LektorCore
 
 enum HotkeyAction: UInt32 {
     case openOrFix = 1   // ⌥⌘L
@@ -326,9 +327,12 @@ final class GlobalHotkeyManager {
         let pb = NSPasteboard.general
         let initialChangeCount = pb.changeCount
         let savedString = pb.string(forType: .string)
+        let usableSavedString = savedString.flatMap {
+            PromptGuardrails.isFileURIClipboard($0) ? nil : $0
+        }
 
         guard checkAccessibilityPromptingOnce() else {
-            return (savedString, sourceApp)
+            return (usableSavedString, sourceApp)
         }
 
         // Layer 1: Direct Accessibility selection read (instant & 100% modifier-safe)
@@ -340,9 +344,9 @@ final class GlobalHotkeyManager {
         // use that clipboard text directly instead of sending synthetic ⌘C (which copies the current line in IDEs).
         if let lastCount = lastClipboardChangeCount,
            initialChangeCount != lastCount,
-           let savedString,
-           !savedString.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return (savedString, sourceApp)
+           let usableSavedString,
+           !usableSavedString.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return (usableSavedString, sourceApp)
         }
 
         // Layer 3: Wait briefly for physical ⌃/⌥ release (max 120ms) so Electron apps don't see ⌃⌥⌘C
@@ -370,10 +374,13 @@ final class GlobalHotkeyManager {
                 pb.clearContents()
                 pb.setString(savedString, forType: .string)
             }
+            if PromptGuardrails.isFileURIClipboard(captured) {
+                return (nil, sourceApp)
+            }
             return (captured, sourceApp)
         }
 
-        return (savedString, sourceApp)
+        return (usableSavedString, sourceApp)
     }
 
     /// Pastes text directly back into the calling app and restores the original clipboard.
