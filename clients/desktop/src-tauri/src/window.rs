@@ -200,9 +200,13 @@ mod tests {
         assert!(is_file_uri_clipboard(
             "file:///home/user/Pictures/Screenshots/Screenshot%20from%202026-12-31.png"
         ));
-        assert!(is_file_uri_clipboard("file:///tmp/a.png\nFILE:///tmp/b.png"));
+        assert!(is_file_uri_clipboard(
+            "file:///tmp/a.png\nFILE:///tmp/b.png"
+        ));
         assert!(!is_file_uri_clipboard(""));
-        assert!(!is_file_uri_clipboard("Open file:///tmp/a.txt in your editor."));
+        assert!(!is_file_uri_clipboard(
+            "Open file:///tmp/a.txt in your editor."
+        ));
         assert!(!is_file_uri_clipboard("Yesterday I goed to the store."));
         // Multi-byte UTF-8 around byte index 7 must never panic.
         assert!(!is_file_uri_clipboard("Übung für äöü"));
