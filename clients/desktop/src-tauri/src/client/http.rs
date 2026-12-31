@@ -17,6 +17,7 @@ fn effort_cache() -> &'static Mutex<HashMap<String, Option<&'static str>>> {
 
 const USER_AGENT: &str = concat!("Lektor-Desktop/", env!("CARGO_PKG_VERSION"));
 pub(super) const MAX_SSE_BYTES: usize = 256 * 1024;
+pub(super) const STREAM_CHUNK_TIMEOUT: Duration = Duration::from_secs(35);
 
 pub(super) fn build_http_client(timeout_secs: u64) -> Result<Client, String> {
     if timeout_secs <= 3 {
@@ -42,7 +43,10 @@ pub(super) fn build_http_client(timeout_secs: u64) -> Result<Client, String> {
         .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(60))
         .connect_timeout(Duration::from_secs(8))
-        .pool_idle_timeout(Duration::from_secs(90))
+        .tcp_keepalive(Duration::from_secs(30))
+        .http2_keep_alive_interval(Duration::from_secs(20))
+        .http2_keep_alive_timeout(Duration::from_secs(10))
+        .pool_idle_timeout(Duration::from_secs(45))
         .pool_max_idle_per_host(6)
         .tcp_nodelay(true)
         .user_agent(USER_AGENT)

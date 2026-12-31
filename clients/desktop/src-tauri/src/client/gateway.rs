@@ -2,7 +2,7 @@
 
 use super::http::{
     build_http_client, describe_net_error, normalize_gateway_base, read_secret_async,
-    resolve_secret_for_url, MAX_SSE_BYTES,
+    resolve_secret_for_url, MAX_SSE_BYTES, STREAM_CHUNK_TIMEOUT,
 };
 use super::{GatewayProviderInfo, RewriteInput, RewriteOutput};
 use crate::secrets::SecretSlot;
@@ -25,6 +25,7 @@ struct GwResp {
     model: String,
 }
 
+#[allow(clippy::too_many_lines)]
 pub(super) async fn call_gateway_stream<F>(
     settings: &DesktopSettings,
     input: &RewriteInput,
@@ -82,7 +83,10 @@ where
     let mut accumulated = String::new();
     let mut final_resp: Option<GwResp> = None;
 
-    while let Some(chunk_res) = stream.next().await {
+    while let Some(chunk_res) = tokio::time::timeout(STREAM_CHUNK_TIMEOUT, stream.next())
+        .await
+        .map_err(|_| "Gateway stream timed out.".to_owned())?
+    {
         let chunk = chunk_res.map_err(|_| "Gateway stream interrupted.".to_owned())?;
         if raw_buf.len().saturating_add(chunk.len()) > MAX_SSE_BYTES
             || accumulated.len() > MAX_SSE_BYTES

@@ -181,76 +181,86 @@ extension PopoverContentView {
                 }
             }
 
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    ForEach(state.localHints) { hint in
-                        if hint.isAutoFixable {
-                            HStack(spacing: 4) {
-                                Button {
-                                    state.applyLocalHint(hint)
-                                } label: {
-                                    HStack(spacing: 4) {
-                                        Text(displayHintToken(hint.original))
-                                            .strikethrough()
-                                            .foregroundColor(hintColor(hint.kind))
-                                        if !hint.suggestion.isEmpty {
-                                            Text("→")
-                                                .foregroundColor(.secondary.opacity(0.75))
-                                            Text(displayHintToken(hint.suggestion))
-                                                .fontWeight(.semibold)
-                                                .foregroundColor(LektorTheme.suggestion)
-                                        } else {
-                                            Text("✕")
-                                                .font(.caption2)
-                                                .foregroundColor(.secondary)
-                                        }
-                                    }
-                                }
-                                .buttonStyle(.plain)
-                                .help(hint.reason)
+            let maxVisibleHints = 10
+            let visibleHints = Array(state.localHints.prefix(maxVisibleHints))
+            let overflowCount = max(0, state.localHints.count - visibleHints.count)
 
-                                if hint.kind == .spelling {
-                                    Button {
-                                        state.ignoreWord(hint.original)
-                                    } label: {
-                                        Image(systemName: "plus.circle")
+            FlowWrapLayout(horizontalSpacing: 6, verticalSpacing: 6) {
+                ForEach(visibleHints) { hint in
+                    if hint.isAutoFixable {
+                        HStack(spacing: 4) {
+                            Button {
+                                state.applyLocalHint(hint)
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Text(displayHintToken(hint.original))
+                                        .strikethrough()
+                                        .foregroundColor(hintColor(hint.kind))
+                                    if !hint.suggestion.isEmpty {
+                                        Text("→")
+                                            .foregroundColor(.secondary.opacity(0.75))
+                                        Text(displayHintToken(hint.suggestion))
+                                            .fontWeight(.semibold)
+                                            .foregroundColor(LektorTheme.suggestion)
+                                    } else {
+                                        Text("✕")
                                             .font(.caption2)
                                             .foregroundColor(.secondary)
                                     }
-                                    .buttonStyle(.plain)
-                                    .help("Add '\(hint.original)' to Personal Dictionary")
                                 }
                             }
-                            .font(.caption)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(LektorTheme.surfaceQuiet)
-                            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                    .stroke(LektorTheme.borderSubtle, lineWidth: 0.75)
-                            )
-                        } else {
-                            HStack(spacing: 4) {
-                                Text(hint.original)
-                                    .fontWeight(.semibold)
-                                    .foregroundColor(LektorTheme.grammar)
-                                Text("· \(hint.suggestion)")
-                                    .foregroundColor(.secondary)
+                            .buttonStyle(.plain)
+                            .help(hint.reason)
+
+                            if hint.kind == .spelling {
+                                Button {
+                                    state.ignoreWord(hint.original)
+                                } label: {
+                                    Image(systemName: "plus.circle")
+                                        .font(.caption2)
+                                        .foregroundColor(.secondary)
+                                }
+                                .buttonStyle(.plain)
+                                .help("Add '\(hint.original)' to Personal Dictionary")
                             }
-                            .font(.caption)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(LektorTheme.surfaceQuiet)
-                            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                    .stroke(LektorTheme.borderSubtle, lineWidth: 0.75)
-                            )
                         }
+                        .font(.caption)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(LektorTheme.surfaceQuiet)
+                        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .stroke(LektorTheme.borderSubtle, lineWidth: 0.75)
+                        )
+                    } else {
+                        HStack(spacing: 4) {
+                            Text(hint.original)
+                                .fontWeight(.semibold)
+                                .foregroundColor(LektorTheme.grammar)
+                            Text("· \(hint.suggestion)")
+                                .foregroundColor(.secondary)
+                        }
+                        .font(.caption)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(LektorTheme.surfaceQuiet)
+                        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .stroke(LektorTheme.borderSubtle, lineWidth: 0.75)
+                        )
                     }
                 }
+                if overflowCount > 0 {
+                    Text(state.t("badge.more", ["count": "\(overflowCount)"]))
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 4)
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 

@@ -134,6 +134,8 @@ fn present_and_emit_summon(
         if is_wayland_session() && was_visible && !was_focused {
             let _ = win.hide();
         }
+        #[cfg(target_os = "linux")]
+        let _ = win.set_max_size(None::<tauri::LogicalSize<f64>>);
         let _ = win.unminimize();
         let _ = win.show();
         let _ = win.set_focus();

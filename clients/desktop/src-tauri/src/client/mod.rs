@@ -140,7 +140,7 @@ where
         .await
         {
             Ok(out) => Ok(out),
-            Err(err) if !emitted && is_stream_unsupported_error(&err) => {
+            Err(err) if !emitted && is_gateway_stream_fallback_error(&err) => {
                 gateway::call_gateway(
                     settings,
                     input,
@@ -179,7 +179,7 @@ where
         .await
         {
             Ok(out) => Ok(out),
-            Err(err) if !emitted && is_stream_unsupported_error(&err) => {
+            Err(err) if !emitted && is_gateway_stream_fallback_error(&err) => {
                 gateway::call_gateway(settings, input, &clean_instruction, pair, &terms, prov_opt)
                     .await
             }
@@ -241,8 +241,15 @@ where
     run_rewrite(settings, input).await
 }
 
-fn is_stream_unsupported_error(err: &str) -> bool {
-    err.contains("HTTP 404") || err.contains("HTTP 405") || err.contains("HTTP 501")
+fn is_gateway_stream_fallback_error(err: &str) -> bool {
+    err.contains("HTTP 404")
+        || err.contains("HTTP 405")
+        || err.contains("HTTP 501")
+        || err.contains("stream interrupted")
+        || err.contains("stream timed out")
+        || err.contains("Empty stream response")
+        || err.contains("Could not connect")
+        || err.contains("Request to")
 }
 
 fn is_direct_stream_unsupported_error(err: &str) -> bool {
@@ -308,5 +315,35 @@ pub async fn run_rewrite(
                 .await
         }
         _ => Err(format!("Unsupported engine '{engine}'.")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn gateway_stream_fallback_triggers_on_transport_and_unsupported_errors_only() {
+        assert!(is_gateway_stream_fallback_error(
+            "Could not connect to Lektor Gateway (check URL, TLS, or network)."
+        ));
+        assert!(is_gateway_stream_fallback_error(
+            "Gateway stream interrupted."
+        ));
+        assert!(is_gateway_stream_fallback_error(
+            "Gateway stream timed out."
+        ));
+        assert!(is_gateway_stream_fallback_error(
+            "Empty stream response from Lektor Gateway."
+        ));
+        assert!(is_gateway_stream_fallback_error(
+            "Lektor Gateway returned HTTP 404."
+        ));
+        assert!(!is_gateway_stream_fallback_error(
+            "Lektor Gateway returned HTTP 401."
+        ));
+        assert!(!is_gateway_stream_fallback_error(
+            "Lektor Gateway returned HTTP 429."
+        ));
     }
 }

@@ -124,7 +124,9 @@ export function resizeWindowImmediate() {
     const shellPadBot = parseFloat(shellStyle.paddingBottom) || 14;
     const topbarH = topbar ? topbar.getBoundingClientRect().height : 46;
     const desired = Math.ceil(topbarH + shellGap + measureStackHeight(activePanel) + shellPadBot) + 4;
-    if (Math.abs(desired - lastWindowHeight) <= 2) return;
+    const actualH = window.innerHeight || 0;
+    // Always re-issue resize if the OS window lagged or was clamped away from desired height
+    if (Math.abs(desired - lastWindowHeight) <= 2 && Math.abs(desired - actualH) <= 4) return;
     lastWindowHeight = desired;
     invoke("lektor_resize_window", { height: desired }).catch(() => {});
   });

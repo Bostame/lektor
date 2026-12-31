@@ -74,7 +74,7 @@ function applySummonPayload(payload) {
     renderLocalHints([]);
     updateCounter();
     updatePillarUI();
-  } else if (pillarChanged) {
+  } else if (pillarChanged || (target === "fix" && state.lastResult)) {
     resetInFlightRequest();
     state.lastResult = null;
     renderResult();
