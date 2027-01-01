@@ -62,6 +62,11 @@
   </keywords>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="0.9.1" date="2027-01-01">
+      <description>
+        <p>Cross-surface performance and reliability release: async off-thread local grammar scanning with background Harper dictionary warmup, rAF-coalesced in-place streaming preview with scrollHeight-gated resize, capped undo history, pure ASGI Gateway middleware, and 5-expert pre-release audit hardening.</p>
+      </description>
+    </release>
     <release version="0.9.0" date="2026-12-31">
       <description>
         <p>Modularized architecture across Gateway, Desktop, Browser Extension, and macOS; scalable locale loader; Linux Wayland/GTK3 window-height and RAM keyring speed fixes; Fix-shortcut tab switching, screenshot URI filtering, Settings footer icons, wider laptop HUD, and Edge Add-ons onboarding link.</p>

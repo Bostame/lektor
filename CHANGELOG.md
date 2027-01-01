@@ -5,6 +5,18 @@ All notable changes to **Lektor** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.1] - 2027-01-01
+
+### Performance & Reliability
+- **macOS (`clients/macos/`):** Pre-compiled all static `NSRegularExpression` rules in `StyleAndFormatChecker`, `WordDiff` (with prefix/suffix trimming & `250k`-cell cap), and `PromptGuardrails`; debounced `NSSpellChecker` (`80 ms`) on drafts > 200 chars while keeping `0 ms` formatting instant; coalesced SSE `streamingText` updates (`40 ms`, instant first token, race-safe cancellation); cached `HarperBridge.binaryPath`; and scoped `SelectionQuickButtonController`'s global `scrollWheel`/`rightMouseDown` dismiss monitor strictly to when the button is visible.
+- **macOS Electron Clipboard Fix (`GlobalHotkeyManager.swift`, `LektorMacApp.swift`):** Synchronized `NSPasteboard.general.changeCount` across `pasteInto` (including after async clipboard restore with a `writtenChangeCount` guard) and `copyRewrittenToClipboard`, and passed `allowClipboardFallback: false` for Selection Quick Button captures so Electron apps never mistake Lektor's own clipboard writes for a fresh user `⌘C`.
+- **Gateway (`gateway/`):** Added prefix/suffix trimming + `250k`-cell cap in `diff_engine.py`, converted `RequestContextMiddleware` to pure ASGI for lower SSE streaming overhead, added zero-double-JSON `rewrite_raw_stream` for `/v1/chat/completions`, shared the primary `self-hosted` `httpx.AsyncClient` pool across `self-hosted:*` models, and bounded `harper-cli` concurrency with `asyncio.Semaphore(2)` + guaranteed `finally:` child-process cleanup.
+- **Browser Extension (`clients/browser/`):** Hoisted module-level regexes & spelling lookup maps in `local_checker.js`, added binary search + `WeakRef` cached textarea mirror (with ZDR cleanup in `finally`) in `content/editable.js`, debounced `input` badge updates (`90 ms`), throttled capture-phase `scroll`/`resize` via `requestAnimationFrame` + `{ passive: true }` with container filtering, replaced the `220 ms` `setInterval` watcher with `ResizeObserver` + `IntersectionObserver`, and lazily triggered `loadSiteContext()` across focus, input, mouse, keyboard (`Alt+Shift+L`), and context-menu entry points.
+- **Windows & Linux Desktop (`clients/desktop/`):** Converted `lektor_check_local` to `async` (`tokio::task::spawn_blocking`) with `include_fixed: Option<bool>` (skipping unused `fixed_text` IPC serialization during live typing), added off-thread background `FstDictionary::curated()` warmup, coalesced `lektor:stream_delta` with `requestAnimationFrame` + in-place `textNode.nodeValue` updates & `scrollHeight`-gated resizes, and capped `state.undoStack` at 20 entries.
+
+### Governance & Quality
+- **5-Expert / 12-Domain Pre-Release Audit Gate & Artificial HITL Skill (`AGENTS.md`, `docs/AUDIT_PLAYBOOK.md`, `.agents/skills/maintainer-hitl-pass/SKILL.md`):** Added the **Performance & Optimization Expert** (Domain 12 `PERF-01`–`PERF-04`) alongside Security, UI/UX & Parity, HITL Regression, and Release Integrity, plus a project-local `maintainer-hitl-pass` skill encoding real-world cross-platform HITL checks.
+
 ## [0.9.0] - 2026-12-31
 
 ### Added

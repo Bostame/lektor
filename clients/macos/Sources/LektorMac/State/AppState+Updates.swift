@@ -25,7 +25,7 @@ extension AppState {
         default:
             break
         }
-        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.9.0"
+        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.9.1"
         if !silent {
             updateStatus = .checking
         }
@@ -53,7 +53,7 @@ extension AppState {
             NSWorkspace.shared.open(release.url)
             return
         }
-        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.9.0"
+        let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.9.1"
         updateStatus = .installing(version: release.version)
         Task {
             do {
@@ -100,7 +100,7 @@ extension AppState {
     }
 
     var currentAppVersion: String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.9.0"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.9.1"
     }
 
     /// Records the currently trusted app version, or flags a post-update TCC `cdhash`
