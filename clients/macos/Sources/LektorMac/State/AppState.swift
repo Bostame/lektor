@@ -4,6 +4,30 @@ import Foundation
 import LektorCore
 import ServiceManagement
 
+enum SettingsTab: String, CaseIterable, Identifiable {
+    case engines
+    case writing
+    case general
+
+    var id: String { rawValue }
+
+    var titleKey: String {
+        switch self {
+        case .engines: return "settings.tabEngines"
+        case .writing: return "settings.tabWriting"
+        case .general: return "settings.tabGeneral"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .engines: return "sparkles"
+        case .writing: return "pencil"
+        case .general: return "gearshape"
+        }
+    }
+}
+
 @MainActor
 final class AppState: ObservableObject {
     @Published var connectionMode: ConnectionMode {
@@ -435,8 +459,8 @@ final class AppState: ObservableObject {
         }
 
         let clampedWidth = max(420, min(targetWidth, visible.width - 32))
-        // Reserve space for panel header, pinned Settings header & footer, and Dock/menu-bar breathing room.
-        let targetSettingsMax = max(280, min(floor(visible.height - 230), 760))
+        // Reserve space for panel header, pinned Settings header + 3-tab bar + footer, and Dock/menu-bar breathing room.
+        let targetSettingsMax = max(240, min(floor(visible.height - 285), 720))
         if abs(panelWidth - clampedWidth) > 1 { panelWidth = clampedWidth }
         if abs(editorHeight - targetEditor) > 1 { editorHeight = targetEditor }
         if abs(resultMaxHeight - targetResultMax) > 1 { resultMaxHeight = targetResultMax }
@@ -520,6 +544,7 @@ final class AppState: ObservableObject {
     var lastExtractedClipboardChangeCount: Int? = nil
     @Published var errorMessage: String?
     @Published var showSettings: Bool = false
+    @Published var activeSettingsTab: SettingsTab = .engines
     @Published var showShortcutGuide: Bool = false
     @Published var copiedFeedback: Bool = false
     @Published var showCleanResult: Bool = false

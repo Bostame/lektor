@@ -50,6 +50,7 @@ extension AppState {
         showOnboarding = false
         showShortcutGuide = false
         showPerActionRouting = false
+        activeSettingsTab = .engines
         hydrateAllVerifiedStatuses()
         showSettings = true
     }
@@ -101,12 +102,16 @@ extension AppState {
             || (uiLanguage == .auto && (Locale.preferredLanguages.first?.lowercased().hasPrefix("de") ?? false))
         let trimmedGatewayKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
 
+        func failEngine(_ message: String, openRouting: Bool = false) -> String {
+            activeSettingsTab = .engines
+            if openRouting { showPerActionRouting = true }
+            return message
+        }
+
         if connectionMode == .gateway {
             let trimmedGW = gatewayURL.trimmingCharacters(in: .whitespacesAndNewlines)
             if let err = GatewayClient.validateEndpointURL(trimmedGW, requireHTTPSForPublicHost: !trimmedGatewayKey.isEmpty) {
-                return isDE
-                    ? "Self-Hosted AI (Gateway URL): \(err)"
-                    : "Self-Hosted AI (Gateway URL): \(err)"
+                return failEngine("Self-Hosted AI (Gateway URL): \(err)")
             }
         } else if connectionMode == .direct {
             let rawBase = directBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -116,18 +121,22 @@ extension AppState {
             let trimmedKey = directAPIKey.trimmingCharacters(in: .whitespacesAndNewlines)
             let needsHTTPS = (directPreset != .ollama && directPreset != .custom) || !trimmedKey.isEmpty
             if let err = GatewayClient.validateEndpointURL(effectiveBase, requireHTTPSForPublicHost: needsHTTPS) {
-                return "\(directPreset.label) Base URL: \(err)"
+                return failEngine("\(directPreset.label) Base URL: \(err)")
             }
             if effectiveModel.isEmpty {
-                return isDE
-                    ? "\(directPreset.label): Modellname eingeben oder Standard-Engine wechseln."
-                    : "\(directPreset.label): Enter a Model name before saving, or switch Default Engine."
+                return failEngine(
+                    isDE
+                        ? "\(directPreset.label): Modellname eingeben oder Standard-Engine wechseln."
+                        : "\(directPreset.label): Enter a Model name before saving, or switch Default Engine."
+                )
             }
             let requiresCloudKey = directPreset != .ollama && directPreset != .custom
             if requiresCloudKey && trimmedKey.isEmpty {
-                return isDE
-                    ? "\(directPreset.label): API-Schlüssel eingeben oder Standard-Engine wechseln."
-                    : "\(directPreset.label): Enter an API key before saving, or switch Default Engine."
+                return failEngine(
+                    isDE
+                        ? "\(directPreset.label): API-Schlüssel eingeben oder Standard-Engine wechseln."
+                        : "\(directPreset.label): Enter an API key before saving, or switch Default Engine."
+                )
             }
         }
 
@@ -141,23 +150,29 @@ extension AppState {
             if route == .gateway {
                 let trimmedGW = gatewayURL.trimmingCharacters(in: .whitespacesAndNewlines)
                 if let err = GatewayClient.validateEndpointURL(trimmedGW, requireHTTPSForPublicHost: !trimmedGatewayKey.isEmpty) {
-                    return isDE
-                        ? "\(actionName) (\(route.label)): \(err) Oder Route auf Standard zurücksetzen."
-                        : "\(actionName) (\(route.label)): \(err) Or switch the route back to Default."
+                    return failEngine(
+                        isDE
+                            ? "\(actionName) (\(route.label)): \(err) Oder Route auf Standard zurücksetzen."
+                            : "\(actionName) (\(route.label)): \(err) Or switch the route back to Default.",
+                        openRouting: true
+                    )
                 }
                 continue
             }
             if route == .deepl {
                 let key = apiKey(for: .deepl).trimmingCharacters(in: .whitespacesAndNewlines)
                 if key.isEmpty {
-                    return isDE
-                        ? "\(actionName) (\(route.label)): API-Schlüssel eingeben oder Route auf Standard zurücksetzen."
-                        : "\(actionName) (\(route.label)): Enter an API key, or switch the route back to Default."
+                    return failEngine(
+                        isDE
+                            ? "\(actionName) (\(route.label)): API-Schlüssel eingeben oder Route auf Standard zurücksetzen."
+                            : "\(actionName) (\(route.label)): Enter an API key, or switch the route back to Default.",
+                        openRouting: true
+                    )
                 }
                 let customDeepL = baseURL(for: .deepl).trimmingCharacters(in: .whitespacesAndNewlines)
                 if !customDeepL.isEmpty,
                    let err = GatewayClient.validateEndpointURL(customDeepL, requireHTTPSForPublicHost: true) {
-                    return "\(actionName) (\(route.label)): \(err)"
+                    return failEngine("\(actionName) (\(route.label)): \(err)", openRouting: true)
                 }
                 continue
             }
@@ -167,20 +182,29 @@ extension AppState {
                 let key = apiKey(for: route).trimmingCharacters(in: .whitespacesAndNewlines)
                 let needsHTTPS = (preset != .ollama && preset != .custom) || !key.isEmpty
                 if let err = GatewayClient.validateEndpointURL(effectiveBase, requireHTTPSForPublicHost: needsHTTPS) {
-                    return isDE
-                        ? "\(actionName) (\(route.label)): \(err) Oder Route auf Standard zurücksetzen."
-                        : "\(actionName) (\(route.label)): \(err) Or switch the route back to Default."
+                    return failEngine(
+                        isDE
+                            ? "\(actionName) (\(route.label)): \(err) Oder Route auf Standard zurücksetzen."
+                            : "\(actionName) (\(route.label)): \(err) Or switch the route back to Default.",
+                        openRouting: true
+                    )
                 }
                 if effectiveModel.isEmpty {
-                    return isDE
-                        ? "\(actionName) (\(route.label)): Modellname eingeben oder Route auf Standard zurücksetzen."
-                        : "\(actionName) (\(route.label)): Enter a Model name, or switch the route back to Default."
+                    return failEngine(
+                        isDE
+                            ? "\(actionName) (\(route.label)): Modellname eingeben oder Route auf Standard zurücksetzen."
+                            : "\(actionName) (\(route.label)): Enter a Model name, or switch the route back to Default.",
+                        openRouting: true
+                    )
                 }
                 let requiresCloudKey = preset != .ollama && preset != .custom
                 if requiresCloudKey && key.isEmpty {
-                    return isDE
-                        ? "\(actionName) (\(route.label)): API-Schlüssel eingeben oder Route auf Standard zurücksetzen."
-                        : "\(actionName) (\(route.label)): Enter an API key, or switch the route back to Default."
+                    return failEngine(
+                        isDE
+                            ? "\(actionName) (\(route.label)): API-Schlüssel eingeben oder Route auf Standard zurücksetzen."
+                            : "\(actionName) (\(route.label)): Enter an API key, or switch the route back to Default.",
+                        openRouting: true
+                    )
                 }
             }
         }

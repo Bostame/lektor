@@ -229,15 +229,49 @@ export function updateEngineFieldVisibility(engine) {
   renderRoutedCredentials();
 }
 
+export function setSettingsTab(tab) {
+  const normalized = tab === "writing" || tab === "general" ? tab : "engines";
+  state.settingsTab = normalized;
+  document.querySelectorAll("#settingsTabs [data-settings-tab]").forEach((btn) => {
+    const active = btn.dataset.settingsTab === normalized;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-selected", String(active));
+  });
+  toggleHidden("settingsTabEngines", normalized !== "engines");
+  toggleHidden("settingsTabWriting", normalized !== "writing");
+  toggleHidden("settingsTabGeneral", normalized !== "general");
+  const scroller = $("settingsScroll");
+  if (scroller) scroller.scrollTop = 0;
+  scheduleWindowResize();
+}
+
 export function renderProtectedTerms(terms) {
+  const list = Array.isArray(terms) ? terms : [];
   const wrap = $("termsChips");
   wrap.replaceChildren();
   const tpl = t(
     "settings.protectedTermsSub",
     "Never flagged locally or altered/translated by AI ({count}/50)"
   );
-  setText("termsSubLabel", tpl.replace("{count}", String(terms.length)));
-  terms.forEach((term) => {
+  setText("termsSubLabel", tpl.replace("{count}", String(list.length)));
+
+  if (list.length === 0) {
+    state.termsDrawerOpen = false;
+  }
+  const pillBtn = $("termsDrawerToggleBtn");
+  const pillCount = $("termsDrawerCount");
+  if (pillBtn && pillCount) {
+    pillBtn.classList.toggle("hidden", list.length === 0);
+    pillBtn.setAttribute("aria-expanded", String(Boolean(state.termsDrawerOpen && list.length > 0)));
+    const countLabel =
+      list.length === 1
+        ? t("settings.termsCountOne", "1 term")
+        : t("settings.termsCount", "{count} terms").replace("{count}", String(list.length));
+    pillCount.textContent = countLabel;
+  }
+  toggleHidden("clearTermsBtn", list.length === 0);
+
+  list.forEach((term) => {
     const chip = document.createElement("span");
     chip.className = "chip";
     const lbl = document.createElement("span");
@@ -256,6 +290,7 @@ export function renderProtectedTerms(terms) {
     chip.append(lbl, rm);
     wrap.appendChild(chip);
   });
+  wrap.classList.toggle("hidden", list.length === 0 || !state.termsDrawerOpen);
   scheduleWindowResize();
 }
 
@@ -891,6 +926,8 @@ export function openSettings() {
   updateRoutingBadges();
   updateLangPairSubtitle();
   syncAutoUpdatesButton();
+  state.termsDrawerOpen = false;
+  setSettingsTab("engines");
   renderRememberedToneChip();
   renderProtectedTerms(state.draftSettings.protected_terms);
   const scroller = $("settingsScroll");
@@ -1072,7 +1109,10 @@ export async function saveSettingsForm({ closeAfter = true } = {}) {
       t("settings.defaultEngine", "Default Engine"),
       false
     );
-    if (defaultErr) throw new Error(defaultErr);
+    if (defaultErr) {
+      setSettingsTab("engines");
+      throw new Error(defaultErr);
+    }
     const routeChecks = [
       [s.routing.fix, t("tab.fix", "Fix")],
       [s.routing.rewrite, t("tab.rewrite", "Rewrite")],
@@ -1080,7 +1120,12 @@ export async function saveSettingsForm({ closeAfter = true } = {}) {
     ];
     for (const [rVal, rLabel] of routeChecks) {
       const rErr = validateEngineComplete(rVal, rLabel, true);
-      if (rErr) throw new Error(rErr);
+      if (rErr) {
+        setSettingsTab("engines");
+        const details = $("routingDetails");
+        if (details) details.open = true;
+        throw new Error(rErr);
+      }
     }
 
     for (const [routeKey, rawVal] of Object.entries(state.pendingRouteKeys)) {

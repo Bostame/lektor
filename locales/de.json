@@ -218,5 +218,18 @@
   "settings.clipboardOCR": "Bild-Texterkennung (OCR)",
   "settings.clipboardOCRSub": "Zeigt ‚Text erkennen‘ bei Screenshots in der Zwischenablage",
   "settings.clipboardOCRUnavailableLinux": "Benötigt tesseract-ocr (nicht installiert)",
-  "settings.clipboardOCRUnavailableWindows": "Benötigt ein Windows-OCR-Sprachpaket"
+  "settings.clipboardOCRUnavailableWindows": "Benötigt ein Windows-OCR-Sprachpaket",
+  "settings.tabEngines": "Engines",
+  "settings.tabWriting": "Schreiben",
+  "settings.tabGeneral": "Allgemein",
+  "settings.appearance": "DARSTELLUNG",
+  "settings.system": "SYSTEM",
+  "settings.writing": "SCHREIBEN",
+  "settings.appsCountOne": "1 App",
+  "settings.appsCount": "{count} Apps",
+  "settings.sitesCountOne": "1 Website",
+  "settings.sitesCount": "{count} Websites",
+  "settings.termsCountOne": "1 Begriff",
+  "settings.termsCount": "{count} Begriffe",
+  "tooltip.clearTerms": "Alle geschützten Begriffe entfernen"
 }

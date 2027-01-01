@@ -114,10 +114,17 @@ const directApiKeyInput = document.getElementById("directApiKey");
 const directBaseUrlInput = document.getElementById("directBaseUrl");
 const directModelInput = document.getElementById("directModel");
 
+const tabEnginesBtn = document.getElementById("tabEngines");
+const tabWritingBtn = document.getElementById("tabWriting");
 const tabGeneralBtn = document.getElementById("tabGeneral");
-const tabAiBtn = document.getElementById("tabAi");
+const panelEngines = document.getElementById("panelEngines");
+const panelWriting = document.getElementById("panelWriting");
 const panelGeneral = document.getElementById("panelGeneral");
-const panelAi = document.getElementById("panelAi");
+const popupScrollBody = document.getElementById("popupScrollBody");
+const siteDrawerToggleBtn = document.getElementById("siteDrawerToggleBtn");
+const siteDrawerCount = document.getElementById("siteDrawerCount");
+const termsDrawerToggleBtn = document.getElementById("termsDrawerToggleBtn");
+const termsDrawerCount = document.getElementById("termsDrawerCount");
 
 const quickPauseBtn = document.getElementById("quickPauseBtn");
 const pausePopover = document.getElementById("pausePopover");
@@ -133,6 +140,8 @@ const pausedChipsRow = document.getElementById("pausedChipsRow");
 
 let currentSiteProfiles = {};
 let currentProtectedTerms = [];
+let siteDrawerOpen = false;
+let termsDrawerOpen = false;
 let currentPausedSites = [];
 let currentPausedAll = false;
 let currentProviderKeys = {};
@@ -227,7 +236,7 @@ function renderDefaultConnBadge() {
 function setStatus(text, isError = false) {
   if (!statusEl) return;
   statusEl.textContent = text;
-  statusEl.style.color = isError ? "#f87171" : "#34d399";
+  statusEl.style.color = isError ? "var(--lk-spelling)" : "var(--lk-suggestion)";
 }
 
 const updateChecker = createUpdateChecker({
@@ -246,7 +255,7 @@ if (isTabMode) {
   document.documentElement.classList.add("is-tab-mode");
   document.body.classList.add("is-tab-mode");
 }
-let activeTabName = "general";
+let activeTabName = "engines";
 
 function savePopupDraft(onDone) {
   const session = chrome.storage?.session;
@@ -295,8 +304,8 @@ function restorePopupDraft(onRestored) {
         return;
       }
       const d = res[POPUP_DRAFT_KEY];
-      if (d.tab === "ai" || d.tab === "general") {
-        setActiveTab(d.tab, { persistDraft: false });
+      if (d.tab === "engines" || d.tab === "ai" || d.tab === "writing" || d.tab === "general") {
+        setActiveTab(d.tab === "ai" ? "engines" : d.tab, { persistDraft: false });
       }
       if (d.defaultEngine && defaultEngineSel) {
         if (d.defaultEngine === "gateway") {
@@ -348,14 +357,18 @@ function restorePopupDraft(onRestored) {
 }
 
 function setActiveTab(tab, { persistDraft = true } = {}) {
-  const isAi = tab === "ai";
-  activeTabName = isAi ? "ai" : "general";
-  tabGeneralBtn?.classList.toggle("active", !isAi);
-  tabAiBtn?.classList.toggle("active", isAi);
-  tabGeneralBtn?.setAttribute("aria-selected", String(!isAi));
-  tabAiBtn?.setAttribute("aria-selected", String(isAi));
-  panelGeneral?.classList.toggle("hidden", isAi);
-  panelAi?.classList.toggle("hidden", !isAi);
+  const normalized = tab === "writing" || tab === "general" ? tab : "engines";
+  activeTabName = normalized;
+  tabEnginesBtn?.classList.toggle("active", normalized === "engines");
+  tabWritingBtn?.classList.toggle("active", normalized === "writing");
+  tabGeneralBtn?.classList.toggle("active", normalized === "general");
+  tabEnginesBtn?.setAttribute("aria-selected", String(normalized === "engines"));
+  tabWritingBtn?.setAttribute("aria-selected", String(normalized === "writing"));
+  tabGeneralBtn?.setAttribute("aria-selected", String(normalized === "general"));
+  panelEngines?.classList.toggle("hidden", normalized !== "engines");
+  panelWriting?.classList.toggle("hidden", normalized !== "writing");
+  panelGeneral?.classList.toggle("hidden", normalized !== "general");
+  if (popupScrollBody) popupScrollBody.scrollTop = 0;
   if (persistDraft) savePopupDraft();
 }
 
@@ -906,15 +919,21 @@ function persistProtectedTerms(message) {
 }
 
 function renderProtectedTerms() {
+  const count = currentProtectedTerms.length;
   if (protectedTermsSub) {
-    protectedTermsSub.textContent = popupT("settings.protectedTermsCount", {
-      count: currentProtectedTerms.length,
-    });
+    protectedTermsSub.textContent = popupT("settings.protectedTermsCount", { count });
   }
-  clearTermsBtn?.classList.toggle("hidden", currentProtectedTerms.length === 0);
+  if (count === 0) termsDrawerOpen = false;
+  if (termsDrawerToggleBtn && termsDrawerCount) {
+    termsDrawerToggleBtn.classList.toggle("hidden", count === 0);
+    termsDrawerToggleBtn.setAttribute("aria-expanded", String(Boolean(termsDrawerOpen && count > 0)));
+    termsDrawerCount.textContent =
+      count === 1 ? popupT("settings.termsCountOne") : popupT("settings.termsCount", { count });
+  }
+  clearTermsBtn?.classList.toggle("hidden", count === 0);
   if (!termsChipsRow) return;
   termsChipsRow.replaceChildren();
-  termsChipsRow.classList.toggle("hidden", currentProtectedTerms.length === 0);
+  termsChipsRow.classList.toggle("hidden", count === 0 || !termsDrawerOpen);
   for (const term of currentProtectedTerms) {
     const chip = document.createElement("span");
     chip.className = "chip";
@@ -942,21 +961,28 @@ function addProtectedTermsFromInput() {
   const merged = parseProtectedTerms([...currentProtectedTerms, ...incoming].join(","));
   protectedTermsInput.value = "";
   currentProtectedTerms = merged;
+  termsDrawerOpen = true;
   persistProtectedTerms(`Added ${incoming.length === 1 ? `"${incoming[0]}"` : `${incoming.length} terms`}`);
 }
 
 function renderSiteProfiles() {
   const hosts = Object.keys(currentSiteProfiles || {}).sort();
+  const enabled = rememberPerSiteTone ? Boolean(rememberPerSiteTone.checked) : true;
   if (siteProfilesSub) {
-    siteProfilesSub.textContent = hosts.length
-      ? `${hosts.length} site${hosts.length === 1 ? "" : "s"} remembered (hostname only)`
-      : "Auto-recalls Formal/Casual & language (hostname only)";
+    siteProfilesSub.textContent = popupT("settings.rememberToneSiteSub");
   }
-  resetSitesBtn?.classList.toggle("hidden", hosts.length === 0);
+  if (!enabled || hosts.length === 0) siteDrawerOpen = false;
+  if (siteDrawerToggleBtn && siteDrawerCount) {
+    siteDrawerToggleBtn.classList.toggle("hidden", !enabled || hosts.length === 0);
+    siteDrawerToggleBtn.setAttribute("aria-expanded", String(Boolean(enabled && siteDrawerOpen && hosts.length > 0)));
+    siteDrawerCount.textContent =
+      hosts.length === 1 ? popupT("settings.sitesCountOne") : popupT("settings.sitesCount", { count: hosts.length });
+  }
+  resetSitesBtn?.classList.toggle("hidden", !enabled || hosts.length === 0);
   if (!siteChipsRow) return;
   siteChipsRow.replaceChildren();
-  siteChipsRow.classList.toggle("hidden", hosts.length === 0);
-  for (const host of hosts.slice(0, 6)) {
+  siteChipsRow.classList.toggle("hidden", !enabled || hosts.length === 0 || !siteDrawerOpen);
+  for (const host of hosts) {
     const chip = document.createElement("span");
     chip.className = "chip";
     const label = document.createElement("span");
@@ -1145,8 +1171,9 @@ function saveSettings(andTest = false) {
       (payload.connectionMode === "direct" && !["ollama", "custom"].includes(payload.directPreset));
     const err = checkUrlValid(activeUrl, needsHttps);
     if (err) {
+      setActiveTab("engines", { persistDraft: false });
       setStatus(err, true);
-      flashButtonState("saveBtn", "err", "✕ Invalid URL", "Save Settings", 1500);
+      flashButtonState("saveBtn", "err", "✕ Invalid URL", popupT("btn.save"), 1500);
       return;
     }
   }
@@ -1214,6 +1241,7 @@ function saveSettings(andTest = false) {
   if (payload.connectionMode === "gateway") {
     const defErr = validateRouteComplete("gateway", defaultEngineLabel, false);
     if (defErr) {
+      setActiveTab("engines", { persistDraft: false });
       setStatus(defErr, true);
       flashButtonState("saveBtn", "err", isDE ? "✕ Unvollständig" : "✕ Incomplete", popupT("btn.save"), 1500);
       return;
@@ -1225,6 +1253,7 @@ function saveSettings(andTest = false) {
       false
     );
     if (defErr) {
+      setActiveTab("engines", { persistDraft: false });
       setStatus(defErr, true);
       flashButtonState("saveBtn", "err", isDE ? "✕ Unvollständig" : "✕ Incomplete", popupT("btn.save"), 1500);
       return;
@@ -1238,6 +1267,8 @@ function saveSettings(andTest = false) {
   ]) {
     const rErr = validateRouteComplete(rVal, rLabel, true);
     if (rErr) {
+      setActiveTab("engines", { persistDraft: false });
+      if (routingDetails) routingDetails.open = true;
       setStatus(rErr, true);
       flashButtonState("saveBtn", "err", isDE ? "✕ Unvollständig" : "✕ Incomplete", popupT("btn.save"), 1500);
       return;
@@ -1256,8 +1287,10 @@ function saveSettings(andTest = false) {
     if (route === "gateway") {
       const gwErr = checkUrlValid(payload.gatewayUrl || DEFAULTS.gatewayUrl, false);
       if (gwErr) {
+        setActiveTab("engines", { persistDraft: false });
+        if (routingDetails) routingDetails.open = true;
         setStatus(`Gateway: ${gwErr}`, true);
-        flashButtonState("saveBtn", "err", "✕ Invalid URL", "Save Settings", 1500);
+        flashButtonState("saveBtn", "err", "✕ Invalid URL", popupT("btn.save"), 1500);
         return;
       }
       const pat = extractOriginPattern(payload.gatewayUrl || DEFAULTS.gatewayUrl);
@@ -1268,8 +1301,10 @@ function saveSettings(andTest = false) {
       const needsHttps = !["ollama", "custom"].includes(route);
       const err = checkUrlValid(cleanUrls[route], needsHttps);
       if (err) {
+        setActiveTab("engines", { persistDraft: false });
+        if (routingDetails) routingDetails.open = true;
         setStatus(`${route}: ${err}`, true);
-        flashButtonState("saveBtn", "err", "✕ Invalid URL", "Save Settings", 1500);
+        flashButtonState("saveBtn", "err", "✕ Invalid URL", popupT("btn.save"), 1500);
         return;
       }
       const pat = extractOriginPattern(cleanUrls[route]);
@@ -1466,8 +1501,19 @@ gatewayUrlInput?.addEventListener("input", () => savePopupDraft());
 directBaseUrlInput?.addEventListener("input", () => savePopupDraft());
 directModelInput?.addEventListener("input", () => savePopupDraft());
 
+tabEnginesBtn?.addEventListener("click", () => setActiveTab("engines"));
+tabWritingBtn?.addEventListener("click", () => setActiveTab("writing"));
 tabGeneralBtn?.addEventListener("click", () => setActiveTab("general"));
-tabAiBtn?.addEventListener("click", () => setActiveTab("ai"));
+
+siteDrawerToggleBtn?.addEventListener("click", () => {
+  siteDrawerOpen = !siteDrawerOpen;
+  renderSiteProfiles();
+});
+
+termsDrawerToggleBtn?.addEventListener("click", () => {
+  termsDrawerOpen = !termsDrawerOpen;
+  renderProtectedTerms();
+});
 
 defaultEngineSel?.addEventListener("change", () => {
   const val = defaultEngineSel.value;
@@ -1754,6 +1800,8 @@ function applyPopupI18n(pref) {
     if (btn.dataset.val === "dark") btn.textContent = getActivePopupLocale() === "de" ? "Dunkel" : "Dark";
     if (btn.dataset.val === "light") btn.textContent = getActivePopupLocale() === "de" ? "Hell" : "Light";
   });
+  renderSiteProfiles();
+  renderProtectedTerms();
   renderPauseUI();
 }
 

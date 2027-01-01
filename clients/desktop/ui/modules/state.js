@@ -168,6 +168,8 @@ export const state = {
   onboardChoice: "offline",
   onboardStep: 0,
   activeView: "hudView",
+  settingsTab: "engines",
+  termsDrawerOpen: false,
   locale: {},
 };
 

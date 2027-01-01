@@ -195,9 +195,25 @@
           </div>
         </div>
 
+        <nav id="settingsTabs" class="pillars settings-tabs" role="tablist" aria-label="Settings sections">
+          <button class="pillar active" data-settings-tab="engines" type="button" role="tab" aria-selected="true" aria-controls="settingsTabEngines">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2l1.4 3.6L13 7l-3.6 1.4L8 12l-1.4-3.6L3 7l3.6-1.4L8 2z"/></svg>
+            <span data-i18n="settings.tabEngines">Engines</span>
+          </button>
+          <button class="pillar" data-settings-tab="writing" type="button" role="tab" aria-selected="false" aria-controls="settingsTabWriting">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.3 2.5a1.5 1.5 0 0 1 2.2 2.2L5.6 12.6 2.5 13.5l.9-3.1 7.9-7.9Z"/></svg>
+            <span data-i18n="settings.tabWriting">Writing</span>
+          </button>
+          <button class="pillar" data-settings-tab="general" type="button" role="tab" aria-selected="false" aria-controls="settingsTabGeneral">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2.2"/><path d="M13 8a5 5 0 0 0-.08-.85l1.3-1.02-1.22-2.12-1.56.62a4.9 4.9 0 0 0-1.48-.85L9.72 2.1H7.28l-.24 1.68a4.9 4.9 0 0 0-1.48.85L4 4.01 2.78 6.13l1.3 1.02a5 5 0 0 0 0 1.7l-1.3 1.02L4 11.99l1.56-.62c.44.36.94.64 1.48.85l.24 1.68h2.44l.24-1.68c.54-.21 1.04-.49 1.48-.85l1.56.62 1.22-2.12-1.3-1.02c.05-.28.08-.56.08-.85z"/></svg>
+            <span data-i18n="settings.tabGeneral">General</span>
+          </button>
+        </nav>
+
         <div id="settingsErrorBanner" class="error-banner settings-error-banner hidden" role="alert"></div>
 
         <div id="settingsScroll" class="settings-scroll">
+        <div id="settingsTabEngines" class="settings-tab-panel" role="tabpanel">
         <div class="card">
           <div class="card-head">
             <span class="kicker" data-i18n="settings.defaultEngine">DEFAULT ENGINE</span>
@@ -343,10 +359,12 @@
             <div id="routedCredentialsWrap" class="route-creds-wrap hidden"></div>
           </details>
         </div>
+        </div>
 
+        <div id="settingsTabWriting" class="settings-tab-panel hidden" role="tabpanel">
         <div class="card">
           <div class="card-head">
-            <span class="kicker" data-i18n="settings.languageAppearance">LANGUAGE &amp; APPEARANCE</span>
+            <span class="kicker" data-i18n="settings.writing">WRITING</span>
           </div>
           <div class="small-field">
             <span data-i18n="settings.languagePair">Language Pair</span>
@@ -358,6 +376,57 @@
               <svg class="ico ico-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 5.2h9M9 2.8l2.6 2.4L9 7.6M13.5 10.8h-9M7 8.4l-2.6 2.4L7 13.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </button>
             <select id="secondaryLangSelect" class="select-input" aria-label="Secondary language"></select>
+          </div>
+          <div class="card-divider"></div>
+          <label class="toggle-row">
+            <div class="toggle-copy">
+              <span class="toggle-title" data-i18n="settings.liveAI">Live AI while typing</span>
+              <span class="muted" data-i18n="settings.liveAISub">Auto-run AI ~0.45s after pausing (best with free local models)</span>
+            </div>
+            <span class="toggle-switch">
+              <input id="liveAiToggle" type="checkbox" />
+              <span class="toggle-track"></span>
+            </span>
+          </label>
+          <label class="toggle-row">
+            <div class="toggle-copy">
+              <span class="toggle-title" data-i18n="settings.rememberToneMobile">Remember last tone &amp; language</span>
+              <span class="muted" data-i18n="settings.rememberToneDesktopSub">Auto-recalls your last Rewrite style, tone, and language</span>
+            </div>
+            <span class="toggle-switch">
+              <input id="rememberToneToggle" type="checkbox" />
+              <span class="toggle-track"></span>
+            </span>
+          </label>
+          <div id="rememberedToneWrap" class="chips-wrap hidden"></div>
+          <div class="card-divider"></div>
+          <div class="terms-head-row">
+            <div class="small-field">
+              <span class="toggle-title" data-i18n="settings.protectedTerms">Protected Terms (Glossary)</span>
+              <span id="termsSubLabel" class="muted">Never flagged locally or altered/translated by AI (0/50)</span>
+            </div>
+            <div class="settings-header-actions">
+              <button id="termsDrawerToggleBtn" class="disclosure-pill hidden" type="button" aria-expanded="false" aria-controls="termsChips">
+                <span id="termsDrawerCount">0 terms</span>
+                <svg class="ico ico-xs disclosure-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+              <button id="clearTermsBtn" class="icon-btn icon-btn-sm hidden" type="button" data-i18n-title="tooltip.clearTerms" title="Clear all protected terms" aria-label="Clear all protected terms">
+                <svg class="ico ico-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3.5 8a4.5 4.5 0 1 0 1.2-3.1L3 6.5M3 3.5v3h3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="instruction-row">
+            <input id="termInput" class="text-input" type="text" maxlength="64" placeholder="Add brand or term (e.g. Ollama, WireGuard)…" />
+            <button id="addTermBtn" class="glass-btn" data-i18n="btn.add" type="button">Add</button>
+          </div>
+          <div id="termsChips" class="chips-wrap hidden"></div>
+        </div>
+        </div>
+
+        <div id="settingsTabGeneral" class="settings-tab-panel hidden" role="tabpanel">
+        <div class="card">
+          <div class="card-head">
+            <span class="kicker" data-i18n="settings.appearance">APPEARANCE</span>
           </div>
           <div class="seg-settings-grid">
             <div class="small-field">
@@ -381,29 +450,8 @@
 
         <div class="card">
           <div class="card-head">
-            <span class="kicker" data-i18n="settings.writingShortcuts">WRITING &amp; SHORTCUTS</span>
+            <span class="kicker" data-i18n="settings.system">SYSTEM</span>
           </div>
-          <label class="toggle-row">
-            <div class="toggle-copy">
-              <span class="toggle-title" data-i18n="settings.liveAI">Live AI while typing</span>
-              <span class="muted" data-i18n="settings.liveAISub">Auto-run AI ~0.45s after pausing (best with free local models)</span>
-            </div>
-            <span class="toggle-switch">
-              <input id="liveAiToggle" type="checkbox" />
-              <span class="toggle-track"></span>
-            </span>
-          </label>
-          <label class="toggle-row">
-            <div class="toggle-copy">
-              <span class="toggle-title" data-i18n="settings.rememberToneMobile">Remember last tone &amp; language</span>
-              <span class="muted" data-i18n="settings.rememberToneDesktopSub">Auto-recalls your last Rewrite style, tone, and language</span>
-            </div>
-            <span class="toggle-switch">
-              <input id="rememberToneToggle" type="checkbox" />
-              <span class="toggle-track"></span>
-            </span>
-          </label>
-          <div id="rememberedToneWrap" class="chips-wrap hidden"></div>
           <label class="toggle-row">
             <div class="toggle-copy">
               <span class="toggle-title" data-i18n="settings.clipboardOCR">Clipboard Image OCR</span>
@@ -424,16 +472,8 @@
               <span class="toggle-track"></span>
             </span>
           </label>
-          <div class="card-divider"></div>
-          <div class="small-field">
-            <span class="toggle-title" data-i18n="settings.protectedTerms">Protected Terms (Glossary)</span>
-            <span id="termsSubLabel" class="muted">Never flagged locally or altered/translated by AI (0/50)</span>
-          </div>
-          <div class="instruction-row">
-            <input id="termInput" class="text-input" type="text" maxlength="64" placeholder="Add brand or term (e.g. Ollama, WireGuard)…" />
-            <button id="addTermBtn" class="glass-btn" data-i18n="btn.add" type="button">Add</button>
-          </div>
-          <div id="termsChips" class="chips-wrap"></div>
+        </div>
+        </div>
         </div>
 
         <footer class="settings-footer">
@@ -456,7 +496,6 @@
             <span id="versionLabel" class="muted">v0.9.1</span>
           </div>
         </footer>
-        </div>
       </section>
 
       <section id="onboardingView" class="panel hidden" aria-label="Welcome to Lektor">
