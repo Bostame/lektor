@@ -227,25 +227,23 @@ fn encode_rgba_to_bmp(rgba: &[u8], width: u32, height: u32) -> Result<Vec<u8>, S
 
     let pad = row_stride - row_bytes;
     // BMP stores rows bottom-up, BGR pixel order, composited over white for alpha transparency.
-    for y in (0..h).rev() {
-        let row_start = y * w * 4;
-        for x in 0..w {
-            let idx = row_start + x * 4;
-            let r = u16::from(rgba[idx]);
-            let g = u16::from(rgba[idx + 1]);
-            let b = u16::from(rgba[idx + 2]);
-            let a = u16::from(rgba[idx + 3]);
-            let inv = 255 - a;
-            let br = u8::try_from((r * a + 255 * inv) / 255).unwrap_or(255);
-            let bg = u8::try_from((g * a + 255 * inv) / 255).unwrap_or(255);
-            let bb = u8::try_from((b * a + 255 * inv) / 255).unwrap_or(255);
+    for row in (0..h).rev() {
+        let row_start = row * w * 4;
+        for col in 0..w {
+            let idx = row_start + col * 4;
+            let red = u16::from(rgba[idx]);
+            let green = u16::from(rgba[idx + 1]);
+            let blue = u16::from(rgba[idx + 2]);
+            let alpha = u16::from(rgba[idx + 3]);
+            let inv = 255 - alpha;
+            let br = u8::try_from((red * alpha + 255 * inv) / 255).unwrap_or(255);
+            let bg = u8::try_from((green * alpha + 255 * inv) / 255).unwrap_or(255);
+            let bb = u8::try_from((blue * alpha + 255 * inv) / 255).unwrap_or(255);
             out.push(bb);
             out.push(bg);
             out.push(br);
         }
-        for _ in 0..pad {
-            out.push(0);
-        }
+        out.resize(out.len() + pad, 0);
     }
     Ok(out)
 }
