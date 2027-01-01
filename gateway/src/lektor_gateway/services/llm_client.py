@@ -507,19 +507,18 @@ def build_provider_registry(settings: Settings) -> ProviderRegistry:
     """Build the provider registry from environment settings."""
     has_fallback = bool((settings.fallback_provider or "").strip())
     default_id = canonical_provider_id(settings.default_provider)
-    providers: dict[str, LLMProvider] = {
-        "self-hosted": OpenAICompatibleProvider(
-            provider_id="self-hosted",
-            label="Self-Hosted AI",
-            base_url=settings.llm_base_url,
-            api_key=settings.llm_api_key.get_secret_value(),
-            model=settings.llm_model,
-            timeout_seconds=settings.llm_timeout_seconds,
-            connect_timeout_seconds=settings.llm_connect_timeout_seconds,
-            max_retries=settings.llm_max_retries,
-            fail_fast_on_connect=(has_fallback and default_id == "self-hosted"),
-        )
-    }
+    primary_self_hosted = OpenAICompatibleProvider(
+        provider_id="self-hosted",
+        label="Self-Hosted AI",
+        base_url=settings.llm_base_url,
+        api_key=settings.llm_api_key.get_secret_value(),
+        model=settings.llm_model,
+        timeout_seconds=settings.llm_timeout_seconds,
+        connect_timeout_seconds=settings.llm_connect_timeout_seconds,
+        max_retries=settings.llm_max_retries,
+        fail_fast_on_connect=(has_fallback and default_id == "self-hosted"),
+    )
+    providers: dict[str, LLMProvider] = {"self-hosted": primary_self_hosted}
 
     primary_model_key = settings.llm_model.strip().lower()
     seen_self_hosted_models = {primary_model_key}
@@ -545,6 +544,7 @@ def build_provider_registry(settings: Settings) -> ProviderRegistry:
             connect_timeout_seconds=settings.llm_connect_timeout_seconds,
             max_retries=settings.llm_max_retries,
             fail_fast_on_connect=(has_fallback and default_id == pid),
+            client=primary_self_hosted._client,
         )
 
     if settings.gemini_api_key and settings.gemini_api_key.get_secret_value():
@@ -622,6 +622,14 @@ async def auto_discover_self_hosted_models(settings: Settings, registry: Provide
     except Exception:
         return 0
 
+    shared_client: httpx.AsyncClient | None = None
+    try:
+        primary = registry.get("self-hosted")
+        if isinstance(primary, OpenAICompatibleProvider):
+            shared_client = primary._client
+    except UnknownProviderError:
+        shared_client = None
+
     existing_models = {info.model.strip().lower() for info in registry.list_info()}
     added = 0
     for item in payload.get("data") or []:
@@ -644,6 +652,7 @@ async def auto_discover_self_hosted_models(settings: Settings, registry: Provide
                 timeout_seconds=settings.llm_timeout_seconds,
                 connect_timeout_seconds=settings.llm_connect_timeout_seconds,
                 max_retries=settings.llm_max_retries,
+                client=shared_client,
             )
         )
         added += 1

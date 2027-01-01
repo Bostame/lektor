@@ -369,6 +369,7 @@ export function scheduleLocalScan() {
       const out = await invoke("lektor_check_local", {
         text,
         language: state.language,
+        includeFixed: false,
       });
       if (seq !== localScanSeq || $("draftInput").value !== text || state.pillar !== "fix") {
         return;
@@ -394,42 +395,83 @@ export function scheduleLiveAi() {
   }, 450);
 }
 
+let streamTextNode = null;
+let streamCaretNode = null;
+let lastStreamScrollHeight = 0;
+let streamPreviewRaf = 0;
+const MAX_UNDO_HISTORY = 20;
+
+function pushUndoHistory(item) {
+  if (!item) return;
+  state.undoStack.push(item);
+  if (state.undoStack.length > MAX_UNDO_HISTORY) {
+    state.undoStack.splice(0, state.undoStack.length - MAX_UNDO_HISTORY);
+  }
+}
+
+export function scheduleStreamingPreview() {
+  if (streamPreviewRaf) return;
+  streamPreviewRaf = window.requestAnimationFrame(() => {
+    streamPreviewRaf = 0;
+    if (state.isLoading) {
+      renderStreamingPreview();
+    }
+  });
+}
+
 export function renderStreamingPreview() {
   const sec = $("resultSection");
   const meta = $("resultMeta");
-  meta.textContent = t("status.streaming", "● Streaming…");
-  meta.classList.add("streaming-pill");
-  if (state.pillar === "translate") {
-    const p = (state.settings?.primary_language || "en").toUpperCase();
-    const s = (state.settings?.secondary_language || "de").toUpperCase();
-    setText(
-      "resultTitle",
-      t("result.translation", "Translation ({pair})").replace("{pair}", `${p} ⇄ ${s}`)
-    );
-  } else {
-    setText("resultTitle", t("result.suggestedChanges", "Suggested Changes"));
-  }
   const body = $("resultBody");
-  body.replaceChildren();
-  const visibleStream = (state.streamingText || "").split("---EXPLAIN---")[0].trimEnd();
-  const textNode = document.createTextNode(visibleStream || "…");
-  const caret = document.createElement("span");
-  caret.className = "streaming-caret";
-  body.append(textNode, caret);
   const wasHidden = sec.classList.contains("hidden");
-  $("localHintsBox").classList.add("hidden");
-  $("localFixBtn").classList.add("hidden");
-  $("explainList").classList.add("hidden");
-  sec.classList.remove("hidden");
-  if (wasHidden) {
+  const visibleStream = (state.streamingText || "").split("---EXPLAIN---")[0].trimEnd();
+
+  if (wasHidden || !streamTextNode || body.firstChild !== streamTextNode) {
+    meta.textContent = t("status.streaming", "● Streaming…");
+    meta.classList.add("streaming-pill");
+    if (state.pillar === "translate") {
+      const p = (state.settings?.primary_language || "en").toUpperCase();
+      const s = (state.settings?.secondary_language || "de").toUpperCase();
+      setText(
+        "resultTitle",
+        t("result.translation", "Translation ({pair})").replace("{pair}", `${p} ⇄ ${s}`)
+      );
+    } else {
+      setText("resultTitle", t("result.suggestedChanges", "Suggested Changes"));
+    }
+    streamTextNode = document.createTextNode(visibleStream || "…");
+    streamCaretNode = document.createElement("span");
+    streamCaretNode.className = "streaming-caret";
+    body.replaceChildren(streamTextNode, streamCaretNode);
+    $("localHintsBox").classList.add("hidden");
+    $("localFixBtn").classList.add("hidden");
+    $("explainList").classList.add("hidden");
+    sec.classList.remove("hidden");
+    lastStreamScrollHeight = body.scrollHeight || 0;
     resizeWindowImmediate();
-  } else {
-    // Debounce mid-stream resizes so token chunks never flood Linux GTK3/Wayland with set_size storms
+    return;
+  }
+
+  // Hot streaming path: mutate existing text node in-place and resize only when height grows.
+  const nextText = visibleStream || "…";
+  if (streamTextNode.nodeValue !== nextText) {
+    streamTextNode.nodeValue = nextText;
+  }
+  const curScrollH = body.scrollHeight || 0;
+  if (Math.abs(curScrollH - lastStreamScrollHeight) > 2) {
+    lastStreamScrollHeight = curScrollH;
     scheduleWindowResize();
   }
 }
 
 export function renderResult() {
+  if (streamPreviewRaf) {
+    window.cancelAnimationFrame(streamPreviewRaf);
+    streamPreviewRaf = 0;
+  }
+  streamTextNode = null;
+  streamCaretNode = null;
+  lastStreamScrollHeight = 0;
   const sec = $("resultSection");
   const res = state.lastResult;
   const meta = $("resultMeta");
@@ -569,6 +611,13 @@ export function resetInFlightRequest() {
   if (state.isLoading) {
     invoke("lektor_cancel_rewrite", { requestId: prevReqId }).catch(() => {});
   }
+  if (streamPreviewRaf) {
+    window.cancelAnimationFrame(streamPreviewRaf);
+    streamPreviewRaf = 0;
+  }
+  streamTextNode = null;
+  streamCaretNode = null;
+  lastStreamScrollHeight = 0;
   state.isLoading = false;
   state.streamingText = "";
   const cta = $("primaryActionBtn");
@@ -600,7 +649,7 @@ export async function runPrimaryAction() {
   if (state.pillar === "fix" && engine === "offline") {
     try {
       const out = await invoke("lektor_check_local", { text, language: state.language });
-      if (state.lastResult) state.undoStack.push(state.lastResult);
+      if (state.lastResult) pushUndoHistory(state.lastResult);
       state.lastResult = {
         rewritten_text: out.fixed_text,
         diff: [],
@@ -645,7 +694,7 @@ export async function runPrimaryAction() {
       requestId: reqId,
     });
     if (reqId !== state.activeRequestId || $("draftInput").value !== text) return;
-    if (state.lastResult) state.undoStack.push(state.lastResult);
+    if (state.lastResult) pushUndoHistory(state.lastResult);
     state.lastResult = out;
     state.diffMode = state.pillar === "translate" ? "clean" : "diff";
     renderResult();

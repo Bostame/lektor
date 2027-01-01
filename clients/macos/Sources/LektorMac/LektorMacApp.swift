@@ -24,7 +24,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var isDismissing: Bool = false
     private var lastExternalApp: NSRunningApplication?
     private var workspaceObserver: NSObjectProtocol?
-    private var lastAppliedPasteboardChangeCount: Int = NSPasteboard.general.changeCount
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         state.applyThemeAppearance()
@@ -298,7 +297,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             captured = preCapturedText
             resolvedApp = sourceApp ?? lastExternalApp
         } else {
-            let (fallbackText, frontApp) = await GlobalHotkeyManager.captureSelectionFromFrontmostApp()
+            let (fallbackText, frontApp) = await GlobalHotkeyManager.captureSelectionFromFrontmostApp(
+                allowClipboardFallback: false
+            )
             captured = fallbackText
             resolvedApp = sourceApp ?? frontApp ?? lastExternalApp
         }
@@ -319,10 +320,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             return
         }
 
-        let (captured, sourceApp) = await GlobalHotkeyManager.captureSelectionFromFrontmostApp(
-            lastClipboardChangeCount: lastAppliedPasteboardChangeCount
-        )
-        lastAppliedPasteboardChangeCount = NSPasteboard.general.changeCount
+        let (captured, sourceApp) = await GlobalHotkeyManager.captureSelectionFromFrontmostApp()
         if let sourceApp, sourceApp.bundleIdentifier != Bundle.main.bundleIdentifier {
             state.sourceApp = sourceApp
             state.applyAppProfileIfAvailable(for: sourceApp)

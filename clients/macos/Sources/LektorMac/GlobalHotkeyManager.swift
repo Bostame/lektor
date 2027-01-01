@@ -315,37 +315,59 @@ final class GlobalHotkeyManager {
         return snap.isSecureField ? nil : snap.text
     }
 
+    /// Tracks the last `NSPasteboard.general.changeCount` written or observed by Lektor itself
+    /// (including Apply `pasteInto` and its async clipboard restore) so Electron/non-AX apps never
+    /// mistake Lektor's own clipboard mutations for a fresh user `⌘C`.
+    @MainActor
+    static var lastLektorPasteboardChangeCount: Int = NSPasteboard.general.changeCount
+
+    @MainActor
+    static func markOwnPasteboardWrite() {
+        lastLektorPasteboardChangeCount = NSPasteboard.general.changeCount
+    }
+
     /// Captures the currently selected text in the frontmost app while preserving clipboard.
     /// 1) Instant AXSelectedText read (0-2ms, immune to held ⌃/⌥ modifiers)
     /// 2) Fresh user-copied clipboard text (when user explicitly ran ⌘C since last summon, preventing
     ///    synthetic ⌘C from copying an empty/current line in editors like VS Code / Antigravity)
     /// 3) Isolated `.privateState` ⌘C fallback with adaptive polling up to 285ms (for Electron apps like eM Client)
     static func captureSelectionFromFrontmostApp(
-        lastClipboardChangeCount: Int? = nil
+        lastClipboardChangeCount: Int? = nil,
+        allowClipboardFallback: Bool = true
     ) async -> (text: String?, sourceApp: NSRunningApplication?) {
         let sourceApp = NSWorkspace.shared.frontmostApplication
         let pb = NSPasteboard.general
         let initialChangeCount = pb.changeCount
+        let effectiveLastCount: Int
+        if let explicit = lastClipboardChangeCount {
+            effectiveLastCount = explicit
+        } else {
+            effectiveLastCount = await MainActor.run { lastLektorPasteboardChangeCount }
+        }
         let savedString = pb.string(forType: .string)
         let usableSavedString = savedString.flatMap {
             PromptGuardrails.isFileURIClipboard($0) ? nil : $0
         }
 
         guard checkAccessibilityPromptingOnce() else {
+            await MainActor.run { markOwnPasteboardWrite() }
             return (usableSavedString, sourceApp)
         }
 
         // Layer 1: Direct Accessibility selection read (instant & 100% modifier-safe)
         if let axText = readAXSelectedText() {
+            await MainActor.run { markOwnPasteboardWrite() }
             return (axText, sourceApp)
         }
 
         // Layer 2: If the user just copied fresh text to the clipboard (⌘C) and has no active selection,
         // use that clipboard text directly instead of sending synthetic ⌘C (which copies the current line in IDEs).
-        if let lastCount = lastClipboardChangeCount,
-           initialChangeCount != lastCount,
+        // Disabled for Selection Quick Button clicks where the user explicitly highlighted text in a non-AX app.
+        if allowClipboardFallback,
+           initialChangeCount != effectiveLastCount,
            let usableSavedString,
            !usableSavedString.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            await MainActor.run { markOwnPasteboardWrite() }
             return (usableSavedString, sourceApp)
         }
 
@@ -374,17 +396,20 @@ final class GlobalHotkeyManager {
                 pb.clearContents()
                 pb.setString(savedString, forType: .string)
             }
+            await MainActor.run { markOwnPasteboardWrite() }
             if PromptGuardrails.isFileURIClipboard(captured) {
                 return (nil, sourceApp)
             }
             return (captured, sourceApp)
         }
 
+        await MainActor.run { markOwnPasteboardWrite() }
         return (usableSavedString, sourceApp)
     }
 
     /// Pastes text directly back into the calling app and restores the original clipboard.
     /// Uses adaptive activation polling (~60-90ms typical) instead of a fixed 220ms sleep.
+    @MainActor
     @discardableResult
     static func pasteInto(app: NSRunningApplication?, text: String) -> Bool {
         let pb = NSPasteboard.general
@@ -392,6 +417,8 @@ final class GlobalHotkeyManager {
 
         pb.clearContents()
         pb.setString(text, forType: .string)
+        let writtenChangeCount = pb.changeCount
+        markOwnPasteboardWrite()
 
         guard checkAccessibilityPromptingOnce() else {
             app?.activate(options: [.activateIgnoringOtherApps])
@@ -410,8 +437,12 @@ final class GlobalHotkeyManager {
             sendKeyCombo(keyCode: 9, flags: .maskCommand) // isolated ⌘V
             if let savedString {
                 try? await Task.sleep(nanoseconds: 260_000_000)
-                pb.clearContents()
-                pb.setString(savedString, forType: .string)
+                // Only restore if the user has not copied something newer in the meantime.
+                if pb.changeCount == writtenChangeCount {
+                    pb.clearContents()
+                    pb.setString(savedString, forType: .string)
+                    markOwnPasteboardWrite()
+                }
             }
         }
         return true

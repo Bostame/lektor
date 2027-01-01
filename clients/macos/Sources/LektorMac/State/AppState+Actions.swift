@@ -50,11 +50,13 @@ extension AppState {
     func handleInputChanged(forceAI: Bool = false) {
         // Speed 1: Instant local spelling/grammar hints (<5ms, zero API calls) — strictly on the Fix tab.
         // Skip on Rewrite/Translate (avoids false hints when translating between EN ⇄ DE) and huge pastes (>12k chars).
+        localSpellCheckTask?.cancel()
+        localSpellCheckTask = nil
         deepCheckTask?.cancel()
         if activePrimaryTab != .fix || inputText.count > LektorLimits.maxLocalCheckChars {
             localHints = []
             activeDeepEngine = ""
-        } else {
+        } else if inputText.count <= 200 {
             let baseHints = LocalChecker.check(
                 text: inputText,
                 language: selectedLanguage,
@@ -62,6 +64,31 @@ extension AppState {
             )
             localHints = baseHints
             scheduleDeepOfflineGrammar(snapshot: inputText, baseHints: baseHints)
+        } else {
+            // Long draft (>200 chars): run 0 ms deterministic formatting/style rules immediately,
+            // and debounce synchronous NSSpellChecker (80 ms) off the hot keystroke path.
+            let snapshot = inputText
+            let lang = selectedLanguage
+            let ignored = ignoredWords
+            let fastHints = Array(
+                StyleAndFormatChecker.check(text: snapshot, languageCode: lang.rawValue).prefix(8)
+            )
+            localHints = fastHints
+            localSpellCheckTask = Task { [weak self] in
+                do {
+                    try await Task.sleep(nanoseconds: 80_000_000)
+                } catch {
+                    return
+                }
+                guard !Task.isCancelled, let self, self.inputText == snapshot, self.activePrimaryTab == .fix else { return }
+                let fullBase = LocalChecker.check(
+                    text: snapshot,
+                    language: lang,
+                    ignoredWords: ignored
+                )
+                self.localHints = fullBase
+                self.scheduleDeepOfflineGrammar(snapshot: snapshot, baseHints: fullBase)
+            }
         }
 
         // Cancel any previous pending AI debounce task
@@ -158,9 +185,39 @@ extension AppState {
         debounceTask = nil
         activeRewriteTask?.cancel()
         activeRewriteTask = nil
+        streamFlushTask?.cancel()
+        streamFlushTask = nil
+        streamBuffer = ""
         activeRewriteGeneration &+= 1
         streamingText = ""
         isLoading = false
+    }
+
+    /// Coalesces high-frequency SSE token deltas (~40 ms) to avoid invalidating the full SwiftUI
+    /// hierarchy on every token while keeping time-to-first-token instant.
+    private func appendStreamingDelta(_ delta: String, generation: UInt64, snapshot: String) {
+        guard activeRewriteGeneration == generation, inputText == snapshot else { return }
+        let isFirst = streamBuffer.isEmpty
+        streamBuffer += delta
+        if isFirst {
+            streamingText = streamBuffer
+            return
+        }
+        guard streamFlushTask == nil else { return }
+        streamFlushTask = Task { [weak self] in
+            do {
+                try await Task.sleep(nanoseconds: 40_000_000)
+            } catch {
+                return
+            }
+            guard let self, !Task.isCancelled, self.activeRewriteGeneration == generation, self.inputText == snapshot else {
+                return
+            }
+            self.streamFlushTask = nil
+            if self.streamingText != self.streamBuffer {
+                self.streamingText = self.streamBuffer
+            }
+        }
     }
 
     /// Cancels any stale in-flight AI request and starts a fresh one immediately (zero duplicate calls).
@@ -509,9 +566,15 @@ extension AppState {
         activeRewriteGeneration = gen
         isLoading = true
         errorMessage = nil
+        streamFlushTask?.cancel()
+        streamFlushTask = nil
+        streamBuffer = ""
         streamingText = ""
         defer {
             if activeRewriteGeneration == gen {
+                streamFlushTask?.cancel()
+                streamFlushTask = nil
+                streamBuffer = ""
                 isLoading = false
                 streamingText = ""
             }
@@ -558,8 +621,7 @@ extension AppState {
                     instruction: activeInstruction,
                     protectedTerms: protectedTerms
                 ) { [weak self] delta in
-                    guard let self, self.activeRewriteGeneration == gen, self.inputText == snapshot else { return }
-                    self.streamingText += delta
+                    self?.appendStreamingDelta(delta, generation: gen, snapshot: snapshot)
                 }
             } else {
                 let gwProv = effectiveGatewayProvider(for: activePrimaryTab)
@@ -576,8 +638,7 @@ extension AppState {
                     instruction: activeInstruction,
                     protectedTerms: protectedTerms
                 ) { [weak self] delta in
-                    guard let self, self.activeRewriteGeneration == gen, self.inputText == snapshot else { return }
-                    self.streamingText += delta
+                    self?.appendStreamingDelta(delta, generation: gen, snapshot: snapshot)
                 }
             }
             if activeRewriteGeneration == gen && !Task.isCancelled && inputText == snapshot {
@@ -690,6 +751,7 @@ extension AppState {
         guard let text = lastResult?.rewrittenText else { return }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
+        GlobalHotkeyManager.markOwnPasteboardWrite()
     }
 
     func applyToSourceApp(text: String) -> Bool {

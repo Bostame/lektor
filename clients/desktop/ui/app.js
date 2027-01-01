@@ -6,11 +6,11 @@ import {
   configureHudCallbacks,
   renderLocalHints,
   renderResult,
-  renderStreamingPreview,
   resetInFlightRequest,
   runPrimaryAction,
   scheduleLiveAi,
   scheduleLocalScan,
+  scheduleStreamingPreview,
   syncControlSelections,
   updateCounter,
   updateEngineBadge,
@@ -136,11 +136,11 @@ async function bootstrap() {
           const chunk = String(payload.chunk || "");
           if (chunk) {
             state.streamingText += chunk;
-            renderStreamingPreview();
+            scheduleStreamingPreview();
           }
         } else if (typeof payload === "string" && payload) {
           state.streamingText += payload;
-          renderStreamingPreview();
+          scheduleStreamingPreview();
         }
       });
     }

@@ -525,3 +525,59 @@ class RewriteService:
             latency_ms=latency_ms,
         )
         yield f"event: done\ndata: {final_payload.model_dump_json()}\n\n"
+
+    async def rewrite_raw_stream(self, req: RewriteRequest) -> AsyncIterator[str]:
+        """Yield raw text deltas without SSE JSON framing or post-stream word-diff computation.
+
+        Used by OpenAI-compatible `/v1/chat/completions` streaming to avoid double JSON
+        serialization and unused diff computation.
+        """
+        self.validate_stream_request(req)
+        resolved_id = self._resolve_provider_id(req)
+        use_deepl, fallback_from = self._resolve_deepl_or_fallback(req, resolved_id)
+        if use_deepl:
+            final_payload = await self._translate_deepl(req)
+            if final_payload.rewritten_text:
+                yield final_payload.rewritten_text
+            return
+        if fallback_from == "deepl":
+            resolved_id = None
+
+        provider = self._registry.get(resolved_id)
+        system_prompt, temperature = build_system_prompt(
+            mode=req.mode,
+            preserve_formatting=req.preserve_formatting,
+            language=req.language,
+            formality=req.formality,
+            explain=req.explain,
+            source_text=req.text,
+            instruction=req.instruction,
+            protected_terms=req.protected_terms,
+            language_pair=req.language_pair,
+        )
+        wrapped_text = wrap_user_text(
+            req.text,
+            mode=req.mode,
+            language=req.language,
+            instruction=req.instruction,
+            language_pair=req.language_pair,
+        )
+        yielded_any = False
+        try:
+            async for delta in provider.stream_complete(
+                system_prompt=system_prompt,
+                user_text=wrapped_text,
+                temperature=temperature,
+            ):
+                yielded_any = True
+                yield delta
+        except UpstreamLLMError:
+            fallback = self._get_fallback_provider(req, provider.provider_id)
+            if yielded_any or fallback is None:
+                raise
+            async for delta in fallback.stream_complete(
+                system_prompt=system_prompt,
+                user_text=wrapped_text,
+                temperature=temperature,
+            ):
+                yield delta

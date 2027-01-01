@@ -294,6 +294,25 @@
     return null;
   }
 
+  function findSegmentBinary(segments, offset, inclusiveEnd) {
+    let lo = 0;
+    let hi = segments.length - 1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >>> 1;
+      const seg = segments[mid];
+      if (inclusiveEnd) {
+        if (offset <= seg.start) hi = mid - 1;
+        else if (offset > seg.end) lo = mid + 1;
+        else return seg;
+      } else {
+        if (offset < seg.start) hi = mid - 1;
+        else if (offset >= seg.end) lo = mid + 1;
+        else return seg;
+      }
+    }
+    return null;
+  }
+
   function collectContentEditableRects(el, hints) {
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     const segments = [];
@@ -315,8 +334,8 @@
       if (typeof h.start !== "number" || typeof h.end !== "number" || h.end <= h.start) continue;
       const sOff = h.start;
       const eOff = h.end;
-      const startSeg = segments.find((seg) => sOff >= seg.start && sOff < seg.end);
-      const endSeg = segments.find((seg) => eOff > seg.start && eOff <= seg.end);
+      const startSeg = findSegmentBinary(segments, sOff, false);
+      const endSeg = findSegmentBinary(segments, eOff, true);
       if (!startSeg || !endSeg) continue;
       try {
         range.setStart(startSeg.node, sOff - startSeg.start);
@@ -335,36 +354,55 @@
     return results;
   }
 
+  let cachedMirrorEl = null;
+  let cachedMirrorTextNode = null;
+  let cachedMirrorTargetRef = null;
+
+  function ensureTextareaMirror(el, elRect) {
+    if (!cachedMirrorEl) {
+      cachedMirrorEl = document.createElement("div");
+      cachedMirrorEl.style.position = "fixed";
+      cachedMirrorEl.style.overflow = "hidden";
+      cachedMirrorEl.style.visibility = "hidden";
+      cachedMirrorEl.style.pointerEvents = "none";
+      cachedMirrorEl.style.wordWrap = "break-word";
+      cachedMirrorEl.style.overflowWrap = "break-word";
+      cachedMirrorTextNode = document.createTextNode("");
+      cachedMirrorEl.appendChild(cachedMirrorTextNode);
+    }
+    const prevTarget =
+      cachedMirrorTargetRef && typeof cachedMirrorTargetRef.deref === "function"
+        ? cachedMirrorTargetRef.deref()
+        : null;
+    if (prevTarget !== el) {
+      const cs = window.getComputedStyle(el);
+      cachedMirrorEl.style.boxSizing = cs.boxSizing;
+      cachedMirrorEl.style.padding = cs.padding;
+      cachedMirrorEl.style.border = cs.border;
+      cachedMirrorEl.style.font = cs.font;
+      cachedMirrorEl.style.fontFamily = cs.fontFamily;
+      cachedMirrorEl.style.fontSize = cs.fontSize;
+      cachedMirrorEl.style.fontWeight = cs.fontWeight;
+      cachedMirrorEl.style.letterSpacing = cs.letterSpacing;
+      cachedMirrorEl.style.lineHeight = cs.lineHeight;
+      cachedMirrorEl.style.textAlign = cs.textAlign;
+      cachedMirrorEl.style.tabSize = cs.tabSize;
+      cachedMirrorEl.style.whiteSpace = el.tagName === "INPUT" ? "pre" : "pre-wrap";
+      cachedMirrorTargetRef = typeof WeakRef !== "undefined" ? new WeakRef(el) : null;
+    }
+    cachedMirrorEl.style.top = `${elRect.top}px`;
+    cachedMirrorEl.style.left = `${elRect.left}px`;
+    cachedMirrorEl.style.width = `${elRect.width}px`;
+    cachedMirrorEl.style.height = `${elRect.height}px`;
+    return { mirror: cachedMirrorEl, textNode: cachedMirrorTextNode };
+  }
+
   function collectTextareaRects(el, hints) {
     const value = el.value || "";
     if (!value || !hints.length) return [];
-    const cs = window.getComputedStyle(el);
     const elRect = el.getBoundingClientRect();
-    const mirror = document.createElement("div");
-    mirror.style.position = "fixed";
-    mirror.style.top = `${elRect.top}px`;
-    mirror.style.left = `${elRect.left}px`;
-    mirror.style.width = `${elRect.width}px`;
-    mirror.style.height = `${elRect.height}px`;
-    mirror.style.overflow = "hidden";
-    mirror.style.visibility = "hidden";
-    mirror.style.pointerEvents = "none";
-    mirror.style.boxSizing = cs.boxSizing;
-    mirror.style.padding = cs.padding;
-    mirror.style.border = cs.border;
-    mirror.style.font = cs.font;
-    mirror.style.fontFamily = cs.fontFamily;
-    mirror.style.fontSize = cs.fontSize;
-    mirror.style.fontWeight = cs.fontWeight;
-    mirror.style.letterSpacing = cs.letterSpacing;
-    mirror.style.lineHeight = cs.lineHeight;
-    mirror.style.textAlign = cs.textAlign;
-    mirror.style.tabSize = cs.tabSize;
-    mirror.style.whiteSpace = el.tagName === "INPUT" ? "pre" : "pre-wrap";
-    mirror.style.wordWrap = "break-word";
-    mirror.style.overflowWrap = "break-word";
-    const textNode = document.createTextNode(value);
-    mirror.appendChild(textNode);
+    const { mirror, textNode } = ensureTextareaMirror(el, elRect);
+    textNode.nodeValue = value;
     document.documentElement.appendChild(mirror);
 
     const results = [];
@@ -401,6 +439,7 @@
     } catch {
       // Ignore range errors
     } finally {
+      textNode.nodeValue = "";
       mirror.remove();
     }
     return results;

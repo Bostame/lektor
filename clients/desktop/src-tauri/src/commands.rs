@@ -186,10 +186,11 @@ pub(crate) fn lektor_list_languages() -> &'static [LanguageMeta] {
 
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)]
-pub(crate) fn lektor_check_local(
+pub(crate) async fn lektor_check_local(
     state: State<'_, AppState>,
-    text: &str,
+    text: String,
     language: LanguageCode,
+    include_fixed: Option<bool>,
 ) -> Result<LocalCheckOutput, String> {
     let terms = state
         .settings
@@ -197,9 +198,18 @@ pub(crate) fn lektor_check_local(
         .map_err(|_| "Settings lock poisoned.".to_owned())?
         .protected_terms
         .clone();
-    let hints = check_local(text, language, &terms);
-    let fixed_text = apply_all_auto_fixes(text, &hints);
-    Ok(LocalCheckOutput { hints, fixed_text })
+    let want_fixed = include_fixed.unwrap_or(true);
+    tokio::task::spawn_blocking(move || {
+        let hints = check_local(&text, language, &terms);
+        let fixed_text = if want_fixed {
+            apply_all_auto_fixes(&text, &hints)
+        } else {
+            String::new()
+        };
+        LocalCheckOutput { hints, fixed_text }
+    })
+    .await
+    .map_err(|_| "Local check task failed.".to_owned())
 }
 
 #[tauri::command]

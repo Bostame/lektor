@@ -28,6 +28,31 @@ public enum PromptGuardrails {
     private static let chatPreamblePattern = #"^(?:(?:(?:sure|certainly|of course|absolutely|happy to help|no problem|great|okay|ok)[,!.\s]+(?:i(?:'d| would| can| will|'ll)\s+(?:be happy to\s+)?(?:help|gladly|assist|do)\b[^.!?\n]{0,45}[.!?\s]+)?)?(?:here(?:'s| is)|let(?:'s| me)|below is|i(?:'ve| have)\s+(?:rephrased|revised|corrected|rewritten|improved|polished|edited|updated|translated))\b[^:\n]{0,200}:|(?:(?:sure|certainly|of course|absolutely)[,!.\s]+)?(?:rephrased|revised|corrected|rewritten|improved|polished|edited|updated|translated|formal|casual|concise|academic)\s+(?:text|draft|version|message|sentence|paragraph|email|translation)\s*:|(?:(?:gerne|klar|nat[üu]rlich|selbstverst[äa]ndlich|sicher)[,!.\s]+(?:ich helfe\b[^.!?\n]{0,45}[.!?\s]+)?)?(?:hier ist|hier findest du|ich habe\s+(?:den|die|das)\b)\b[^:\n]{0,200}:|(?:[üu]berarbeitete|korrigierte|verbesserte|umformulierte|[üu]bersetzte)\s+(?:version|fassung|text|nachricht|e-mail|[üu]bersetzung)\s*:|(?:(?:bien s[ûu]r|claro|certo|natuurlijk|tabii)[,!.\s]+)?(?:voici|aqu[íi] tienes|ecco|hier is|aqui est[áa]|oto|i[şs]te)\b[^:\n]{0,200}:)\s*$"#
     private static let chatPreambleMetaPattern = #"\b(?:rephras\w*|rewrit\w*|revis\w*|correct\w*|improv\w*|polish\w*|edit\w*|updat\w*|translat\w*|version|draft|original|friendly|formal|casual|concise|academic|[üu]berarbeit\w*|korrigier\w*|umformulier\w*|[üu]bersetz\w*|fassung)\b"#
 
+    // Pre-compiled static regexes (zero repeated NSRegularExpression allocations).
+    private static let injectionRegexes: [NSRegularExpression] = injectionPatterns.compactMap {
+        try? NSRegularExpression(pattern: $0, options: [.caseInsensitive])
+    }
+    private static let offTopicInstructionRegexes: [NSRegularExpression] = offTopicInstructionPatterns.compactMap {
+        try? NSRegularExpression(pattern: $0, options: [.caseInsensitive])
+    }
+    private static let listInstructionRegex = try? NSRegularExpression(pattern: listInstructionPattern, options: [.caseInsensitive])
+    private static let chatPreambleRegex = try? NSRegularExpression(pattern: chatPreamblePattern, options: [.caseInsensitive])
+    private static let chatPreambleMetaRegex = try? NSRegularExpression(pattern: chatPreambleMetaPattern, options: [.caseInsensitive])
+    private static let emptyBulletRegex = try? NSRegularExpression(pattern: #"^\s*(?:[-*•]|\d+[.)])\s*$"#)
+    private static let multiNewlineRegex = try? NSRegularExpression(pattern: #"\n{3,}"#)
+    private static let explainDelimiterRegex = try? NSRegularExpression(pattern: #"-{2,}\s*EXPLAIN(?:\s*-{2,}|:)"#, options: [.caseInsensitive])
+    private static let explainFallbackRegex = try? NSRegularExpression(pattern: #"\n\s*\n((?:\s*[-*•]\s+.+(?:\n|$)){1,4})\s*$"#)
+    private static let explainVerbRegex = try? NSRegularExpression(
+        pattern: #"^(?:removed|added|changed|fixed|capitalized|corrected|replaced|improved|tightened|translated|used|updated|adjusted|simplified|kept|preserved|clarified|rephrased|switched|entfernt|hinzugef[üu]gt|ge[äa]ndert|korrigiert|ersetzt|verbessert|[üu]bersetzt)\b"#,
+        options: [.caseInsensitive]
+    )
+
+    private static func hasMatch(_ regex: NSRegularExpression?, in text: String) -> Bool {
+        guard let regex else { return false }
+        let ns = text as NSString
+        return regex.firstMatch(in: text, range: NSRange(location: 0, length: ns.length)) != nil
+    }
+
     private static let extraLangMarkers: [String: (words: Set<String>, chars: Set<Character>)] = [
         "en": (["the", "and", "is", "are", "was", "have", "we", "you", "this", "that", "with", "for", "please", "thanks", "our", "your"], []),
         "de": (["ich", "und", "nicht", "bitte", "danke", "wir", "sie", "haben", "kann", "der", "die", "das", "dass", "ein", "eine", "mit", "für"], ["ß", "ä", "ö", "ü"]),
@@ -68,7 +93,7 @@ public enum PromptGuardrails {
     }
 
     public static func isListInstruction(_ instruction: String) -> Bool {
-        instruction.range(of: listInstructionPattern, options: [.regularExpression, .caseInsensitive]) != nil
+        hasMatch(listInstructionRegex, in: instruction)
     }
 
     public static func sanitizeInstruction(_ raw: String?) -> String {
@@ -91,13 +116,13 @@ public enum PromptGuardrails {
             .joined(separator: " ")
             .trimmingCharacters(in: CharacterSet(charactersIn: " ,;:-"))
         guard !collapsed.isEmpty else { return "" }
-        for pattern in injectionPatterns {
-            if collapsed.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil {
+        for regex in injectionRegexes {
+            if hasMatch(regex, in: collapsed) {
                 return ""
             }
         }
-        for pattern in offTopicInstructionPatterns {
-            if collapsed.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil {
+        for regex in offTopicInstructionRegexes {
+            if hasMatch(regex, in: collapsed) {
                 return ""
             }
         }
@@ -123,8 +148,8 @@ public enum PromptGuardrails {
                 .trimmingCharacters(in: CharacterSet(charactersIn: " ,;\"'`"))
             guard !item.isEmpty else { continue }
             var blocked = false
-            for pattern in injectionPatterns {
-                if item.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil {
+            for regex in injectionRegexes {
+                if hasMatch(regex, in: item) {
                     blocked = true
                     break
                 }
@@ -151,13 +176,13 @@ public enum PromptGuardrails {
         let rest = afterNL.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !rest.isEmpty, !firstLine.isEmpty else { return trimmed }
         if firstLine.count <= 120,
-           firstLine.range(of: chatPreamblePattern, options: [.regularExpression, .caseInsensitive]) != nil {
+           hasMatch(chatPreambleRegex, in: firstLine) {
             return rest
         }
         if hasBlankLine,
            firstLine.count <= 240,
-           firstLine.range(of: chatPreamblePattern, options: [.regularExpression, .caseInsensitive]) != nil,
-           firstLine.range(of: chatPreambleMetaPattern, options: [.regularExpression, .caseInsensitive]) != nil {
+           hasMatch(chatPreambleRegex, in: firstLine),
+           hasMatch(chatPreambleMetaRegex, in: firstLine) {
             return rest
         }
         return trimmed
@@ -170,13 +195,20 @@ public enum PromptGuardrails {
                 .trimmingCharacters(in: .whitespacesAndNewlines)
         }
         if cleaned.contains("\n") {
-            let emptyBullet = #"^\s*(?:[-*•]|\d+[.)])\s*$"#
             let lines = cleaned
                 .components(separatedBy: .newlines)
-                .filter { $0.range(of: emptyBullet, options: .regularExpression) == nil }
-            cleaned = lines.joined(separator: "\n")
-                .replacingOccurrences(of: #"\n{3,}"#, with: "\n\n", options: .regularExpression)
-                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .filter { !hasMatch(emptyBulletRegex, in: $0) }
+            let joined = lines.joined(separator: "\n")
+            if let multiNewlineRegex {
+                let ns = joined as NSString
+                cleaned = multiNewlineRegex.stringByReplacingMatches(
+                    in: joined,
+                    range: NSRange(location: 0, length: ns.length),
+                    withTemplate: "\n\n"
+                ).trimmingCharacters(in: .whitespacesAndNewlines)
+            } else {
+                cleaned = joined.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
         }
         cleaned = stripChatPreamble(cleaned)
         if cleaned.hasPrefix("<text>") && cleaned.hasSuffix("</text>") {
@@ -191,8 +223,7 @@ public enum PromptGuardrails {
             return (stripWrapperTags(raw), [])
         }
         // Tolerate whitespace or accidental newlines inside the delimiter (e.g. "---\nEXPLAIN---")
-        let pattern = #"-{2,}\s*EXPLAIN(?:\s*-{2,}|:)"#
-        if let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]),
+        if let regex = explainDelimiterRegex,
            let match = regex.firstMatch(in: raw, range: NSRange(raw.startIndex..., in: raw)),
            let range = Range(match.range, in: raw) {
             let main = stripWrapperTags(String(raw[..<range.lowerBound]))
@@ -206,9 +237,7 @@ public enum PromptGuardrails {
             return (main, Array(bullets.prefix(3)))
         }
         // Fallback when small local models omit ---EXPLAIN--- and append edit-verb bullets
-        let fbPattern = #"\n\s*\n((?:\s*[-*•]\s+.+(?:\n|$)){1,4})\s*$"#
-        let verbPattern = #"^(?:removed|added|changed|fixed|capitalized|corrected|replaced|improved|tightened|translated|used|updated|adjusted|simplified|kept|preserved|clarified|rephrased|switched|entfernt|hinzugef[üu]gt|ge[äa]ndert|korrigiert|ersetzt|verbessert|[üu]bersetzt)\b"#
-        if let fbRegex = try? NSRegularExpression(pattern: fbPattern, options: []),
+        if let fbRegex = explainFallbackRegex,
            let match = fbRegex.firstMatch(in: raw, range: NSRange(raw.startIndex..., in: raw)),
            let fullRange = Range(match.range, in: raw),
            let groupRange = Range(match.range(at: 1), in: raw) {
@@ -217,9 +246,7 @@ public enum PromptGuardrails {
                 .components(separatedBy: .newlines)
                 .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "-*• ")) }
                 .filter { !$0.isEmpty }
-            let looksLikeExplain = bullets.contains {
-                $0.range(of: verbPattern, options: [.regularExpression, .caseInsensitive]) != nil
-            }
+            let looksLikeExplain = bullets.contains { hasMatch(explainVerbRegex, in: $0) }
             if !head.isEmpty && looksLikeExplain {
                 return (head, Array(bullets.prefix(3)))
             }
