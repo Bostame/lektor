@@ -86,9 +86,8 @@ fn probe_windows_ocr_available() -> bool {
     use std::os::windows::process::CommandExt as _;
     use std::process::{Command, Stdio};
 
-    let ps_exe = crate::platform::resolve_windows_system_exe(
-        r"WindowsPowerShell\v1.0\powershell.exe",
-    );
+    let ps_exe =
+        crate::platform::resolve_windows_system_exe(r"WindowsPowerShell\v1.0\powershell.exe");
     let script = "[void][Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType=WindowsRuntime]; if ([Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages.Count -gt 0) { Write-Output '1' }";
     let Ok(output) = Command::new(ps_exe)
         .args([
@@ -316,9 +315,8 @@ fn run_windows_winrt_ocr(image_bytes: &[u8]) -> Result<String, String> {
     use std::os::windows::process::CommandExt as _;
     use std::process::{Command, Stdio};
 
-    let ps_exe = crate::platform::resolve_windows_system_exe(
-        r"WindowsPowerShell\v1.0\powershell.exe",
-    );
+    let ps_exe =
+        crate::platform::resolve_windows_system_exe(r"WindowsPowerShell\v1.0\powershell.exe");
     let script = r#"
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -372,7 +370,9 @@ $lines = $result.Lines | ForEach-Object { $_.Text }
         let b64 = encode_base64(image_bytes);
         let _ = stdin.write_all(b64.as_bytes());
     }
-    let output = child.wait_with_output().map_err(|_| "OCR_NO_TEXT".to_owned())?;
+    let output = child
+        .wait_with_output()
+        .map_err(|_| "OCR_NO_TEXT".to_owned())?;
     let text = String::from_utf8_lossy(&output.stdout).trim().to_owned();
     if text.is_empty() {
         return Err("OCR_NO_TEXT".to_owned());
@@ -511,7 +511,10 @@ mod tests {
         let parsed =
             parse_image_file_uri("file:///home/user/Pictures/Screenshot%20from%202027-01-01.png");
         assert!(parsed.is_some());
-        assert_eq!(parse_image_file_uri("file:///home/user/Documents/notes.txt"), None);
+        assert_eq!(
+            parse_image_file_uri("file:///home/user/Documents/notes.txt"),
+            None
+        );
         assert_eq!(parse_image_file_uri("Hello world"), None);
     }
 
