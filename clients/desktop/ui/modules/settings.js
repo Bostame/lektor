@@ -863,7 +863,7 @@ export function openSettings() {
       ocrSub.dataset.i18n = "settings.clipboardOCRSub";
       ocrSub.textContent = t(
         "settings.clipboardOCRSub",
-        "Show 'Extract Text' when clipboard holds a screenshot (100% local)"
+        "Show 'Extract Text' when clipboard holds a screenshot"
       );
     }
   }

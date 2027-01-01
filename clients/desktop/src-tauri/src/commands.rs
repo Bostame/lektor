@@ -149,7 +149,9 @@ fn fmt_model_label(name: &str, model: &str, fallback: &str) -> String {
 
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)]
-pub(crate) async fn lektor_platform_info(state: State<'_, AppState>) -> PlatformInfo {
+pub(crate) async fn lektor_platform_info(
+    state: State<'_, AppState>,
+) -> Result<PlatformInfo, String> {
     let shortcut_prefix = if cfg!(target_os = "linux") {
         "Alt+Shift"
     } else {
@@ -160,7 +162,7 @@ pub(crate) async fn lektor_platform_info(state: State<'_, AppState>) -> Platform
     let ocr_available = tokio::task::spawn_blocking(crate::platform::is_ocr_available)
         .await
         .unwrap_or(false);
-    PlatformInfo {
+    Ok(PlatformInfo {
         os: std::env::consts::OS,
         is_wayland: is_wayland_session(),
         version: env!("CARGO_PKG_VERSION"),
@@ -170,7 +172,7 @@ pub(crate) async fn lektor_platform_info(state: State<'_, AppState>) -> Platform
         gnome_shortcuts_installed: gnome_installed,
         ocr_available,
         cli_command: resolve_cli_command(),
-    }
+    })
 }
 
 #[tauri::command]
@@ -527,17 +529,19 @@ pub(crate) fn lektor_read_clipboard(app: AppHandle) -> Result<String, String> {
 pub(crate) async fn lektor_has_clipboard_image(
     app: AppHandle,
     state: State<'_, AppState>,
-) -> Option<String> {
+) -> Result<Option<String>, String> {
     let enabled = state
         .settings
         .lock()
         .map_or(true, |s| s.clipboard_ocr_enabled);
     if !enabled {
-        return None;
+        return Ok(None);
     }
-    tokio::task::spawn_blocking(move || crate::platform::clipboard_image_fingerprint(&app))
-        .await
-        .unwrap_or(None)
+    let fp =
+        tokio::task::spawn_blocking(move || crate::platform::clipboard_image_fingerprint(&app))
+            .await
+            .unwrap_or(None);
+    Ok(fp)
 }
 
 #[tauri::command]

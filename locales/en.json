@@ -211,12 +211,12 @@
   "route.usesDefaultAbove": "· Uses Default Engine above",
   "route.resetFields": "Reset {name} fields to defaults",
   "shortcut.waylandSubManual": "Bind 'lektor-desktop --toggle' in your desktop environment shortcut settings",
-  "tooltip.extractText": "Extract text from clipboard image locally (100% offline)",
+  "tooltip.extractText": "Extract text from clipboard image",
   "err.ocrNoImage": "No image found in clipboard. Take a screenshot or copy an image first.",
   "err.ocrNoText": "No readable text found in the clipboard image.",
   "err.ocrLinuxInstall": "Install tesseract-ocr (e.g. sudo apt install tesseract-ocr) to extract text from images locally.",
   "settings.clipboardOCR": "Clipboard Image OCR",
-  "settings.clipboardOCRSub": "Show 'Extract Text' when clipboard holds a screenshot (100% local)",
+  "settings.clipboardOCRSub": "Show 'Extract Text' when clipboard holds a screenshot",
   "settings.clipboardOCRUnavailableLinux": "Requires tesseract-ocr (not installed)",
   "settings.clipboardOCRUnavailableWindows": "Requires a Windows OCR language pack"
 }
