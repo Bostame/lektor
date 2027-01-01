@@ -36,6 +36,7 @@ import {
   renderRememberedToneChip,
   renderRoutedCredentials,
   saveSettingsForm,
+  setSettingsTab,
   syncAutoUpdatesButton,
   syncRoutingGatewayOptions,
   updateEngineFieldVisibility,
@@ -243,7 +244,7 @@ export function wireEvents() {
   $("replayOnboardingBtn").addEventListener("click", openOnboarding);
   $("quitBtn").addEventListener("click", () => invoke("lektor_quit"));
 
-  document.querySelectorAll(".pillar").forEach((btn) => {
+  document.querySelectorAll("#hudView .pillar").forEach((btn) => {
     btn.addEventListener("click", () => {
       const nextPillar = btn.dataset.pillar;
       const pillarChanged = state.pillar !== nextPillar;
@@ -840,12 +841,32 @@ export function wireEvents() {
     });
   });
 
+  document.querySelectorAll("#settingsTabs [data-settings-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      setSettingsTab(btn.dataset.settingsTab);
+    });
+  });
+
+  $("termsDrawerToggleBtn")?.addEventListener("click", () => {
+    if (!state.draftSettings) return;
+    state.termsDrawerOpen = !state.termsDrawerOpen;
+    renderProtectedTerms(state.draftSettings.protected_terms);
+  });
+
+  $("clearTermsBtn")?.addEventListener("click", () => {
+    if (!state.draftSettings) return;
+    state.draftSettings.protected_terms = [];
+    state.termsDrawerOpen = false;
+    renderProtectedTerms(state.draftSettings.protected_terms);
+  });
+
   $("addTermBtn").addEventListener("click", () => {
     const val = $("termInput").value.trim();
     if (!val || state.draftSettings.protected_terms.includes(val)) return;
     if (state.draftSettings.protected_terms.length >= 50) return;
     state.draftSettings.protected_terms.push(val);
     $("termInput").value = "";
+    state.termsDrawerOpen = true;
     renderProtectedTerms(state.draftSettings.protected_terms);
   });
   $("termInput").addEventListener("keydown", (ev) => {

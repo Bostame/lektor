@@ -218,5 +218,18 @@
   "settings.clipboardOCR": "Clipboard Image OCR",
   "settings.clipboardOCRSub": "Show 'Extract Text' when clipboard holds a screenshot",
   "settings.clipboardOCRUnavailableLinux": "Requires tesseract-ocr (not installed)",
-  "settings.clipboardOCRUnavailableWindows": "Requires a Windows OCR language pack"
+  "settings.clipboardOCRUnavailableWindows": "Requires a Windows OCR language pack",
+  "settings.tabEngines": "Engines",
+  "settings.tabWriting": "Writing",
+  "settings.tabGeneral": "General",
+  "settings.appearance": "APPEARANCE",
+  "settings.system": "SYSTEM",
+  "settings.writing": "WRITING",
+  "settings.appsCountOne": "1 app",
+  "settings.appsCount": "{count} apps",
+  "settings.sitesCountOne": "1 site",
+  "settings.sitesCount": "{count} sites",
+  "settings.termsCountOne": "1 term",
+  "settings.termsCount": "{count} terms",
+  "tooltip.clearTerms": "Clear all protected terms"
 }

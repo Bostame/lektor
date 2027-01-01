@@ -206,7 +206,7 @@ export function syncControlSelections() {
 }
 
 export function updatePillarUI() {
-  document.querySelectorAll(".pillar").forEach((btn) => {
+  document.querySelectorAll("#hudView .pillar").forEach((btn) => {
     const active = btn.dataset.pillar === state.pillar;
     btn.classList.toggle("active", active);
     btn.setAttribute("aria-selected", String(active));

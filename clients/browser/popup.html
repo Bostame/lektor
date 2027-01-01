@@ -251,7 +251,7 @@
 
     .tab-bar {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(3, 1fr);
       gap: 3px;
       padding: 3px;
       margin: 0 15px 10px;
@@ -426,10 +426,45 @@
     }
     .pair-swap-btn svg { width: 13px; height: 13px; flex-shrink: 0; }
     .pair-swap-btn:hover { background: rgba(13, 148, 136, 0.24); }
+    #panelWriting .settings-card,
     #panelGeneral .settings-card { padding: 9px 11px; gap: 6px; }
+    #panelWriting .divider,
     #panelGeneral .divider { margin: 0; }
+    #panelWriting .toggle-row,
     #panelGeneral .toggle-row { gap: 8px; }
+    #panelWriting .toggle-sub,
     #panelGeneral .toggle-sub { font-size: 10.5px; }
+    .disclosure-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 22px;
+      padding: 0 7px;
+      border-radius: var(--lk-radius-chip);
+      border: 1px solid var(--lk-border-control);
+      background: var(--lk-secondary-bg);
+      color: var(--lk-muted);
+      font-size: 11px;
+      font-weight: 560;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background var(--lk-motion-fast), border-color var(--lk-motion-fast), color var(--lk-motion-fast);
+    }
+    .disclosure-pill:hover {
+      background: var(--lk-hover);
+      color: var(--lk-text);
+    }
+    .disclosure-pill[aria-expanded="true"] {
+      color: var(--lk-text);
+    }
+    .disclosure-chev {
+      width: 10px;
+      height: 10px;
+      transition: transform var(--lk-motion-ui);
+    }
+    .disclosure-pill[aria-expanded="true"] .disclosure-chev {
+      transform: rotate(180deg);
+    }
     .inline-action-row {
       display: flex;
       align-items: center;
@@ -481,7 +516,7 @@
       font-weight: 600;
       color: var(--lk-text);
     }
-    #panelAi label {
+    #panelEngines label {
       font-size: 11px;
       font-weight: 500;
       color: var(--lk-muted);
@@ -976,190 +1011,23 @@
   </header>
 
   <nav class="tab-bar" role="tablist" aria-label="Lektor Settings Tabs">
-    <button id="tabGeneral" class="tab-btn active" type="button" role="tab" aria-selected="true" data-tab="general">
-      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="2.2"/><path d="M13 8a5 5 0 0 0-.08-.85l1.3-1.02-1.22-2.12-1.56.62a4.9 4.9 0 0 0-1.48-.85L9.72 2.1H7.28l-.24 1.68a4.9 4.9 0 0 0-1.48.85L4 4.01 2.78 6.13l1.3 1.02a5 5 0 0 0 0 1.7l-1.3 1.02L4 11.99l1.56-.62c.44.36.94.64 1.48.85l.24 1.68h2.44l.24-1.68c.54-.21 1.04-.49 1.48-.85l1.56.62 1.22-2.12-1.3-1.02c.05-.28.08-.56.08-.85z"/></svg>
-      <span data-i18n="settings.general">General</span>
-    </button>
-    <button id="tabAi" class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="ai">
+    <button id="tabEngines" class="tab-btn active" type="button" role="tab" aria-selected="true" aria-controls="panelEngines" data-tab="engines">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2l1.4 3.6L13 7l-3.6 1.4L8 12l-1.4-3.6L3 7l3.6-1.4L8 2z"/></svg>
-      <span data-i18n="settings.aiRouting">AI &amp; Routing</span>
+      <span data-i18n="settings.tabEngines">Engines</span>
+    </button>
+    <button id="tabWriting" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panelWriting" data-tab="writing">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11.3 2.5a1.5 1.5 0 0 1 2.2 2.2L5.6 12.6 2.5 13.5l.9-3.1 7.9-7.9Z"/></svg>
+      <span data-i18n="settings.tabWriting">Writing</span>
+    </button>
+    <button id="tabGeneral" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panelGeneral" data-tab="general">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="2.2"/><path d="M13 8a5 5 0 0 0-.08-.85l1.3-1.02-1.22-2.12-1.56.62a4.9 4.9 0 0 0-1.48-.85L9.72 2.1H7.28l-.24 1.68a4.9 4.9 0 0 0-1.48.85L4 4.01 2.78 6.13l1.3 1.02a5 5 0 0 0 0 1.7l-1.3 1.02L4 11.99l1.56-.62c.44.36.94.64 1.48.85l.24 1.68h2.44l.24-1.68c.54-.21 1.04-.49 1.48-.85l1.56.62 1.22-2.12-1.3-1.02c.05-.28.08-.56.08-.85z"/></svg>
+      <span data-i18n="settings.tabGeneral">General</span>
     </button>
   </nav>
 
-  <main class="scroll-body">
-    <!-- TAB 1: GENERAL (Zero-scroll) -->
-    <section id="panelGeneral" class="stack">
-      <div class="settings-card">
-        <div class="kicker" data-i18n="settings.writingGlossary">Writing &amp; Glossary</div>
-        <div class="toggle-row">
-          <div class="toggle-copy">
-            <span class="toggle-title" data-i18n="settings.inlineUnderlines">Inline underlines</span>
-            <span class="toggle-sub" data-i18n="settings.inlineUnderlinesSub">Editorial bars &amp; 1-click hover quick-fix inside fields</span>
-          </div>
-          <div class="toggle-controls">
-            <label class="switch" aria-label="Inline underlines">
-              <input id="inlineUnderlines" type="checkbox" checked />
-              <span class="slider"></span>
-            </label>
-          </div>
-        </div>
-
-        <div class="divider"></div>
-
-        <div class="toggle-row">
-          <div class="toggle-copy">
-            <span class="toggle-title" data-i18n="settings.selectionQuickBtn">Selection quick button</span>
-            <span class="toggle-sub" data-i18n="settings.selectionQuickBtnSub">Show a 1-click pen icon beside highlighted text</span>
-          </div>
-          <div class="toggle-controls">
-            <label class="switch" aria-label="Selection quick button">
-              <input id="selectionQuickButton" type="checkbox" checked />
-              <span class="slider"></span>
-            </label>
-          </div>
-        </div>
-
-        <div class="divider"></div>
-
-        <div class="pref-block">
-          <div class="toggle-row">
-            <div class="toggle-copy">
-              <span class="toggle-title" data-i18n="settings.rememberToneSite">Remember tone per site</span>
-              <span id="siteProfilesSub" class="toggle-sub" data-i18n="settings.rememberToneSiteSub">Recalls Formal/Casual &amp; language per host</span>
-            </div>
-            <div class="toggle-controls">
-              <button id="resetSitesBtn" class="icon-reset-btn hidden" type="button" title="Clear remembered sites" aria-label="Clear remembered sites">
-                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a5 5 0 1 0 1.4-3.5L3 6"/><path d="M3 2.8V6h3.2"/></svg>
-              </button>
-              <label class="switch" aria-label="Remember tone per site">
-                <input id="rememberPerSiteTone" type="checkbox" checked />
-                <span class="slider"></span>
-              </label>
-            </div>
-          </div>
-          <div id="siteChipsRow" class="chips-row hidden"></div>
-        </div>
-
-        <div class="divider"></div>
-
-        <div class="pref-block">
-          <div class="toggle-row">
-            <div class="toggle-copy">
-              <span class="toggle-title" data-i18n="settings.protectedTerms">Protected Terms (Glossary)</span>
-              <span id="protectedTermsSub" class="toggle-sub">Never flagged locally or altered/translated by AI (0/50)</span>
-            </div>
-            <div class="toggle-controls">
-              <button id="clearTermsBtn" class="icon-reset-btn hidden" type="button" title="Clear all protected terms" aria-label="Clear protected terms">
-                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a5 5 0 1 0 1.4-3.5L3 6"/><path d="M3 2.8V6h3.2"/></svg>
-              </button>
-            </div>
-          </div>
-          <div class="inline-action-row">
-            <input id="protectedTermsInput" type="text" data-i18n-placeholder="placeholder.glossary" placeholder="Add brand or term (e.g. Ollama, WireGuard)…" />
-            <button id="addTermBtn" class="secondary btn-input" type="button" data-i18n="btn.add">Add</button>
-          </div>
-          <div id="termsChipsRow" class="chips-row hidden"></div>
-        </div>
-      </div>
-
-      <div class="settings-card">
-        <div class="kicker" data-i18n="settings.languageAppearance">Language &amp; Appearance</div>
-        <div class="field">
-          <label for="primaryLanguage" data-i18n="settings.languagePair">Language Pair</label>
-          <div class="pair-row">
-            <div class="select-wrap">
-              <select id="primaryLanguage" aria-label="Primary language">
-                <option value="en">English</option>
-                <option value="de">German</option>
-                <option value="fr">French</option>
-                <option value="es">Spanish</option>
-                <option value="it">Italian</option>
-                <option value="nl">Dutch</option>
-                <option value="pt">Portuguese</option>
-                <option value="pl">Polish</option>
-                <option value="sv">Swedish</option>
-                <option value="tr">Turkish</option>
-                <option value="bn" data-no-deepl="1">Bengali (বাংলা)</option>
-              </select>
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
-            </div>
-            <button id="swapLangPairBtn" class="pair-swap-btn" type="button" title="Swap primary and secondary language" aria-label="Swap languages"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5h10M10.5 3L13 5.5 10.5 8M13 10.5H3M5.5 8L3 10.5 5.5 13"/></svg></button>
-            <div class="select-wrap">
-              <select id="secondaryLanguage" aria-label="Secondary language">
-                <option value="en">English</option>
-                <option value="de" selected>German</option>
-                <option value="fr">French</option>
-                <option value="es">Spanish</option>
-                <option value="it">Italian</option>
-                <option value="nl">Dutch</option>
-                <option value="pt">Portuguese</option>
-                <option value="pl">Polish</option>
-                <option value="sv">Swedish</option>
-                <option value="tr">Turkish</option>
-                <option value="bn" data-no-deepl="1">Bengali (বাংলা)</option>
-              </select>
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
-            </div>
-          </div>
-          <div id="langCapabilityHint" class="toggle-sub hidden" style="color:var(--lk-grammar);margin-top:2px;"></div>
-        </div>
-        <div class="divider"></div>
-        <input id="language" type="hidden" value="auto" />
-        <div class="row">
-          <div class="field">
-            <label data-i18n="settings.uiLanguage">Interface Language</label>
-            <input id="uiLanguage" type="hidden" value="auto" />
-            <div id="uiLanguageSeg" class="seg-bar" role="group" aria-label="Interface language">
-              <button class="seg-opt active" type="button" data-val="auto">Auto</button>
-              <button class="seg-opt" type="button" data-val="en">English</button>
-              <button class="seg-opt" type="button" data-val="de">Deutsch</button>
-            </div>
-          </div>
-          <div class="field">
-            <label data-i18n="settings.theme">Theme</label>
-            <input id="themeMode" type="hidden" value="auto" />
-            <div id="themeModeSeg" class="seg-bar" role="group" aria-label="Theme">
-              <button class="seg-opt active" type="button" data-val="auto">Auto</button>
-              <button class="seg-opt" type="button" data-val="dark">Dark</button>
-              <button class="seg-opt" type="button" data-val="light">Light</button>
-            </div>
-          </div>
-        </div>
-        <div class="divider"></div>
-        <div class="row">
-          <div class="field">
-            <label for="mode" data-i18n="settings.defaultTone">Default Tone</label>
-            <div class="select-wrap">
-              <select id="mode">
-                <option value="fix_grammar">Fix</option>
-                <option value="rephrase">Rephrase</option>
-                <option value="improve_clarity">Clarity</option>
-                <option value="concise">Concise</option>
-                <option value="professional">Formal</option>
-                <option value="casual">Casual</option>
-                <option value="academic">Academic</option>
-                <option value="translate">Translate</option>
-              </select>
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
-            </div>
-          </div>
-          <div class="field">
-            <label for="formality" data-i18n="settings.formality">Formality</label>
-            <div class="select-wrap">
-              <select id="formality">
-                <option value="auto">Auto</option>
-                <option value="formal">Formal</option>
-                <option value="informal">Casual</option>
-              </select>
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 2: AI & ROUTING -->
-    <section id="panelAi" class="stack hidden">
+  <main id="popupScrollBody" class="scroll-body">
+    <!-- TAB 1: ENGINES -->
+    <section id="panelEngines" class="stack" role="tabpanel">
       <div class="settings-card">
         <div class="kicker-row">
           <span class="kicker" data-i18n="settings.defaultEngine">Default Engine</span>
@@ -1304,6 +1172,193 @@
           </div>
           <div id="routedCredentialsWrap" class="route-creds hidden"></div>
         </details>
+      </div>
+    </section>
+
+    <!-- TAB 2: WRITING -->
+    <section id="panelWriting" class="stack hidden" role="tabpanel">
+      <div class="settings-card">
+        <div class="kicker" data-i18n="settings.writing">Writing</div>
+        <div class="field">
+          <label for="primaryLanguage" data-i18n="settings.languagePair">Language Pair</label>
+          <div class="pair-row">
+            <div class="select-wrap">
+              <select id="primaryLanguage" aria-label="Primary language">
+                <option value="en">English</option>
+                <option value="de">German</option>
+                <option value="fr">French</option>
+                <option value="es">Spanish</option>
+                <option value="it">Italian</option>
+                <option value="nl">Dutch</option>
+                <option value="pt">Portuguese</option>
+                <option value="pl">Polish</option>
+                <option value="sv">Swedish</option>
+                <option value="tr">Turkish</option>
+                <option value="bn" data-no-deepl="1">Bengali (বাংলা)</option>
+              </select>
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
+            </div>
+            <button id="swapLangPairBtn" class="pair-swap-btn" type="button" title="Swap primary and secondary language" aria-label="Swap languages"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5h10M10.5 3L13 5.5 10.5 8M13 10.5H3M5.5 8L3 10.5 5.5 13"/></svg></button>
+            <div class="select-wrap">
+              <select id="secondaryLanguage" aria-label="Secondary language">
+                <option value="en">English</option>
+                <option value="de" selected>German</option>
+                <option value="fr">French</option>
+                <option value="es">Spanish</option>
+                <option value="it">Italian</option>
+                <option value="nl">Dutch</option>
+                <option value="pt">Portuguese</option>
+                <option value="pl">Polish</option>
+                <option value="sv">Swedish</option>
+                <option value="tr">Turkish</option>
+                <option value="bn" data-no-deepl="1">Bengali (বাংলা)</option>
+              </select>
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
+            </div>
+          </div>
+          <div id="langCapabilityHint" class="toggle-sub hidden" style="color:var(--lk-grammar);margin-top:2px;"></div>
+        </div>
+        <input id="language" type="hidden" value="auto" />
+
+        <div class="divider"></div>
+
+        <div class="row">
+          <div class="field">
+            <label for="mode" data-i18n="settings.defaultTone">Default Tone</label>
+            <div class="select-wrap">
+              <select id="mode">
+                <option value="fix_grammar">Fix</option>
+                <option value="rephrase">Rephrase</option>
+                <option value="improve_clarity">Clarity</option>
+                <option value="concise">Concise</option>
+                <option value="professional">Formal</option>
+                <option value="casual">Casual</option>
+                <option value="academic">Academic</option>
+                <option value="translate">Translate</option>
+              </select>
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
+            </div>
+          </div>
+          <div class="field">
+            <label for="formality" data-i18n="settings.formality">Formality</label>
+            <div class="select-wrap">
+              <select id="formality">
+                <option value="auto">Auto</option>
+                <option value="formal">Formal</option>
+                <option value="informal">Casual</option>
+              </select>
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2L8 3.2l3 3M5 9.8l3 3 3-3"/></svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="pref-block">
+          <div class="toggle-row">
+            <div class="toggle-copy">
+              <span class="toggle-title" data-i18n="settings.rememberToneSite">Remember tone per site</span>
+              <span id="siteProfilesSub" class="toggle-sub" data-i18n="settings.rememberToneSiteSub">Recalls Formal/Casual &amp; language per host</span>
+            </div>
+            <div class="toggle-controls">
+              <button id="siteDrawerToggleBtn" class="disclosure-pill hidden" type="button" aria-expanded="false" aria-controls="siteChipsRow">
+                <span id="siteDrawerCount">0 sites</span>
+                <svg class="disclosure-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5"/></svg>
+              </button>
+              <button id="resetSitesBtn" class="icon-reset-btn hidden" type="button" title="Clear remembered sites" aria-label="Clear remembered sites">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a5 5 0 1 0 1.4-3.5L3 6"/><path d="M3 2.8V6h3.2"/></svg>
+              </button>
+              <label class="switch" aria-label="Remember tone per site">
+                <input id="rememberPerSiteTone" type="checkbox" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+          <div id="siteChipsRow" class="chips-row hidden"></div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="pref-block">
+          <div class="toggle-row">
+            <div class="toggle-copy">
+              <span class="toggle-title" data-i18n="settings.protectedTerms">Protected Terms (Glossary)</span>
+              <span id="protectedTermsSub" class="toggle-sub">Never flagged locally or altered/translated by AI (0/50)</span>
+            </div>
+            <div class="toggle-controls">
+              <button id="termsDrawerToggleBtn" class="disclosure-pill hidden" type="button" aria-expanded="false" aria-controls="termsChipsRow">
+                <span id="termsDrawerCount">0 terms</span>
+                <svg class="disclosure-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5"/></svg>
+              </button>
+              <button id="clearTermsBtn" class="icon-reset-btn hidden" type="button" title="Clear all protected terms" aria-label="Clear protected terms">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a5 5 0 1 0 1.4-3.5L3 6"/><path d="M3 2.8V6h3.2"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="inline-action-row">
+            <input id="protectedTermsInput" type="text" data-i18n-placeholder="placeholder.glossary" placeholder="Add brand or term (e.g. Ollama, WireGuard)…" />
+            <button id="addTermBtn" class="secondary btn-input" type="button" data-i18n="btn.add">Add</button>
+          </div>
+          <div id="termsChipsRow" class="chips-row hidden"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: GENERAL -->
+    <section id="panelGeneral" class="stack hidden" role="tabpanel">
+      <div class="settings-card">
+        <div class="kicker" data-i18n="settings.appearance">Appearance</div>
+        <div class="row">
+          <div class="field">
+            <label data-i18n="settings.uiLanguage">Interface Language</label>
+            <input id="uiLanguage" type="hidden" value="auto" />
+            <div id="uiLanguageSeg" class="seg-bar" role="group" aria-label="Interface language">
+              <button class="seg-opt active" type="button" data-val="auto">Auto</button>
+              <button class="seg-opt" type="button" data-val="en">English</button>
+              <button class="seg-opt" type="button" data-val="de">Deutsch</button>
+            </div>
+          </div>
+          <div class="field">
+            <label data-i18n="settings.theme">Theme</label>
+            <input id="themeMode" type="hidden" value="auto" />
+            <div id="themeModeSeg" class="seg-bar" role="group" aria-label="Theme">
+              <button class="seg-opt active" type="button" data-val="auto">Auto</button>
+              <button class="seg-opt" type="button" data-val="dark">Dark</button>
+              <button class="seg-opt" type="button" data-val="light">Light</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-card">
+        <div class="kicker" data-i18n="settings.system">System</div>
+        <div class="toggle-row">
+          <div class="toggle-copy">
+            <span class="toggle-title" data-i18n="settings.inlineUnderlines">Inline underlines</span>
+            <span class="toggle-sub" data-i18n="settings.inlineUnderlinesSub">Editorial bars &amp; 1-click hover quick-fix inside fields</span>
+          </div>
+          <div class="toggle-controls">
+            <label class="switch" aria-label="Inline underlines">
+              <input id="inlineUnderlines" type="checkbox" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="toggle-row">
+          <div class="toggle-copy">
+            <span class="toggle-title" data-i18n="settings.selectionQuickBtn">Selection quick button</span>
+            <span class="toggle-sub" data-i18n="settings.selectionQuickBtnSub">Show a 1-click pen icon beside highlighted text</span>
+          </div>
+          <div class="toggle-controls">
+            <label class="switch" aria-label="Selection quick button">
+              <input id="selectionQuickButton" type="checkbox" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
       </div>
     </section>
   </main>

@@ -4,6 +4,8 @@ final class GlossaryDraftBox: ObservableObject {
     @Published var text = ""
     @Published var inlineSaveFlash = false
     @Published var cardsContentHeight: CGFloat = 0
+    @Published var showAppProfilesDrawer = false
+    @Published var showProtectedTermsDrawer = false
 }
 
 private struct SettingsBodyHeightKey: PreferenceKey {
@@ -59,6 +61,9 @@ struct SettingsView: View {
                 .help("Save changes and stay in Settings")
             }
 
+            // Pinned 3-Tab Segmented Settings Bar (Engines · Writing · General)
+            settingsTabBar
+
             if let err = state.errorMessage, !err.isEmpty {
                 HStack(spacing: 6) {
                     Image(systemName: "exclamationmark.triangle.fill")
@@ -76,21 +81,34 @@ struct SettingsView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
             }
 
-            // Bounded scrollable cards region between pinned Settings header & pinned footer.
-            // Shrinks tightly to content when compact; scrolls cleanly above the macOS Dock when expanded.
-            let maxCardsHeight = state.settingsScrollMaxHeight
+            // Bounded scrollable cards region between pinned Settings tab bar & pinned footer.
+            let hasErrorBanner = !(state.errorMessage ?? "").isEmpty
+            let maxCardsHeight = max(200, state.settingsScrollMaxHeight - (hasErrorBanner ? 48 : 0))
             let measured = glossaryDraft.cardsContentHeight
             let needsScroll = measured > maxCardsHeight + 2
-            let resolvedScrollHeight = measured > 40 ? min(ceil(measured), maxCardsHeight) : min(460, maxCardsHeight)
+            // Content-hugging height: each tab fits its cards exactly (zero empty voids),
+            // scrolling only once drawers or Per-Action Routing exceed the Dock-safe max.
+            let initialHeight = min(CGFloat(300), maxCardsHeight)
+            let resolvedScrollHeight = measured > 40 ? min(ceil(measured), maxCardsHeight) : initialHeight
 
-            ScrollView(.vertical, showsIndicators: needsScroll) {
-                settingsCardsBody
+            ScrollViewReader { scrollProxy in
+                ScrollView(.vertical, showsIndicators: needsScroll) {
+                    VStack(spacing: 0) {
+                        Color.clear
+                            .frame(height: 0)
+                            .id("settings-scroll-top")
+                        settingsCardsBody
+                    }
                     .padding(.trailing, needsScroll ? 6 : 0)
                     .background(
                         GeometryReader { geo in
                             Color.clear.preference(key: SettingsBodyHeightKey.self, value: geo.size.height)
                         }
                     )
+                }
+                .onChange(of: state.activeSettingsTab) { _ in
+                    scrollProxy.scrollTo("settings-scroll-top", anchor: .top)
+                }
             }
             .frame(height: resolvedScrollHeight)
             .onPreferenceChange(SettingsBodyHeightKey.self) { height in
@@ -107,7 +125,82 @@ struct SettingsView: View {
         }
     }
 
+    private var settingsTabBar: some View {
+        HStack(spacing: 3) {
+            ForEach(SettingsTab.allCases) { tab in
+                let isSelected = state.activeSettingsTab == tab
+                Button {
+                    state.activeSettingsTab = tab
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: tab.systemImage)
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundColor(isSelected ? LektorTheme.accentInk : .secondary)
+                        Text(state.t(tab.titleKey))
+                            .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
+                            .foregroundColor(isSelected ? .primary : .secondary)
+                            .lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 26)
+                    .background(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(isSelected ? LektorTheme.surfaceElevated : Color.clear)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .stroke(isSelected ? LektorTheme.borderControl : Color.clear, lineWidth: 0.75)
+                    )
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(3)
+        .background(LektorTheme.surfaceQuiet)
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .stroke(LektorTheme.borderSubtle, lineWidth: 0.75)
+        )
+    }
+
+    @ViewBuilder
     private var settingsCardsBody: some View {
+        switch state.activeSettingsTab {
+        case .engines:
+            enginesTabBody
+        case .writing:
+            writingTabBody
+        case .general:
+            generalTabBody
+        }
+    }
+
+    private func disclosureCountPill(label: String, isOpen: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Text(label)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundColor(.primary.opacity(0.88))
+                Image(systemName: isOpen ? "chevron.up" : "chevron.down")
+                    .font(.system(size: 8.5, weight: .semibold))
+                    .foregroundColor(.secondary)
+            }
+            .padding(.horizontal, 7.5)
+            .frame(height: 22)
+            .background(Color.primary.opacity(0.06))
+            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .stroke(LektorTheme.borderSubtle, lineWidth: 0.75)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var enginesTabBody: some View {
         VStack(alignment: .leading, spacing: 11) {
             // Card 1: Unified Default Engine & Per-Action Routing
             settingsCard {
@@ -399,11 +492,14 @@ struct SettingsView: View {
                     }
                 }
             }
+        }
+    }
 
-            // Card 2: Language & Appearance
+    private var writingTabBody: some View {
+        VStack(alignment: .leading, spacing: 11) {
             settingsCard {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(state.t("settings.languageAppearance"))
+                    Text(state.t("settings.writing"))
                         .font(.system(size: 10, weight: .semibold))
                         .tracking(0.6)
                         .foregroundColor(.secondary)
@@ -419,8 +515,8 @@ struct SettingsView: View {
                                     ["l1": state.primaryLanguage.shortCode, "l2": state.secondaryLanguage.shortCode]
                                 )
                             )
-                                .font(.system(size: 11))
-                                .foregroundColor(.secondary)
+                            .font(.system(size: 11))
+                            .foregroundColor(.secondary)
                         }
                         HStack(spacing: 6) {
                             languagePickerMenu(
@@ -468,34 +564,6 @@ struct SettingsView: View {
                         .fill(LektorTheme.borderSubtle)
                         .frame(height: 0.75)
 
-                    HStack(alignment: .top, spacing: 8) {
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(state.t("settings.uiLanguage"))
-                                .font(.system(size: 12.5, weight: .medium))
-                                .foregroundColor(.primary)
-                            uiLanguageMenu
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(state.t("settings.theme"))
-                                .font(.system(size: 12.5, weight: .medium))
-                                .foregroundColor(.primary)
-                            themeModeMenu
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                }
-            }
-
-            // Card 3: Writing & Shortcuts
-            settingsCard {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text(state.t("settings.writingShortcuts"))
-                        .font(.system(size: 10, weight: .semibold))
-                        .tracking(0.6)
-                        .foregroundColor(.secondary)
-
                     HStack(alignment: .center, spacing: 10) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(state.t("settings.liveAI"))
@@ -517,45 +585,31 @@ struct SettingsView: View {
                         .fill(LektorTheme.borderSubtle)
                         .frame(height: 0.75)
 
-                    HStack(alignment: .center, spacing: 10) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(state.t("settings.selectionQuickBtn"))
-                                .font(.system(size: 12.5, weight: .medium))
-                                .foregroundColor(.primary)
-                            Text(state.t("settings.selectionQuickBtnSub"))
-                                .font(.system(size: 11))
-                                .foregroundColor(.secondary)
-                        }
-                        Spacer()
-                        Toggle("", isOn: $state.selectionQuickButtonEnabled)
-                            .labelsHidden()
-                            .toggleStyle(.switch)
-                            .controlSize(.small)
-                            .tint(LektorTheme.accent)
-                    }
-
-                    Rectangle()
-                        .fill(LektorTheme.borderSubtle)
-                        .frame(height: 0.75)
-
                     VStack(alignment: .leading, spacing: 7) {
-                        HStack(alignment: .center, spacing: 10) {
+                        HStack(alignment: .center, spacing: 8) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(state.t("settings.rememberToneApp"))
                                     .font(.system(size: 12.5, weight: .medium))
                                     .foregroundColor(.primary)
-                                Text(
-                                    state.appProfiles.isEmpty
-                                        ? state.t("settings.rememberToneAppSub")
-                                        : state.t("settings.rememberToneAppCount", ["count": "\(state.appProfiles.count)"])
-                                )
-                                .font(.system(size: 11))
-                                .foregroundColor(.secondary)
+                                Text(state.t("settings.rememberToneAppSub"))
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
                             }
                             Spacer()
                             if state.rememberPerAppTone && !state.appProfiles.isEmpty {
+                                let count = state.appProfiles.count
+                                let countLabel = count == 1
+                                    ? state.t("settings.appsCountOne")
+                                    : state.t("settings.appsCount", ["count": "\(count)"])
+                                disclosureCountPill(
+                                    label: countLabel,
+                                    isOpen: glossaryDraft.showAppProfilesDrawer
+                                ) {
+                                    glossaryDraft.showAppProfilesDrawer.toggle()
+                                }
                                 resetIconButton(helpText: "Forget all remembered app preferences") {
                                     state.clearAppProfiles()
+                                    glossaryDraft.showAppProfilesDrawer = false
                                 }
                             }
                             Toggle("", isOn: $state.rememberPerAppTone)
@@ -565,7 +619,7 @@ struct SettingsView: View {
                                 .tint(LektorTheme.accent)
                         }
 
-                        if state.rememberPerAppTone && !state.appProfiles.isEmpty {
+                        if state.rememberPerAppTone && !state.appProfiles.isEmpty && glossaryDraft.showAppProfilesDrawer {
                             FlowWrapLayout(horizontalSpacing: 5, verticalSpacing: 5) {
                                 ForEach(state.appProfiles.keys.sorted(), id: \.self) { bundleId in
                                     if let prof = state.appProfiles[bundleId] {
@@ -579,6 +633,9 @@ struct SettingsView: View {
                                                 .lineLimit(1)
                                             Button {
                                                 state.removeAppProfile(bundleId: bundleId)
+                                                if state.appProfiles.isEmpty {
+                                                    glossaryDraft.showAppProfilesDrawer = false
+                                                }
                                             } label: {
                                                 Image(systemName: "xmark")
                                                     .font(.system(size: 8.5, weight: .semibold))
@@ -600,6 +657,162 @@ struct SettingsView: View {
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                         }
+                    }
+
+                    Rectangle()
+                        .fill(LektorTheme.borderSubtle)
+                        .frame(height: 0.75)
+
+                    VStack(alignment: .leading, spacing: 7) {
+                        HStack(alignment: .center, spacing: 8) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(state.t("settings.protectedTerms"))
+                                    .font(.system(size: 12.5, weight: .medium))
+                                    .foregroundColor(.primary)
+                                Text(state.t("settings.protectedTermsSub", ["count": "\(state.protectedTerms.count)"]))
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+                            }
+                            Spacer()
+                            if !state.protectedTerms.isEmpty {
+                                let count = state.protectedTerms.count
+                                let countLabel = count == 1
+                                    ? state.t("settings.termsCountOne")
+                                    : state.t("settings.termsCount", ["count": "\(count)"])
+                                disclosureCountPill(
+                                    label: countLabel,
+                                    isOpen: glossaryDraft.showProtectedTermsDrawer
+                                ) {
+                                    glossaryDraft.showProtectedTermsDrawer.toggle()
+                                }
+                            }
+                            if !state.protectedTerms.isEmpty || !state.ignoredWords.isEmpty {
+                                resetIconButton(helpText: "Clear all protected terms") {
+                                    state.clearIgnoredWords()
+                                    glossaryDraft.showProtectedTermsDrawer = false
+                                }
+                            }
+                        }
+
+                        HStack(spacing: 6) {
+                            TextField(state.t("placeholder.glossary"), text: $glossaryDraft.text)
+                                .textFieldStyle(.plain)
+                                .font(.system(size: 12))
+                                .padding(.horizontal, 10)
+                                .frame(height: 28)
+                                .background(Color(nsColor: .textBackgroundColor).opacity(0.52))
+                                .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                        .stroke(LektorTheme.borderControl, lineWidth: 0.75)
+                                )
+                                .onSubmit {
+                                    let val = glossaryDraft.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                                    guard !val.isEmpty else { return }
+                                    glossaryDraft.text = ""
+                                    state.addProtectedTerm(val)
+                                    glossaryDraft.showProtectedTermsDrawer = true
+                                }
+                            Button(state.t("btn.add")) {
+                                let val = glossaryDraft.text
+                                glossaryDraft.text = ""
+                                state.addProtectedTerm(val)
+                                glossaryDraft.showProtectedTermsDrawer = true
+                            }
+                            .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
+                            .disabled(glossaryDraft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        }
+
+                        if !state.protectedTerms.isEmpty && glossaryDraft.showProtectedTermsDrawer {
+                            FlowWrapLayout(horizontalSpacing: 5, verticalSpacing: 5) {
+                                ForEach(state.protectedTerms, id: \.self) { term in
+                                    HStack(spacing: 4) {
+                                        Text(term)
+                                            .font(.system(size: 11, weight: .medium))
+                                            .foregroundColor(.primary.opacity(0.9))
+                                            .lineLimit(1)
+                                        Button {
+                                            state.removeProtectedTerm(term)
+                                            if state.protectedTerms.isEmpty {
+                                                glossaryDraft.showProtectedTermsDrawer = false
+                                            }
+                                        } label: {
+                                            Image(systemName: "xmark")
+                                                .font(.system(size: 8.5, weight: .semibold))
+                                                .foregroundColor(.secondary)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .help("Remove \(term)")
+                                    }
+                                    .padding(.horizontal, 7.5)
+                                    .frame(height: 22)
+                                    .background(Color.primary.opacity(0.07))
+                                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                            .stroke(LektorTheme.borderSubtle, lineWidth: 0.75)
+                                    )
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var generalTabBody: some View {
+        VStack(alignment: .leading, spacing: 11) {
+            settingsCard {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(state.t("settings.appearance"))
+                        .font(.system(size: 10, weight: .semibold))
+                        .tracking(0.6)
+                        .foregroundColor(.secondary)
+
+                    HStack(alignment: .top, spacing: 8) {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(state.t("settings.uiLanguage"))
+                                .font(.system(size: 12.5, weight: .medium))
+                                .foregroundColor(.primary)
+                            uiLanguageMenu
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(state.t("settings.theme"))
+                                .font(.system(size: 12.5, weight: .medium))
+                                .foregroundColor(.primary)
+                            themeModeMenu
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }
+
+            settingsCard {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(state.t("settings.system"))
+                        .font(.system(size: 10, weight: .semibold))
+                        .tracking(0.6)
+                        .foregroundColor(.secondary)
+
+                    HStack(alignment: .center, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(state.t("settings.selectionQuickBtn"))
+                                .font(.system(size: 12.5, weight: .medium))
+                                .foregroundColor(.primary)
+                            Text(state.t("settings.selectionQuickBtnSub"))
+                                .font(.system(size: 11))
+                                .foregroundColor(.secondary)
+                        }
+                        Spacer()
+                        Toggle("", isOn: $state.selectionQuickButtonEnabled)
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                            .tint(LektorTheme.accent)
                     }
 
                     Rectangle()
@@ -642,86 +855,6 @@ struct SettingsView: View {
                             .toggleStyle(.switch)
                             .controlSize(.small)
                             .tint(LektorTheme.accent)
-                    }
-
-                    Rectangle()
-                        .fill(LektorTheme.borderSubtle)
-                        .frame(height: 0.75)
-
-                    VStack(alignment: .leading, spacing: 7) {
-                        HStack(alignment: .center) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(state.t("settings.protectedTerms"))
-                                    .font(.system(size: 12.5, weight: .medium))
-                                    .foregroundColor(.primary)
-                                Text(state.t("settings.protectedTermsSub", ["count": "\(state.protectedTerms.count)"]))
-                                    .font(.system(size: 11))
-                                    .foregroundColor(.secondary)
-                            }
-                            Spacer()
-                            if !state.protectedTerms.isEmpty || !state.ignoredWords.isEmpty {
-                                resetIconButton(helpText: "Clear all protected terms") {
-                                    state.clearIgnoredWords()
-                                }
-                            }
-                        }
-
-                        HStack(spacing: 6) {
-                            TextField(state.t("placeholder.glossary"), text: $glossaryDraft.text)
-                                .textFieldStyle(.plain)
-                                .font(.system(size: 12))
-                                .padding(.horizontal, 10)
-                                .frame(height: 28)
-                                .background(Color(nsColor: .textBackgroundColor).opacity(0.52))
-                                .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                        .stroke(LektorTheme.borderControl, lineWidth: 0.75)
-                                )
-                                .onSubmit {
-                                    let val = glossaryDraft.text
-                                    glossaryDraft.text = ""
-                                    state.addProtectedTerm(val)
-                                }
-                            Button(state.t("btn.add")) {
-                                let val = glossaryDraft.text
-                                glossaryDraft.text = ""
-                                state.addProtectedTerm(val)
-                            }
-                            .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
-                            .disabled(glossaryDraft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        }
-
-                        if !state.protectedTerms.isEmpty {
-                            FlowWrapLayout(horizontalSpacing: 5, verticalSpacing: 5) {
-                                ForEach(state.protectedTerms, id: \.self) { term in
-                                    HStack(spacing: 4) {
-                                        Text(term)
-                                            .font(.system(size: 11, weight: .medium))
-                                            .foregroundColor(.primary.opacity(0.9))
-                                            .lineLimit(1)
-                                        Button {
-                                            state.removeProtectedTerm(term)
-                                        } label: {
-                                            Image(systemName: "xmark")
-                                                .font(.system(size: 8.5, weight: .semibold))
-                                                .foregroundColor(.secondary)
-                                        }
-                                        .buttonStyle(.plain)
-                                        .help("Remove \(term)")
-                                    }
-                                    .padding(.horizontal, 7.5)
-                                    .frame(height: 22)
-                                    .background(Color.primary.opacity(0.07))
-                                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                            .stroke(LektorTheme.borderSubtle, lineWidth: 0.75)
-                                    )
-                                }
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        }
                     }
 
                     Rectangle()
