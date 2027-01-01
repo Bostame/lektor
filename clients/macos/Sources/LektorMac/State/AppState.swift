@@ -513,6 +513,11 @@ final class AppState: ObservableObject {
     /// In-memory only (zero disk retention, cleared on quit). Stores last 5 rewrites.
     @Published var history: [RewriteResponsePayload] = []
     @Published var isLoading: Bool = false
+    @Published var clipboardHasImage: Bool = false
+    @Published var isExtractingOCR: Bool = false
+    /// Tracks the clipboard `changeCount` of the last image already extracted so the
+    /// contextual `Extract Text` button hides immediately after extraction until a new image is copied.
+    var lastExtractedClipboardChangeCount: Int? = nil
     @Published var errorMessage: String?
     @Published var showSettings: Bool = false
     @Published var showShortcutGuide: Bool = false
@@ -538,6 +543,15 @@ final class AppState: ObservableObject {
     /// Show a non-activating 1-click Lektor pen button beside highlighted text in other apps.
     @Published var selectionQuickButtonEnabled: Bool {
         didSet { if !isEditingSettings { UserDefaults.standard.set(selectionQuickButtonEnabled, forKey: "lektor.selectionQuickButtonEnabled") } }
+    }
+    /// Enable offline Apple Vision OCR for screenshots/images in the clipboard.
+    @Published var clipboardOCREnabled: Bool {
+        didSet {
+            if !isEditingSettings {
+                UserDefaults.standard.set(clipboardOCREnabled, forKey: "lektor.clipboardOCREnabled")
+                refreshClipboardImageState()
+            }
+        }
     }
     /// Opt-in Launch at login via native macOS SMAppService (zero third-party helpers).
     @Published var launchAtLogin: Bool {
@@ -616,6 +630,7 @@ final class AppState: ObservableObject {
         let themeMode: ThemeMode
         let rememberPerAppTone: Bool
         let selectionQuickButtonEnabled: Bool
+        let clipboardOCREnabled: Bool
         let launchAtLogin: Bool
         let primaryLanguage: LanguageCode
         let secondaryLanguage: LanguageCode
@@ -860,6 +875,11 @@ final class AppState: ObservableObject {
             self.selectionQuickButtonEnabled = true
         } else {
             self.selectionQuickButtonEnabled = UserDefaults.standard.bool(forKey: "lektor.selectionQuickButtonEnabled")
+        }
+        if UserDefaults.standard.object(forKey: "lektor.clipboardOCREnabled") == nil {
+            self.clipboardOCREnabled = true
+        } else {
+            self.clipboardOCREnabled = UserDefaults.standard.bool(forKey: "lektor.clipboardOCREnabled")
         }
         self.launchAtLogin = SMAppService.mainApp.status == .enabled
         let savedPrimary = LanguageCode(rawValue: UserDefaults.standard.string(forKey: "lektor.primaryLanguage") ?? "") ?? .en

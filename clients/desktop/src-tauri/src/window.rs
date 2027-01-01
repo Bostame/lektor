@@ -102,7 +102,14 @@ pub(crate) fn summon_main_window(
     }
 
     let resolved_pillar = pillar.or(capture_selection.then_some("fix"));
-    let should_capture = capture_selection && !focused && can_send_synthetic_keys();
+    let ocr_enabled = state
+        .settings
+        .lock()
+        .map_or(true, |s| s.clipboard_ocr_enabled);
+    let should_capture = capture_selection
+        && !focused
+        && can_send_synthetic_keys()
+        && !(ocr_enabled && crate::platform::has_clipboard_image(app));
 
     if should_capture {
         let app_clone = app.clone();

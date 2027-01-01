@@ -31,15 +31,36 @@ public enum HarperOutputParser {
         }
     }
 
+    private static let germanUmlauts = CharacterSet(charactersIn: "ßäöüÄÖÜ")
+    private static let quotedSpanRegex = try? NSRegularExpression(pattern: #"["“„«][^"”«»\n]{2,160}["”»]"#)
+    private static let germanMarkers: Set<String> = [
+        "ich", "mich", "mir", "dich", "dir", "du", "ihr", "ihm", "ihn", "uns", "euch",
+        "und", "nicht", "bitte", "danke", "wir", "sie", "haben", "habe", "hast", "bin", "bist", "waren",
+        "kann", "können", "werden", "würde", "muss", "soll", "sehr", "auch", "noch", "schon",
+        "oder", "aber", "weil", "wenn", "mit", "auf", "aus", "bei", "nach", "von", "zum", "zur", "seit",
+        "ist", "sind", "der", "die", "das", "dass", "den", "dem", "des",
+        "ein", "eine", "einen", "einem", "einer", "es", "hier", "im", "am", "zu",
+        "für", "über", "diese", "dieser", "dieses", "mein", "meine", "unser", "unsere",
+        "gestern", "heute", "morgen", "leider", "gut", "gerne", "gern", "jetzt", "immer",
+        "etwas", "nichts", "alles", "viel", "viele", "komplett", "geht", "komme", "kommt",
+        "machen", "macht", "gemacht", "brauchen", "wieder", "zwischen", "sowie",
+    ]
+    private static let englishMarkers: Set<String> = [
+        "the", "and", "is", "are", "was", "were", "have", "has", "had", "we", "you",
+        "they", "this", "that", "these", "those", "with", "from", "for", "not", "can",
+        "could", "would", "should", "will", "need", "please", "thanks", "thank", "our",
+        "your", "their", "about", "again", "new", "here", "there", "what", "when",
+        "where", "which", "who", "how", "but", "because",
+    ]
+
     /// Lightweight heuristic that resists quoted titles and foreign proper nouns
     /// (e.g., an English email mentioning "München" or a quoted German event title stays EN).
     public static func looksLikelyGerman(_ text: String) -> Bool {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return false }
 
-        let umlauts = CharacterSet(charactersIn: "ßäöüÄÖÜ")
         let withoutQuotes: String = {
-            if let regex = try? NSRegularExpression(pattern: #"["“„«][^"”«»\n]{2,160}["”»]"#) {
+            if let regex = quotedSpanRegex {
                 let ns = trimmed as NSString
                 return regex.stringByReplacingMatches(
                     in: trimmed,
@@ -57,28 +78,8 @@ public enum HarperOutputParser {
             .components(separatedBy: CharacterSet.alphanumerics.inverted)
             .filter { !$0.isEmpty }
         guard !tokens.isEmpty else {
-            return sample.rangeOfCharacter(from: umlauts) != nil
+            return sample.rangeOfCharacter(from: germanUmlauts) != nil
         }
-
-        let germanMarkers: Set<String> = [
-            "ich", "mich", "mir", "dich", "dir", "du", "ihr", "ihm", "ihn", "uns", "euch",
-            "und", "nicht", "bitte", "danke", "wir", "sie", "haben", "habe", "hast", "bin", "bist", "waren",
-            "kann", "können", "werden", "würde", "muss", "soll", "sehr", "auch", "noch", "schon",
-            "oder", "aber", "weil", "wenn", "mit", "auf", "aus", "bei", "nach", "von", "zum", "zur", "seit",
-            "ist", "sind", "der", "die", "das", "dass", "den", "dem", "des",
-            "ein", "eine", "einen", "einem", "einer", "es", "hier", "im", "am", "zu",
-            "für", "über", "diese", "dieser", "dieses", "mein", "meine", "unser", "unsere",
-            "gestern", "heute", "morgen", "leider", "gut", "gerne", "gern", "jetzt", "immer",
-            "etwas", "nichts", "alles", "viel", "viele", "komplett", "geht", "komme", "kommt",
-            "machen", "macht", "gemacht", "brauchen", "wieder", "zwischen", "sowie",
-        ]
-        let englishMarkers: Set<String> = [
-            "the", "and", "is", "are", "was", "were", "have", "has", "had", "we", "you",
-            "they", "this", "that", "these", "those", "with", "from", "for", "not", "can",
-            "could", "would", "should", "will", "need", "please", "thanks", "thank", "our",
-            "your", "their", "about", "again", "new", "here", "there", "what", "when",
-            "where", "which", "who", "how", "but", "because",
-        ]
 
         var deHits = 0
         var enHits = 0
@@ -86,7 +87,7 @@ public enum HarperOutputParser {
         for tok in tokens {
             if germanMarkers.contains(tok) { deHits += 1 }
             if englishMarkers.contains(tok) { enHits += 1 }
-            if tok.rangeOfCharacter(from: umlauts) != nil { umlautTokens += 1 }
+            if tok.rangeOfCharacter(from: germanUmlauts) != nil { umlautTokens += 1 }
         }
         if enHits >= 2 && enHits > deHits + umlautTokens { return false }
         if umlautTokens > 0 && enHits == 0 { return true }

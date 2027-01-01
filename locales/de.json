@@ -3,7 +3,7 @@
     "locale": "de",
     "name": "German",
     "nativeName": "Deutsch",
-    "version": "0.8.0"
+    "version": "1.0.0"
   },
   "tab.fix": "Prüfen",
   "tab.rewrite": "Umformulieren",
@@ -22,6 +22,8 @@
   "btn.aiPrefix": "KI",
   "btn.clear": "Leeren",
   "btn.paste": "Einfügen",
+  "btn.extractText": "Text erkennen",
+  "btn.extracting": "Erkenne…",
   "btn.copyResult": "Kopieren",
   "btn.copied": "Kopiert",
   "btn.useAsInput": "Übernehmen",
@@ -207,5 +209,14 @@
   "route.gatewayAuto": "Gateway (Standard)",
   "route.custom": "Benutzerdefinierte API",
   "route.usesDefaultAbove": "· Verwendet Standard-Engine oben",
-  "route.resetFields": "{name}-Felder zurücksetzen"
+  "route.resetFields": "{name}-Felder zurücksetzen",
+  "shortcut.waylandSubManual": "Lege 'lektor-desktop --toggle' in den Tastenkürzel-Einstellungen deiner Desktop-Umgebung fest",
+  "tooltip.extractText": "Text lokal aus Bild in der Zwischenablage erkennen (100 % offline)",
+  "err.ocrNoImage": "Kein Bild in der Zwischenablage gefunden. Erstelle zuerst einen Screenshot oder kopiere ein Bild.",
+  "err.ocrNoText": "Kein lesbarer Text im Bild der Zwischenablage erkannt.",
+  "err.ocrLinuxInstall": "Installiere tesseract-ocr (z. B. sudo apt install tesseract-ocr), um Text lokal aus Bildern zu erkennen.",
+  "settings.clipboardOCR": "Bild-Texterkennung (OCR)",
+  "settings.clipboardOCRSub": "Zeigt ‚Text erkennen‘ bei Screenshots in der Zwischenablage (100 % lokal)",
+  "settings.clipboardOCRUnavailableLinux": "Benötigt tesseract-ocr (nicht installiert)",
+  "settings.clipboardOCRUnavailableWindows": "Benötigt ein Windows-OCR-Sprachpaket"
 }

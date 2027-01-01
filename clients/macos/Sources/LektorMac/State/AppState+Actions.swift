@@ -410,6 +410,46 @@ extension AppState {
         handleInputChanged()
     }
 
+    func refreshClipboardImageState() {
+        guard clipboardOCREnabled else {
+            clipboardHasImage = false
+            return
+        }
+        let currentCount = NSPasteboard.general.changeCount
+        if lastExtractedClipboardChangeCount == currentCount {
+            clipboardHasImage = false
+            return
+        }
+        clipboardHasImage = ClipboardOCRService.hasClipboardImage()
+    }
+
+    func extractTextFromClipboardImage() async {
+        guard clipboardOCREnabled, !isExtractingOCR else { return }
+        let pbChangeCount = NSPasteboard.general.changeCount
+        isExtractingOCR = true
+        errorMessage = nil
+        defer {
+            isExtractingOCR = false
+            refreshClipboardImageState()
+        }
+        do {
+            let extracted = try await ClipboardOCRService.extractTextFromClipboard(
+                preferredLanguages: languagePairArray.map(\.rawValue)
+            )
+            lastExtractedClipboardChangeCount = pbChangeCount
+            clipboardHasImage = false
+            archiveAndClearLastResult()
+            inputText = extracted
+            handleInputChanged()
+        } catch ClipboardOCRError.noImage {
+            errorMessage = t("err.ocrNoImage")
+        } catch ClipboardOCRError.noTextFound {
+            errorMessage = t("err.ocrNoText")
+        } catch {
+            errorMessage = t("err.ocrNoText")
+        }
+    }
+
     func loadFromClipboardAndRewrite() async {
         guard let clip = NSPasteboard.general.string(forType: .string), !clip.isEmpty else {
             errorMessage = "Clipboard is empty. Copy text first (⌘C) and try again."

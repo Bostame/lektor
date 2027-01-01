@@ -106,6 +106,7 @@
         <div class="action-bar">
           <div class="left-meta">
             <button id="pasteBtn" class="quiet-link" data-i18n="btn.paste" type="button">Paste</button>
+            <button id="extractTextBtn" class="quiet-link hidden" data-i18n="btn.extractText" data-i18n-title="tooltip.extractText" title="Extract text from clipboard image locally (100% offline)" type="button">Extract Text</button>
             <button id="clearBtn" class="quiet-link" data-i18n="btn.clear" type="button">Clear</button>
             <span id="counterLabel" class="muted">0w · 0c</span>
           </div>
@@ -403,6 +404,16 @@
             </span>
           </label>
           <div id="rememberedToneWrap" class="chips-wrap hidden"></div>
+          <label class="toggle-row">
+            <div class="toggle-copy">
+              <span class="toggle-title" data-i18n="settings.clipboardOCR">Clipboard Image OCR</span>
+              <span id="clipboardOcrSub" class="muted" data-i18n="settings.clipboardOCRSub">Show 'Extract Text' when clipboard holds a screenshot (100% local)</span>
+            </div>
+            <span class="toggle-switch">
+              <input id="clipboardOcrToggle" type="checkbox" />
+              <span class="toggle-track"></span>
+            </span>
+          </label>
           <label class="toggle-row">
             <div class="toggle-copy">
               <span class="toggle-title" data-i18n="settings.launchAtLogin">Launch at login</span>

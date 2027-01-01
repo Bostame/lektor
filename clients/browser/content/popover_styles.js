@@ -570,7 +570,7 @@
         }
         .mini-pill { gap: 4px; }
         .local-panel {
-          background: rgba(255, 255, 255, 0.035);
+          background: var(--lk-surface-quiet);
           border: 1px solid var(--lk-border-subtle);
           border-radius: 9px;
           padding: 9px 11px;
@@ -619,7 +619,7 @@
           transition: background 0.12s ease, border-color 0.12s ease;
         }
         .hint-chip:hover {
-          background: rgba(255, 255, 255, 0.10);
+          background: var(--lk-hover);
           border-color: var(--lk-border-control);
         }
         .hint-orig { color: var(--lk-grammar); text-decoration: line-through; }

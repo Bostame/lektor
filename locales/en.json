@@ -3,7 +3,7 @@
     "locale": "en",
     "name": "English",
     "nativeName": "English",
-    "version": "0.8.0"
+    "version": "1.0.0"
   },
   "tab.fix": "Fix",
   "tab.rewrite": "Rewrite",
@@ -22,6 +22,8 @@
   "btn.aiPrefix": "AI",
   "btn.clear": "Clear",
   "btn.paste": "Paste",
+  "btn.extractText": "Extract Text",
+  "btn.extracting": "Extracting…",
   "btn.copyResult": "Copy Result",
   "btn.copied": "Copied",
   "btn.useAsInput": "Use as Input",
@@ -207,5 +209,14 @@
   "route.gatewayAuto": "Gateway (Auto)",
   "route.custom": "Custom API",
   "route.usesDefaultAbove": "· Uses Default Engine above",
-  "route.resetFields": "Reset {name} fields to defaults"
+  "route.resetFields": "Reset {name} fields to defaults",
+  "shortcut.waylandSubManual": "Bind 'lektor-desktop --toggle' in your desktop environment shortcut settings",
+  "tooltip.extractText": "Extract text from clipboard image locally (100% offline)",
+  "err.ocrNoImage": "No image found in clipboard. Take a screenshot or copy an image first.",
+  "err.ocrNoText": "No readable text found in the clipboard image.",
+  "err.ocrLinuxInstall": "Install tesseract-ocr (e.g. sudo apt install tesseract-ocr) to extract text from images locally.",
+  "settings.clipboardOCR": "Clipboard Image OCR",
+  "settings.clipboardOCRSub": "Show 'Extract Text' when clipboard holds a screenshot (100% local)",
+  "settings.clipboardOCRUnavailableLinux": "Requires tesseract-ocr (not installed)",
+  "settings.clipboardOCRUnavailableWindows": "Requires a Windows OCR language pack"
 }

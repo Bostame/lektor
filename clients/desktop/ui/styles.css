@@ -1231,6 +1231,11 @@ kbd {
   transform: translateX(16px);
 }
 
+.toggle-switch input:disabled + .toggle-track {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .card-divider {
   height: 1px;
   background: var(--lk-border);

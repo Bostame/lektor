@@ -320,7 +320,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             return
         }
 
-        let (captured, sourceApp) = await GlobalHotkeyManager.captureSelectionFromFrontmostApp()
+        let (captured, sourceApp) = await GlobalHotkeyManager.captureSelectionFromFrontmostApp(
+            preserveClipboardImage: state.clipboardOCREnabled
+        )
         if let sourceApp, sourceApp.bundleIdentifier != Bundle.main.bundleIdentifier {
             state.sourceApp = sourceApp
             state.applyAppProfileIfAvailable(for: sourceApp)
@@ -397,6 +399,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         })
     }
 
+    func applicationDidBecomeActive(_ notification: Notification) {
+        state.refreshClipboardImageState()
+    }
+
+    func windowDidBecomeKey(_ notification: Notification) {
+        state.refreshClipboardImageState()
+    }
+
     private func activeDisplayScreen() -> NSScreen? {
         let mouse = NSEvent.mouseLocation
         if let hit = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) }) {
@@ -410,6 +420,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         isDismissing = false
         let targetScreen = activeDisplayScreen()
         state.adaptLayout(for: targetScreen)
+        state.refreshClipboardImageState()
         state.evaluatePostUpdateAccessibilityStatus()
         state.checkForUpdatesIfDue()
 
