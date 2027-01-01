@@ -115,81 +115,94 @@
     return hints.filter((h) => !protectedTermsSet.has(String(h.original || "").trim().toLowerCase()));
   }
 
+  let siteContextPromise = null;
+  let siteContextLoaded = false;
+
   function loadSiteContext() {
-    if (!isRuntimeAlive()) return;
-    try {
-      chrome.runtime.sendMessage({ type: "LEKTOR_GET_SITE_CONTEXT" }, (resp) => {
-        if (chrome.runtime.lastError || !resp || !resp.ok) return;
-        if (Array.isArray(resp.protectedTerms)) {
-          protectedTermsSet = new Set(resp.protectedTerms.map((t) => String(t).toLowerCase()));
-        }
-        if (typeof resp.inlineUnderlines === "boolean") {
-          inlineUnderlinesEnabled = resp.inlineUnderlines;
-        }
-        if (typeof resp.selectionQuickButton === "boolean") {
-          selectionQuickButtonEnabled = resp.selectionQuickButton;
-        }
-        if (typeof resp.pausedAll === "boolean") {
-          isPausedAll = resp.pausedAll;
-        }
-        if (typeof resp.pausedSite === "boolean") {
-          isPausedSite = resp.pausedSite;
-        }
-        if (resp.tabEngines && typeof resp.tabEngines === "object") {
-          tabEngines = {
-            fix: String(resp.tabEngines.fix || ""),
-            rewrite: String(resp.tabEngines.rewrite || ""),
-            translate: String(resp.tabEngines.translate || ""),
-          };
-        }
-        if (resp.engineOptions && typeof resp.engineOptions === "object") {
-          tabEngineOptions = {
-            fix: Array.isArray(resp.engineOptions.fix) ? resp.engineOptions.fix : [],
-            rewrite: Array.isArray(resp.engineOptions.rewrite) ? resp.engineOptions.rewrite : [],
-            translate: Array.isArray(resp.engineOptions.translate) ? resp.engineOptions.translate : [],
-          };
-        }
-        if (Array.isArray(resp.languagePair) && resp.languagePair.length === 2) {
-          uiLanguagePair = [String(resp.languagePair[0] || "en"), String(resp.languagePair[1] || "de")];
+    if (!isRuntimeAlive()) return Promise.resolve(false);
+    return new Promise((resolve) => {
+      try {
+        chrome.runtime.sendMessage({ type: "LEKTOR_GET_SITE_CONTEXT" }, (resp) => {
+          if (chrome.runtime.lastError || !resp || !resp.ok) {
+            siteContextPromise = null;
+            resolve(false);
+            return;
+          }
+          siteContextLoaded = true;
+          if (Array.isArray(resp.protectedTerms)) {
+            protectedTermsSet = new Set(resp.protectedTerms.map((t) => String(t).toLowerCase()));
+          }
+          if (typeof resp.inlineUnderlines === "boolean") {
+            inlineUnderlinesEnabled = resp.inlineUnderlines;
+          }
+          if (typeof resp.selectionQuickButton === "boolean") {
+            selectionQuickButtonEnabled = resp.selectionQuickButton;
+          }
+          if (typeof resp.pausedAll === "boolean") {
+            isPausedAll = resp.pausedAll;
+          }
+          if (typeof resp.pausedSite === "boolean") {
+            isPausedSite = resp.pausedSite;
+          }
+          if (resp.tabEngines && typeof resp.tabEngines === "object") {
+            tabEngines = {
+              fix: String(resp.tabEngines.fix || ""),
+              rewrite: String(resp.tabEngines.rewrite || ""),
+              translate: String(resp.tabEngines.translate || ""),
+            };
+          }
+          if (resp.engineOptions && typeof resp.engineOptions === "object") {
+            tabEngineOptions = {
+              fix: Array.isArray(resp.engineOptions.fix) ? resp.engineOptions.fix : [],
+              rewrite: Array.isArray(resp.engineOptions.rewrite) ? resp.engineOptions.rewrite : [],
+              translate: Array.isArray(resp.engineOptions.translate) ? resp.engineOptions.translate : [],
+            };
+          }
+          if (Array.isArray(resp.languagePair) && resp.languagePair.length === 2) {
+            uiLanguagePair = [String(resp.languagePair[0] || "en"), String(resp.languagePair[1] || "de")];
+            if (uiTranslateLang !== "auto" && !uiLanguagePair.includes(uiTranslateLang)) {
+              uiTranslateLang = "auto";
+            }
+          }
+          if (typeof resp.uiLanguage === "string") {
+            uiLangPref = resp.uiLanguage;
+          }
+          if (typeof resp.themeMode === "string") {
+            uiThemePref = resp.themeMode;
+          }
+          if (isCheckingPaused()) {
+            removeBadge();
+            removeSelectionButton();
+          }
+          if (resp.profile) {
+            if (resp.profile.language) uiTranslateLang = resp.profile.language;
+            if (resp.profile.formality) uiTranslateTone = resp.profile.formality;
+            if (resp.profile.rewriteStyle) uiRewriteStyle = resp.profile.rewriteStyle;
+          }
           if (uiTranslateLang !== "auto" && !uiLanguagePair.includes(uiTranslateLang)) {
             uiTranslateLang = "auto";
           }
-        }
-        if (typeof resp.uiLanguage === "string") {
-          uiLangPref = resp.uiLanguage;
-        }
-        if (typeof resp.themeMode === "string") {
-          uiThemePref = resp.themeMode;
-        }
-        if (isCheckingPaused()) {
-          removeBadge();
-          removeSelectionButton();
-        }
-        if (resp.profile) {
-          if (resp.profile.language) uiTranslateLang = resp.profile.language;
-          if (resp.profile.formality) uiTranslateTone = resp.profile.formality;
-          if (resp.profile.rewriteStyle) uiRewriteStyle = resp.profile.rewriteStyle;
-        }
-        if (uiTranslateLang !== "auto" && !uiLanguagePair.includes(uiTranslateLang)) {
-          uiTranslateLang = "auto";
-        }
-        if (!selectionQuickButtonEnabled) {
-          removeSelectionButton();
-        }
-        if (focusedEditable && focusedEditable.isConnected) {
-          updateCornerBadge(focusedEditable);
-        }
-      });
-    } catch {
-      // Ignore invalidated extension context
-    }
+          if (!selectionQuickButtonEnabled) {
+            removeSelectionButton();
+          }
+          if (focusedEditable && focusedEditable.isConnected) {
+            updateCornerBadge(focusedEditable);
+          }
+          resolve(true);
+        });
+      } catch {
+        siteContextPromise = null;
+        resolve(false);
+      }
+    });
   }
 
-  let siteContextRequested = false;
   function ensureSiteContextLoaded() {
-    if (siteContextRequested) return;
-    siteContextRequested = true;
-    loadSiteContext();
+    if (siteContextLoaded) return Promise.resolve(true);
+    if (!siteContextPromise) {
+      siteContextPromise = loadSiteContext();
+    }
+    return siteContextPromise;
   }
 
   function saveSiteProfile() {
@@ -2190,11 +2203,17 @@
     }
   }
 
-  function triggerAIRewrite(mode) {
-    ensureSiteContextLoaded();
+  async function triggerAIRewrite(mode) {
     removeSelectionButton();
     const target = captureSelection(focusedEditable);
     if (!target) return;
+
+    if (!siteContextLoaded) {
+      await Promise.race([
+        ensureSiteContextLoaded(),
+        new Promise((r) => setTimeout(r, 150)),
+      ]);
+    }
 
     activeTarget = target;
     if (!mode) {

@@ -2,6 +2,7 @@
 
 mod autostart;
 mod gnome;
+mod ocr;
 mod tray;
 
 pub(crate) use autostart::apply_launch_at_login;
@@ -9,6 +10,9 @@ pub(crate) use autostart::apply_launch_at_login;
 pub(crate) use autostart::resolve_windows_system_exe;
 pub(crate) use gnome::{
     are_gnome_shortcuts_installed, can_configure_gnome_shortcuts, configure_gnome_shortcuts,
+};
+pub(crate) use ocr::{
+    clipboard_image_fingerprint, extract_clipboard_text, has_clipboard_image, is_ocr_available,
 };
 pub(crate) use tray::setup_tray_and_shortcuts;
 

@@ -608,6 +608,27 @@ struct SettingsView: View {
 
                     HStack(alignment: .center, spacing: 10) {
                         VStack(alignment: .leading, spacing: 2) {
+                            Text(state.t("settings.clipboardOCR"))
+                                .font(.system(size: 12.5, weight: .medium))
+                                .foregroundColor(.primary)
+                            Text(state.t("settings.clipboardOCRSub"))
+                                .font(.system(size: 11))
+                                .foregroundColor(.secondary)
+                        }
+                        Spacer()
+                        Toggle("", isOn: $state.clipboardOCREnabled)
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                            .tint(LektorTheme.accent)
+                    }
+
+                    Rectangle()
+                        .fill(LektorTheme.borderSubtle)
+                        .frame(height: 0.75)
+
+                    HStack(alignment: .center, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 2) {
                             Text(state.t("settings.launchAtLogin"))
                                 .font(.system(size: 12.5, weight: .medium))
                                 .foregroundColor(.primary)

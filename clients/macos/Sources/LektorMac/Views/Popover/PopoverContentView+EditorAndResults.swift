@@ -101,6 +101,21 @@ extension PopoverContentView {
                     }
                 }
 
+                if state.clipboardHasImage || state.isExtractingOCR {
+                    Button {
+                        Task { await state.extractTextFromClipboardImage() }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "text.viewfinder")
+                                .font(.system(size: 11, weight: .medium))
+                            Text(state.isExtractingOCR ? state.t("btn.extracting") : state.t("btn.extractText"))
+                        }
+                    }
+                    .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
+                    .disabled(state.isExtractingOCR || state.isLoading)
+                    .help(state.t("tooltip.extractText"))
+                }
+
                 if !state.inputText.isEmpty {
                     Button(state.t("btn.clear")) {
                         state.archiveAndClearLastResult()
@@ -409,9 +424,14 @@ extension PopoverContentView {
         )
     }
 
+    private static let streamExplainRegex = try? NSRegularExpression(
+        pattern: #"-{2,}\s*EXPLAIN\s*-{0,}"#,
+        options: [.caseInsensitive]
+    )
+
     func streamingPreviewSection(_ text: String) -> some View {
         let displayText: String = {
-            if let regex = try? NSRegularExpression(pattern: #"-{2,}\s*EXPLAIN\s*-{0,}"#, options: [.caseInsensitive]),
+            if let regex = Self.streamExplainRegex,
                let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
                let range = Range(match.range, in: text) {
                 return String(text[..<range.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)

@@ -35,6 +35,7 @@ extension AppState {
                 themeMode: themeMode,
                 rememberPerAppTone: rememberPerAppTone,
                 selectionQuickButtonEnabled: selectionQuickButtonEnabled,
+                clipboardOCREnabled: clipboardOCREnabled,
                 launchAtLogin: launchAtLogin,
                 primaryLanguage: primaryLanguage,
                 secondaryLanguage: secondaryLanguage,
@@ -77,6 +78,7 @@ extension AppState {
             themeMode = snap.themeMode
             rememberPerAppTone = snap.rememberPerAppTone
             selectionQuickButtonEnabled = snap.selectionQuickButtonEnabled
+            clipboardOCREnabled = snap.clipboardOCREnabled
             launchAtLogin = snap.launchAtLogin
             primaryLanguage = snap.primaryLanguage
             secondaryLanguage = snap.secondaryLanguage
@@ -91,6 +93,7 @@ extension AppState {
         errorMessage = nil
         showSettings = false
         showOnboarding = false
+        refreshClipboardImageState()
     }
 
     func commitSettings(closeAfter: Bool = true) -> String? {
@@ -199,6 +202,8 @@ extension AppState {
         UserDefaults.standard.set(themeMode.rawValue, forKey: "lektor.themeMode")
         UserDefaults.standard.set(rememberPerAppTone, forKey: "lektor.rememberPerAppTone")
         UserDefaults.standard.set(selectionQuickButtonEnabled, forKey: "lektor.selectionQuickButtonEnabled")
+        UserDefaults.standard.set(clipboardOCREnabled, forKey: "lektor.clipboardOCREnabled")
+        refreshClipboardImageState()
         if let snap = settingsSnapshot, snap.launchAtLogin != launchAtLogin {
             applyLaunchAtLogin(launchAtLogin)
         }
@@ -247,6 +252,7 @@ extension AppState {
                 themeMode: themeMode,
                 rememberPerAppTone: rememberPerAppTone,
                 selectionQuickButtonEnabled: selectionQuickButtonEnabled,
+                clipboardOCREnabled: clipboardOCREnabled,
                 launchAtLogin: launchAtLogin,
                 primaryLanguage: primaryLanguage,
                 secondaryLanguage: secondaryLanguage,

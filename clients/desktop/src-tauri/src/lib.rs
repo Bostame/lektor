@@ -67,6 +67,7 @@ pub fn run() -> Result<(), tauri::Error> {
             let loaded = load_settings(&config_path);
             let initial_pinned = loaded.is_pinned;
             let initial_onboarded = loaded.onboarding_completed;
+            let initial_ocr_enabled = loaded.clipboard_ocr_enabled;
             let startup_args: Vec<String> = std::env::args().collect();
             let launched_autostart = startup_args.iter().any(|a| a == "--autostart");
             let startup_summon = parse_summon_args(&startup_args);
@@ -144,9 +145,13 @@ pub fn run() -> Result<(), tauri::Error> {
                 if let Some(win) = handle_for_secrets.get_webview_window("main") {
                     let _ = win.emit("lektor:secrets_ready", ());
                 }
-                // Pre-warm offline Harper FST dictionary & regexes off the GUI thread.
-                let _ = tokio::task::spawn_blocking(|| {
+                // Pre-warm offline Harper FST dictionary & regexes (and OS OCR availability when enabled)
+                // off the GUI thread.
+                let _ = tokio::task::spawn_blocking(move || {
                     let _ = lektor_core::check_local("warmup", lektor_core::LanguageCode::En, &[]);
+                    if initial_ocr_enabled {
+                        let _ = crate::platform::is_ocr_available();
+                    }
                 })
                 .await;
             });
@@ -230,6 +235,8 @@ pub fn run() -> Result<(), tauri::Error> {
             commands::lektor_set_modal_open,
             commands::lektor_quit,
             commands::lektor_read_clipboard,
+            commands::lektor_has_clipboard_image,
+            commands::lektor_extract_clipboard_text,
             commands::lektor_write_clipboard,
             commands::lektor_open_external_url,
             commands::lektor_apply_result,

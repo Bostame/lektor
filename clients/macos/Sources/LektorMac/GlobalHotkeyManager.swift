@@ -333,7 +333,8 @@ final class GlobalHotkeyManager {
     /// 3) Isolated `.privateState` ⌘C fallback with adaptive polling up to 285ms (for Electron apps like eM Client)
     static func captureSelectionFromFrontmostApp(
         lastClipboardChangeCount: Int? = nil,
-        allowClipboardFallback: Bool = true
+        allowClipboardFallback: Bool = true,
+        preserveClipboardImage: Bool = true
     ) async -> (text: String?, sourceApp: NSRunningApplication?) {
         let sourceApp = NSWorkspace.shared.frontmostApplication
         let pb = NSPasteboard.general
@@ -360,15 +361,20 @@ final class GlobalHotkeyManager {
             return (axText, sourceApp)
         }
 
-        // Layer 2: If the user just copied fresh text to the clipboard (⌘C) and has no active selection,
-        // use that clipboard text directly instead of sending synthetic ⌘C (which copies the current line in IDEs).
+        // Layer 2: If the user just copied fresh text or a screenshot/image to the clipboard
+        // and has no active selection, preserve it instead of sending synthetic ⌘C (which copies
+        // the current line in IDEs and wipes clipboard images).
         // Disabled for Selection Quick Button clicks where the user explicitly highlighted text in a non-AX app.
-        if allowClipboardFallback,
-           initialChangeCount != effectiveLastCount,
-           let usableSavedString,
-           !usableSavedString.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            await MainActor.run { markOwnPasteboardWrite() }
-            return (usableSavedString, sourceApp)
+        if allowClipboardFallback, initialChangeCount != effectiveLastCount {
+            if let usableSavedString,
+               !usableSavedString.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                await MainActor.run { markOwnPasteboardWrite() }
+                return (usableSavedString, sourceApp)
+            }
+            if preserveClipboardImage, ClipboardOCRService.hasClipboardImage(pb) {
+                await MainActor.run { markOwnPasteboardWrite() }
+                return (nil, sourceApp)
+            }
         }
 
         // Layer 3: Wait briefly for physical ⌃/⌥ release (max 120ms) so Electron apps don't see ⌃⌥⌘C
@@ -404,7 +410,7 @@ final class GlobalHotkeyManager {
         }
 
         await MainActor.run { markOwnPasteboardWrite() }
-        return (usableSavedString, sourceApp)
+        return (allowClipboardFallback ? usableSavedString : nil, sourceApp)
     }
 
     /// Pastes text directly back into the calling app and restores the original clipboard.

@@ -108,6 +108,7 @@ pub struct PlatformInfo {
     pub shortcuts_registered: bool,
     pub can_setup_gnome_shortcuts: bool,
     pub gnome_shortcuts_installed: bool,
+    pub ocr_available: bool,
     pub cli_command: String,
 }
 
@@ -148,7 +149,9 @@ fn fmt_model_label(name: &str, model: &str, fallback: &str) -> String {
 
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)]
-pub(crate) fn lektor_platform_info(state: State<'_, AppState>) -> PlatformInfo {
+pub(crate) async fn lektor_platform_info(
+    state: State<'_, AppState>,
+) -> Result<PlatformInfo, String> {
     let shortcut_prefix = if cfg!(target_os = "linux") {
         "Alt+Shift"
     } else {
@@ -156,7 +159,10 @@ pub(crate) fn lektor_platform_info(state: State<'_, AppState>) -> PlatformInfo {
     };
     let can_gnome = can_configure_gnome_shortcuts();
     let gnome_installed = are_gnome_shortcuts_installed();
-    PlatformInfo {
+    let ocr_available = tokio::task::spawn_blocking(crate::platform::is_ocr_available)
+        .await
+        .unwrap_or(false);
+    Ok(PlatformInfo {
         os: std::env::consts::OS,
         is_wayland: is_wayland_session(),
         version: env!("CARGO_PKG_VERSION"),
@@ -164,8 +170,9 @@ pub(crate) fn lektor_platform_info(state: State<'_, AppState>) -> PlatformInfo {
         shortcuts_registered: state.shortcuts_registered.load(Ordering::Relaxed) || gnome_installed,
         can_setup_gnome_shortcuts: can_gnome,
         gnome_shortcuts_installed: gnome_installed,
+        ocr_available,
         cli_command: resolve_cli_command(),
-    }
+    })
 }
 
 #[tauri::command]
@@ -515,6 +522,54 @@ pub(crate) fn lektor_read_clipboard(app: AppHandle) -> Result<String, String> {
     app.clipboard()
         .read_text()
         .map_err(|_| "Clipboard is empty or contains non-text data.".to_owned())
+}
+
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+pub(crate) async fn lektor_has_clipboard_image(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<Option<String>, String> {
+    let enabled = state
+        .settings
+        .lock()
+        .map_or(true, |s| s.clipboard_ocr_enabled);
+    if !enabled {
+        return Ok(None);
+    }
+    let fp =
+        tokio::task::spawn_blocking(move || crate::platform::clipboard_image_fingerprint(&app))
+            .await
+            .unwrap_or(None);
+    Ok(fp)
+}
+
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+pub(crate) async fn lektor_extract_clipboard_text(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<String, String> {
+    let (enabled, preferred_languages) = state.settings.lock().map_or_else(
+        |_| (true, vec!["en".to_owned(), "de".to_owned()]),
+        |s| {
+            (
+                s.clipboard_ocr_enabled,
+                vec![
+                    format!("{:?}", s.primary_language).to_ascii_lowercase(),
+                    format!("{:?}", s.secondary_language).to_ascii_lowercase(),
+                ],
+            )
+        },
+    );
+    if !enabled {
+        return Err("OCR_NO_IMAGE".to_owned());
+    }
+    tokio::task::spawn_blocking(move || {
+        crate::platform::extract_clipboard_text(&app, &preferred_languages)
+    })
+    .await
+    .map_err(|_| "OCR_NO_TEXT".to_owned())?
 }
 
 #[tauri::command]

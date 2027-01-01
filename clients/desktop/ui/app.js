@@ -1,6 +1,6 @@
 // Lektor Desktop UI — Zero-framework pure-DOM entrypoint (SEC-06 compliant).
 
-import { wireEvents } from "./modules/events.js";
+import { refreshClipboardImageButton, wireEvents } from "./modules/events.js";
 import {
   bumpLocalScanSeq,
   configureHudCallbacks,
@@ -80,6 +80,7 @@ function applySummonPayload(payload) {
     renderResult();
   }
   draftEl.focus();
+  refreshClipboardImageButton();
   if (autoRun && draftEl.value.trim()) {
     runPrimaryAction();
   } else {
@@ -208,6 +209,7 @@ async function bootstrap() {
       openOnboarding();
     } else {
       showView("hudView");
+      refreshClipboardImageButton();
       invoke("lektor_take_initial_summon")
         .then((initial) => {
           if (initial) applySummonPayload(initial);

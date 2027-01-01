@@ -67,6 +67,31 @@ import {
   showView,
 } from "./window.js";
 
+export function refreshClipboardImageButton() {
+  const btn = $("extractTextBtn");
+  if (!btn || btn.disabled) return;
+  if (state.platform?.ocr_available === false || state.settings?.clipboard_ocr_enabled === false) {
+    state.currentImageFp = null;
+    btn.classList.add("hidden");
+    return;
+  }
+  invoke("lektor_has_clipboard_image")
+    .then((fp) => {
+      if (!btn.disabled) {
+        const normalized = typeof fp === "string" && fp.length > 0 ? fp : null;
+        state.currentImageFp = normalized;
+        const shouldShow = Boolean(normalized) && normalized !== state.lastExtractedImageFp;
+        btn.classList.toggle("hidden", !shouldShow);
+      }
+    })
+    .catch(() => {
+      if (!btn.disabled) {
+        state.currentImageFp = null;
+        btn.classList.add("hidden");
+      }
+    });
+}
+
 export function wireEvents() {
   // Suppress WebView2 / WebKitGTK browser context menu outside text inputs so Lektor feels native
   document.addEventListener("contextmenu", (ev) => {
@@ -387,6 +412,66 @@ export function wireEvents() {
     } catch {
       showError(t("err.clipboardEmpty", "Clipboard is empty — press Ctrl+V inside the box."));
     }
+  });
+
+  $("extractTextBtn")?.addEventListener("click", async () => {
+    const btn = $("extractTextBtn");
+    if (!btn || btn.disabled) return;
+    const targetFp = state.currentImageFp;
+    btn.disabled = true;
+    btn.textContent = t("btn.extracting", "Extracting…");
+    showError("");
+    try {
+      const extracted = await invoke("lektor_extract_clipboard_text");
+      if (extracted) {
+        state.lastExtractedImageFp = targetFp;
+        btn.classList.add("hidden");
+        resetInFlightRequest();
+        bumpLocalScanSeq();
+        $("draftInput").value = extracted;
+        state.lastSummonClipboard = "";
+        state.lastResult = null;
+        state.undoStack = [];
+        renderResult();
+        updateCounter();
+        if (state.pillar !== "fix" && effectiveEngineId() !== "offline") {
+          handleControlChanged();
+        } else {
+          scheduleLocalScan();
+          scheduleLiveAi();
+        }
+      }
+    } catch (err) {
+      const code = String(err || "").trim();
+      if (code === "OCR_NO_IMAGE") {
+        showError(
+          t("err.ocrNoImage", "No image found in clipboard. Take a screenshot or copy an image first.")
+        );
+      } else if (code === "OCR_LINUX_INSTALL") {
+        showError(
+          t(
+            "err.ocrLinuxInstall",
+            "Install tesseract-ocr (e.g. sudo apt install tesseract-ocr) to extract text from images locally."
+          )
+        );
+      } else if (code === "OCR_NO_TEXT") {
+        showError(t("err.ocrNoText", "No readable text found in the clipboard image."));
+      } else {
+        showError(code || t("err.ocrNoText", "No readable text found in the clipboard image."));
+      }
+    } finally {
+      btn.disabled = false;
+      btn.textContent = t("btn.extractText", "Extract Text");
+      refreshClipboardImageButton();
+    }
+  });
+
+  window.addEventListener("lektor:ocr-settings-changed", () => {
+    refreshClipboardImageButton();
+  });
+
+  window.addEventListener("focus", () => {
+    refreshClipboardImageButton();
   });
 
   $("diffViewBtn").addEventListener("click", () => {

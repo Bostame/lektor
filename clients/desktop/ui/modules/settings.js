@@ -843,6 +843,30 @@ export function openSettings() {
   $("secondaryLangSelect").value = state.draftSettings.secondary_language;
   $("liveAiToggle").checked = Boolean(state.draftSettings.live_ai_enabled);
   $("rememberToneToggle").checked = state.draftSettings.remember_tone !== false;
+  const ocrAvailable = state.platform?.ocr_available !== false;
+  const ocrToggle = $("clipboardOcrToggle");
+  if (ocrToggle) {
+    ocrToggle.checked = ocrAvailable && state.draftSettings.clipboard_ocr_enabled !== false;
+    ocrToggle.disabled = !ocrAvailable;
+  }
+  const ocrSub = $("clipboardOcrSub");
+  if (ocrSub) {
+    if (!ocrAvailable) {
+      const isWin = state.platform?.os === "windows";
+      ocrSub.dataset.i18n = isWin
+        ? "settings.clipboardOCRUnavailableWindows"
+        : "settings.clipboardOCRUnavailableLinux";
+      ocrSub.textContent = isWin
+        ? t("settings.clipboardOCRUnavailableWindows", "Requires a Windows OCR language pack")
+        : t("settings.clipboardOCRUnavailableLinux", "Requires tesseract-ocr (not installed)");
+    } else {
+      ocrSub.dataset.i18n = "settings.clipboardOCRSub";
+      ocrSub.textContent = t(
+        "settings.clipboardOCRSub",
+        "Show 'Extract Text' when clipboard holds a screenshot"
+      );
+    }
+  }
   $("launchAtLoginToggle").checked = Boolean(state.draftSettings.launch_at_login);
   populateGatewayProviderSelect(state.draftSettings.gateway_provider);
 
@@ -917,6 +941,9 @@ export async function saveSettingsForm({ closeAfter = true } = {}) {
     s.secondary_language = $("secondaryLangSelect").value;
     s.live_ai_enabled = Boolean($("liveAiToggle").checked);
     s.remember_tone = Boolean($("rememberToneToggle").checked);
+    if (state.platform?.ocr_available !== false && $("clipboardOcrToggle")) {
+      s.clipboard_ocr_enabled = Boolean($("clipboardOcrToggle").checked);
+    }
     s.launch_at_login = Boolean($("launchAtLoginToggle").checked);
     s.last_tone = state.tone;
     s.last_formality = state.formality;
@@ -1119,6 +1146,7 @@ export async function saveSettingsForm({ closeAfter = true } = {}) {
             prefix
           )
     );
+    window.dispatchEvent(new CustomEvent("lektor:ocr-settings-changed"));
     if (closeAfter) {
       showView("hudView");
       showSaveFeedback(true);

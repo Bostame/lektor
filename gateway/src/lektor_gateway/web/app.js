@@ -708,6 +708,13 @@
             if (whyEl) whyEl.classList.add("hidden");
             if (metaEl) metaEl.textContent = pwaT("status.streaming", "● Streaming…");
             if (outEl) outEl.textContent = "…";
+            let streamRaf = 0;
+            const flushStreamPreview = () => {
+              streamRaf = 0;
+              if (!outEl) return;
+              const visible = streamed.split("---EXPLAIN---")[0].trimEnd();
+              outEl.textContent = visible || "…";
+            };
 
             try {
               while (true) {
@@ -736,13 +743,18 @@
                   } else if (evType === "error") {
                     throw new Error(parsed.detail || "Gateway streaming error.");
                   } else if (parsed && typeof parsed.delta === "string") {
+                    const isFirst = !streamed;
                     streamed += parsed.delta;
-                    const visible = streamed.split("---EXPLAIN---")[0].trimEnd();
-                    if (outEl) outEl.textContent = visible || "…";
+                    if (isFirst) {
+                      flushStreamPreview();
+                    } else if (!streamRaf) {
+                      streamRaf = window.requestAnimationFrame(flushStreamPreview);
+                    }
                   }
                 }
               }
             } finally {
+              if (streamRaf) window.cancelAnimationFrame(streamRaf);
               await reader.cancel().catch(() => {});
             }
           }
