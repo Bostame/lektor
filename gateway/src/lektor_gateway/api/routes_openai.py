@@ -248,38 +248,20 @@ async def chat_completions(
 
             async def _virtual_stream() -> AsyncIterator[str]:
                 yield _format_chunk_sse(completion_id, req.model, delta_role="assistant")
-                gen = rewriter.rewrite_stream(rw_req)
+                gen = rewriter.rewrite_raw_stream(rw_req)
                 try:
-                    async for raw_sse in gen:
+                    async for chunk_txt in gen:
                         if await request.is_disconnected():
                             return
-                        if raw_sse.startswith("event: error\n"):
-                            err_detail = "Upstream AI provider error."
-                            for line in raw_sse.splitlines():
-                                if line.startswith("data: "):
-                                    try:
-                                        err_detail = str(
-                                            json.loads(line[6:]).get("detail", err_detail)
-                                        )
-                                    except ValueError:
-                                        pass
-                            err_obj = {"error": {"message": err_detail, "type": "upstream_error"}}
-                            yield f"data: {json.dumps(err_obj)}\n\n"
-                            yield "data: [DONE]\n\n"
-                            return
-                        if not raw_sse.startswith("event: delta\n"):
-                            continue
-                        for line in raw_sse.splitlines():
-                            if line.startswith("data: "):
-                                try:
-                                    payload = json.loads(line[6:])
-                                except ValueError:
-                                    continue
-                                chunk_txt = str(payload.get("delta", ""))
-                                if chunk_txt:
-                                    yield _format_chunk_sse(
-                                        completion_id, req.model, delta_content=chunk_txt
-                                    )
+                        if chunk_txt:
+                            yield _format_chunk_sse(
+                                completion_id, req.model, delta_content=chunk_txt
+                            )
+                except UpstreamLLMError as exc:
+                    err_obj = {"error": {"message": exc.detail, "type": "upstream_error"}}
+                    yield f"data: {json.dumps(err_obj)}\n\n"
+                    yield "data: [DONE]\n\n"
+                    return
                 finally:
                     await gen.aclose()
                 yield _format_chunk_sse(completion_id, req.model, finish_reason="stop")

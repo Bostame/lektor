@@ -77,12 +77,6 @@ final class SelectionQuickButtonController {
             }
         }
 
-        dismissMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.rightMouseDown, .scrollWheel]) { [weak self] _ in
-            Task { @MainActor in
-                self?.hide()
-            }
-        }
-
         workspaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification,
             object: nil,
@@ -114,6 +108,10 @@ final class SelectionQuickButtonController {
         dismissTask = nil
         evaluateTask?.cancel()
         evaluateTask = nil
+        if let m = dismissMonitor {
+            NSEvent.removeMonitor(m)
+            dismissMonitor = nil
+        }
         pendingText = nil
         pendingApp = nil
         isHovered = false
@@ -215,6 +213,14 @@ final class SelectionQuickButtonController {
         targetPanel.setFrame(NSRect(origin: collapsedOrigin, size: collapsedSize), display: true)
         targetPanel.alphaValue = 0
         targetPanel.orderFrontRegardless()
+
+        if dismissMonitor == nil {
+            dismissMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.rightMouseDown, .scrollWheel]) { [weak self] _ in
+                Task { @MainActor in
+                    self?.hide()
+                }
+            }
+        }
 
         NSAnimationContext.runAnimationGroup { ctx in
             ctx.duration = 0.08

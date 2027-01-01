@@ -40,6 +40,42 @@ public enum StyleAndFormatChecker {
     private static let silentHPrefixes = ["hour", "honest", "honor", "honour", "heir"]
     private static let hardUPrefixes = ["uni", "use", "usu", "eur", "one", "once", "ubiq", "util", "uk"]
 
+    private static func compileRegex(_ pattern: String, options: NSRegularExpression.Options = []) -> NSRegularExpression? {
+        try? NSRegularExpression(pattern: pattern, options: options)
+    }
+
+    // Pre-compiled static regexes (zero per-keystroke NSRegularExpression allocations).
+    private static let repeatedWordRegex = compileRegex(#"\b([A-Za-zÄÖÜäöüß]+)\s+\1\b"#, options: [.caseInsensitive])
+    private static let multipleSpacesRegex = compileRegex(#"(?<=\S)[ ]{2,}(?=\S)"#)
+    private static let spaceBeforePunctRegex = compileRegex(#"[ ]+(?=[,.;:!?])"#)
+    private static let missingSpaceAfterPunctRegex = compileRegex(#"([,;!?])([A-Za-zÄÖÜäöüß])|([.])([A-ZÄÖÜ][a-zäöüß])"#)
+    private static let sentenceCapRegex = compileRegex(#"(?:^\s*|[A-Za-zÄÖÜäöüß]{2,}[.!?]\s+)([a-zäöü])"#)
+    private static let englishArticlesRegex = compileRegex(#"\b(a|an|A|An)\s+([A-Za-z]+)\b"#)
+
+    private static let englishStyleRules: [(regex: NSRegularExpression, replacement: String, reason: String)] = [
+        (#"\bcould of\b"#, "could have", "Use 'could have' instead of 'could of'"),
+        (#"\bwould of\b"#, "would have", "Use 'would have' instead of 'would of'"),
+        (#"\bshould of\b"#, "should have", "Use 'should have' instead of 'should of'"),
+        (#"\balot\b"#, "a lot", "Write 'a lot' as two words"),
+        (#"\bdiscuss about\b"#, "discuss", "Remove redundant 'about' after 'discuss'"),
+        (#"\breturn back\b"#, "return", "Remove redundant 'back' after 'return'"),
+        (#"\bin order to\b"#, "to", "Tighter phrasing: use 'to'"),
+    ].compactMap { pattern, replacement, reason in
+        guard let regex = compileRegex(pattern, options: [.caseInsensitive]) else { return nil }
+        return (regex, replacement, reason)
+    }
+
+    private static let germanTypographyRules: [(regex: NSRegularExpression, replacement: String, kind: LocalHintKind, reason: String)] = [
+        (#"\bz\.B\."#, "z. B.", .format, "Duden spacing: 'z. B.'"),
+        (#"\bd\.h\."#, "d. h.", .format, "Duden spacing: 'd. h.'"),
+        (#"\bu\.a\."#, "u. a.", .format, "Duden spacing: 'u. a.'"),
+        (#"\bein bischen\b"#, "ein bisschen", .grammar, "Rechtschreibung: 'ein bisschen'"),
+        (#"\bim vorraus\b"#, "im Voraus", .grammar, "Rechtschreibung: 'im Voraus'"),
+    ].compactMap { pattern, replacement, kind, reason in
+        guard let regex = compileRegex(pattern, options: [.caseInsensitive]) else { return nil }
+        return (regex, replacement, kind, reason)
+    }
+
     public static func check(text: String, languageCode: String = "auto") -> [LocalHint] {
         guard !text.isEmpty else { return [] }
         var hints: [LocalHint] = []
@@ -154,7 +190,7 @@ public enum StyleAndFormatChecker {
     }
 
     private static func checkRepeatedWords(_ text: String) -> [LocalHint] {
-        regexMatches(pattern: #"\b([A-Za-zÄÖÜäöüß]+)\s+\1\b"#, in: text, options: [.caseInsensitive]).map { match, nsText in
+        regexMatches(regex: repeatedWordRegex, in: text).map { match, nsText in
             let full = nsText.substring(with: match.range)
             let first = nsText.substring(with: match.range(at: 1))
             return LocalHint(
@@ -170,7 +206,7 @@ public enum StyleAndFormatChecker {
 
     private static func checkMultipleSpaces(_ text: String) -> [LocalHint] {
         // Only flag multiple spaces between non-whitespace characters (not leading indentation).
-        regexMatches(pattern: #"(?<=\S)[ ]{2,}(?=\S)"#, in: text).map { match, _ in
+        regexMatches(regex: multipleSpacesRegex, in: text).map { match, _ in
             LocalHint(
                 id: "spaces:\(match.range.location):\(match.range.length)",
                 range: match.range,
@@ -183,7 +219,7 @@ public enum StyleAndFormatChecker {
     }
 
     private static func checkSpaceBeforePunctuation(_ text: String) -> [LocalHint] {
-        regexMatches(pattern: #"[ ]+(?=[,.;:!?])"#, in: text).map { match, _ in
+        regexMatches(regex: spaceBeforePunctRegex, in: text).map { match, _ in
             LocalHint(
                 id: "spacepunct:\(match.range.location):\(match.range.length)",
                 range: match.range,
@@ -197,7 +233,7 @@ public enum StyleAndFormatChecker {
 
     private static func checkMissingSpaceAfterPunctuation(_ text: String) -> [LocalHint] {
         // Match sentence punctuation followed directly by a capital letter (avoids URLs & decimals).
-        regexMatches(pattern: #"([,;!?])([A-Za-zÄÖÜäöüß])|([.])([A-ZÄÖÜ][a-zäöüß])"#, in: text).compactMap { match, nsText in
+        regexMatches(regex: missingSpaceAfterPunctRegex, in: text).compactMap { match, nsText in
             let full = nsText.substring(with: match.range)
             if match.range(at: 1).location != NSNotFound {
                 let p = nsText.substring(with: match.range(at: 1))
@@ -228,7 +264,7 @@ public enum StyleAndFormatChecker {
 
     private static func checkSentenceCapitalization(_ text: String) -> [LocalHint] {
         // Flag lowercase letter at start of text or after real sentence end (skip single-letter abbr like z.B. / d.h. / e.g.)
-        regexMatches(pattern: #"(?:^\s*|[A-Za-zÄÖÜäöüß]{2,}[.!?]\s+)([a-zäöü])"#, in: text).compactMap { match, nsText in
+        regexMatches(regex: sentenceCapRegex, in: text).compactMap { match, nsText in
             let letterRange = match.range(at: 1)
             guard letterRange.location != NSNotFound else { return nil }
             let ch = nsText.substring(with: letterRange)
@@ -246,7 +282,7 @@ public enum StyleAndFormatChecker {
     }
 
     private static func checkEnglishArticles(_ text: String) -> [LocalHint] {
-        regexMatches(pattern: #"\b(a|an|A|An)\s+([A-Za-z]+)\b"#, in: text).compactMap { match, nsText in
+        regexMatches(regex: englishArticlesRegex, in: text).compactMap { match, nsText in
             let articleRange = match.range(at: 1)
             let article = nsText.substring(with: articleRange)
             let nextWord = nsText.substring(with: match.range(at: 2))
@@ -272,18 +308,9 @@ public enum StyleAndFormatChecker {
     }
 
     private static func checkEnglishGrammarAndStyle(_ text: String) -> [LocalHint] {
-        let rules: [(pattern: String, replacement: String, reason: String)] = [
-            (#"\bcould of\b"#, "could have", "Use 'could have' instead of 'could of'"),
-            (#"\bwould of\b"#, "would have", "Use 'would have' instead of 'would of'"),
-            (#"\bshould of\b"#, "should have", "Use 'should have' instead of 'should of'"),
-            (#"\balot\b"#, "a lot", "Write 'a lot' as two words"),
-            (#"\bdiscuss about\b"#, "discuss", "Remove redundant 'about' after 'discuss'"),
-            (#"\breturn back\b"#, "return", "Remove redundant 'back' after 'return'"),
-            (#"\bin order to\b"#, "to", "Tighter phrasing: use 'to'"),
-        ]
         var hints: [LocalHint] = []
-        for rule in rules {
-            for (match, nsText) in regexMatches(pattern: rule.pattern, in: text, options: [.caseInsensitive]) {
+        for rule in englishStyleRules {
+            for (match, nsText) in regexMatches(regex: rule.regex, in: text) {
                 let orig = nsText.substring(with: match.range)
                 let rep = preserveCase(template: orig, replacement: rule.replacement)
                 hints.append(
@@ -303,16 +330,9 @@ public enum StyleAndFormatChecker {
 
     private static func checkGermanTypographyAndCommonErrors(_ text: String) -> [LocalHint] {
         // Duden / DIN 5008 standard German spacing & frequent writing traps (0 ms)
-        let rules: [(pattern: String, replacement: String, kind: LocalHintKind, reason: String)] = [
-            (#"\bz\.B\."#, "z. B.", .format, "Duden spacing: 'z. B.'"),
-            (#"\bd\.h\."#, "d. h.", .format, "Duden spacing: 'd. h.'"),
-            (#"\bu\.a\."#, "u. a.", .format, "Duden spacing: 'u. a.'"),
-            (#"\bein bischen\b"#, "ein bisschen", .grammar, "Rechtschreibung: 'ein bisschen'"),
-            (#"\bim vorraus\b"#, "im Voraus", .grammar, "Rechtschreibung: 'im Voraus'"),
-        ]
         var hints: [LocalHint] = []
-        for rule in rules {
-            for (match, nsText) in regexMatches(pattern: rule.pattern, in: text, options: [.caseInsensitive]) {
+        for rule in germanTypographyRules {
+            for (match, nsText) in regexMatches(regex: rule.regex, in: text) {
                 let orig = nsText.substring(with: match.range)
                 hints.append(
                     LocalHint(
@@ -348,13 +368,10 @@ public enum StyleAndFormatChecker {
     }
 
     private static func regexMatches(
-        pattern: String,
-        in text: String,
-        options: NSRegularExpression.Options = []
+        regex: NSRegularExpression?,
+        in text: String
     ) -> [(NSTextCheckingResult, NSString)] {
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: options) else {
-            return []
-        }
+        guard let regex else { return [] }
         let nsText = text as NSString
         let range = NSRange(location: 0, length: nsText.length)
         return regex.matches(in: text, options: [], range: range).map { ($0, nsText) }

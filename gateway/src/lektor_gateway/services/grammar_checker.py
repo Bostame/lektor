@@ -192,6 +192,7 @@ class GrammarCheckService:
             timeout=httpx.Timeout(settings.languagetool_timeout_seconds, connect=1.0),
         )
         self._harper_bin = find_harper_binary() if settings.enable_harper else None
+        self._harper_sem = asyncio.Semaphore(2)
 
     async def close(self) -> None:
         if self._owns_client:
@@ -289,27 +290,30 @@ class GrammarCheckService:
 
     async def _check_harper(self, text: str) -> list[GrammarHint]:
         assert self._harper_bin is not None
-        proc: asyncio.subprocess.Process | None = None
-        try:
-            proc = await asyncio.create_subprocess_exec(
-                self._harper_bin,
-                "lint",
-                "--format",
-                "json",
-                "--quiet",
-                stdin=asyncio.subprocess.PIPE,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.DEVNULL,
-            )
-            stdout, _ = await asyncio.wait_for(
-                proc.communicate(input=text.encode("utf-8")),
-                timeout=3.0,
-            )
-            return parse_harper_json(stdout, text)
-        except TimeoutError:
-            if proc is not None and proc.returncode is None:
-                proc.kill()
-                await proc.wait()
-            return []
-        except Exception:
-            return []
+        async with self._harper_sem:
+            proc: asyncio.subprocess.Process | None = None
+            try:
+                proc = await asyncio.create_subprocess_exec(
+                    self._harper_bin,
+                    "lint",
+                    "--format",
+                    "json",
+                    "--quiet",
+                    stdin=asyncio.subprocess.PIPE,
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.DEVNULL,
+                )
+                stdout, _ = await asyncio.wait_for(
+                    proc.communicate(input=text.encode("utf-8")),
+                    timeout=3.0,
+                )
+                return parse_harper_json(stdout, text)
+            except (TimeoutError, Exception):
+                return []
+            finally:
+                if proc is not None and proc.returncode is None:
+                    try:
+                        proc.kill()
+                    except ProcessLookupError:
+                        pass
+                    await proc.wait()

@@ -11,8 +11,13 @@ enum HarperBridge {
         "\(NSHomeDirectory())/.cargo/bin/harper-cli",
     ]
 
+    /// Cached once per app launch to avoid per-keystroke `isExecutableFile` syscalls.
+    private static let cachedBinaryPath: String? = candidatePaths.first {
+        FileManager.default.isExecutableFile(atPath: $0)
+    }
+
     static var binaryPath: String? {
-        candidatePaths.first { FileManager.default.isExecutableFile(atPath: $0) }
+        cachedBinaryPath
     }
 
     static var isAvailable: Bool {

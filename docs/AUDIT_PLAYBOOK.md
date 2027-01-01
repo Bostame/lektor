@@ -1,6 +1,16 @@
 # Lektor Engineering Audit Playbook (`docs/AUDIT_PLAYBOOK.md`)
 
-This document is the authoritative, industry-standard **11-Domain Pre-Release & Continuous Audit Standard** for **Lektor**. Every release candidate—and any change touching security, theme tokens, design flows, dynamic configuration, Gateway architecture, MCP, legal notices, or client interfaces—must pass all applicable checks **locally first** before pushing to GitHub, merging a PR, or cutting a release tag.
+This document is the authoritative, industry-standard **12-Domain Pre-Release & Continuous Audit Standard** for **Lektor**. Every release candidate—and any change touching security, theme tokens, design flows, dynamic configuration, Gateway architecture, MCP, performance/hot paths, legal notices, or client interfaces—must pass all applicable checks **locally first** before pushing to GitHub, merging a PR, or cutting a release tag.
+
+## Pre-Release 5-Expert Independent Audit Panel
+
+Before cutting any release tag, spawn all **5 independent read-only expert auditors** against the release candidate and resolve all blocking findings:
+
+1. **Security & Hardening Auditor** — Domains 1 (`SEC`) & 9 (`LEG`)
+2. **UI/UX & Cross-Surface Parity Expert** — Domains 2 (`THM`), 3 (`UX`) & 4 (`UI`/`I18N`)
+3. **HITL Regression & Functional Expert** — Domains 5 (`DYN`), 6 (`GW`), 7 (`MCP`) & 10 (`FUNC`) + [`docs/HITL_REGRESSION_CHECKLIST.md`](HITL_REGRESSION_CHECKLIST.md) + [`.agents/skills/maintainer-hitl-pass/SKILL.md`](../.agents/skills/maintainer-hitl-pass/SKILL.md)
+4. **Performance & Optimization Expert** — Domain 12 (`PERF`)
+5. **Release Integrity & Cross-Doc Auditor** — Domains 8 (`CODE`) & 11 (`REL`)
 
 ---
 
@@ -105,7 +115,7 @@ All five surfaces (`Lektor.app`, `clients/desktop/`, Browser Extension popup + S
 | **CODE-01** | **Zero Static Analysis Warnings:** `ruff check` (0 errors), `cargo fmt --check` & `cargo clippy --workspace --all-targets -- -D warnings`, recursive `node --check` on all `.js` files across `clients/browser/`, `clients/desktop/ui/`, and `gateway/src/lektor_gateway/web/app.js`, plus clean Universal Swift release build (`arm64` + `x86_64`). | Automated verification script |
 | **CODE-02** | **Zero SwiftUI `@State` in AppKit Panels:** No `@State` properties in `clients/macos/Sources/LektorMac/**/*.swift` views hosted inside `NSPanel` + `NSHostingView` (use `AppState` or `@StateObject` boxes). | `grep -rnE '@State\b' clients/macos/Sources/LektorMac --include='*.swift'` |
 | **CODE-03** | **Code Garbage & Unused Code Audit:** Zero unused imports, dead variables, unreachable branches, orphaned CSS rules/DOM IDs, unused Swift/JS/Python helper functions, or stale temporary/debug files (`console.log`, `print(`, `TODO` leftovers, `.bak`/`.orig` files). | `ruff check --select F,W,E,I,UP,B,SIM`, dead-code grep, `git status` review |
-| **CODE-04** | **Audit-Gated Release Workflow:** **No version bump, commit, PR merge, or release tag may proceed unless all 11 audit domains pass cleanly.** Any finding is fixed and re-verified before cutting the version. | Full audit sign-off before `git tag` |
+| **CODE-04** | **Audit-Gated Release Workflow:** **No version bump, commit, PR merge, or release tag may proceed unless all 12 audit domains pass cleanly.** Any finding is fixed and re-verified before cutting the version. | Full audit sign-off before `git tag` |
 
 ---
 
@@ -140,6 +150,17 @@ All five surfaces (`Lektor.app`, `clients/desktop/`, Browser Extension popup + S
 | **REL-04** | **Mandatory Website, README, Store & Homebrew Version-Sync Gate:** Before cutting any version tag `vX.Y.Z`, update **every** package/download version reference in the same release PR: `site/index.html` (Hero CTA, Download Hub `.dmg`/`.zip`/`.msi`/`.exe`/`.AppImage`/`.deb`/`.rpm`/Shortcut/`SHA256SUMS.txt` links, OS auto-detect JS, Setup snippets), `README.md` (platform installer filenames & badges), `CHANGELOG.md`, `Makefile`, `gateway/`, `clients/browser/`, `clients/desktop/` (`Cargo.toml`, `Cargo.lock` workspace crates, `tauri.conf.json`, `ui/`, Flathub `.metainfo.xml` & `.yml`), `clients/macos/`, and re-signed `clients/ios-shortcuts/*.shortcut` (if `build_shortcut.py` changed). Immediately after `release.yml` publishes `SHA256SUMS.txt`: (1) update `Casks/lektor.rb` (`version` + `.dmg` SHA-256), (2) verify `publish-browser-stores` succeeded across Chrome, Firefox, and Edge, (3) upload `Lektor-Windows-x64-vX.Y.Z.msix` to Microsoft Partner Center (`9NNPRGX5RJ8S`) whenever Windows changes ship, and (4) update WinGet `Bostame.Lektor` & Flathub `io.github.bostame.lektor` once live. | Local diff audit + version grep |
 | **REL-05** | **Conventional PR & Commit Title Parity:** PR titles and squash-merge commit titles on `main` must use the exact same clean Conventional Commits format (`feat(scope): ...`, `fix(scope): ...`, `docs(scope): ...`, `chore(release): vX.Y.Z — ...`) with zero mismatched or ad-hoc titles. | PR creation & merge check |
 | **REL-06** | **Continuous Dependency & Supply-Chain Routine:** Grouped weekly Dependabot PRs (`.github/dependabot.yml` — Cargo `/clients/desktop`, pip `/gateway`, GitHub Actions `/`) must pass full CI before squash-merge; any new direct dependency must be permissive-licensed (checked against `clients/desktop/deny.toml`) and documented in `THIRD_PARTY_LICENSES.md`. | Dependabot CI + `deny.toml` + `THIRD_PARTY_LICENSES.md` |
+
+---
+
+## Domain 12 — Performance, Memory & Runtime Efficiency Audit (`PERF`)
+
+| ID | Standard & Audit Rule | Verification |
+| :--- | :--- | :--- |
+| **PERF-01** | **Hot-Path Allocation & Compilation Hygiene:** Pre-compile recurring regexes (`static let` / `OnceLock` / module-level `RegExp`), cache external binary paths and icon assets, and debounce expensive per-keystroke checks (`NSSpellChecker`, local scans, inline underline scans) so typing stays smooth up to `12,000` chars. | Performance & Optimization Expert audit + local typing HITL |
+| **PERF-02** | **Non-Blocking I/O & Off-Thread Heavy Work:** Never block the FastAPI event loop, macOS `@MainActor`, or Tauri IPC/GUI thread with heavy diffs, dictionary initialization, keyring probes, or subprocesses (`spawn_blocking` / `Task.detached` / `asyncio.to_thread` + bounded concurrency semaphores). | Static audit + large-draft latency check |
+| **PERF-03** | **Connection Pooling & Streaming Coalescing:** Share pooled HTTP/2 keep-alive clients per upstream host (`httpx.AsyncClient` / `OnceLock<reqwest::Client>` / ephemeral `URLSession`) and coalesce high-frequency SSE token deltas (`requestAnimationFrame` or `33–50 ms` batching) without rebuilding entire DOM trees or SwiftUI view hierarchies per token. | Code audit + SSE streaming HITL |
+| **PERF-04** | **Idle CPU, Event Listeners & Memory Bounds:** Avoid global scroll/mouse monitors or `setInterval` loops while UI is hidden; throttle capture-phase browser `scroll`/`resize` via `requestAnimationFrame` + `{ passive: true }`; trigger MV3 service-worker lookups lazily on editable focus/selection; cap diff matrices (`250k` cells / prefix-suffix trim) and RAM undo histories (`5–20` entries). | Performance & Optimization Expert audit + browser/desktop profiler check |
 
 ---
 

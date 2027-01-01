@@ -166,6 +166,7 @@ extension AppState {
     func copyManualTCCResetCommand() {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(GlobalHotkeyManager.manualTCCResetCommand, forType: .string)
+        GlobalHotkeyManager.markOwnPasteboardWrite()
         permissionCommandCopied = true
         Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 1_600_000_000)

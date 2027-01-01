@@ -144,6 +144,11 @@ pub fn run() -> Result<(), tauri::Error> {
                 if let Some(win) = handle_for_secrets.get_webview_window("main") {
                     let _ = win.emit("lektor:secrets_ready", ());
                 }
+                // Pre-warm offline Harper FST dictionary & regexes off the GUI thread.
+                let _ = tokio::task::spawn_blocking(|| {
+                    let _ = lektor_core::check_local("warmup", lektor_core::LanguageCode::En, &[]);
+                })
+                .await;
             });
 
             let start_hidden =

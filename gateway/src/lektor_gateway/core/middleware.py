@@ -3,13 +3,11 @@ import re
 import time
 import uuid
 from collections import defaultdict
-from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
-from fastapi import Request, Response
-from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.requests import ClientDisconnect
-from starlette.responses import JSONResponse
+from starlette.datastructures import Headers, MutableHeaders
+from starlette.responses import JSONResponse, Response
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from lektor_gateway.core.logging import request_id_ctx
 
@@ -53,48 +51,55 @@ class TokenBucketRateLimiter:
         return False
 
 
-class RequestContextMiddleware(BaseHTTPMiddleware):
-    """Attaches X-Request-ID, X-Process-Time-Ms, structured access logs, body cap & rate limit."""
+class RequestContextMiddleware:
+    """Pure ASGI middleware for request IDs, timing, access logs, body cap & rate limit.
+
+    Avoids BaseHTTPMiddleware per-chunk task/memory-stream overhead on SSE streams.
+    """
 
     def __init__(
         self,
-        app,  # type: ignore[no-untyped-def]
+        app: ASGIApp,
         rate_limit_rpm: int,
         trust_proxy: bool = False,
         max_request_body_bytes: int = 131_072,
     ) -> None:
-        super().__init__(app)
+        self.app = app
         self.limiter = TokenBucketRateLimiter(rate_limit_rpm)
         self.trust_proxy = trust_proxy
         self.max_request_body_bytes = max_request_body_bytes
 
-    def _client_key(self, request: Request) -> str:
+    def _client_key(self, headers: Headers, scope: Scope) -> str:
         if self.trust_proxy:
-            xff = request.headers.get("x-forwarded-for", "").strip()
+            xff = headers.get("x-forwarded-for", "").strip()
             if xff:
                 last_hop = xff.split(",")[-1].strip()
                 if last_hop:
                     return last_hop
-            x_real = request.headers.get("x-real-ip", "").strip()
+            x_real = headers.get("x-real-ip", "").strip()
             if x_real:
                 return x_real
-        return request.client.host if request.client else "unknown"
+        client = scope.get("client")
+        return client[0] if client else "unknown"
 
-    async def dispatch(
-        self,
-        request: Request,
-        call_next: Callable[[Request], Awaitable[Response]],
-    ) -> Response:
-        raw_req_id = (request.headers.get("X-Request-ID") or "").strip()
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        headers = Headers(scope=scope)
+        raw_req_id = (headers.get("x-request-id") or "").strip()
         req_id = raw_req_id if _REQUEST_ID_RE.match(raw_req_id) else uuid.uuid4().hex
         token = request_id_ctx.set(req_id)
         start = time.perf_counter()
+        method = str(scope.get("method") or "GET").upper()
+        path = str(scope.get("path") or "/")
 
         try:
             # Pre-parse Content-Length cap + chunked body guard to prevent oversized allocations.
-            raw_len = request.headers.get("content-length")
+            raw_len = headers.get("content-length")
             if raw_len and raw_len.isdigit() and int(raw_len) > self.max_request_body_bytes:
-                return JSONResponse(
+                resp = JSONResponse(
                     status_code=413,
                     media_type="application/problem+json",
                     headers={"X-Request-ID": req_id},
@@ -109,42 +114,71 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
                         "request_id": req_id,
                     },
                 )
-            if request.method in {"POST", "PUT", "PATCH"} and (
-                not raw_len or not raw_len.isdigit()
-            ):
+                await resp(scope, receive, send)
+                return
+
+            app_receive = receive
+            if method in {"POST", "PUT", "PATCH"} and (not raw_len or not raw_len.isdigit()):
                 total = 0
                 chunks: list[bytes] = []
-                try:
-                    async for chunk in request.stream():
-                        total += len(chunk)
-                        if total > self.max_request_body_bytes:
-                            return JSONResponse(
-                                status_code=413,
-                                media_type="application/problem+json",
-                                headers={"X-Request-ID": req_id},
-                                content={
-                                    "type": "urn:lektor:error:payload-too-large",
-                                    "title": "Payload Too Large",
-                                    "status": 413,
-                                    "detail": (
-                                        f"Request body exceeds maximum allowed size of "
-                                        f"{self.max_request_body_bytes} bytes."
-                                    ),
-                                    "request_id": req_id,
-                                },
-                            )
-                        chunks.append(chunk)
-                except ClientDisconnect:
-                    return Response(status_code=499, headers={"X-Request-ID": req_id})
-                request._body = b"".join(chunks)
+                disconnected = False
+                while True:
+                    msg = await receive()
+                    msg_type = msg.get("type")
+                    if msg_type == "http.disconnect":
+                        disconnected = True
+                        break
+                    if msg_type == "http.request":
+                        body = msg.get("body", b"")
+                        if body:
+                            total += len(body)
+                            if total > self.max_request_body_bytes:
+                                resp = JSONResponse(
+                                    status_code=413,
+                                    media_type="application/problem+json",
+                                    headers={"X-Request-ID": req_id},
+                                    content={
+                                        "type": "urn:lektor:error:payload-too-large",
+                                        "title": "Payload Too Large",
+                                        "status": 413,
+                                        "detail": (
+                                            f"Request body exceeds maximum allowed size of "
+                                            f"{self.max_request_body_bytes} bytes."
+                                        ),
+                                        "request_id": req_id,
+                                    },
+                                )
+                                await resp(scope, receive, send)
+                                return
+                            chunks.append(body)
+                        if not msg.get("more_body", False):
+                            break
+                if disconnected:
+                    resp = Response(status_code=499, headers={"X-Request-ID": req_id})
+                    await resp(scope, receive, send)
+                    return
+
+                buffered_body = b"".join(chunks)
+                body_sent = False
+
+                async def _replay_receive() -> Message:
+                    nonlocal body_sent
+                    if not body_sent:
+                        body_sent = True
+                        return {
+                            "type": "http.request",
+                            "body": buffered_body,
+                            "more_body": False,
+                        }
+                    return await receive()
+
+                app_receive = _replay_receive
 
             # Rate-limit authenticated AI & MCP endpoints (skip CORS OPTIONS, health probes & /app)
-            if request.method != "OPTIONS" and (
-                request.url.path.startswith("/v1/") or request.url.path == "/mcp"
-            ):
-                client_ip = self._client_key(request)
+            if method != "OPTIONS" and (path.startswith("/v1/") or path == "/mcp"):
+                client_ip = self._client_key(headers, scope)
                 if not self.limiter.allow(client_ip):
-                    return JSONResponse(
+                    resp = JSONResponse(
                         status_code=429,
                         media_type="application/problem+json",
                         headers={"X-Request-ID": req_id},
@@ -156,23 +190,34 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
                             "request_id": req_id,
                         },
                     )
+                    await resp(scope, app_receive, send)
+                    return
 
-            response = await call_next(request)
+            status_code = 500
+
+            async def _send_wrapper(message: Message) -> None:
+                nonlocal status_code
+                if message["type"] == "http.response.start":
+                    status_code = int(message["status"])
+                    elapsed_ms = int((time.perf_counter() - start) * 1000)
+                    mutable_headers = MutableHeaders(scope=message)
+                    mutable_headers["X-Request-ID"] = req_id
+                    mutable_headers["X-Process-Time-Ms"] = str(elapsed_ms)
+                await send(message)
+
+            await self.app(scope, app_receive, _send_wrapper)
+
             elapsed_ms = int((time.perf_counter() - start) * 1000)
-            response.headers["X-Request-ID"] = req_id
-            response.headers["X-Process-Time-Ms"] = str(elapsed_ms)
-
             logger.info(
                 "http_request",
                 extra={
                     "extra_fields": {
-                        "method": request.method,
-                        "path": request.url.path,
-                        "status_code": response.status_code,
+                        "method": method,
+                        "path": path,
+                        "status_code": status_code,
                         "latency_ms": elapsed_ms,
                     }
                 },
             )
-            return response
         finally:
             request_id_ctx.reset(token)

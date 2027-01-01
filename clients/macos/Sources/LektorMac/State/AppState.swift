@@ -686,9 +686,12 @@ final class AppState: ObservableObject {
 
     let client = GatewayClient()
     var debounceTask: Task<Void, Never>?
+    var localSpellCheckTask: Task<Void, Never>?
     var deepCheckTask: Task<Void, Never>?
     var activeRewriteTask: Task<Void, Never>?
     var activeRewriteGeneration: UInt64 = 0
+    var streamBuffer: String = ""
+    var streamFlushTask: Task<Void, Never>?
     var secretSaveTask: Task<Void, Never>?
     var lastPersistedSecrets = LektorSecretBundle()
     var lastRewrittenInput: String = ""

@@ -173,10 +173,23 @@
         if (uiTranslateLang !== "auto" && !uiLanguagePair.includes(uiTranslateLang)) {
           uiTranslateLang = "auto";
         }
+        if (!selectionQuickButtonEnabled) {
+          removeSelectionButton();
+        }
+        if (focusedEditable && focusedEditable.isConnected) {
+          updateCornerBadge(focusedEditable);
+        }
       });
     } catch {
       // Ignore invalidated extension context
     }
+  }
+
+  let siteContextRequested = false;
+  function ensureSiteContextLoaded() {
+    if (siteContextRequested) return;
+    siteContextRequested = true;
+    loadSiteContext();
   }
 
   function saveSiteProfile() {
@@ -192,8 +205,6 @@
       // Ignore invalidated extension context
     }
   }
-
-  loadSiteContext();
 
   function isRuntimeAlive() {
     try {
@@ -441,6 +452,14 @@
 
   function removeBadge() {
     clearBadgeTimers();
+    if (inputBadgeTimer) {
+      clearTimeout(inputBadgeTimer);
+      inputBadgeTimer = null;
+    }
+    if (scrollResizeRaf) {
+      window.cancelAnimationFrame(scrollResizeRaf);
+      scrollResizeRaf = 0;
+    }
     stopLayoutShiftWatcher();
     badgeShowingConfirmation = false;
     removeUnderlines();
@@ -714,13 +733,20 @@
     underlineHost.shadowRoot.replaceChildren(ulStyle, ...barNodes);
   }
 
-  let layoutWatchTimer = null;
+  let layoutResizeObserver = null;
+  let layoutIntersectionObserver = null;
   let lastTrackedRect = null;
+  let inputBadgeTimer = null;
+  let scrollResizeRaf = 0;
 
   function stopLayoutShiftWatcher() {
-    if (layoutWatchTimer) {
-      clearInterval(layoutWatchTimer);
-      layoutWatchTimer = null;
+    if (layoutResizeObserver) {
+      layoutResizeObserver.disconnect();
+      layoutResizeObserver = null;
+    }
+    if (layoutIntersectionObserver) {
+      layoutIntersectionObserver.disconnect();
+      layoutIntersectionObserver = null;
     }
     lastTrackedRect = null;
   }
@@ -753,12 +779,36 @@
   }
 
   function startLayoutShiftWatcher(el) {
+    stopLayoutShiftWatcher();
     const rect = getVisibleEditableRect(el);
     lastTrackedRect = rect
       ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
       : null;
-    if (!layoutWatchTimer) {
-      layoutWatchTimer = setInterval(syncLayoutIfMoved, 220);
+    if (typeof ResizeObserver !== "undefined") {
+      layoutResizeObserver = new ResizeObserver(() => {
+        if (!scrollResizeRaf) {
+          scrollResizeRaf = window.requestAnimationFrame(() => {
+            scrollResizeRaf = 0;
+            syncLayoutIfMoved();
+          });
+        }
+      });
+      try {
+        layoutResizeObserver.observe(el);
+        if (el.parentElement) layoutResizeObserver.observe(el.parentElement);
+      } catch {
+        // Ignore observer errors on detached nodes
+      }
+    }
+    if (typeof IntersectionObserver !== "undefined") {
+      layoutIntersectionObserver = new IntersectionObserver(() => {
+        syncLayoutIfMoved();
+      });
+      try {
+        layoutIntersectionObserver.observe(el);
+      } catch {
+        // Ignore observer errors
+      }
     }
   }
 
@@ -2141,6 +2191,7 @@
   }
 
   function triggerAIRewrite(mode) {
+    ensureSiteContextLoaded();
     removeSelectionButton();
     const target = captureSelection(focusedEditable);
     if (!target) return;
@@ -2163,6 +2214,7 @@
       }
       const root = resolveEditableRoot(e.target);
       if (root) {
+        ensureSiteContextLoaded();
         if (focusedEditable && focusedEditable !== root) {
           removeBadge();
         }
@@ -2206,11 +2258,18 @@
     (e) => {
       const root = resolveEditableRoot(e.target);
       if (root) {
+        ensureSiteContextLoaded();
         if (e.isTrusted && badgeShowingConfirmation) {
           removeBadge();
         }
         focusedEditable = root;
-        updateCornerBadge(focusedEditable);
+        if (inputBadgeTimer) clearTimeout(inputBadgeTimer);
+        inputBadgeTimer = setTimeout(() => {
+          inputBadgeTimer = null;
+          if (focusedEditable === root && root.isConnected) {
+            updateCornerBadge(root);
+          }
+        }, 90);
       }
     },
     true
@@ -2260,6 +2319,7 @@
       ) {
         return;
       }
+      ensureSiteContextLoaded();
       scheduleSelectionButtonCheck();
     },
     true
@@ -2269,6 +2329,7 @@
     "keyup",
     (e) => {
       if (e.key === "Shift" || e.shiftKey || e.key === "a" || e.key === "A") {
+        ensureSiteContextLoaded();
         scheduleSelectionButtonCheck();
       } else if (selectionBtnHost) {
         removeSelectionButton();
@@ -2321,20 +2382,42 @@
     true
   );
 
+  function scheduleBadgeReposition() {
+    if (!badgeHost || !focusedEditable || scrollResizeRaf) return;
+    scrollResizeRaf = window.requestAnimationFrame(() => {
+      scrollResizeRaf = 0;
+      if (badgeHost && focusedEditable) {
+        repositionBadge(focusedEditable);
+      }
+    });
+  }
+
   window.addEventListener(
     "scroll",
-    () => {
-      removeWordFixCard();
-      removeSelectionButton();
-      if (badgeHost) repositionBadge(focusedEditable);
+    (e) => {
+      const target = e.target;
+      const affectsFocused =
+        target === document ||
+        target === window ||
+        (focusedEditable &&
+          target instanceof Element &&
+          (target === focusedEditable || target.contains(focusedEditable)));
+      if (selectionBtnHost) removeSelectionButton();
+      if (!affectsFocused) return;
+      if (wordFixHost) removeWordFixCard();
+      scheduleBadgeReposition();
     },
-    true
+    { passive: true, capture: true }
   );
 
-  window.addEventListener("resize", () => {
-    removeSelectionButton();
-    if (badgeHost) repositionBadge(focusedEditable);
-  });
+  window.addEventListener(
+    "resize",
+    () => {
+      if (selectionBtnHost) removeSelectionButton();
+      scheduleBadgeReposition();
+    },
+    { passive: true }
+  );
 
   // Catch SPA layout shifts (e.g. closing a sibling Gmail compose window or collapsing a sidebar)
   // that move the active editor without firing window scroll/resize events.
