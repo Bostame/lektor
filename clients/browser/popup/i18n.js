@@ -63,7 +63,7 @@ export const POPUP_I18N = {
     "settings.protectedTermsCount": "Never flagged locally or altered/translated by AI ({count}/50)",
   },
   de: {
-    "settings.tabEngines": "KI",
+    "settings.tabEngines": "Engines",
     "settings.tabWriting": "Schreiben",
     "settings.tabGeneral": "Allgemein",
     "settings.general": "Allgemein",

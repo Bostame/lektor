@@ -269,7 +269,7 @@ enum L10n {
         "placeholder.askLektor": "Optionale Anweisung (z. B. ‚3 Stichpunkte‘)…",
         "placeholder.glossary": "Marke oder Begriff (z. B. Ollama, WireGuard)…",
         "settings.title": "Einstellungen",
-        "settings.tabEngines": "KI",
+        "settings.tabEngines": "Engines",
         "settings.tabWriting": "Schreiben",
         "settings.tabGeneral": "Allgemein",
         "settings.defaultEngine": "STANDARD-ENGINE",

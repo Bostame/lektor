@@ -219,7 +219,7 @@
   "settings.clipboardOCRSub": "Zeigt ‚Text erkennen‘ bei Screenshots in der Zwischenablage",
   "settings.clipboardOCRUnavailableLinux": "Benötigt tesseract-ocr (nicht installiert)",
   "settings.clipboardOCRUnavailableWindows": "Benötigt ein Windows-OCR-Sprachpaket",
-  "settings.tabEngines": "KI",
+  "settings.tabEngines": "Engines",
   "settings.tabWriting": "Schreiben",
   "settings.tabGeneral": "Allgemein",
   "settings.appearance": "DARSTELLUNG",
