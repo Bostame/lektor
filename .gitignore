@@ -28,6 +28,8 @@ clients/desktop/src-tauri/gen/
 
 # Android (UniFFI Rust + Gradle build artifacts & local signing keystores)
 clients/android/rust/target/
+clients/android/app/src/main/jniLibs/
+clients/android/app/src/main/java/dev/lektor/core/
 clients/android/.gradle/
 clients/android/.idea/
 clients/android/**/build/

@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Lektor</string>
+    <string name="share_action_label">Open in Lektor</string>
+    <string name="process_text_label">Lektor</string>
+
+    <string name="pillar_fix">Fix</string>
+    <string name="pillar_rewrite">Rewrite</string>
+    <string name="pillar_translate">Translate</string>
+
+    <string name="style_rephrase">Rephrase</string>
+    <string name="style_clarity">Clarity</string>
+    <string name="style_concise">Concise</string>
+    <string name="style_formal">Formal</string>
+    <string name="style_casual">Casual</string>
+    <string name="style_academic">Academic</string>
+
+    <string name="lang_auto">Auto</string>
+    <string name="tone_auto">Auto</string>
+    <string name="tone_formal">Formal</string>
+    <string name="tone_casual">Casual</string>
+    <string name="explain_label">Why</string>
+
+    <string name="editor_placeholder">Write or paste text…</string>
+    <string name="custom_instruction_placeholder">Ask Lektor (e.g. concise bullet list)…</string>
+    <string name="fix_all_count">Fix All (%1$d)</string>
+
+    <string name="action_ai_fix">AI Fix</string>
+    <string name="action_ai_rewrite">AI Rewrite</string>
+    <string name="action_translate">Translate</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_undo">Undo</string>
+    <string name="action_replace">Replace</string>
+    <string name="action_copy">Copy</string>
+    <string name="action_copied">Copied ✓</string>
+    <string name="action_use_as_input">Use as Input</string>
+    <string name="action_close">Close</string>
+    <string name="action_save">Save</string>
+    <string name="action_test">Test</string>
+    <string name="action_add">Add</string>
+
+    <string name="suggested_changes">Suggested Changes</string>
+    <string name="view_diff">Diff</string>
+    <string name="view_clean">Clean</string>
+
+    <string name="settings_title">Settings</string>
+    <string name="tab_engines">Engines</string>
+    <string name="tab_writing">Writing</string>
+    <string name="tab_general">General</string>
+
+    <string name="section_default_engine">DEFAULT ENGINE</string>
+    <string name="section_writing">WRITING</string>
+    <string name="section_appearance">APPEARANCE</string>
+
+    <string name="engine_mode_label">Engine</string>
+    <string name="engine_local_only">Local-Only (0 ms)</string>
+    <string name="engine_local_only_desc">Offline spelling &amp; grammar via embedded LektorCore + Harper. Zero network requests.</string>
+    <string name="engine_local_ai">Local AI (LAN Ollama / LM Studio)</string>
+    <string name="engine_cloud_api">Cloud API Key</string>
+    <string name="engine_gateway">Self-Hosted Gateway</string>
+
+    <string name="field_base_url">Base URL</string>
+    <string name="field_model">Model</string>
+    <string name="field_optional_api_key">API Key (Optional)</string>
+    <string name="field_cloud_provider">Provider</string>
+    <string name="field_api_key">API Key</string>
+    <string name="field_gateway_url">Gateway URL</string>
+    <string name="field_bearer_key">Bearer API Key</string>
+    <string name="field_optional_model">Gateway Model (Optional)</string>
+
+    <string name="per_action_routing">Per-Action Routing</string>
+    <string name="badge_custom">Custom</string>
+
+    <string name="language_pair_title">Language Pair</string>
+    <string name="remember_tone_title">Remember tone &amp; language</string>
+    <string name="remember_tone_desc">Auto-recalls Formal/Casual &amp; language locally</string>
+    <string name="protected_terms_title">Protected Terms (Glossary)</string>
+    <string name="protected_terms_desc">Never flagged locally or altered/translated by AI (%1$d/50)</string>
+    <string name="protected_terms_placeholder">Add brand or term (e.g. Ollama, WireGuard)…</string>
+
+    <string name="interface_language">Interface Language</string>
+    <string name="theme_label">Theme</string>
+    <string name="theme_auto">Auto</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_light">Light</string>
+
+    <string name="footer_keystore">Keys encrypted in Android Keystore</string>
+    <string name="footer_grammar">Grammar: LektorCore + Harper (EN)</string>
+
+    <string name="engine_badge_local_only">Local (0 ms)</string>
+    <string name="engine_badge_local_ai">Local AI</string>
+    <string name="engine_badge_self_hosted">Self-Hosted</string>
+    <string name="route_default">Default</string>
+    <string name="field_deepl_key">DeepL API Key</string>
+    <string name="field_deepl_endpoint">DeepL Endpoint</string>
+    <string name="placeholder_optional_bearer">Optional Bearer token</string>
+    <string name="placeholder_paste_key">Paste API key</string>
+    <string name="placeholder_server_default">Auto (Server Default)</string>
+    <string name="cd_swap_languages">Swap languages</string>
+    <string name="cd_remove_term">Remove %1$s</string>
+</resources>
