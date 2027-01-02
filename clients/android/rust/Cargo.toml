@@ -34,5 +34,5 @@ uniffi = "0.28.3"
 [profile.release]
 lto = "thin"
 codegen-units = 1
-strip = true
+strip = "debuginfo"
 panic = "abort"

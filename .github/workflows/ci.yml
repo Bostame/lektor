@@ -245,5 +245,6 @@ jobs:
             --language kotlin \
             --config uniffi.toml \
             --out-dir /tmp/lektor-kotlin-bindings
+          find /tmp/lektor-kotlin-bindings -type f
           test -s /tmp/lektor-kotlin-bindings/dev/lektor/core/lektor_uniffi.kt
           head -n 20 /tmp/lektor-kotlin-bindings/dev/lektor/core/lektor_uniffi.kt
