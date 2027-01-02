@@ -18,9 +18,13 @@ import {
 } from "./hud.js";
 import { syncGnomeShortcutsUI } from "./locale.js";
 import {
+  cancelOnboardingOllamaPull,
   completeOnboarding,
   openOnboarding,
+  refreshOnboardingLocalState,
+  renderOnboardingOllamaGuide,
   renderOnboardingStep,
+  startOnboardingOllamaPull,
   syncOnboardingInlineSetup,
 } from "./onboarding.js";
 import {
@@ -920,19 +924,94 @@ export function wireEvents() {
     btn.disabled = true;
     setStatus("onboardLocalStatus", t("btn.scanning", "Scanning…"));
     try {
-      const found = await invoke("lektor_detect_local_ai");
-      if (!found.length) {
+      await refreshOnboardingLocalState({ silent: false });
+      if (!state.onboardLocalDetected && !state.ollamaRunning) {
         setStatus("onboardLocalStatus", t("settings.noLocalServer", "No local server found on 127.0.0.1"), "err");
-        return;
       }
-      const first = found[0];
-      $("onboardLocalUrl").value = first.base_url;
-      if (first.recommended_model) $("onboardLocalModel").value = first.recommended_model;
-      setStatus("onboardLocalStatus", formatLocalModels(first.name, first.models.length), "ok");
     } catch (err) {
       setStatus("onboardLocalStatus", String(err), "err");
     } finally {
-      btn.disabled = false;
+      btn.disabled = Boolean(state.ollamaPullingModel);
+    }
+  });
+
+  $("onboardDownloadOllamaBtn")?.addEventListener("click", () => {
+    invoke("lektor_open_external_url", { url: "https://ollama.com/download" }).catch(() => {});
+  });
+
+  $("onboardCopyOllamaCmdBtn")?.addEventListener("click", async () => {
+    const cmd = $("onboardOllamaCmd")?.textContent || "";
+    if (!cmd) return;
+    try {
+      await invoke("lektor_write_clipboard", { text: cmd });
+      const btn = $("onboardCopyOllamaCmdBtn");
+      btn.textContent = `✓ ${t("btn.copied", "Copied")}`;
+      setTimeout(() => {
+        btn.textContent = t("btn.copy", "Copy");
+      }, 1400);
+    } catch {
+      // Ignore clipboard failure
+    }
+  });
+
+  document.querySelectorAll(".onboard-pull-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const model = btn.dataset.pullModel;
+      if (model) startOnboardingOllamaPull(model);
+    });
+  });
+
+  $("onboardCancelPullBtn")?.addEventListener("click", cancelOnboardingOllamaPull);
+
+  $("onboardDownloadLmStudioBtn")?.addEventListener("click", () => {
+    invoke("lektor_open_external_url", { url: "https://lmstudio.ai" }).catch(() => {});
+  });
+
+  $("onboardCopyMlxCmdBtn")?.addEventListener("click", async () => {
+    const cmd = $("onboardMlxCmd")?.textContent || "";
+    if (!cmd) return;
+    try {
+      await invoke("lektor_write_clipboard", { text: cmd });
+      const btn = $("onboardCopyMlxCmdBtn");
+      btn.textContent = `✓ ${t("btn.copied", "Copied")}`;
+      setTimeout(() => {
+        btn.textContent = t("btn.copy", "Copy");
+      }, 1400);
+    } catch {
+      // Ignore clipboard failure
+    }
+  });
+
+  document.querySelectorAll("#onboardRuntimeSeg [data-local-runtime]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const rt = btn.dataset.localRuntime || "ollama";
+      if (rt !== "ollama") cancelOnboardingOllamaPull();
+      state.onboardLocalRuntime = rt;
+      const servers = Array.isArray(state.onboardLocalServers) ? state.onboardLocalServers : [];
+      const matched = servers.find((s) =>
+        (rt === "ollama" && String(s.base_url).includes(":11434")) ||
+        (rt === "lmstudio" && String(s.base_url).includes(":1234")) ||
+        (rt === "mlx" && String(s.base_url).includes(":8080"))
+      );
+      if (matched) {
+        if ($("onboardLocalUrl")) $("onboardLocalUrl").value = matched.base_url;
+        if ($("onboardLocalModel") && matched.recommended_model) {
+          $("onboardLocalModel").value = matched.recommended_model;
+        }
+      } else if (rt === "lmstudio" && $("onboardLocalUrl")) {
+        $("onboardLocalUrl").value = "http://127.0.0.1:1234/v1";
+      } else if (rt === "mlx" && $("onboardLocalUrl")) {
+        $("onboardLocalUrl").value = "http://127.0.0.1:8080/v1";
+      } else if (rt === "ollama" && $("onboardLocalUrl")) {
+        $("onboardLocalUrl").value = "http://127.0.0.1:11434/v1";
+      }
+      renderOnboardingOllamaGuide();
+    });
+  });
+
+  $("onboardLocalModelSelect")?.addEventListener("change", (ev) => {
+    if (ev.target.value && $("onboardLocalModel")) {
+      $("onboardLocalModel").value = ev.target.value;
     }
   });
 

@@ -1267,6 +1267,92 @@ kbd {
   gap: 8px;
 }
 
+.ollama-guide-box {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 8px;
+  border-radius: 7px;
+  background: var(--lk-card);
+  border: 1px solid var(--lk-border);
+}
+
+.ollama-install-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ollama-cmd-box {
+  flex: 1;
+  min-width: 180px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--lk-input);
+  border: 1px solid var(--lk-border);
+}
+
+.ollama-cmd {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: var(--lk-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ollama-wait-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ollama-model-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: var(--lk-subcard);
+  border: 1px solid var(--lk-border);
+}
+
+.ollama-model-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pull-progress-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 99px;
+  background: var(--lk-switch-off);
+  overflow: hidden;
+}
+
+.pull-progress-fill {
+  width: 0%;
+  height: 100%;
+  background: var(--lk-accent);
+  border-radius: 99px;
+  transition: width 140ms ease-out;
+}
+
+.runtime-dot {
+  width: 5.5px;
+  height: 5.5px;
+  border-radius: 50%;
+  background: var(--lk-ok);
+  flex-shrink: 0;
+}
+
 .store-links {
   display: inline-flex;
   align-items: center;

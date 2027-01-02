@@ -100,4 +100,77 @@ public enum LocalAIDiscovery {
         }
         return models[0]
     }
+
+    public static let curatedOllamaModels: [CuratedOllamaModel] = [
+        CuratedOllamaModel(id: "qwen2.5:3b", tier: "lite", sizeLabel: "~1.9 GB", ramHint: "8 GB RAM"),
+        CuratedOllamaModel(id: "qwen2.5:7b-instruct", tier: "balanced", sizeLabel: "~4.7 GB", ramHint: "16 GB+ RAM"),
+    ]
+
+    public static func isAllowedOllamaPullModel(_ model: String) -> Bool {
+        curatedOllamaModels.contains { $0.id == model }
+    }
+
+    public static func recommendedOllamaTier(forSystemRamGB ramGB: Int) -> String {
+        (ramGB > 0 && ramGB < 14) ? "lite" : "balanced"
+    }
+
+    public static func parseOllamaPullProgressLine(_ line: String) -> OllamaPullProgress? {
+        guard let data = line.trimmingCharacters(in: .whitespacesAndNewlines).data(using: .utf8),
+              !data.isEmpty else {
+            return nil
+        }
+        struct RawLine: Decodable {
+            let status: String?
+            let total: Int64?
+            let completed: Int64?
+            let error: String?
+        }
+        guard let parsed = try? JSONDecoder().decode(RawLine.self, from: data) else {
+            return nil
+        }
+        let status = (parsed.status ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let err = parsed.error?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let total = parsed.total ?? 0
+        let completed = parsed.completed ?? 0
+        let percent: Double? = total > 0
+            ? min(1.0, max(0.0, Double(completed) / Double(total)))
+            : (status.lowercased() == "success" ? 1.0 : nil)
+        return OllamaPullProgress(
+            status: status,
+            completed: completed,
+            total: total,
+            percent: percent,
+            error: (err?.isEmpty == false) ? err : nil
+        )
+    }
+}
+
+public struct CuratedOllamaModel: Sendable, Equatable, Identifiable {
+    public let id: String
+    public let tier: String
+    public let sizeLabel: String
+    public let ramHint: String
+
+    public init(id: String, tier: String, sizeLabel: String, ramHint: String) {
+        self.id = id
+        self.tier = tier
+        self.sizeLabel = sizeLabel
+        self.ramHint = ramHint
+    }
+}
+
+public struct OllamaPullProgress: Sendable, Equatable {
+    public let status: String
+    public let completed: Int64
+    public let total: Int64
+    public let percent: Double?
+    public let error: String?
+
+    public init(status: String, completed: Int64, total: Int64, percent: Double?, error: String?) {
+        self.status = status
+        self.completed = completed
+        self.total = total
+        self.percent = percent
+        self.error = error
+    }
 }

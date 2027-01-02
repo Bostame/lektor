@@ -18,7 +18,12 @@ import {
   updatePillarUI,
 } from "./modules/hud.js";
 import { loadAndApplyLocale, syncGnomeShortcutsUI } from "./modules/locale.js";
-import { openOnboarding } from "./modules/onboarding.js";
+import {
+  cancelOnboardingOllamaPull,
+  handleOllamaPullProgress,
+  openOnboarding,
+  stopOllamaPolling,
+} from "./modules/onboarding.js";
 import {
   discardSettingsDraft,
   openSettings,
@@ -55,6 +60,10 @@ function applySummonPayload(payload) {
   const prevPillar = state.pillar;
   resetLastWindowHeight();
   if (state.activeView === "settingsView") discardSettingsDraft();
+  if (state.activeView === "onboardingView") {
+    stopOllamaPolling();
+    cancelOnboardingOllamaPull();
+  }
   showView("hudView");
   showError("");
   if (target && ["fix", "rewrite", "translate"].includes(target)) {
@@ -96,6 +105,7 @@ async function bootstrap() {
     const listen = window.__TAURI__?.event?.listen;
     if (typeof listen === "function") {
       listen("lektor:summon", (ev) => applySummonPayload(ev?.payload));
+      listen("lektor://ollama-pull-progress", (ev) => handleOllamaPullProgress(ev?.payload));
       listen("lektor:secrets_ready", async () => {
         try {
           const [snap, engines] = await Promise.all([

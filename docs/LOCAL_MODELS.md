@@ -85,3 +85,19 @@ Measured with `scripts/benchmark.py` on an **Apple Silicon laptop (18 GB unified
 | **Cloud `gemini-3.5-flash-lite` (via Gateway)** | `662 ms` | `570 ms` | `1,488 ms` | `1,016 ms` | **`839 ms`** | Cloud API |
 
 > **Battery / RAM Tip:** Ollama automatically unloads idle models from RAM after 5 minutes (`OLLAMA_KEEP_ALIVE=5m`). If you only want to run Ollama on demand, start it manually with `ollama serve` instead of enabling `brew services start ollama`.
+
+---
+
+## 5. Removing Models & Uninstalling Ollama
+Because Lektor never bundles or silently installs Ollama, removing models or uninstalling Ollama leaves zero leftover files from Lektor:
+
+- **Delete a downloaded model (reclaim 1.9–4.7 GB disk space):**
+  ```bash
+  ollama rm qwen2.5:3b
+  # or:
+  ollama rm qwen2.5:7b-instruct
+  ```
+- **Uninstall Ollama completely:**
+  - **macOS:** Quit Ollama, move `Ollama.app` to Trash (or run `brew uninstall --cask ollama`), and optionally remove `~/.ollama`.
+  - **Windows:** Open **Settings → Apps → Installed apps → Ollama → Uninstall** (or run `winget uninstall Ollama.Ollama`), and optionally remove `%USERPROFILE%\.ollama`.
+  - **Linux:** Stop the `ollama` service (`sudo systemctl disable --now ollama`), remove `/usr/local/bin/ollama`, and optionally remove `~/.ollama` and `/usr/share/ollama`.

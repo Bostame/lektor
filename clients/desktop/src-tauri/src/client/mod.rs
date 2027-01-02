@@ -12,7 +12,9 @@ mod openai;
 mod prompt;
 mod test_conn;
 
-pub use discovery::{check_latest_release, detect_local_ai};
+pub use discovery::{
+    check_latest_release, check_ollama_status, detect_local_ai, pull_ollama_model,
+};
 pub use gateway::fetch_gateway_providers;
 pub use test_conn::test_provider_connection;
 
@@ -65,6 +67,22 @@ pub struct DiscoveredLocalRuntime {
     pub base_url: String,
     pub models: Vec<String>,
     pub recommended_model: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct OllamaStatus {
+    pub running: bool,
+    pub models: Vec<String>,
+    pub system_ram_gb: u64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct OllamaPullProgress {
+    pub model: String,
+    pub status: String,
+    pub completed: u64,
+    pub total: u64,
+    pub percent: Option<u8>,
 }
 
 #[derive(Debug, Clone, Serialize)]

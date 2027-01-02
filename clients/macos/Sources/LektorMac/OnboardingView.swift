@@ -35,10 +35,7 @@ struct OnboardingView: View {
                 Spacer()
                 if state.onboardingStep < 2 {
                     Button(state.t("onboarding.skip")) {
-                        if state.connectionMode != .offline && !state.hasConfiguredCredentials(for: state.defaultEngineChoice) {
-                            state.connectionMode = .offline
-                        }
-                        state.completeOnboarding(openSettings: false, loadSample: false)
+                        state.skipOnboarding()
                     }
                     .buttonStyle(.plain)
                     .font(.system(size: 11.5, weight: .medium))
@@ -100,7 +97,12 @@ struct OnboardingView: View {
                 if state.onboardingStep < 2 {
                     let step0Blocked: Bool = {
                         guard state.onboardingStep == 0 else { return false }
+                        if state.ollamaPullingModel != nil { return true }
                         if state.defaultEngineChoice == .ollama {
+                            if state.onboardingLocalRuntime != .custom {
+                                let matched = state.discoveredLocalServers.first(where: { $0.id == state.onboardingLocalRuntime.rawValue })
+                                guard matched != nil else { return true }
+                            }
                             return state.directBaseURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                                 || state.directModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                         }
@@ -148,6 +150,34 @@ struct OnboardingView: View {
                 }
             }
         }
+        .task(id: "\(state.onboardingStep)-\(state.defaultEngineChoice.rawValue)-\(state.onboardingLocalRuntime.rawValue)-\(state.discoveredLocalServers.count)-\(state.ollamaRunning)-\(state.ollamaPullingModel ?? "")") {
+            let needsPoll: Bool = {
+                guard state.showOnboarding,
+                      state.onboardingStep == 0,
+                      state.defaultEngineChoice == .ollama,
+                      state.onboardingLocalRuntime != .custom,
+                      state.ollamaPullingModel == nil else {
+                    return false
+                }
+                let matched = state.discoveredLocalServers.contains(where: { $0.id == state.onboardingLocalRuntime.rawValue })
+                if matched { return false }
+                if state.onboardingLocalRuntime == .ollama && state.ollamaRunning { return false }
+                return true
+            }()
+            guard needsPoll else { return }
+            while !Task.isCancelled, state.showOnboarding, state.onboardingStep == 0,
+                  state.defaultEngineChoice == .ollama, state.ollamaPullingModel == nil {
+                try? await Task.sleep(nanoseconds: 2_500_000_000)
+                guard !Task.isCancelled else { break }
+                state.detectLocalAI(autoApply: true, silent: true)
+            }
+        }
+        .onAppear {
+            state.captureOnboardingEngineSnapshot()
+        }
+        .onDisappear {
+            state.cancelOllamaModelPull()
+        }
     }
 
     // MARK: - Step 1: Welcome & Engine
@@ -171,6 +201,7 @@ struct OnboardingView: View {
                     subtitle: state.t("onboarding.engineOfflineSub"),
                     isSelected: state.defaultEngineChoice == .offline
                 ) {
+                    state.cancelOllamaModelPull()
                     state.defaultEngineChoice = .offline
                 }
 
@@ -179,13 +210,16 @@ struct OnboardingView: View {
                         let count = first.models.count
                         return "\(first.label) · \(count) \(count == 1 ? "model" : "models") detected"
                     }
+                    if state.ollamaRunning {
+                        return state.t("onboarding.ollamaNoModelsTitle")
+                    }
                     return state.t("onboarding.engineLocalSub")
                 }()
                 engineOptionRow(
                     icon: "cpu",
                     title: state.t("onboarding.engineLocalTitle"),
                     subtitle: localSub,
-                    badge: state.discoveredLocalServers.isEmpty ? nil : state.t("onboarding.detectedBadge"),
+                    badge: (state.discoveredLocalServers.isEmpty && !state.ollamaRunning) ? nil : state.t("onboarding.detectedBadge"),
                     isSelected: state.defaultEngineChoice == .ollama
                 ) {
                     state.defaultEngineChoice = .ollama
@@ -205,6 +239,7 @@ struct OnboardingView: View {
                     subtitle: state.t("onboarding.engineCloudSub"),
                     isSelected: [.gemini, .claude, .openai, .mistral, .custom].contains(state.defaultEngineChoice)
                 ) {
+                    state.cancelOllamaModelPull()
                     if ![.gemini, .claude, .openai, .mistral, .custom].contains(state.defaultEngineChoice) {
                         state.defaultEngineChoice = .gemini
                     }
@@ -216,49 +251,13 @@ struct OnboardingView: View {
                     subtitle: state.t("onboarding.engineGatewaySub"),
                     isSelected: state.defaultEngineChoice == .gateway
                 ) {
+                    state.cancelOllamaModelPull()
                     state.defaultEngineChoice = .gateway
                 }
             }
 
             if state.defaultEngineChoice == .ollama {
-                VStack(alignment: .leading, spacing: 7) {
-                    HStack {
-                        Text(state.t("onboarding.engineLocalTitle"))
-                            .font(.system(size: 11.5, weight: .semibold))
-                            .foregroundColor(.primary)
-                        Spacer()
-                        if !state.localAIStatusText.isEmpty {
-                            Text(state.localAIStatusText)
-                                .font(.system(size: 10.5, weight: .medium))
-                                .foregroundColor(
-                                    state.isDetectingLocalAI
-                                        ? .secondary
-                                        : (state.discoveredLocalServers.isEmpty ? LektorTheme.spelling : LektorTheme.suggestion)
-                                )
-                                .lineLimit(1)
-                        }
-                        Button(state.isDetectingLocalAI ? state.t("btn.scanning") : state.t("btn.detectLocal")) {
-                            state.detectLocalAI(autoApply: true)
-                        }
-                        .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
-                        .disabled(state.isDetectingLocalAI)
-                    }
-                    HStack(spacing: 8) {
-                        TextField("http://127.0.0.1:11434/v1", text: $state.directBaseURL)
-                            .textFieldStyle(.roundedBorder)
-                            .font(.system(size: 11.5))
-                        TextField("qwen2.5:7b-instruct", text: $state.directModel)
-                            .textFieldStyle(.roundedBorder)
-                            .font(.system(size: 11.5))
-                    }
-                }
-                .padding(9)
-                .background(LektorTheme.surfaceQuiet)
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .stroke(LektorTheme.borderSubtle, lineWidth: 0.75)
-                )
+                onboardingLocalSetupCard
             } else if state.defaultEngineChoice == .gateway {
                 VStack(alignment: .leading, spacing: 7) {
                     HStack {
@@ -331,6 +330,346 @@ struct OnboardingView: View {
                         .stroke(LektorTheme.borderSubtle, lineWidth: 0.75)
                 )
             }
+        }
+    }
+
+    private var onboardingLocalSetupCard: some View {
+        let runtime = state.onboardingLocalRuntime
+        let matchedServer = state.discoveredLocalServers.first(where: { $0.id == runtime.rawValue })
+
+        return VStack(alignment: .leading, spacing: 10) {
+            // Segmented Local Runtime Picker + Detect button (single clean architectural bar)
+            HStack(spacing: 6) {
+                HStack(spacing: 2) {
+                    runtimeTabButton(.ollama, title: "Ollama")
+                    runtimeTabButton(.lmstudio, title: "LM Studio")
+                    runtimeTabButton(.mlx, title: "MLX / llama.cpp")
+                    runtimeTabButton(.custom, title: state.t("onboarding.runtimeCustom"))
+                }
+                .padding(2)
+                .background(LektorTheme.surfaceQuiet)
+                .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .stroke(LektorTheme.borderSubtle, lineWidth: 0.75)
+                )
+
+                Spacer(minLength: 4)
+
+                Button(state.isDetectingLocalAI ? state.t("btn.scanning") : state.t("btn.detectLocal")) {
+                    state.detectLocalAI(autoApply: true)
+                }
+                .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
+                .disabled(state.isDetectingLocalAI || state.ollamaPullingModel != nil)
+            }
+
+            // Contextual single-level body for ONLY the chosen local runtime
+            switch runtime {
+            case .ollama:
+                if let srv = matchedServer {
+                    connectedLocalRuntimeBody(server: srv)
+                } else if state.ollamaRunning {
+                    ollamaModelPickerBody
+                } else {
+                    ollamaInstallGuideBody
+                }
+            case .lmstudio:
+                if let srv = matchedServer {
+                    connectedLocalRuntimeBody(server: srv)
+                } else {
+                    lmStudioGuideBody
+                }
+            case .mlx:
+                if let srv = matchedServer {
+                    connectedLocalRuntimeBody(server: srv)
+                } else {
+                    mlxGuideBody
+                }
+            case .custom:
+                customLocalBody
+            }
+        }
+        .padding(10)
+        .background(LektorTheme.surfaceQuiet)
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .stroke(LektorTheme.borderSubtle, lineWidth: 0.75)
+        )
+    }
+
+    private func runtimeTabButton(_ runtime: AppState.OnboardingLocalRuntime, title: String) -> some View {
+        let isSelected = state.onboardingLocalRuntime == runtime
+        let isDetected = state.discoveredLocalServers.contains(where: { $0.id == runtime.rawValue })
+            || (runtime == .ollama && state.ollamaRunning)
+        return Button {
+            if runtime != .ollama {
+                state.cancelOllamaModelPull()
+            }
+            state.onboardingLocalRuntime = runtime
+            if let srv = state.discoveredLocalServers.first(where: { $0.id == runtime.rawValue }) {
+                state.directBaseURL = srv.baseURL
+                if !srv.recommendedModel.isEmpty {
+                    state.directModel = srv.recommendedModel
+                }
+            } else if runtime == .lmstudio {
+                state.directBaseURL = "http://127.0.0.1:1234/v1"
+            } else if runtime == .mlx {
+                state.directBaseURL = "http://127.0.0.1:8080/v1"
+            } else if runtime == .ollama {
+                state.directBaseURL = "http://127.0.0.1:11434/v1"
+            }
+        } label: {
+            HStack(spacing: 4) {
+                if isDetected {
+                    Circle()
+                        .fill(LektorTheme.suggestion)
+                        .frame(width: 5.5, height: 5.5)
+                }
+                Text(title)
+                    .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
+                    .foregroundColor(isSelected ? .primary : .secondary)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 8)
+            .frame(height: 23)
+            .background(isSelected ? LektorTheme.surfaceElevated : Color.clear)
+            .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .stroke(isSelected ? LektorTheme.borderControl : Color.clear, lineWidth: 0.75)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func connectedLocalRuntimeBody(server: DiscoveredLocalServer) -> some View {
+        let count = server.models.count
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(LektorTheme.suggestion)
+                    .frame(width: 6.5, height: 6.5)
+                Text("\(server.label) · \(count) \(count == 1 ? "model" : "models")")
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundColor(LektorTheme.suggestion)
+                Spacer()
+                Text(server.baseURL)
+                    .font(.system(size: 10.5, design: .monospaced))
+                    .foregroundColor(.secondary)
+                    .lineLimit(1)
+            }
+            if !server.models.isEmpty {
+                Picker("Model", selection: $state.directModel) {
+                    ForEach(server.models, id: \.self) { model in
+                        Text(model).tag(model)
+                    }
+                }
+                .pickerStyle(.menu)
+                .font(.system(size: 11.5))
+            }
+        }
+    }
+
+    private var ollamaInstallGuideBody: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(state.t("onboarding.ollamaNotRunningTitle"))
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(.primary)
+                Text(state.t("onboarding.ollamaNotRunningSub"))
+                    .font(.system(size: 11))
+                    .foregroundColor(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack(spacing: 6) {
+                Button(state.t("onboarding.downloadOllama")) {
+                    if let url = URL(string: "https://ollama.com/download") {
+                        NSWorkspace.shared.open(url)
+                    }
+                }
+                .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
+
+                copyableCommandBar("brew install --cask ollama")
+            }
+            waitingStatusLine(state.t("onboarding.waitingOllama"))
+        }
+    }
+
+    private var lmStudioGuideBody: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(state.t("onboarding.lmStudioTitle"))
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(.primary)
+                Text(state.t("onboarding.lmStudioSub"))
+                    .font(.system(size: 11))
+                    .foregroundColor(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack(spacing: 8) {
+                Button(state.t("onboarding.downloadLmStudio")) {
+                    if let url = URL(string: "https://lmstudio.ai") {
+                        NSWorkspace.shared.open(url)
+                    }
+                }
+                .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
+                Spacer()
+                waitingStatusLine(state.t("onboarding.waitingLmStudio"))
+            }
+        }
+    }
+
+    private var mlxGuideBody: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(state.t("onboarding.mlxTitle"))
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(.primary)
+                Text(state.t("onboarding.mlxSub"))
+                    .font(.system(size: 11))
+                    .foregroundColor(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            copyableCommandBar("mlx_lm.server --model mlx-community/Qwen2.5-7B-Instruct-4bit --port 8080")
+            waitingStatusLine(state.t("onboarding.waitingMlx"))
+        }
+    }
+
+    private var customLocalBody: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Text(state.t("onboarding.customLocalSub"))
+                .font(.system(size: 11))
+                .foregroundColor(.secondary)
+            HStack(spacing: 8) {
+                TextField("http://127.0.0.1:11434/v1", text: $state.directBaseURL)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(size: 11.5))
+                TextField("qwen2.5:7b-instruct", text: $state.directModel)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(size: 11.5))
+            }
+        }
+    }
+
+    private var ollamaModelPickerBody: some View {
+        let recTier = LocalAIDiscovery.recommendedOllamaTier(
+            forSystemRamGB: LocalAIDiscoveryService.systemRamGB()
+        )
+        return VStack(alignment: .leading, spacing: 7) {
+            Text(state.t("onboarding.ollamaNoModelsTitle"))
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundColor(.primary)
+
+            ForEach(LocalAIDiscovery.curatedOllamaModels) { item in
+                let isLite = item.tier == "lite"
+                let isRecommended = item.tier == recTier
+                let isPullingThis = state.ollamaPullingModel == item.id
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 1.5) {
+                        HStack(spacing: 5) {
+                            Text(state.t(isLite ? "onboarding.ollamaLiteTitle" : "onboarding.ollamaBalancedTitle"))
+                                .font(.system(size: 11.5, weight: .semibold))
+                                .foregroundColor(.primary)
+                            if isRecommended {
+                                Text(state.t("onboarding.recommended"))
+                                    .font(.system(size: 9.5, weight: .semibold))
+                                    .foregroundColor(LektorTheme.accentInk)
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 1)
+                                    .background(LektorTheme.accent.opacity(0.14))
+                                    .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                            }
+                        }
+                        Text(state.t(isLite ? "onboarding.ollamaLiteSub" : "onboarding.ollamaBalancedSub"))
+                            .font(.system(size: 10.5))
+                            .foregroundColor(.secondary)
+                    }
+                    Spacer()
+                    if isPullingThis {
+                        Button(state.t("btn.cancel")) {
+                            state.cancelOllamaModelPull()
+                        }
+                        .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
+                    } else {
+                        Button(state.t("onboarding.pullModel")) {
+                            state.startOllamaModelPull(item.id)
+                        }
+                        .buttonStyle(LektorActionButtonStyle(variant: .secondary, compact: true))
+                        .disabled(state.ollamaPullingModel != nil)
+                    }
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .background(LektorTheme.surfaceElevated.opacity(0.55))
+                .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .stroke(LektorTheme.borderSubtle, lineWidth: 0.75)
+                )
+            }
+
+            if state.ollamaPullingModel != nil {
+                VStack(alignment: .leading, spacing: 4) {
+                    ProgressView(value: state.ollamaPullPercent ?? 0, total: 1.0)
+                        .progressViewStyle(.linear)
+                        .tint(LektorTheme.accent)
+                    if !state.ollamaPullStatus.isEmpty {
+                        Text(state.ollamaPullStatus)
+                            .font(.system(size: 10.5))
+                            .foregroundColor(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+            } else if !state.ollamaPullError.isEmpty {
+                Text(state.ollamaPullError)
+                    .font(.system(size: 10.5))
+                    .foregroundColor(LektorTheme.spelling)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func copyableCommandBar(_ command: String) -> some View {
+        HStack(spacing: 5) {
+            Text(command)
+                .font(.system(size: 10.5, design: .monospaced))
+                .foregroundColor(.primary.opacity(0.85))
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Spacer(minLength: 4)
+            Button(state.copiedOllamaCommand ? "✓ \(state.t("btn.copied"))" : state.t("btn.copy")) {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(command, forType: .string)
+                state.copiedOllamaCommand = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
+                    state.copiedOllamaCommand = false
+                }
+            }
+            .buttonStyle(.plain)
+            .font(.system(size: 10.5, weight: .semibold))
+            .foregroundColor(state.copiedOllamaCommand ? LektorTheme.suggestion : LektorTheme.accentInk)
+        }
+        .padding(.horizontal, 8)
+        .frame(height: 26)
+        .background(LektorTheme.surfaceElevated)
+        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .stroke(LektorTheme.borderSubtle, lineWidth: 0.75)
+        )
+    }
+
+    private func waitingStatusLine(_ text: String) -> some View {
+        HStack(spacing: 6) {
+            Circle()
+                .fill(LektorTheme.accentInk)
+                .frame(width: 6, height: 6)
+            Text(text)
+                .font(.system(size: 10.5))
+                .foregroundColor(.secondary)
+                .lineLimit(1)
         }
     }
 
