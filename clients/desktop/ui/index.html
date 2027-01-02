@@ -252,6 +252,18 @@
                 <input id="localModel" class="text-input" type="text" placeholder="qwen2.5:7b-instruct" />
               </label>
             </div>
+            <div class="card-head">
+              <div class="chips-wrap">
+                <button class="disclosure-pill settings-local-preset" data-settings-local-url="http://127.0.0.1:11434/v1" type="button">Ollama :11434</button>
+                <button class="disclosure-pill settings-local-preset" data-settings-local-url="http://127.0.0.1:1234/v1" type="button">LM Studio :1234</button>
+                <button class="disclosure-pill settings-local-preset" data-settings-local-url="http://127.0.0.1:8080/v1" type="button">MLX :8080</button>
+              </div>
+              <div class="store-links">
+                <button id="settingsGetOllamaBtn" class="accent-link" type="button">Ollama ↗</button>
+                <span class="muted">·</span>
+                <button id="settingsGetLmStudioBtn" class="accent-link" type="button">LM Studio ↗</button>
+              </div>
+            </div>
             <label id="localModelsRow" class="small-field hidden">
               <span data-i18n="settings.detectedModels">Detected Local Models</span>
               <select id="localModelSelect" class="select-input"></select>

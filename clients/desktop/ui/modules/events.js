@@ -603,6 +603,22 @@ export function wireEvents() {
     clearVerifiedStatus("local");
     refreshDefaultEngineStatusBadge();
   });
+  document.querySelectorAll(".settings-local-preset").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const url = btn.dataset.settingsLocalUrl;
+      if (!url) return;
+      $("localBaseUrl").value = url;
+      if (state.draftSettings) state.draftSettings.local_base_url = url;
+      clearVerifiedStatus("local");
+      refreshDefaultEngineStatusBadge();
+    });
+  });
+  $("settingsGetOllamaBtn")?.addEventListener("click", () => {
+    invoke("lektor_open_external_url", { url: "https://ollama.com/download" }).catch(() => {});
+  });
+  $("settingsGetLmStudioBtn")?.addEventListener("click", () => {
+    invoke("lektor_open_external_url", { url: "https://lmstudio.ai" }).catch(() => {});
+  });
   $("localModel").addEventListener("input", () => {
     if (state.draftSettings) state.draftSettings.local_model = $("localModel").value.trim();
     refreshDefaultEngineStatusBadge();
