@@ -163,8 +163,7 @@ fn parse_pull_progress_line(model: &str, line: &str) -> Result<Option<OllamaPull
     let status = val["status"].as_str().unwrap_or("").trim().to_owned();
     let total = val["total"].as_u64().unwrap_or(0);
     let completed = val["completed"].as_u64().unwrap_or(0);
-    let percent = if total > 0 {
-        let pct = completed.saturating_mul(100) / total;
+    let percent = if let Some(pct) = completed.saturating_mul(100).checked_div(total) {
         Some(u8::try_from(pct.min(100)).unwrap_or(100))
     } else if status.eq_ignore_ascii_case("success") {
         Some(100)
