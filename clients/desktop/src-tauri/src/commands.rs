@@ -1,9 +1,9 @@
 //! Tauri IPC command handlers invoked by the pure-DOM `WebView` (`clients/desktop/ui/`).
 
 use crate::client::{
-    check_latest_release, detect_local_ai, fetch_gateway_providers, run_rewrite_streaming,
-    test_provider_connection, DiscoveredLocalRuntime, GatewayProviderInfo, ProviderTestOutput,
-    RewriteInput, RewriteOutput,
+    check_latest_release, check_ollama_status, detect_local_ai, fetch_gateway_providers,
+    pull_ollama_model, run_rewrite_streaming, test_provider_connection, DiscoveredLocalRuntime,
+    GatewayProviderInfo, OllamaStatus, ProviderTestOutput, RewriteInput, RewriteOutput,
 };
 use crate::platform::{
     apply_launch_at_login, are_gnome_shortcuts_installed, can_configure_gnome_shortcuts,
@@ -590,6 +590,8 @@ pub(crate) fn lektor_open_external_url(url: &str) -> Result<(), String> {
         "https://addons.mozilla.org/en-US/firefox/addon/lektor/",
         "https://github.com/Bostame/lektor/releases/latest",
         "https://bostame.github.io/lektor/",
+        "https://ollama.com/download",
+        "https://lmstudio.ai",
     ];
     let trimmed = url.trim();
     if !ALLOWED_URLS.contains(&trimmed) {
@@ -704,6 +706,57 @@ pub(crate) async fn lektor_rewrite(
 #[tauri::command]
 pub(crate) async fn lektor_detect_local_ai() -> Vec<DiscoveredLocalRuntime> {
     detect_local_ai().await
+}
+
+#[tauri::command]
+pub(crate) async fn lektor_ollama_status() -> OllamaStatus {
+    check_ollama_status().await
+}
+
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+pub(crate) fn lektor_cancel_ollama_pull(state: State<'_, AppState>) {
+    if let Ok(mut guard) = state.active_pull_abort.lock() {
+        if let Some((_, handle)) = guard.take() {
+            handle.abort();
+        }
+    }
+}
+
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+pub(crate) async fn lektor_pull_ollama_model(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    model: String,
+) -> Result<String, String> {
+    let pull_id = state.next_pull_id.fetch_add(1, Ordering::Relaxed);
+    let app_clone = app.clone();
+    let task = tokio::spawn(async move {
+        pull_ollama_model(&model, move |progress| {
+            let _ = app_clone.emit("lektor://ollama-pull-progress", progress);
+        })
+        .await
+    });
+    if let Ok(mut guard) = state.active_pull_abort.lock() {
+        if let Some((_, prev)) = guard.replace((pull_id, task.abort_handle())) {
+            prev.abort();
+        }
+    }
+    let result = match task.await {
+        Ok(res) => res,
+        Err(join_err) if join_err.is_cancelled() => Err("Cancelled.".to_owned()),
+        Err(_) => Err("Ollama model download failed unexpectedly.".to_owned()),
+    };
+    if let Ok(mut guard) = state.active_pull_abort.lock() {
+        if guard
+            .as_ref()
+            .is_some_and(|(active_id, _)| *active_id == pull_id)
+        {
+            *guard = None;
+        }
+    }
+    result
 }
 
 #[tauri::command]

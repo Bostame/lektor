@@ -208,24 +208,41 @@ extension AppState {
         discoveredLocalServers.flatMap(\.models)
     }
 
-    func detectLocalAI(autoApply: Bool = true) {
+    func detectLocalAI(autoApply: Bool = true, silent: Bool = false) {
         guard !isDetectingLocalAI else { return }
         isDetectingLocalAI = true
-        localAIStatusText = "Scanning 127.0.0.1…"
+        if !silent {
+            localAIStatusText = "Scanning 127.0.0.1…"
+        }
         Task {
-            let found = await LocalAIDiscoveryService.discoverLocalServers()
+            async let serversTask = LocalAIDiscoveryService.discoverLocalServers()
+            async let ollamaAliveTask = LocalAIDiscoveryService.isOllamaRunning()
+            let found = await serversTask
+            let ollamaAlive = await ollamaAliveTask
             discoveredLocalServers = found
+            ollamaRunning = ollamaAlive || found.contains(where: { $0.id == "ollama" })
             isDetectingLocalAI = false
             guard let first = found.first else {
-                localAIStatusText = "No local Ollama / LM Studio / MLX detected"
+                if !silent {
+                    localAIStatusText = ollamaRunning
+                        ? t("onboarding.ollamaNoModelsTitle")
+                        : "No local Ollama / LM Studio / MLX detected"
+                }
                 return
             }
-            if autoApply {
+            let currentMatched = found.first(where: { $0.id == onboardingLocalRuntime.rawValue })
+            // During silent background polling, never yank the user away from the tab they explicitly selected.
+            if !silent, currentMatched == nil, onboardingLocalRuntime != .custom,
+               let matchedRuntime = OnboardingLocalRuntime(rawValue: first.id) {
+                onboardingLocalRuntime = matchedRuntime
+            }
+            let targetServer = silent ? currentMatched : (currentMatched ?? first)
+            if autoApply, let srv = targetServer {
                 connectionMode = .direct
                 directPreset = .ollama
-                directBaseURL = first.baseURL
-                if !first.recommendedModel.isEmpty {
-                    directModel = first.recommendedModel
+                directBaseURL = srv.baseURL
+                if !srv.recommendedModel.isEmpty {
+                    directModel = srv.recommendedModel
                 }
             }
             var allLocalModels: [String] = []
@@ -242,6 +259,60 @@ extension AppState {
             localAIStatusText = "Found \(first.label) (\(count) model\(count == 1 ? "" : "s"))"
             recordVerified(for: "ollama", message: "Connected · \(first.label) (\(count) model\(count == 1 ? "" : "s"))")
         }
+    }
+
+    func startOllamaModelPull(_ model: String) {
+        guard LocalAIDiscovery.isAllowedOllamaPullModel(model) else { return }
+        cancelOllamaModelPull()
+        ollamaPullingModel = model
+        ollamaPullStatus = t("onboarding.pullingModel", ["model": model])
+        ollamaPullPercent = 0
+        ollamaPullError = ""
+        ollamaPullTask = Task { [weak self] in
+            guard let self else { return }
+            do {
+                try await LocalAIDiscoveryService.pullOllamaModel(model) { [weak self] progress in
+                    Task { @MainActor [weak self] in
+                        guard let self, self.ollamaPullingModel == model else { return }
+                        if let pct = progress.percent {
+                            self.ollamaPullPercent = pct
+                            self.ollamaPullStatus = "\(self.t("onboarding.pullingModel", ["model": model])) \(Int((pct * 100).rounded()))%"
+                        } else if !progress.status.isEmpty {
+                            self.ollamaPullStatus = progress.status
+                        }
+                    }
+                }
+                guard !Task.isCancelled, self.ollamaPullingModel == model else { return }
+                self.ollamaPullingModel = nil
+                self.ollamaPullPercent = 1.0
+                self.ollamaPullStatus = self.t("onboarding.pullReady")
+                self.ollamaPullError = ""
+                self.connectionMode = .direct
+                self.directPreset = .ollama
+                self.directBaseURL = "http://127.0.0.1:11434/v1"
+                self.directModel = model
+                self.detectLocalAI(autoApply: true)
+            } catch is CancellationError {
+                guard self.ollamaPullingModel == model else { return }
+                self.ollamaPullingModel = nil
+                self.ollamaPullPercent = nil
+                self.ollamaPullStatus = ""
+            } catch {
+                guard self.ollamaPullingModel == model else { return }
+                self.ollamaPullingModel = nil
+                self.ollamaPullPercent = nil
+                self.ollamaPullStatus = ""
+                self.ollamaPullError = error.localizedDescription
+            }
+        }
+    }
+
+    func cancelOllamaModelPull() {
+        ollamaPullTask?.cancel()
+        ollamaPullTask = nil
+        ollamaPullingModel = nil
+        ollamaPullPercent = nil
+        ollamaPullStatus = ""
     }
 
 }

@@ -532,21 +532,103 @@
             </div>
             <div id="onboardLocalSetup" class="onboard-inline-setup hidden">
               <div class="card-head">
-                <span class="subcard-title" data-i18n="onboarding.optLocalTitle">Local AI</span>
-                <div class="settings-header-actions">
+                <div id="onboardRuntimeSeg" class="seg-group" role="tablist" aria-label="Local AI runtime">
+                  <button class="seg active" data-local-runtime="ollama" type="button" role="tab" aria-selected="true"><span class="runtime-dot hidden" data-runtime-dot="ollama"></span>Ollama</button>
+                  <button class="seg" data-local-runtime="lmstudio" type="button" role="tab" aria-selected="false"><span class="runtime-dot hidden" data-runtime-dot="lmstudio"></span>LM Studio</button>
+                  <button class="seg" data-local-runtime="mlx" type="button" role="tab" aria-selected="false"><span class="runtime-dot hidden" data-runtime-dot="mlx"></span>MLX / llama.cpp</button>
+                  <button class="seg" data-local-runtime="custom" type="button" role="tab" aria-selected="false" data-i18n="onboarding.runtimeCustom">Custom</button>
+                </div>
+                <button id="onboardDetectLocalBtn" class="glass-btn mini-btn" data-i18n="btn.detectLocal" type="button">Detect Local</button>
+              </div>
+              <div id="onboardLocalConnectedBox" class="stack hidden">
+                <div class="card-head">
                   <span id="onboardLocalStatus" class="muted"></span>
-                  <button id="onboardDetectLocalBtn" class="glass-btn mini-btn" data-i18n="btn.detectLocal" type="button">Detect Local</button>
+                  <code id="onboardConnectedUrl" class="muted"></code>
+                </div>
+                <select id="onboardLocalModelSelect" class="select-input hidden" aria-label="Local AI model"></select>
+              </div>
+              <div id="onboardOllamaInstallBox" class="stack hidden">
+                <strong class="subcard-title" data-i18n="onboarding.ollamaNotRunningTitle">Install Ollama to run local AI</strong>
+                <span class="muted" data-i18n="onboarding.ollamaNotRunningSub">Free &amp; private on your device. Lektor detects it automatically once running.</span>
+                <div class="ollama-install-row">
+                  <button id="onboardDownloadOllamaBtn" class="glass-btn mini-btn" data-i18n="onboarding.downloadOllama" type="button">Download Ollama</button>
+                  <div class="ollama-cmd-box">
+                    <code id="onboardOllamaCmd" class="ollama-cmd">winget install Ollama.Ollama</code>
+                    <button id="onboardCopyOllamaCmdBtn" class="accent-link" data-i18n="btn.copy" type="button">Copy</button>
+                  </div>
+                </div>
+                <div class="ollama-wait-row">
+                  <span class="status-dot"></span>
+                  <span class="muted" data-i18n="onboarding.waitingOllama">Waiting for Ollama on 127.0.0.1:11434…</span>
                 </div>
               </div>
-              <div class="field-grid">
-                <label class="small-field">
-                  <span>Base URL</span>
-                  <input id="onboardLocalUrl" class="text-input" type="url" placeholder="http://127.0.0.1:11434/v1" />
-                </label>
-                <label class="small-field">
-                  <span>Model</span>
-                  <input id="onboardLocalModel" class="text-input" type="text" placeholder="qwen2.5:7b-instruct" />
-                </label>
+              <div id="onboardLmStudioBox" class="stack hidden">
+                <strong class="subcard-title" data-i18n="onboarding.lmStudioTitle">Connect LM Studio</strong>
+                <span class="muted" data-i18n="onboarding.lmStudioSub">Open LM Studio, load a model, and start the Local Server on port 1234.</span>
+                <div class="card-head">
+                  <button id="onboardDownloadLmStudioBtn" class="glass-btn mini-btn" data-i18n="onboarding.downloadLmStudio" type="button">Download LM Studio</button>
+                  <div class="ollama-wait-row">
+                    <span class="status-dot"></span>
+                    <span class="muted" data-i18n="onboarding.waitingLmStudio">Waiting for LM Studio on 127.0.0.1:1234…</span>
+                  </div>
+                </div>
+              </div>
+              <div id="onboardMlxBox" class="stack hidden">
+                <strong class="subcard-title" data-i18n="onboarding.mlxTitle">Connect MLX / llama.cpp</strong>
+                <span class="muted" data-i18n="onboarding.mlxSub">Start any OpenAI-compatible local server on port 8080.</span>
+                <div class="ollama-cmd-box">
+                  <code id="onboardMlxCmd" class="ollama-cmd">llama-server --port 8080</code>
+                  <button id="onboardCopyMlxCmdBtn" class="accent-link" data-i18n="btn.copy" type="button">Copy</button>
+                </div>
+                <div class="ollama-wait-row">
+                  <span class="status-dot"></span>
+                  <span class="muted" data-i18n="onboarding.waitingMlx">Waiting for local server on 127.0.0.1:8080…</span>
+                </div>
+              </div>
+              <div id="onboardOllamaModelsBox" class="stack hidden">
+                <strong class="subcard-title" data-i18n="onboarding.ollamaNoModelsTitle">Ollama is running — pick a writing model</strong>
+                <div class="ollama-model-row">
+                  <div class="toggle-copy">
+                    <div class="ollama-model-head">
+                      <span class="subcard-title" data-i18n="onboarding.ollamaLiteTitle">Lite · qwen2.5:3b</span>
+                      <span id="onboardLiteRecBadge" class="accent-badge hidden" data-i18n="onboarding.recommended">Recommended</span>
+                    </div>
+                    <span class="muted" data-i18n="onboarding.ollamaLiteSub">~1.9 GB · Fast on 8 GB RAM</span>
+                  </div>
+                  <button class="glass-btn mini-btn onboard-pull-btn" data-pull-model="qwen2.5:3b" data-i18n="onboarding.pullModel" type="button">Download</button>
+                </div>
+                <div class="ollama-model-row">
+                  <div class="toggle-copy">
+                    <div class="ollama-model-head">
+                      <span class="subcard-title" data-i18n="onboarding.ollamaBalancedTitle">Balanced · qwen2.5:7b-instruct</span>
+                      <span id="onboardBalancedRecBadge" class="accent-badge hidden" data-i18n="onboarding.recommended">Recommended</span>
+                    </div>
+                    <span class="muted" data-i18n="onboarding.ollamaBalancedSub">~4.7 GB · Best EN/DE quality (16 GB+ RAM)</span>
+                  </div>
+                  <button class="glass-btn mini-btn onboard-pull-btn" data-pull-model="qwen2.5:7b-instruct" data-i18n="onboarding.pullModel" type="button">Download</button>
+                </div>
+                <div id="onboardPullProgressWrap" class="stack hidden">
+                  <div class="pull-progress-track">
+                    <div id="onboardPullBarFill" class="pull-progress-fill"></div>
+                  </div>
+                  <div class="card-head">
+                    <span id="onboardPullStatus" class="muted"></span>
+                    <button id="onboardCancelPullBtn" class="quiet-link" data-i18n="btn.cancel" type="button">Cancel</button>
+                  </div>
+                </div>
+              </div>
+              <div id="onboardManualLocalWrap" class="stack hidden">
+                <span class="muted" data-i18n="onboarding.customLocalSub">Connect any OpenAI-compatible local server on a custom host or port.</span>
+                <div class="field-grid">
+                  <label class="small-field">
+                    <span>Base URL</span>
+                    <input id="onboardLocalUrl" class="text-input" type="url" placeholder="http://127.0.0.1:11434/v1" />
+                  </label>
+                  <label class="small-field">
+                    <span>Model</span>
+                    <input id="onboardLocalModel" class="text-input" type="text" placeholder="qwen2.5:7b-instruct" />
+                  </label>
+                </div>
               </div>
             </div>
             <div id="onboardGatewaySetup" class="onboard-inline-setup hidden">

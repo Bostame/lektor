@@ -498,6 +498,39 @@ struct LektorCoreTestsMain {
             )
         }
 
+        // 20. Curated Ollama pull allowlist, RAM tiering & progress NDJSON parser
+        do {
+            assertEqual(
+                "testOllamaPullAllowlistAcceptsCurated",
+                String(LocalAIDiscovery.isAllowedOllamaPullModel("qwen2.5:3b")
+                    && LocalAIDiscovery.isAllowedOllamaPullModel("qwen2.5:7b-instruct")),
+                "true"
+            )
+            assertEqual(
+                "testOllamaPullAllowlistRejectsArbitrary",
+                String(LocalAIDiscovery.isAllowedOllamaPullModel("evil/model:latest")),
+                "false"
+            )
+            assertEqual(
+                "testOllamaTierRecommendsLiteFor8GB",
+                LocalAIDiscovery.recommendedOllamaTier(forSystemRamGB: 8),
+                "lite"
+            )
+            assertEqual(
+                "testOllamaTierRecommendsBalancedFor16GB",
+                LocalAIDiscovery.recommendedOllamaTier(forSystemRamGB: 16),
+                "balanced"
+            )
+            let mid = LocalAIDiscovery.parseOllamaPullProgressLine(
+                #"{"status":"pulling abc","total":1000,"completed":420}"#
+            )
+            assertEqual("testOllamaPullParsesMidPercent", String(Int(((mid?.percent ?? 0) * 100).rounded())), "42")
+            let done = LocalAIDiscovery.parseOllamaPullProgressLine(#"{"status":"success"}"#)
+            assertEqual("testOllamaPullParsesSuccess", String(Int(((done?.percent ?? 0) * 100).rounded())), "100")
+            let err = LocalAIDiscovery.parseOllamaPullProgressLine(#"{"error":"disk full"}"#)
+            assertEqual("testOllamaPullParsesError", err?.error ?? "", "disk full")
+        }
+
         print("\nLektorCoreTests: \(passed) passed, \(failed) failed")
         if failed > 0 {
             exit(1)

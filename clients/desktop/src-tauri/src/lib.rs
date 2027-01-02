@@ -34,6 +34,8 @@ pub(crate) struct AppState {
     pub(crate) initial_summon: Mutex<Option<SummonPayload>>,
     pub(crate) pending_wayland_summon: Mutex<Option<(SummonPayload, u64)>>,
     pub(crate) active_rewrite_abort: Mutex<Option<(u64, tokio::task::AbortHandle)>>,
+    pub(crate) active_pull_abort: Mutex<Option<(u64, tokio::task::AbortHandle)>>,
+    pub(crate) next_pull_id: AtomicU64,
     pub(crate) config_path: PathBuf,
     pub(crate) is_pinned: AtomicBool,
     pub(crate) is_modal_open: AtomicBool,
@@ -105,6 +107,8 @@ pub fn run() -> Result<(), tauri::Error> {
                 initial_summon: Mutex::new(initial_summon),
                 pending_wayland_summon: Mutex::new(pending_boot_wayland),
                 active_rewrite_abort: Mutex::new(None),
+                active_pull_abort: Mutex::new(None),
+                next_pull_id: AtomicU64::new(1),
                 config_path,
                 is_pinned: AtomicBool::new(initial_pinned),
                 is_modal_open: AtomicBool::new(false),
@@ -243,6 +247,9 @@ pub fn run() -> Result<(), tauri::Error> {
             commands::lektor_cancel_rewrite,
             commands::lektor_rewrite,
             commands::lektor_detect_local_ai,
+            commands::lektor_ollama_status,
+            commands::lektor_pull_ollama_model,
+            commands::lektor_cancel_ollama_pull,
             commands::lektor_check_updates,
         ])
         .run(tauri::generate_context!())

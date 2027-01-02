@@ -296,10 +296,34 @@ final class AppState: ObservableObject {
     @Published var discoveredLocalServers: [DiscoveredLocalServer] = []
     @Published var isDetectingLocalAI: Bool = false
     @Published var localAIStatusText: String = ""
+    @Published var ollamaRunning: Bool = false
+    @Published var ollamaPullingModel: String? = nil
+    @Published var ollamaPullStatus: String = ""
+    @Published var ollamaPullPercent: Double? = nil
+    @Published var ollamaPullError: String = ""
+    enum OnboardingLocalRuntime: String, CaseIterable, Identifiable {
+        case ollama
+        case lmstudio
+        case mlx
+        case custom
+        var id: String { rawValue }
+    }
+    @Published var onboardingLocalRuntime: OnboardingLocalRuntime = .ollama
+    @Published var copiedOllamaCommand: Bool = false
+    @Published var showManualLocalFieldsInOnboarding: Bool = false
+    var ollamaPullTask: Task<Void, Never>?
     @Published var showPerActionRouting: Bool = false
     @Published var showOnboarding: Bool {
         didSet { UserDefaults.standard.set(!showOnboarding, forKey: "lektor.onboarded") }
     }
+    struct OnboardingEngineSnapshot {
+        let connectionMode: ConnectionMode
+        let directPreset: DirectProviderPreset
+        let directBaseURL: String
+        let directModel: String
+        let gatewayURL: String
+    }
+    var onboardingEngineSnapshot: OnboardingEngineSnapshot?
     @Published var onboardingStep: Int = 0
     @Published var onboardingDirectionForward: Bool = true
     @Published var onboardingAccessibilityGranted: Bool = false
@@ -311,6 +335,9 @@ final class AppState: ObservableObject {
     func goToOnboardingStep(_ next: Int) {
         let clamped = max(0, min(2, next))
         guard clamped != onboardingStep else { return }
+        if clamped != 0 {
+            cancelOllamaModelPull()
+        }
         onboardingDirectionForward = clamped > onboardingStep
         if clamped == 1 {
             refreshAccessibilityStatus()
@@ -341,7 +368,35 @@ final class AppState: ObservableObject {
         onboardingAccessibilityGranted = GlobalHotkeyManager.hasAccessibilityPermission(prompt: false)
     }
 
+    func captureOnboardingEngineSnapshot() {
+        onboardingEngineSnapshot = OnboardingEngineSnapshot(
+            connectionMode: connectionMode,
+            directPreset: directPreset,
+            directBaseURL: directBaseURL,
+            directModel: directModel,
+            gatewayURL: gatewayURL
+        )
+    }
+
+    func skipOnboarding() {
+        cancelOllamaModelPull()
+        if let snap = onboardingEngineSnapshot {
+            connectionMode = snap.connectionMode
+            directPreset = snap.directPreset
+            directBaseURL = snap.directBaseURL
+            directModel = snap.directModel
+            gatewayURL = snap.gatewayURL
+            onboardingEngineSnapshot = nil
+        } else if connectionMode != .offline && !hasConfiguredCredentials(for: defaultEngineChoice) {
+            connectionMode = .offline
+        }
+        completeOnboarding(openSettings: false, loadSample: false)
+    }
+
     func completeOnboarding(openSettings: Bool = false, loadSample: Bool = false) {
+        cancelOllamaModelPull()
+        onboardingEngineSnapshot = nil
+        showManualLocalFieldsInOnboarding = false
         showOnboarding = false
         onboardingStep = 0
         if openSettings {
