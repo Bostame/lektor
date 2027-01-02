@@ -47,6 +47,9 @@ fn percent_decode_path(raw: &str) -> String {
 }
 
 pub(crate) fn parse_image_file_uri(text: &str) -> Option<PathBuf> {
+    if text.len() > 8192 {
+        return None;
+    }
     for line in text.lines().map(str::trim).filter(|l| !l.is_empty()) {
         if !line
             .as_bytes()
@@ -56,13 +59,47 @@ pub(crate) fn parse_image_file_uri(text: &str) -> Option<PathBuf> {
             continue;
         }
         let rest = &line[7..];
-        let without_host = rest.strip_prefix("localhost").unwrap_or(rest);
+        let without_host = if rest
+            .as_bytes()
+            .get(..10)
+            .is_some_and(|p| p.eq_ignore_ascii_case(b"localhost/"))
+        {
+            &rest[9..]
+        } else {
+            rest
+        };
+        // Must begin with '/' (rejects remote hosts like file://attacker.com/share/img.png).
+        if !without_host.starts_with('/') {
+            continue;
+        }
         let decoded = percent_decode_path(without_host);
+        if decoded.contains('\0') {
+            continue;
+        }
         #[cfg(target_os = "windows")]
-        let normalized = decoded.strip_prefix('/').unwrap_or(&decoded).to_owned();
+        let normalized = {
+            let trimmed = decoded.strip_prefix('/').unwrap_or(&decoded);
+            if trimmed.starts_with('/') || trimmed.starts_with('\\') {
+                continue;
+            }
+            trimmed.to_owned()
+        };
         #[cfg(not(target_os = "windows"))]
-        let normalized = decoded;
+        let normalized = {
+            if decoded.starts_with("//") || decoded.starts_with("\\\\") {
+                continue;
+            }
+            decoded
+        };
         let path = PathBuf::from(normalized);
+        #[cfg(target_os = "windows")]
+        {
+            use std::path::{Component, Prefix};
+            match path.components().next() {
+                Some(Component::Prefix(p)) if matches!(p.kind(), Prefix::Disk(_)) => {}
+                _ => continue,
+            }
+        }
         if is_supported_image_path(&path) {
             return Some(path);
         }
@@ -81,6 +118,46 @@ fn clipboard_image_file_path(app: &AppHandle) -> Option<PathBuf> {
     }
 }
 
+#[cfg(any(target_os = "windows", target_os = "linux"))]
+fn wait_child_with_timeout(
+    mut child: std::process::Child,
+    timeout: std::time::Duration,
+) -> Option<(std::process::ExitStatus, Vec<u8>)> {
+    use std::io::Read as _;
+
+    let reader = child.stdout.take().map(|mut stdout| {
+        std::thread::spawn(move || {
+            let mut buf = Vec::new();
+            let _ = stdout.read_to_end(&mut buf);
+            buf
+        })
+    });
+    let deadline = std::time::Instant::now() + timeout;
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => {
+                let bytes = reader
+                    .and_then(|handle| handle.join().ok())
+                    .unwrap_or_default();
+                return Some((status, bytes));
+            }
+            Ok(None) => {
+                if std::time::Instant::now() >= deadline {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return None;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(25));
+            }
+            Err(_) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return None;
+            }
+        }
+    }
+}
+
 #[cfg(target_os = "windows")]
 fn probe_windows_ocr_available() -> bool {
     use std::os::windows::process::CommandExt as _;
@@ -89,7 +166,7 @@ fn probe_windows_ocr_available() -> bool {
     let ps_exe =
         crate::platform::resolve_windows_system_exe(r"WindowsPowerShell\v1.0\powershell.exe");
     let script = "[void][Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType=WindowsRuntime]; if ([Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages.Count -gt 0) { Write-Output '1' }";
-    let Ok(output) = Command::new(ps_exe)
+    let Ok(child) = Command::new(ps_exe)
         .args([
             "-NoProfile",
             "-NonInteractive",
@@ -102,11 +179,15 @@ fn probe_windows_ocr_available() -> bool {
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
-        .output()
+        .spawn()
     else {
         return false;
     };
-    String::from_utf8_lossy(&output.stdout).trim() == "1"
+    let Some((status, stdout)) = wait_child_with_timeout(child, std::time::Duration::from_secs(5))
+    else {
+        return false;
+    };
+    status.success() && String::from_utf8_lossy(&stdout).trim() == "1"
 }
 
 /// Returns `true` when the host OS has a working local OCR engine installed.
@@ -159,16 +240,21 @@ pub(crate) fn clipboard_image_fingerprint(app: &AppHandle) -> Option<String> {
             .ok()
             .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
             .map_or(0, |d| d.as_secs());
-        return Some(format!("file:{}:{}:{mtime}", path.display(), meta.len()));
+        let path_hash = fnv1a_sample_bytes(path.as_os_str().as_encoded_bytes());
+        return Some(format!("file:{path_hash:016x}:{}:{mtime}", meta.len()));
     }
     None
 }
 
 /// Fast check for whether the clipboard currently holds an image bitmap or a local image `file://` URI
-/// AND local OCR dependencies are available on this OS.
+/// AND local OCR dependencies are available on this OS. Never blocks hotkey summon on a cold probe.
 pub(crate) fn has_clipboard_image(app: &AppHandle) -> bool {
     use tauri_plugin_clipboard_manager::ClipboardExt as _;
-    if !is_ocr_available() {
+    #[cfg(target_os = "windows")]
+    let available = OCR_AVAILABLE.get().copied().unwrap_or(false);
+    #[cfg(not(target_os = "windows"))]
+    let available = is_ocr_available();
+    if !available {
         return false;
     }
     if app.clipboard().read_image().is_ok() {
@@ -193,7 +279,10 @@ fn encode_rgba_to_bmp(rgba: &[u8], width: u32, height: u32) -> Result<Vec<u8>, S
         return Err("OCR_NO_IMAGE".to_owned());
     }
     let row_bytes = w.checked_mul(3).ok_or_else(|| "OCR_NO_IMAGE".to_owned())?;
-    let row_stride = (row_bytes + 3) & !3;
+    let row_stride = row_bytes
+        .checked_add(3)
+        .ok_or_else(|| "OCR_NO_IMAGE".to_owned())?
+        & !3;
     let pixel_bytes = row_stride
         .checked_mul(h)
         .ok_or_else(|| "OCR_NO_IMAGE".to_owned())?;
@@ -368,10 +457,13 @@ $lines = $result.Lines | ForEach-Object { $_.Text }
         let b64 = encode_base64(image_bytes);
         let _ = stdin.write_all(b64.as_bytes());
     }
-    let output = child
-        .wait_with_output()
-        .map_err(|_| "OCR_NO_TEXT".to_owned())?;
-    let text = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+    let (status, stdout) =
+        wait_child_with_timeout(child, std::time::Duration::from_secs(20))
+            .ok_or_else(|| "OCR_NO_TEXT".to_owned())?;
+    if !status.success() {
+        return Err("OCR_NO_TEXT".to_owned());
+    }
+    let text = String::from_utf8_lossy(&stdout).trim().to_owned();
     if text.is_empty() {
         return Err("OCR_NO_TEXT".to_owned());
     }
@@ -416,11 +508,11 @@ fn run_tesseract_once(bin: &Path, image_bytes: &[u8], lang_arg: Option<&str>) ->
     if let Some(mut stdin) = child.stdin.take() {
         let _ = stdin.write_all(image_bytes);
     }
-    let output = child.wait_with_output().ok()?;
-    if !output.status.success() {
+    let (status, stdout) = wait_child_with_timeout(child, std::time::Duration::from_secs(20))?;
+    if !status.success() {
         return None;
     }
-    let text = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+    let text = String::from_utf8_lossy(&stdout).trim().to_owned();
     if text.is_empty() {
         None
     } else {
@@ -506,11 +598,32 @@ mod tests {
 
     #[test]
     fn image_file_uri_parser_accepts_screenshots_and_rejects_non_images() {
-        let parsed =
-            parse_image_file_uri("file:///home/user/Pictures/Screenshot%20from%202027-01-01.png");
-        assert!(parsed.is_some());
+        #[cfg(not(target_os = "windows"))]
+        {
+            let parsed = parse_image_file_uri(
+                "file:///home/user/Pictures/Screenshot%20from%202027-01-01.png",
+            );
+            assert!(parsed.is_some());
+        }
+        #[cfg(target_os = "windows")]
+        {
+            let parsed = parse_image_file_uri("file:///C:/Users/user/Pictures/shot.png");
+            assert!(parsed.is_some());
+        }
         assert_eq!(
             parse_image_file_uri("file:///home/user/Documents/notes.txt"),
+            None
+        );
+        assert_eq!(
+            parse_image_file_uri("file://attacker.example/share/shot.png"),
+            None
+        );
+        assert_eq!(
+            parse_image_file_uri("file://///attacker.example/share/shot.png"),
+            None
+        );
+        assert_eq!(
+            parse_image_file_uri(r"file:///\\attacker.example\share\shot.png"),
             None
         );
         assert_eq!(parse_image_file_uri("Hello world"), None);

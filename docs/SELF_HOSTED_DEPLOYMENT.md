@@ -159,7 +159,7 @@ curl -sS -H "Authorization: Bearer YOUR_LEKTOR_API_KEY" https://lektor.yourdomai
 | Client | Configuration |
 | --- | --- |
 | **macOS (`Lektor.app`)** | Settings → **Default Engine** → **Self-Hosted Gateway** → URL `https://lektor.yourdomain.com` + Bearer API Key |
-| **Browser Extension** | Popup → **AI & Routing** → **Self-Hosted Gateway** → URL `https://lektor.yourdomain.com` + Bearer API Key |
+| **Browser Extension** | Popup → **Engines** → **Self-Hosted Gateway** → URL `https://lektor.yourdomain.com` + Bearer API Key |
 | **Mobile PWA (`/app`)** | Open `https://lektor.yourdomain.com/app` in Safari/Chrome → enter Bearer Key → **Add to Home Screen** |
 | **iPhone / iPad Shortcuts** | Install [`Lektor.shortcut`](../clients/ios-shortcuts/Lektor.shortcut) or [`Lektor-Quick-Fix.shortcut`](../clients/ios-shortcuts/Lektor-Quick-Fix.shortcut) → enter Gateway URL & Bearer Key during import |
 | **eM Client / Raycast / IDEs (OpenAI API)** | Base URL `https://lektor.yourdomain.com/v1` · API Key `<LEKTOR_API_KEY>` · Model `lektor-fix`, `lektor-formal`, `lektor-translate`, or `lektor-chat` |

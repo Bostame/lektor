@@ -33,10 +33,13 @@ enum ClipboardOCRService {
         "tr": "tr-TR",
     ]
 
+    private static let maxImageFileBytes: Int64 = 25 * 1024 * 1024
     private static let warmupLock = NSLock()
     private static var warmupStarted = false
     private static var accurateWarmedUp = false
     private static var cachedSupportedAccurateLangs: Set<String>?
+    private static var lastCheckedChangeCount: Int = -1
+    private static var lastCheckedHasImage: Bool = false
 
     private static var isAccurateReady: Bool {
         warmupLock.withLock { accurateWarmedUp }
@@ -45,7 +48,18 @@ enum ClipboardOCRService {
     /// Fast, non-blocking check for whether the system clipboard currently holds an image
     /// or a local `file://` URL pointing to an image/screenshot file.
     static func hasClipboardImage(_ pasteboard: NSPasteboard = .general) -> Bool {
+        let changeCount = pasteboard.changeCount
+        let cached: Bool? = warmupLock.withLock {
+            lastCheckedChangeCount == changeCount ? lastCheckedHasImage : nil
+        }
+        if let cached {
+            return cached
+        }
         let hasImg = NSImage.canInit(with: pasteboard) || clipboardImageFileURL(pasteboard) != nil
+        warmupLock.withLock {
+            lastCheckedChangeCount = changeCount
+            lastCheckedHasImage = hasImg
+        }
         if hasImg {
             warmUpAccurateInBackgroundIfNeeded()
         }
@@ -103,7 +117,7 @@ enum ClipboardOCRService {
                 return url
             }
         }
-        if let raw = pasteboard.string(forType: .string) {
+        if let raw = pasteboard.string(forType: .string), raw.count <= 4096 {
             for line in raw.split(whereSeparator: \.isNewline) {
                 let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard trimmed.lowercased().hasPrefix("file://"),
@@ -119,20 +133,32 @@ enum ClipboardOCRService {
 
     private static func isReadableImageFile(_ url: URL) -> Bool {
         guard url.isFileURL else { return false }
+        if let host = url.host, !host.isEmpty, host.lowercased() != "localhost" {
+            return false
+        }
         let ext = url.pathExtension.lowercased()
         guard supportedImageExtensions.contains(ext) else { return false }
-        return FileManager.default.isReadableFile(atPath: url.path)
+        guard FileManager.default.isReadableFile(atPath: url.path) else { return false }
+        if let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
+           let size = (attrs[.size] as? NSNumber)?.int64Value,
+           size > maxImageFileBytes {
+            return false
+        }
+        return true
     }
 
-    private static func loadClipboardCGImage(_ pasteboard: NSPasteboard) -> CGImage? {
+    private enum ClipboardImagePayload: Sendable {
+        case cgImage(CGImage)
+        case fileURL(URL)
+    }
+
+    private static func readClipboardPayload(_ pasteboard: NSPasteboard) -> ClipboardImagePayload? {
         if let img = NSImage(pasteboard: pasteboard),
            let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) {
-            return downscaleIfHuge(cg, maxDimension: 2048)
+            return .cgImage(cg)
         }
-        if let url = clipboardImageFileURL(pasteboard),
-           let img = NSImage(contentsOf: url),
-           let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) {
-            return downscaleIfHuge(cg, maxDimension: 2048)
+        if let url = clipboardImageFileURL(pasteboard) {
+            return .fileURL(url)
         }
         return nil
     }
@@ -163,7 +189,7 @@ enum ClipboardOCRService {
 
     /// Extracts text from the current clipboard image off the main actor using Apple Vision.
     static func extractTextFromClipboard(preferredLanguages: [String]) async throws -> String {
-        guard let cgImage = loadClipboardCGImage(.general) else {
+        guard let payload = readClipboardPayload(.general) else {
             throw ClipboardOCRError.noImage
         }
 
@@ -172,13 +198,32 @@ enum ClipboardOCRService {
         let mappedLangs = preferredLanguages.compactMap { visionLanguageMap[$0.lowercased()] }
 
         return try await Task.detached(priority: .userInitiated) {
+            let rawCG: CGImage
+            switch payload {
+            case .cgImage(let cg):
+                rawCG = cg
+            case .fileURL(let url):
+                guard let img = NSImage(contentsOf: url),
+                      let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+                    throw ClipboardOCRError.noImage
+                }
+                rawCG = cg
+            }
+            let cgImage = downscaleIfHuge(rawCG, maxDimension: 2048)
+
             let request = VNRecognizeTextRequest()
             request.recognitionLevel = useAccurate ? .accurate : .fast
             request.usesLanguageCorrection = true
 
             if !mappedLangs.isEmpty {
-                let cached = warmupLock.withLock { cachedSupportedAccurateLangs }
-                if useAccurate, let supportedSet = cached {
+                let supportedSet: Set<String>?
+                if useAccurate {
+                    supportedSet = warmupLock.withLock { cachedSupportedAccurateLangs }
+                } else {
+                    let fastSupported = Set((try? request.supportedRecognitionLanguages()) ?? [])
+                    supportedSet = fastSupported.isEmpty ? nil : fastSupported
+                }
+                if let supportedSet {
                     let valid = mappedLangs.filter { supportedSet.contains($0) }
                     if !valid.isEmpty {
                         request.recognitionLanguages = valid
