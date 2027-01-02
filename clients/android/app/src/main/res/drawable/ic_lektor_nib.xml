@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Fountain pen nib in Editorial Ink White -->
+    <path
+        android:fillColor="#F4F5F7"
+        android:pathData="M54,24 L69,56 L62,68 L46,68 L39,56 Z" />
+    <!-- Center slit & breather hole -->
+    <path
+        android:strokeColor="#16181C"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:pathData="M54,25 L54,48" />
+    <path
+        android:fillColor="#16181C"
+        android:pathData="M54,51 m-3.2,0 a3.2,3.2 0 1,0 6.4,0 a3.2,3.2 0 1,0 -6.4,0" />
+    <!-- Signature Editorial Teal underline -->
+    <path
+        android:fillColor="#2DD4BF"
+        android:pathData="M34,75 C34,73.3 35.3,72 37,72 L71,72 C72.7,72 74,73.3 74,75 C74,76.7 72.7,78 71,78 L37,78 C35.3,78 34,76.7 34,75 Z" />
+</vector>
