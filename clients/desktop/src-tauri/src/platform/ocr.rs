@@ -86,7 +86,10 @@ pub(crate) fn parse_image_file_uri(text: &str) -> Option<PathBuf> {
         };
         #[cfg(not(target_os = "windows"))]
         let normalized = {
-            if decoded.starts_with("//") || decoded.starts_with("\\\\") {
+            if decoded.starts_with("//")
+                || decoded.starts_with("/\\")
+                || decoded.starts_with("\\\\")
+            {
                 continue;
             }
             decoded
