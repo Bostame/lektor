@@ -118,6 +118,15 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          components: clippy, rustfmt
+      - name: Fast checks (rustfmt & desktop UI security)
+        run: |
+          cargo fmt --manifest-path clients/desktop/Cargo.toml --all -- --check
+          find clients/desktop/ui \( -name '*.js' -o -name '*.mjs' \) -exec node --check {} +
+          node --test clients/desktop/ui_security.test.mjs
       - name: Install Tauri Linux system libraries
         run: |
           sudo apt-get update
@@ -127,28 +136,21 @@ jobs:
           xmllint --noout clients/desktop/packaging/flathub/io.github.bostame.lektor.metainfo.xml
           xmllint --noout clients/desktop/packaging/msix/AppxManifest.xml.template
           desktop-file-validate clients/desktop/packaging/flathub/io.github.bostame.lektor.desktop
-      - name: Setup Rust toolchain
-        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
-        with:
-          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: clients/desktop
-      - name: Verify desktop UI CSP & zero unsafe DOM sinks
-        run: |
-          find clients/desktop/ui \( -name '*.js' -o -name '*.mjs' \) -exec node --check {} +
-          node --test clients/desktop/ui_security.test.mjs
-      - name: Format, Clippy & Unit Tests
+      - name: Clippy & Unit Tests
         working-directory: clients/desktop
         run: |
-          cargo fmt --all -- --check
           cargo clippy --workspace --all-targets -- -D warnings
           cargo test --workspace
+      - name: Install prebuilt tauri-cli v2
+        uses: taiki-e/install-action@81b89d44df846439960c6ad4e5581e1a72ab5ba7 # v2
+        with:
+          tool: tauri-cli@2
       - name: Build Linux installers (.deb, .rpm, .AppImage)
         working-directory: clients/desktop/src-tauri
-        run: |
-          cargo install tauri-cli --version "^2" --locked
-          cargo tauri build
+        run: cargo tauri build
       - name: Upload Linux test artifacts (private CI artifact)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -169,29 +171,22 @@ jobs:
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
-          components: clippy, rustfmt
+          components: clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: clients/desktop
-      - name: Verify desktop UI CSP & zero unsafe DOM sinks
-        shell: pwsh
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          Get-ChildItem -Path clients/desktop/ui -Recurse -File | Where-Object { $_.Extension -in '.js', '.mjs' } | ForEach-Object {
-            node --check $_.FullName
-          }
-          node --test clients/desktop/ui_security.test.mjs
-      - name: Format, Clippy & Unit Tests
+      - name: Clippy & Unit Tests (Windows)
         working-directory: clients/desktop
         run: |
-          cargo fmt --all -- --check
           cargo clippy --workspace --all-targets -- -D warnings
           cargo test --workspace
+      - name: Install prebuilt tauri-cli v2
+        uses: taiki-e/install-action@81b89d44df846439960c6ad4e5581e1a72ab5ba7 # v2
+        with:
+          tool: tauri-cli@2
       - name: Build Windows installers (.msi, .exe)
         working-directory: clients/desktop/src-tauri
-        run: |
-          cargo install tauri-cli --version "^2" --locked
-          cargo tauri build
+        run: cargo tauri build
       - name: Package Microsoft Store MSIX (.msix)
         shell: pwsh
         run: |

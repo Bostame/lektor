@@ -200,6 +200,24 @@ struct SettingsView: View {
         .buttonStyle(.plain)
     }
 
+    private func settingsLocalPresetChip(_ title: String, url: String) -> some View {
+        let isActive = state.directBaseURL.trimmingCharacters(in: .whitespacesAndNewlines) == url
+        return Button(title) {
+            state.directBaseURL = url
+        }
+        .buttonStyle(.plain)
+        .font(.system(size: 10.5, weight: .medium))
+        .foregroundColor(isActive ? LektorTheme.accentInk : .secondary)
+        .padding(.horizontal, 7)
+        .frame(height: 21)
+        .background(isActive ? LektorTheme.accent.opacity(0.14) : Color.primary.opacity(0.06))
+        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .stroke(isActive ? LektorTheme.accent.opacity(0.32) : LektorTheme.borderSubtle, lineWidth: 0.75)
+        )
+    }
+
     private var enginesTabBody: some View {
         VStack(alignment: .leading, spacing: 11) {
             // Card 1: Unified Default Engine & Per-Action Routing
@@ -319,6 +337,36 @@ struct SettingsView: View {
                                 )
                             }
                             .frame(width: 196)
+                        }
+                        if state.directPreset == .ollama {
+                            HStack(spacing: 5) {
+                                settingsLocalPresetChip("Ollama :11434", url: "http://127.0.0.1:11434/v1")
+                                settingsLocalPresetChip("LM Studio :1234", url: "http://127.0.0.1:1234/v1")
+                                settingsLocalPresetChip("MLX :8080", url: "http://127.0.0.1:8080/v1")
+                                Spacer(minLength: 4)
+                                if state.discoveredLocalServers.isEmpty {
+                                    Button {
+                                        if let url = URL(string: "https://ollama.com/download") {
+                                            NSWorkspace.shared.open(url)
+                                        }
+                                    } label: {
+                                        Text("Ollama ↗")
+                                            .font(.system(size: 10.5, weight: .medium))
+                                            .foregroundColor(LektorTheme.accentInk)
+                                    }
+                                    .buttonStyle(.plain)
+                                    Button {
+                                        if let url = URL(string: "https://lmstudio.ai") {
+                                            NSWorkspace.shared.open(url)
+                                        }
+                                    } label: {
+                                        Text("LM Studio ↗")
+                                            .font(.system(size: 10.5, weight: .medium))
+                                            .foregroundColor(LektorTheme.accentInk)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
                         }
                         if !state.localAIStatusText.isEmpty && state.directPreset.requiresBaseURLInput {
                             HStack(spacing: 5) {
