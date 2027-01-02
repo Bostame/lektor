@@ -15,10 +15,21 @@ name = "lektor_uniffi"
 [[bin]]
 name = "uniffi-bindgen"
 path = "src/bin/uniffi-bindgen.rs"
+required-features = ["cli"]
+
+[features]
+default = []
+cli = ["uniffi/cli"]
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
 
 [dependencies]
 lektor-core = { path = "../../desktop/crates/lektor-core" }
-uniffi = { version = "0.28.3", features = ["cli"] }
+uniffi = "0.28.3"
 
 [profile.release]
 lto = "thin"
