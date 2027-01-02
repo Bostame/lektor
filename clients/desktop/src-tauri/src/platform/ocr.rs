@@ -457,9 +457,8 @@ $lines = $result.Lines | ForEach-Object { $_.Text }
         let b64 = encode_base64(image_bytes);
         let _ = stdin.write_all(b64.as_bytes());
     }
-    let (status, stdout) =
-        wait_child_with_timeout(child, std::time::Duration::from_secs(20))
-            .ok_or_else(|| "OCR_NO_TEXT".to_owned())?;
+    let (status, stdout) = wait_child_with_timeout(child, std::time::Duration::from_secs(20))
+        .ok_or_else(|| "OCR_NO_TEXT".to_owned())?;
     if !status.success() {
         return Err("OCR_NO_TEXT".to_owned());
     }
