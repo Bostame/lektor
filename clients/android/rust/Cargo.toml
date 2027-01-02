@@ -1,0 +1,27 @@
+[package]
+name = "lektor-uniffi"
+description = "UniFFI bridge exposing Lektor's pure zero-I/O lektor-core domain engine (0 ms EN/DE rules, embedded Harper, WordDiff, OWASP LLM01 guards) to Android Kotlin"
+version = "0.9.1"
+edition = "2021"
+license = "Apache-2.0"
+repository = "https://github.com/Bostame/lektor"
+authors = ["Md Bayazid Bostame"]
+rust-version = "1.82"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+name = "lektor_uniffi"
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+
+[dependencies]
+lektor-core = { path = "../../desktop/crates/lektor-core" }
+uniffi = { version = "0.28.3", features = ["cli"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+panic = "abort"
