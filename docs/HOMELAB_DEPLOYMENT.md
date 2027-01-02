@@ -76,7 +76,7 @@ flowchart LR
    ```
 6. Connect your clients:
    - **`Lektor.app` (macOS):** Settings → **Default Engine** → **Self-Hosted Gateway** → URL + Bearer Key → **Test**
-   - **Browser Extension:** Popup → **AI & Routing** → **Self-Hosted Gateway** → URL + Bearer Key → **Test**
+   - **Browser Extension:** Popup → **Engines** → **Self-Hosted Gateway** → URL + Bearer Key → **Test**
    - **iPhone / iPad:** Open `http(s)://<your-private-host>:8090/app` → **Add to Home Screen**, or install [`Lektor.shortcut`](../clients/ios-shortcuts/Lektor.shortcut) & [`Lektor-Quick-Fix.shortcut`](../clients/ios-shortcuts/Lektor-Quick-Fix.shortcut)
 
 Upgrades are stateless: `git pull && docker compose up -d --build`.

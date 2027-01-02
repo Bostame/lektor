@@ -1028,7 +1028,7 @@ function loadProviders(selectedProvider = "", fromTest = false) {
         routeTestResults.gateway = { ok: false, text: resp?.error || "Unreachable" };
         renderDefaultConnBadge();
         setStatus(`Backend unreachable (${resp?.error || "check URL/key"})`, true);
-        flashButtonState("testBtn", "err", "✕ Failed", "Test");
+        flashButtonState("testBtn", "err", "✕ Failed", popupT("btn.test"));
       }
       return;
     }
@@ -1075,7 +1075,7 @@ function loadProviders(selectedProvider = "", fromTest = false) {
     }
     if (fromTest) {
       setStatus("");
-      flashButtonState("testBtn", "ok", "✓ OK", "Test");
+      flashButtonState("testBtn", "ok", "✓ OK", popupT("btn.test"));
     }
   });
 }
@@ -1335,7 +1335,7 @@ function saveSettings(andTest = false) {
             routeTestResults[preset] = { ok: false, text: resp?.message || "Connection failed" };
             renderDefaultConnBadge();
             setStatus(resp?.message || "Connection failed", true);
-            flashButtonState("testBtn", "err", "✕ Failed", "Test");
+            flashButtonState("testBtn", "err", "✕ Failed", popupT("btn.test"));
             return;
           }
           if (Array.isArray(resp.models) && resp.models.length) {
@@ -1359,7 +1359,7 @@ function saveSettings(andTest = false) {
           recordVerified(preset, resp.message || "Connected", resolvedUrl, payload.directApiKey || "");
           renderRoutedCredentials();
           setStatus(resp.message || "Connected");
-          flashButtonState("testBtn", "ok", "✓ OK", "Test");
+          flashButtonState("testBtn", "ok", "✓ OK", popupT("btn.test"));
         }
       );
     } else {
@@ -1372,7 +1372,7 @@ function saveSettings(andTest = false) {
     chrome.storage.local.set(payload, () => {
       if (chrome.runtime.lastError) {
         setStatus("Could not save settings.", true);
-        flashButtonState("saveBtn", "err", "✕ Failed", "Save Settings", 1500);
+        flashButtonState("saveBtn", "err", isDE ? "✕ Fehler" : "✕ Failed", popupT("btn.save"), 1500);
         return;
       }
       clearPopupDraft();
@@ -1391,7 +1391,7 @@ function saveSettings(andTest = false) {
       if (chrome.runtime.lastError) return;
       if (granted === false) {
         setStatus("Saved, but host permission was declined.", true);
-        flashButtonState("saveBtn", "err", "✕ Declined", "Save Settings", 1500);
+        flashButtonState("saveBtn", "err", isDE ? "✕ Abgelehnt" : "✕ Declined", popupT("btn.save"), 1500);
         return;
       }
       runAfterSave();
