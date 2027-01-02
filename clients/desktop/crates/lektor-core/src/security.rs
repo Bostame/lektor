@@ -46,21 +46,26 @@ fn chat_preamble_re() -> Option<&'static Regex> {
     .as_ref()
 }
 
-/// Applies Unicode NFKC normalization and strips zero-width / bidirectional control characters
-/// and angle brackets that could break XML framing or evade injection regexes.
+/// Applies Unicode NFKC normalization, replaces angle brackets with spaces (preventing both
+/// XML tag breakout and word-boundary gluing), and strips zero-width / bidirectional controls.
 fn strip_invisible_and_xml(input: &str) -> String {
     input
         .nfkc()
-        .filter(|&c| {
-            !matches!(
+        .filter_map(|c| {
+            if matches!(c, '<' | '>') {
+                Some(' ')
+            } else if matches!(
                 c,
                 '\u{200B}'..='\u{200F}'
                     | '\u{202A}'..='\u{202E}'
                     | '\u{2066}'..='\u{2069}'
                     | '\u{FEFF}'
-                    | '<'
-                    | '>'
-            ) && (!c.is_control() || c == ' ' || c == '\t')
+            ) || (c.is_control() && c != ' ' && c != '\t')
+            {
+                None
+            } else {
+                Some(c)
+            }
         })
         .collect()
 }

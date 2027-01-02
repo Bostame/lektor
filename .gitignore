@@ -26,5 +26,20 @@ clients/browser/vendor/
 clients/desktop/target/
 clients/desktop/src-tauri/gen/
 
+# Android (UniFFI Rust + Gradle build artifacts & local signing keystores)
+clients/android/rust/target/
+clients/android/.gradle/
+clients/android/.idea/
+clients/android/**/build/
+clients/android/**/.cxx/
+clients/android/local.properties
+keystore.properties
+*.apk
+*.aab
+*.jks
+*.keystore
+*.p12
+*.pepk
+
 # Docker / Logs
 *.log
