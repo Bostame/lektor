@@ -4,29 +4,29 @@
     <string name="share_action_label">In Lektor öffnen</string>
     <string name="process_text_label">Lektor</string>
 
-    <string name="pillar_fix">Korrigieren</string>
-    <string name="pillar_rewrite">Umschreiben</string>
+    <string name="pillar_fix">Prüfen</string>
+    <string name="pillar_rewrite">Umformulieren</string>
     <string name="pillar_translate">Übersetzen</string>
 
-    <string name="style_rephrase">Neu formulieren</string>
+    <string name="style_rephrase">Neu</string>
     <string name="style_clarity">Klarer</string>
     <string name="style_concise">Kürzer</string>
-    <string name="style_formal">Förmlich</string>
+    <string name="style_formal">Formell</string>
     <string name="style_casual">Locker</string>
     <string name="style_academic">Akademisch</string>
 
     <string name="lang_auto">Auto</string>
     <string name="tone_auto">Auto</string>
-    <string name="tone_formal">Sie</string>
-    <string name="tone_casual">du</string>
+    <string name="tone_formal">Formell</string>
+    <string name="tone_casual">Locker</string>
     <string name="explain_label">Warum</string>
 
     <string name="editor_placeholder">Text schreiben oder einfügen…</string>
     <string name="custom_instruction_placeholder">Lektor fragen (z. B. kurze Stichpunkte)…</string>
     <string name="fix_all_count">Alle beheben (%1$d)</string>
 
-    <string name="action_ai_fix">KI-Korrektur</string>
-    <string name="action_ai_rewrite">KI-Umschreiben</string>
+    <string name="action_ai_fix">KI-Prüfung</string>
+    <string name="action_ai_rewrite">KI-Umformulierung</string>
     <string name="action_translate">Übersetzen</string>
     <string name="action_cancel">Abbrechen</string>
     <string name="action_clear">Leeren</string>
@@ -34,7 +34,7 @@
     <string name="action_replace">Ersetzen</string>
     <string name="action_copy">Kopieren</string>
     <string name="action_copied">Kopiert ✓</string>
-    <string name="action_use_as_input">Als Eingabe</string>
+    <string name="action_use_as_input">Übernehmen</string>
     <string name="action_close">Schließen</string>
     <string name="action_save">Speichern</string>
     <string name="action_test">Testen</string>
@@ -42,7 +42,7 @@
 
     <string name="suggested_changes">Vorschlag</string>
     <string name="view_diff">Diff</string>
-    <string name="view_clean">Sauber</string>
+    <string name="view_clean">Text</string>
 
     <string name="settings_title">Einstellungen</string>
     <string name="tab_engines">Engines</string>
@@ -74,7 +74,7 @@
 
     <string name="language_pair_title">Sprachpaar</string>
     <string name="remember_tone_title">Ton &amp; Sprache merken</string>
-    <string name="remember_tone_desc">Merkt sich Sie/du &amp; Sprache lokal auf dem Gerät</string>
+    <string name="remember_tone_desc">Merkt sich Ton &amp; Sprache lokal auf dem Gerät</string>
     <string name="protected_terms_title">Geschützte Begriffe (Glossar)</string>
     <string name="protected_terms_desc">Werden lokal nicht markiert und von KI nicht verändert (%1$d/50)</string>
     <string name="protected_terms_placeholder">Marke oder Begriff hinzufügen (z. B. Ollama)…</string>
@@ -87,4 +87,16 @@
 
     <string name="footer_keystore">Schlüssel im Android Keystore verschlüsselt</string>
     <string name="footer_grammar">Grammatik: LektorCore + Harper (EN)</string>
+
+    <string name="engine_badge_local_only">Lokal (0 ms)</string>
+    <string name="engine_badge_local_ai">Lokale KI</string>
+    <string name="engine_badge_self_hosted">Self-Hosted</string>
+    <string name="route_default">Standard</string>
+    <string name="field_deepl_key">DeepL-API-Schlüssel</string>
+    <string name="field_deepl_endpoint">DeepL-Endpunkt</string>
+    <string name="placeholder_optional_bearer">Optionaler Bearer-Token</string>
+    <string name="placeholder_paste_key">API-Schlüssel einfügen</string>
+    <string name="placeholder_server_default">Auto (Server-Standard)</string>
+    <string name="cd_swap_languages">Sprachen tauschen</string>
+    <string name="cd_remove_term">%1$s entfernen</string>
 </resources>

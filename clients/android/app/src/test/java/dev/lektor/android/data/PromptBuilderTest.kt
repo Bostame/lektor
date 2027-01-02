@@ -55,4 +55,26 @@ class PromptBuilderTest {
         assertFalse(plain.hasCustomRouting())
         assertEquals(RouteTarget.OFFLINE_ONLY, plain.effectiveRouteFor(Pillar.FIX))
     }
+
+    @Test
+    fun deeplProtectedTermsSinglePassDoesNotCorruptKeepTags() {
+        val (wrapped, useXml) = AiClient.wrapDeepLProtectedTerms(
+            "Use Lektor Pro to keep &amp; polish Lektor.",
+            listOf("Lektor", "Lektor Pro", "keep"),
+        )
+        assertTrue(useXml)
+        assertTrue(wrapped.contains("<keep>Lektor Pro</keep>"))
+        assertTrue(wrapped.contains("<keep>keep</keep>"))
+        assertTrue(wrapped.contains("<keep>Lektor</keep>"))
+        assertFalse(wrapped.contains("<keep><keep>"))
+
+        val (noMatch, noXml) = AiClient.wrapDeepLProtectedTerms("Hello world", listOf("Ollama"))
+        assertFalse(noXml)
+        assertEquals("Hello world", noMatch)
+
+        assertEquals(
+            "Use \"Lektor\" & 'Pro'",
+            AiClient.unwrapDeepLProtectedTerms("Use &quot;<keep>Lektor</keep>&quot; &amp; &apos;Pro&apos;"),
+        )
+    }
 }

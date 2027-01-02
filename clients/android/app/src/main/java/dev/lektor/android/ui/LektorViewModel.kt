@@ -336,10 +336,17 @@ class LektorViewModel(application: Application) : AndroidViewModel(application) 
             draftSettings.secondaryLanguage,
         )
         val cleanTerms = core.sanitizeProtectedTerms(draftSettings.protectedTerms)
+        val validSlots = setOf("auto", normalizedPair.first, normalizedPair.second)
+        val reconciledLang = if (_state.value.languageSelection in validSlots) {
+            _state.value.languageSelection
+        } else {
+            "auto"
+        }
         val finalSettings = draftSettings.copy(
             primaryLanguage = normalizedPair.first,
             secondaryLanguage = normalizedPair.second,
             protectedTerms = cleanTerms,
+            lastLanguageSelection = reconciledLang,
         )
 
         repo.saveSettings(finalSettings)
@@ -350,6 +357,7 @@ class LektorViewModel(application: Application) : AndroidViewModel(application) 
             it.copy(
                 settings = finalSettings,
                 secrets = draftSecrets,
+                languageSelection = reconciledLang,
                 showSettings = false,
                 testResult = null,
             )

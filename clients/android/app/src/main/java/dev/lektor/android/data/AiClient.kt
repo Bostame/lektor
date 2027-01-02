@@ -1,11 +1,10 @@
 package dev.lektor.android.data
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -14,10 +13,12 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import okhttp3.Call
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.coroutineContext
@@ -344,6 +345,29 @@ class AiClient(
             provider.defaultModel
         }
 
+    private suspend fun <T> executeCancellable(
+        request: Request,
+        block: suspend (Response) -> T,
+    ): T {
+        val call: Call = httpClient.newCall(request)
+        val handle = coroutineContext[Job]?.invokeOnCompletion { cause ->
+            if (cause != null) call.cancel()
+        }
+        return try {
+            call.execute().use { resp -> block(resp) }
+        } finally {
+            handle?.dispose()
+        }
+    }
+
+    private fun validateModelSegment(model: String): String {
+        val trimmed = model.trim()
+        if (!trimmed.matches(MODEL_SEGMENT_RE)) {
+            throw IOException("Invalid model identifier.")
+        }
+        return trimmed
+    }
+
     private fun validateUrlOrThrow(raw: String): String {
         val check = core.validateEndpointUrl(raw, requireHttpsForPublicHost = true)
         if (!check.valid || check.normalizedUrl.isNullOrBlank()) {
@@ -396,7 +420,7 @@ class AiClient(
 
         var label = "Self-Hosted"
         val accumulated = StringBuilder()
-        httpClient.newCall(httpReq).execute().use { resp ->
+        return executeCancellable(httpReq) { resp ->
             if (!resp.isSuccessful) {
                 throw IOException("Gateway error (HTTP ${resp.code}).")
             }
@@ -408,24 +432,24 @@ class AiClient(
                 val data = line.removePrefix("data:").trim()
                 if (data.isEmpty() || data == "[DONE]") continue
                 val obj = runCatching { json.parseToJsonElement(data).jsonObject }.getOrNull() ?: continue
-                obj["error"]?.jsonPrimitive?.contentOrNull?.let { throw IOException(it) }
-                val delta = obj["delta"]?.jsonPrimitive?.contentOrNull
-                    ?: obj["token"]?.jsonPrimitive?.contentOrNull
+                (obj["error"] as? JsonPrimitive)?.contentOrNull?.let { throw IOException(it) }
+                val delta = (obj["delta"] as? JsonPrimitive)?.contentOrNull
+                    ?: (obj["token"] as? JsonPrimitive)?.contentOrNull
                 if (!delta.isNullOrEmpty()) {
                     appendBounded(accumulated, delta)
                     onStreamChunk(PromptBuilder.visibleStreamingBody(accumulated.toString()))
                 }
-                val doneText = obj["rewritten_text"]?.jsonPrimitive?.contentOrNull
+                val doneText = (obj["rewritten_text"] as? JsonPrimitive)?.contentOrNull
                 if (doneText != null) {
-                    val prov = obj["provider"]?.jsonPrimitive?.contentOrNull
-                    val model = obj["model"]?.jsonPrimitive?.contentOrNull
+                    val prov = (obj["provider"] as? JsonPrimitive)?.contentOrNull
+                    val model = (obj["model"] as? JsonPrimitive)?.contentOrNull
                     if (!model.isNullOrBlank()) {
                         label = "Self-Hosted ($model)"
                     } else if (!prov.isNullOrBlank()) {
                         label = "Self-Hosted ($prov)"
                     }
                     val explanations = obj["explanation"]?.jsonArray?.mapNotNull {
-                        it.jsonPrimitive.contentOrNull
+                        (it as? JsonPrimitive)?.contentOrNull
                     }.orEmpty()
                     val combined = if (explanations.isNotEmpty()) {
                         "$doneText\n${PromptBuilder.EXPLAIN_MARKER}\n" +
@@ -433,11 +457,11 @@ class AiClient(
                     } else {
                         doneText
                     }
-                    return combined to label
+                    return@executeCancellable combined to label
                 }
             }
+            accumulated.toString() to label
         }
-        return accumulated.toString() to label
     }
 
     private suspend fun callOpenAiCompatibleStream(
@@ -479,7 +503,7 @@ class AiClient(
             .build()
 
         val accumulated = StringBuilder()
-        httpClient.newCall(httpReq).execute().use { resp ->
+        executeCancellable(httpReq) { resp ->
             if (!resp.isSuccessful) {
                 throw IOException("$providerTag returned HTTP ${resp.code}.")
             }
@@ -493,7 +517,7 @@ class AiClient(
                 val obj = runCatching { json.parseToJsonElement(data).jsonObject }.getOrNull() ?: continue
                 val delta = obj["choices"]?.jsonArray?.firstOrNull()?.jsonObject
                     ?.get("delta")?.jsonObject
-                    ?.get("content")?.jsonPrimitive?.contentOrNull
+                    ?.get("content")?.let { (it as? JsonPrimitive)?.contentOrNull }
                 if (!delta.isNullOrEmpty()) {
                     appendBounded(accumulated, delta)
                     onStreamChunk(PromptBuilder.visibleStreamingBody(accumulated.toString()))
@@ -512,7 +536,8 @@ class AiClient(
         onStreamChunk: (String) -> Unit,
     ): Pair<String, String> {
         if (apiKey.isBlank()) throw IOException("Add your Google Gemini API key in Settings.")
-        val url = "${CloudProvider.GEMINI.defaultBaseUrl}/models/$model:streamGenerateContent?alt=sse"
+        val safeModel = validateModelSegment(model)
+        val url = "${CloudProvider.GEMINI.defaultBaseUrl}/models/$safeModel:streamGenerateContent?alt=sse"
         val payload = buildJsonObject {
             put("systemInstruction", buildJsonObject {
                 put("parts", buildJsonArray {
@@ -540,7 +565,7 @@ class AiClient(
             .build()
 
         val accumulated = StringBuilder()
-        httpClient.newCall(httpReq).execute().use { resp ->
+        executeCancellable(httpReq) { resp ->
             if (!resp.isSuccessful) {
                 throw IOException("Gemini returned HTTP ${resp.code}.")
             }
@@ -556,7 +581,7 @@ class AiClient(
                     ?.get("content")?.jsonObject
                     ?.get("parts")?.jsonArray
                 parts?.forEach { part ->
-                    val chunk = part.jsonObject["text"]?.jsonPrimitive?.contentOrNull
+                    val chunk = (part.jsonObject["text"] as? JsonPrimitive)?.contentOrNull
                     if (!chunk.isNullOrEmpty()) {
                         appendBounded(accumulated, chunk)
                         onStreamChunk(PromptBuilder.visibleStreamingBody(accumulated.toString()))
@@ -564,7 +589,7 @@ class AiClient(
                 }
             }
         }
-        return accumulated.toString() to "Gemini ($model)"
+        return accumulated.toString() to "Gemini ($safeModel)"
     }
 
     private suspend fun callClaudeStream(
@@ -599,7 +624,7 @@ class AiClient(
             .build()
 
         val accumulated = StringBuilder()
-        httpClient.newCall(httpReq).execute().use { resp ->
+        executeCancellable(httpReq) { resp ->
             if (!resp.isSuccessful) {
                 throw IOException("Claude returned HTTP ${resp.code}.")
             }
@@ -611,7 +636,7 @@ class AiClient(
                 val data = line.removePrefix("data:").trim()
                 if (data.isEmpty()) continue
                 val obj = runCatching { json.parseToJsonElement(data).jsonObject }.getOrNull() ?: continue
-                val delta = obj["delta"]?.jsonObject?.get("text")?.jsonPrimitive?.contentOrNull
+                val delta = (obj["delta"]?.jsonObject?.get("text") as? JsonPrimitive)?.contentOrNull
                 if (!delta.isNullOrEmpty()) {
                     appendBounded(accumulated, delta)
                     onStreamChunk(PromptBuilder.visibleStreamingBody(accumulated.toString()))
@@ -621,7 +646,7 @@ class AiClient(
         return accumulated.toString() to "Claude ($model)"
     }
 
-    private fun callDeepL(
+    private suspend fun callDeepL(
         text: String,
         targetMeta: SupportedLanguage,
         formality: FormalityPreference,
@@ -633,21 +658,7 @@ class AiClient(
         val base = validateUrlOrThrow(baseUrl).trimEnd('/')
         val deeplTarget = targetMeta.deeplTarget ?: throw IOException("Language not supported by DeepL.")
 
-        var preparedText = text
-        val useXml = protectedTerms.isNotEmpty()
-        if (useXml) {
-            preparedText = preparedText
-                .replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;")
-            for (term in protectedTerms.sortedByDescending { it.length }) {
-                val escapedTerm = term
-                    .replace("&", "&amp;")
-                    .replace("<", "&lt;")
-                    .replace(">", "&gt;")
-                preparedText = preparedText.replace(escapedTerm, "<keep>$escapedTerm</keep>")
-            }
-        }
+        val (preparedText, useXml) = wrapDeepLProtectedTerms(text, protectedTerms)
 
         val payload = buildJsonObject {
             put("text", buildJsonArray { add(JsonPrimitive(preparedText)) })
@@ -670,24 +681,21 @@ class AiClient(
             .post(payload.toString().toRequestBody(jsonMediaType))
             .build()
 
-        httpClient.newCall(httpReq).execute().use { resp ->
+        return executeCancellable(httpReq) { resp ->
             if (!resp.isSuccessful) {
                 throw IOException("DeepL returned HTTP ${resp.code}.")
             }
             val body = resp.body?.string().orEmpty()
             val obj = json.parseToJsonElement(body).jsonObject
-            var translated = obj["translations"]?.jsonArray?.firstOrNull()?.jsonObject
-                ?.get("text")?.jsonPrimitive?.contentOrNull
+            var translated = (
+                obj["translations"]?.jsonArray?.firstOrNull()?.jsonObject
+                    ?.get("text") as? JsonPrimitive
+                )?.contentOrNull
                 ?: throw IOException("Empty DeepL translation.")
             if (useXml) {
-                translated = translated
-                    .replace("<keep>", "")
-                    .replace("</keep>", "")
-                    .replace("&gt;", ">")
-                    .replace("&lt;", "<")
-                    .replace("&amp;", "&")
+                translated = unwrapDeepLProtectedTerms(translated)
             }
-            return translated to "DeepL API"
+            translated to "DeepL API"
         }
     }
 
@@ -701,5 +709,57 @@ class AiClient(
 
     companion object {
         private const val MAX_STREAM_CHARS = 262_144
+        private val MODEL_SEGMENT_RE = Regex("^[A-Za-z0-9._-]{1,128}$")
+
+        /**
+         * Single-pass longest-first XML `<keep>` wrapper for DeepL Protected Terms.
+         * Never nests tags, never mutates `"keep"` inside tags, and skips XML mode when zero terms match.
+         */
+        internal fun wrapDeepLProtectedTerms(text: String, terms: List<String>): Pair<String, Boolean> {
+            val cleaned = terms.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+            if (cleaned.isEmpty()) return text to false
+            val pattern = cleaned
+                .sortedByDescending { it.length }
+                .joinToString("|") { term ->
+                    val esc = Regex.escape(term)
+                    val startsWord = term.first().isLetterOrDigit()
+                    val endsWord = term.last().isLetterOrDigit()
+                    buildString {
+                        if (startsWord) append("\\b")
+                        append(esc)
+                        if (endsWord) append("\\b")
+                    }
+                }
+            val regex = Regex(pattern)
+            if (!regex.containsMatchIn(text)) return text to false
+
+            val out = StringBuilder(text.length + 32)
+            var last = 0
+            for (m in regex.findAll(text)) {
+                if (m.range.first > last) {
+                    out.append(escapeXml(text.substring(last, m.range.first)))
+                }
+                out.append("<keep>").append(escapeXml(m.value)).append("</keep>")
+                last = m.range.last + 1
+            }
+            if (last < text.length) {
+                out.append(escapeXml(text.substring(last)))
+            }
+            return out.toString() to true
+        }
+
+        internal fun unwrapDeepLProtectedTerms(text: String): String = text
+            .replace("<keep>", "")
+            .replace("</keep>", "")
+            .replace("&quot;", "\"")
+            .replace("&apos;", "'")
+            .replace("&gt;", ">")
+            .replace("&lt;", "<")
+            .replace("&amp;", "&")
+
+        private fun escapeXml(s: String): String = s
+            .replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
     }
 }

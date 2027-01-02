@@ -87,4 +87,16 @@
 
     <string name="footer_keystore">Keys encrypted in Android Keystore</string>
     <string name="footer_grammar">Grammar: LektorCore + Harper (EN)</string>
+
+    <string name="engine_badge_local_only">Local (0 ms)</string>
+    <string name="engine_badge_local_ai">Local AI</string>
+    <string name="engine_badge_self_hosted">Self-Hosted</string>
+    <string name="route_default">Default</string>
+    <string name="field_deepl_key">DeepL API Key</string>
+    <string name="field_deepl_endpoint">DeepL Endpoint</string>
+    <string name="placeholder_optional_bearer">Optional Bearer token</string>
+    <string name="placeholder_paste_key">Paste API key</string>
+    <string name="placeholder_server_default">Auto (Server Default)</string>
+    <string name="cd_swap_languages">Swap languages</string>
+    <string name="cd_remove_term">Remove %1$s</string>
 </resources>

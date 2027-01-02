@@ -62,12 +62,12 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.lektor.android.R
-import dev.lektor.android.data.DefaultEngine
 import dev.lektor.android.data.FormalityPreference
 import dev.lektor.android.data.LocalHintItem
 import dev.lektor.android.data.LocalHintKind
 import dev.lektor.android.data.Pillar
 import dev.lektor.android.data.RewriteStyle
+import dev.lektor.android.data.RouteTarget
 import dev.lektor.android.data.WordDiffOp
 import dev.lektor.android.data.WordDiffSegment
 import dev.lektor.android.ui.theme.LocalLektorPalette
@@ -111,13 +111,16 @@ fun HudScreen(
         }
     }
 
-    val engineSummary = remember(state.settings) {
-        when (state.settings.defaultEngine) {
-            DefaultEngine.LOCAL_ONLY -> "Local (0 ms)"
-            DefaultEngine.LOCAL_AI -> "Local AI"
-            DefaultEngine.CLOUD_API -> state.settings.cloudProvider.displayName
-            DefaultEngine.GATEWAY -> "Self-Hosted"
-        }
+    val effectiveRoute = state.settings.effectiveRouteFor(state.pillar)
+    val engineSummary = when (effectiveRoute) {
+        RouteTarget.OFFLINE_ONLY, RouteTarget.DEFAULT -> stringResource(R.string.engine_badge_local_only)
+        RouteTarget.LOCAL_AI -> stringResource(R.string.engine_badge_local_ai)
+        RouteTarget.GEMINI -> "Gemini"
+        RouteTarget.CLAUDE -> "Claude"
+        RouteTarget.OPENAI -> "OpenAI"
+        RouteTarget.MISTRAL -> "Mistral"
+        RouteTarget.DEEPL -> "DeepL API"
+        RouteTarget.GATEWAY -> stringResource(R.string.engine_badge_self_hosted)
     }
 
     Column(
@@ -764,15 +767,21 @@ private fun HintChip(
                 text = hint.original.ifBlank { "␣" },
                 color = kindColor,
                 fontSize = 12.sp,
-                textDecoration = TextDecoration.LineThrough,
+                textDecoration = if (hint.isAutoFixable) TextDecoration.LineThrough else TextDecoration.None,
             )
-            Text(text = "→", color = p.textMuted, fontSize = 11.sp)
-            Text(
-                text = hint.suggestion.ifBlank { "␣" },
-                color = p.emerald,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-            )
+            if (hint.isAutoFixable) {
+                Text(text = "→", color = p.textMuted, fontSize = 11.sp)
+                Text(
+                    text = when {
+                        hint.suggestion.isEmpty() -> "⌫"
+                        hint.suggestion.isBlank() -> "␣"
+                        else -> hint.suggestion
+                    },
+                    color = if (hint.suggestion.isEmpty()) p.crimson else p.emerald,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
         }
     }
 }

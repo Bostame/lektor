@@ -381,7 +381,7 @@ private fun EnginesTab(
                     LabeledInputField(
                         label = stringResource(R.string.field_optional_api_key),
                         value = secrets.localKey,
-                        placeholder = "Optional Bearer token",
+                        placeholder = stringResource(R.string.placeholder_optional_bearer),
                         secret = true,
                         onValueChange = { onSecretsChange(secrets.copy(localKey = it)) },
                     )
@@ -403,7 +403,7 @@ private fun EnginesTab(
                     LabeledInputField(
                         label = stringResource(R.string.field_api_key),
                         value = secrets.keyForCloud(draft.cloudProvider),
-                        placeholder = "Paste API key",
+                        placeholder = stringResource(R.string.placeholder_paste_key),
                         secret = true,
                         onValueChange = { newVal ->
                             val updated = when (draft.cloudProvider) {
@@ -432,14 +432,14 @@ private fun EnginesTab(
                     LabeledInputField(
                         label = stringResource(R.string.field_bearer_key),
                         value = secrets.gatewayKey,
-                        placeholder = "Bearer API key",
+                        placeholder = stringResource(R.string.field_bearer_key),
                         secret = true,
                         onValueChange = { onSecretsChange(secrets.copy(gatewayKey = it)) },
                     )
                     LabeledInputField(
                         label = stringResource(R.string.field_optional_model),
                         value = draft.gatewayModel,
-                        placeholder = "Auto (Server Default)",
+                        placeholder = stringResource(R.string.placeholder_server_default),
                         onValueChange = { onDraftChange(draft.copy(gatewayModel = it)) },
                     )
                 }
@@ -485,47 +485,48 @@ private fun EnginesTab(
             }
 
             if (routingExpanded) {
+                val routeDefault = stringResource(R.string.route_default)
                 val generalTargets = listOf(
-                    RouteTarget.DEFAULT to "Default",
-                    RouteTarget.OFFLINE_ONLY to "Offline Only (0 ms)",
-                    RouteTarget.LOCAL_AI to "Local AI",
+                    RouteTarget.DEFAULT to routeDefault,
+                    RouteTarget.OFFLINE_ONLY to stringResource(R.string.engine_local_only),
+                    RouteTarget.LOCAL_AI to stringResource(R.string.engine_badge_local_ai),
                     RouteTarget.GEMINI to "Gemini",
                     RouteTarget.CLAUDE to "Claude",
                     RouteTarget.OPENAI to "OpenAI",
                     RouteTarget.MISTRAL to "Mistral",
-                    RouteTarget.GATEWAY to "Self-Hosted Gateway",
+                    RouteTarget.GATEWAY to stringResource(R.string.engine_gateway),
                 )
                 val translateTargets = generalTargets + (RouteTarget.DEEPL to "DeepL API")
 
                 DropdownSelector(
                     label = stringResource(R.string.pillar_fix),
-                    selectedLabel = generalTargets.find { it.first == draft.routeFix }?.second ?: "Default",
+                    selectedLabel = generalTargets.find { it.first == draft.routeFix }?.second ?: routeDefault,
                     options = generalTargets,
                     onSelect = { onDraftChange(draft.copy(routeFix = it)) },
                 )
                 DropdownSelector(
                     label = stringResource(R.string.pillar_rewrite),
-                    selectedLabel = generalTargets.find { it.first == draft.routeRewrite }?.second ?: "Default",
+                    selectedLabel = generalTargets.find { it.first == draft.routeRewrite }?.second ?: routeDefault,
                     options = generalTargets,
                     onSelect = { onDraftChange(draft.copy(routeRewrite = it)) },
                 )
                 DropdownSelector(
                     label = stringResource(R.string.pillar_translate),
-                    selectedLabel = translateTargets.find { it.first == draft.routeTranslate }?.second ?: "Default",
+                    selectedLabel = translateTargets.find { it.first == draft.routeTranslate }?.second ?: routeDefault,
                     options = translateTargets,
                     onSelect = { onDraftChange(draft.copy(routeTranslate = it)) },
                 )
 
                 if (draft.routeTranslate == RouteTarget.DEEPL) {
                     LabeledInputField(
-                        label = "DeepL API Key",
+                        label = stringResource(R.string.field_deepl_key),
                         value = secrets.deeplKey,
                         placeholder = "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx:fx",
                         secret = true,
                         onValueChange = { onSecretsChange(secrets.copy(deeplKey = it)) },
                     )
                     LabeledInputField(
-                        label = "DeepL Endpoint",
+                        label = stringResource(R.string.field_deepl_endpoint),
                         value = draft.deeplBaseUrl,
                         placeholder = "https://api-free.deepl.com/v2",
                         onValueChange = { onDraftChange(draft.copy(deeplBaseUrl = it)) },
@@ -610,7 +611,7 @@ private fun WritingTab(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.SwapHoriz,
-                            contentDescription = "Swap languages",
+                            contentDescription = stringResource(R.string.cd_swap_languages),
                             tint = p.teal,
                             modifier = Modifier.padding(7.dp).size(18.dp),
                         )
@@ -767,7 +768,7 @@ private fun WritingTab(
                                     Text(text = term, color = p.textPrimary, fontSize = 12.sp)
                                     Icon(
                                         imageVector = Icons.Outlined.Close,
-                                        contentDescription = "Remove $term",
+                                        contentDescription = stringResource(R.string.cd_remove_term, term),
                                         tint = p.textSecondary,
                                         modifier = Modifier
                                             .size(14.dp)

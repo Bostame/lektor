@@ -48,7 +48,7 @@ class ProcessTextActivity : AppCompatActivity() {
 
         val selectedText = intent?.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString().orEmpty()
         val isReadOnly = intent?.getBooleanExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, false) ?: false
-        if (selectedText.isNotBlank()) {
+        if (savedInstanceState == null && selectedText.isNotBlank()) {
             viewModel.setInitialText(selectedText)
         }
 
