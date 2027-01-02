@@ -153,7 +153,11 @@ fn parse_pull_progress_line(model: &str, line: &str) -> Result<Option<OllamaPull
     let Ok(val) = serde_json::from_str::<serde_json::Value>(trimmed) else {
         return Ok(None);
     };
-    if let Some(err) = val["error"].as_str().map(str::trim).filter(|s| !s.is_empty()) {
+    if let Some(err) = val["error"]
+        .as_str()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         return Err(err.to_owned());
     }
     let status = val["status"].as_str().unwrap_or("").trim().to_owned();
